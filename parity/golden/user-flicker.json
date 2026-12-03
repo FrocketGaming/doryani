@@ -1267,6 +1267,128 @@
     ],
     "value": 1031479.8688651694
   },
+  "groupSets": [
+    {
+      "forcedBoth": false,
+      "group": 1,
+      "locked": false,
+      "set1": false,
+      "set2": true,
+      "skill": "WyvernRendPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 2,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "HollowFocusPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 3,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "MetaHollowFormPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 4,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "TrinityPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 5,
+      "locked": false,
+      "set1": true,
+      "set2": false,
+      "skill": "ShatteringPalmPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 6,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "GhostDancePlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 7,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "WindDancerPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 8,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "HeraldOfIcePlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 9,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "ChargeRegulationPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 10,
+      "locked": false,
+      "set1": true,
+      "set2": false,
+      "skill": "ChargedStaffPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 11,
+      "locked": false,
+      "set1": true,
+      "set2": false,
+      "skill": "FlickerStrikePlayer"
+    },
+    {
+      "forcedBoth": true,
+      "group": 12,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "ConvalescencePlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 13,
+      "locked": false,
+      "set1": true,
+      "set2": false,
+      "skill": "FallingThunderPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 14,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "TrinityPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 15,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "skill": "MeleeQuarterstaffPlayer"
+    }
+  ],
   "jewels": [
     {
       "inner": 0,
@@ -1377,6 +1499,10 @@
     }
   ],
   "level": 100,
+  "lineage": {
+    "limit": 1,
+    "over": {}
+  },
   "mainSkill": "Flicker Strike",
   "output": {
     "AbsorptionCharges": 0,
@@ -2515,15 +2641,15 @@
         },
         {
           "name": "Evasion",
-          "source": "Skill:WindDancerPlayer",
-          "type": "MORE",
-          "value": 30
-        },
-        {
-          "name": "Evasion",
           "source": "Skill:ChargeRegulationPlayer",
           "type": "MORE",
           "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Skill:WindDancerPlayer",
+          "type": "MORE",
+          "value": 30
         }
       ]
     },
@@ -3117,15 +3243,15 @@
         },
         {
           "name": "Evasion",
-          "source": "Skill:WindDancerPlayer",
-          "type": "MORE",
-          "value": 30
-        },
-        {
-          "name": "Evasion",
           "source": "Skill:ChargeRegulationPlayer",
           "type": "MORE",
           "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Skill:WindDancerPlayer",
+          "type": "MORE",
+          "value": 30
         }
       ],
       "FireResist": [
@@ -3980,6 +4106,16 @@
       ]
     }
   },
+  "spiritSets": [
+    {
+      "left": -93,
+      "total": 150
+    },
+    {
+      "left": -93,
+      "total": 150
+    }
+  ],
   "upstreamCommit": "601768b",
   "upstreamVersion": "0.23.1 (601768b, 2026-11-10)"
 }
