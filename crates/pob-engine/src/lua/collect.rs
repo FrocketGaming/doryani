@@ -1,0 +1,242 @@
+//! PoB's results for the loaded build.
+
+/// Collects PoB's results for the loaded build.
+pub(crate) const COLLECT: &str = r#"
+return function()
+  local out = {}
+  for k, v in pairs(build.calcsTab.mainOutput or {}) do
+    if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then out[k] = v end
+  end
+  local skill
+  local env = build.calcsTab.mainEnv
+  local ms = env and env.player and env.player.mainSkill
+  if ms and ms.activeEffect and ms.activeEffect.grantedEffect then
+    skill = ms.activeEffect.grantedEffect.name
+  end
+  -- Where PoB's numbers come from: every modifier on the key stats, with its source.
+  local function tab(db, cfg, stats)
+    local r = {}
+    for _, stat in ipairs(stats) do
+      local list = {}
+      for _, t in ipairs({ "BASE", "INC", "MORE", "OVERRIDE" }) do
+        for _, e in ipairs(db:Tabulate(t, cfg, stat) or {}) do
+          list[#list + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+        end
+      end
+      if #list > 0 then r[stat] = list end
+    end
+    return r
+  end
+  local sources = {}
+  if env and env.player then
+    sources.player = tab(env.player.modDB, nil, { "Life", "Mana", "EnergyShield", "Armour", "Evasion", "Spirit",
+      "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int", "Defences", "ArmourAndEvasion" })
+    sources.bodyArmourSlot = tab(env.player.modDB, { slotName = "Body Armour" }, { "Armour", "Evasion", "EnergyShield", "Defences", "ArmourAndEvasion" })
+    if ms and ms.skillModList then
+      sources.skill = tab(ms.skillModList, ms.skillCfg, { "Damage", "ColdDamage", "FireDamage", "LightningDamage",
+        "PhysicalDamage", "ChaosDamage", "ElementalDamage", "Speed", "CritChance", "CritMultiplier", "Accuracy" })
+    end
+  end
+  -- Resistance caps (PoB doesn't put them in its output).
+  local caps = {}
+  if env and env.player then
+    for _, el in ipairs({ "Fire", "Cold", "Lightning", "Chaos" }) do
+      local db = env.player.modDB
+      -- As CalcDefence computes resistMax.
+      caps[el .. "Resist"] = db:Override(nil, el .. "ResistMax")
+        or math.min(data.misc.MaxResistCap, db:Sum("BASE", nil, el .. "ResistMax", el ~= "Chaos" and "ElementalResistMax" or nil))
+    end
+  end
+  -- Jewels in tree sockets: each one's radius (in tree units) and the passives inside it,
+  -- as PoB works them out (Time-Lost jewels can have their radius changed by their mods).
+  local jewels = {}
+  local spec = build.spec
+  local mult = data.gameConstants["PassiveTreeJewelDistanceMultiplier"] or 1
+  for nodeId, itemId in pairs(spec.jewels or {}) do
+    local item = build.itemsTab.items[itemId]
+    local node = spec.nodes[nodeId]
+    local idx = item and item.jewelRadiusIndex
+    local r = idx and data.jewelRadius[idx]
+    if node and item then
+      local ids = {}
+      if r and node.nodesInRadius and node.nodesInRadius[idx] then
+        for id in pairs(node.nodesInRadius[idx]) do ids[#ids + 1] = id end
+        table.sort(ids)
+      end
+      jewels[#jewels + 1] = {
+        socket = nodeId, item = itemId, x = node.x, y = node.y,
+        label = r and r.label or nil, inner = r and r.inner * mult or nil, outer = r and r.outer * mult or nil,
+        nodes = ids,
+      }
+    end
+  end
+  -- Spirit each active skill reserves (CalcDefence), with its socket group (1-based, build order).
+  local reservations = {}
+  if env and env.player then
+    local groupIndex = {}
+    for i, g in ipairs(build.skillsTab.socketGroupList or {}) do groupIndex[g] = i end
+    local seen = {}
+    local function collect(list, only)
+      for _, s in ipairs(list or {}) do
+        local spirit = s.skillData and s.skillData.SpiritReservedBase
+        local group = s.socketGroup and groupIndex[s.socketGroup] or nil
+        if spirit and spirit > 0 and (not only or (group and only[group])) then
+          if group then seen[group] = true end
+          reservations[#reservations + 1] = {
+            skill = s.activeEffect and s.activeEffect.grantedEffect and s.activeEffect.grantedEffect.name or "?",
+            group = group,
+            slot = s.socketGroup and s.socketGroup.slot or nil,
+            spirit = spirit,
+          }
+        end
+      end
+    end
+    collect(env.player.activeSkillList)
+    -- Skills tied to the other weapon set reserve nothing in this one: their cost is read from
+    -- a calculation of their own set.
+    local other, first = {}, nil
+    for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
+      if g.enabled and not seen[i] and (g.set1 == false) ~= (g.set2 == false) and (g.set1 == false and 2 or 1) ~= env.weaponSet then
+        other[i] = true
+        first = first or i
+      end
+    end
+    if first then
+      local calcs = build.calcsTab.calcs
+      local ok, e = pcall(function()
+        local e = calcs.initEnv(build, "CALCULATOR", { weaponSet = env.weaponSet == 1 and 2 or 1, mainSocketGroup = first, skipWeaponSetContexts = true })
+        calcs.perform(e)
+        return e
+      end)
+      if ok and e and e.player then collect(e.player.activeSkillList, other) end
+    end
+  end
+  -- What each skill group's own skill costs in mana, as PoB works it out with that skill as the
+  -- main skill: the gem's cost after its supports and every cost modifier on the character
+  -- (passives, gear, buffs). PoB only costs the main skill, so each group is calculated in turn
+  -- with its first skill selected (the skill Doryani lists the group under). `mana` is 0 for a
+  -- skill that costs none; `skill` names the skill costed, so a cost is never put on another one
+  -- (PoB's group list can differ from the build's: it folds in and adds granted skills).
+  local costs = {}
+  local spiritSets = {}
+  -- The weapon sets each skill group is used with, as PoB settled them after calculating: a
+  -- skill only one set's weapon can use is moved to that set, one granted by a weapon is locked
+  -- to its set, and one that reserves in all sets is forced to both.
+  local groupSets = {}
+  for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
+    if g.gemList and #g.gemList > 0 then
+      groupSets[#groupSets + 1] = {
+        group = i, skill = g.gemList[1].skillId,
+        set1 = g.set1 ~= false, set2 = g.set2 ~= false,
+        locked = build.skillsTab:IsSocketGroupWeaponSetLocked(g) and true or false,
+        forcedBoth = g.forcedBoth and true or false,
+      }
+    end
+  end
+  local calcFunc = build.calcsTab.GetMiscCalculator and build.calcsTab:GetMiscCalculator()
+  if calcFunc then
+    -- Not the tree view: there the calculator redoes a Full DPS roll-up on every call (see POWER).
+    local viewMode = build.viewMode
+    build.viewMode = "CALCS"
+    -- Spirit in each weapon set: the sets' weapons can give different spirit, and a skill tied
+    -- to one set reserves only there.
+    -- Each set is calculated the way PoB reaches it: with that set switched on and a skill that
+    -- is used in it as the main skill (a skill for both sets follows the switch). With no such
+    -- skill the set has nothing of its own to show, and it is left out.
+    local itemSet = build.itemsTab and build.itemsTab.activeItemSet
+    if itemSet then
+      local second = itemSet.useSecondWeaponSet
+      local groups = build.skillsTab.socketGroupList or {}
+      for set = 1, 2 do
+        local main
+        for i, g in ipairs(groups) do
+          local both = g.set1 ~= false and g.set2 ~= false
+          if g.enabled and (both or (set == 1 and g.set1 ~= false) or (set == 2 and g.set2 ~= false)) then main = i break end
+        end
+        itemSet.useSecondWeaponSet = set == 2
+        -- No skill of its own: the set alone, without the other set's skills.
+        local override = (main and { mainSocketGroup = main }) or (#groups == 0 and {}) or { weaponSet = set, skipWeaponSetContexts = true }
+        local ok, o = pcall(calcFunc, override, false)
+        if ok and type(o) == "table" and type(o.Spirit) == "number" then
+          spiritSets[set] = { total = o.Spirit, left = type(o.SpiritUnreserved) == "number" and o.SpiritUnreserved or o.Spirit }
+        end
+      end
+      itemSet.useSecondWeaponSet = second
+    end
+    for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
+      if g.enabled and g.gemList and #g.gemList > 0 then
+        local was = g.mainActiveSkill
+        g.mainActiveSkill = 1
+        local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
+        g.mainActiveSkill = was
+        if ok and type(o) == "table" then
+          -- A skill with no cost per use but one while it is used (channelled skills): mana a second.
+          -- PoB also works out a per-second figure for skills that cost per use; that isn't this.
+          local perSecond = not o.ManaHasCost and o.ManaPerSecondHasCost and type(o.ManaPerSecondCost) == "number" and o.ManaPerSecondCost or nil
+          costs[#costs + 1] = { group = i, skill = g.gemList[1].skillId, mana = type(o.ManaCost) == "number" and o.ManaCost or 0, perSecond = perSecond }
+        end
+      end
+    end
+    build.viewMode = viewMode
+  end
+  -- Configuration options PoB shows for this build (its Configuration tab hides the ones that
+  -- don't matter to it), with values, placeholders and defaults.
+  local config = {}
+  local ct = build.configTab
+  if ct and ct.varControls then
+    local function plain(s)
+      if type(s) ~= "string" then return nil end
+      return (s:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", ""))
+    end
+    local set = ct.configSets[ct.activeConfigSetId]
+    local section
+    for _, v in ipairs(require("Modules.ConfigOptions")) do
+      if v.section then section = v.section end
+      local c = v.var and ct.varControls[v.var]
+      if c and v.type ~= "text" and c:IsShown() then
+        local list
+        if v.type == "list" and v.list then
+          list = {}
+          for _, it in ipairs(v.list) do list[#list + 1] = { val = it.val, label = plain(it.label) or tostring(it.val) } end
+        end
+        config[#config + 1] = {
+          section = section, var = v.var, type = v.type, label = plain(v.label) or v.var,
+          tooltip = plain(v.tooltip), value = set.input[v.var], placeholder = set.placeholder[v.var],
+          default = ct.defaultState[v.var], list = list,
+        }
+      end
+    end
+  end
+  -- Lineage supports: how many copies of each a build may hold (1, more with "You can socket an
+  -- additional copy of each Lineage Support Gem, in different skills"), and the ones PoB warns
+  -- are over that. PoB still calculates every copy.
+  local lineage
+  if env and env.modDB then
+    local over = {}
+    for _, w in ipairs(env.itemWarnings and env.itemWarnings.lineageSupportGemLimitWarning or {}) do
+      over[#over + 1] = w[1]
+    end
+    lineage = { limit = env.modDB:Sum("BASE", nil, "MaxLineageCount"), over = over }
+  end
+  -- The build's damage (see HELPERS) and the sidebar's damage lines, from the full output: `out`
+  -- above holds only its plain numbers, not the minion's.
+  local full = build.calcsTab.mainOutput or {}
+  local damageValue, damageKind = doryaniDamage(full)
+  return {
+    damage = { value = damageValue, kind = damageKind, lines = doryaniDamageLines(full, env) },
+    config = config,
+    reservations = reservations,
+    costs = costs,
+    lineage = lineage,
+    groupSets = groupSets,    spiritSets = (spiritSets[1] and spiritSets[2]) and { spiritSets[1], spiritSets[2] } or nil,
+    jewels = jewels,
+    caps = caps,
+    sources = sources,
+    level = build.characterLevel,
+    class = build.spec.curClassName,
+    ascendancy = build.spec.curAscendClassName,
+    mainSkill = skill,
+    output = out,
+  }
+end
+"#;

@@ -1,0 +1,194 @@
+//! A weighted trade search by PoB's own generator.
+
+/// A weighted trade search for upgrades to one slot, made by PoB's own generator
+/// (Classes/TradeQueryGenerator.lua, the code behind its "Find best" button) run without its
+/// dialogs: every mod that can roll on that kind of item is tried on a blank item in the slot at
+/// a middle roll, and what it adds to the weighted stats becomes its weight on the trade site.
+/// `req = { slot = "<PoB slot>" | nodeId = <jewel socket>, statWeights = { { stat, weightMult } … },
+/// includeCorrupted, includeRunes, includeMirrored, jewelType = "Base" | "Radius", maxPrice,
+/// maxPriceType, maxLevel, sockets, status, keep }` → `{ query = <the trade site's query, as JSON text>,
+/// weights = { { id, text, weight, gain, used } … }, minWeight, category, worn }` or `{ error }`.
+/// `worn` describes the item in the slot for the trade site: `{ name, base, unique, mods = { { key,
+/// text, kind, ids, value, invert, option } … } }`, its mods matched to trade stats by PoB's "buy
+/// similar" (Classes/CompareBuySimilar.lua). `keep = { item = true, mods = { { ids, min, invert,
+/// option } … } }` narrows the search to it: `item` to the same unique (by name, any score) or the
+/// same base type, and each mod to that roll or better (PoB's required mods).
+/// `gain` is the percent the weighted stats rise at that middle roll; `used` says the mod fitted
+/// into the search (the trade site limits how many a search may hold).
+pub(crate) const TRADE_QUERY: &str = r#"
+local generator, texts
+local similar
+-- The item in the slot, in the trade site's terms.
+local function wornInfo(item)
+  if not item or not item.baseName then return nil end
+  if similar == nil then
+    local ok, m = pcall(LoadModule, "Classes/CompareBuySimilar")
+    similar = ok and m or false
+  end
+  local unique = item.rarity == "UNIQUE" or item.rarity == "RELIC"
+  local info = { name = ((item.title or item.name or ""):gsub("^Foulborn%s+", "")), base = item.baseName, unique = unique, mods = {} }
+  if similar then
+    local ok, entries = pcall(similar.addModEntries, item, {
+      { list = item.implicitModLines, type = "implicit" },
+      { list = item.explicitModLines, type = "explicit" },
+    })
+    for _, e in ipairs(ok and entries or {}) do
+      if #e.tradeIds > 0 then
+        local lines = {}
+        for _, l in ipairs(e.formattedLines) do lines[#lines + 1] = (l:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%x", ""):gsub("%s+", " ")) end
+        info.mods[#info.mods + 1] = {
+          key = e.type .. ":" .. table.concat(e.tradeIds, ","), text = table.concat(lines, " / "), kind = e.type,
+          ids = e.tradeIds, value = e.value, invert = e.invert or false, option = e.isOption or false,
+        }
+      end
+    end
+  end
+  return info
+end
+return function(req)
+  local dkjson = require "dkjson"
+  local itemsTab = build.itemsTab
+  local slot = req.nodeId and itemsTab.sockets[req.nodeId] or itemsTab.slots[req.slot or ""]
+  if not slot then return { error = "Path of Building has no such slot." } end
+
+  -- PoB's generator opens a "please wait" popup around its work; there is no screen here.
+  local openPopup, closePopup = main.OpenPopup, main.ClosePopup
+  main.OpenPopup = function() return {} end
+  main.ClosePopup = function() end
+  -- Not the tree view, which has the calculator redo a Full DPS roll-up on every call (see POWER),
+  -- unless the build's damage is that roll-up.
+  local viewMode = build.viewMode
+  local _, calcBase = build.calcsTab:GetMiscCalculator()
+  if not (type(calcBase.FullDPS) == "number" and calcBase.FullDPS > 0) then build.viewMode = "CALCS" end
+
+  local ok, result = pcall(function()
+    if not generator then
+      generator = new("TradeQueryGenerator"):TradeQueryGenerator({ itemsTab = itemsTab })
+      texts = {}
+      for _, mods in pairs(generator.modData) do
+        for _, entry in pairs(mods) do
+          if type(entry) == "table" and entry.tradeMod then texts[entry.tradeMod.id] = entry.tradeMod.text end
+        end
+      end
+    end
+    local gen = generator
+    gen.queryTab = { itemsTab = itemsTab }
+    gen.itemsTab = itemsTab
+    -- What PoB's dialog remembers between searches; every search here states its own.
+    gen.lastMaxPrice, gen.lastMaxPriceTypeIndex, gen.lastMaxLevel = nil, nil, nil
+    gen.tradeTypeIndex = 1
+
+    local statWeights = {}
+    for _, w in ipairs(req.statWeights or {}) do
+      local entry = { stat = w.stat, weightMult = w.weightMult or 1, label = w.stat }
+      for _, known in ipairs(data.powerStatList) do
+        if known.stat == w.stat then entry.label, entry.transform = known.label, known.transform end
+      end
+      statWeights[#statWeights + 1] = entry
+    end
+    if #statWeights == 0 then
+      statWeights = { { stat = "FullDPS", label = "Full DPS", weightMult = 1 }, { stat = "TotalEHP", label = "Effective Hit Pool", weightMult = 0.5 } }
+    end
+    local isJewel = slot.slotName:find("Jewel") ~= nil
+    local options = {
+      statWeights = statWeights,
+      includeCorrupted = req.includeCorrupted and true or false,
+      includeRunes = req.includeRunes and true or false,
+      includeMirrored = req.includeMirrored and true or false,
+      jewelType = isJewel and (req.jewelType == "Radius" and "Radius" or "Base") or nil,
+      maxPrice = tonumber(req.maxPrice),
+      maxPriceType = req.maxPriceType,
+      maxLevel = tonumber(req.maxLevel),
+      sockets = tonumber(req.sockets),
+    }
+    -- Mods to keep: handed to PoB as required mods so it leaves room for them in the search (the
+    -- trade site limits how much one holds), one per stat id plus one for each "any of these" group.
+    local keep = type(req.keep) == "table" and req.keep or {}
+    local keepMods = {}
+    for _, m in ipairs(type(keep.mods) == "table" and keep.mods or {}) do
+      if type(m.ids) == "table" and #m.ids > 0 then keepMods[#keepMods + 1] = m end
+    end
+    if #keepMods > 0 then
+      options.requiredMods = {}
+      for _, m in ipairs(keepMods) do
+        for _, id in ipairs(m.ids) do options.requiredMods[#options.requiredMods + 1] = { tradeId = id, value = tonumber(m.min) } end
+        if #m.ids > 1 then options.requiredMods[#options.requiredMods + 1] = { tradeId = m.ids[1], value = tonumber(m.min) } end
+      end
+    end
+
+    local query, queryError
+    gen.requesterContext = {}
+    gen.requesterCallback = function(_, q, errMsg) query, queryError = q, errMsg end
+    gen.calcContext = {}
+    gen:StartQuery(slot, options)
+    local co = gen.calcContext.co
+    if not co then return { error = "Path of Building can't weigh mods for this kind of item." } end
+    -- What its OnFrame does, without waiting for frames.
+    while coroutine.status(co) ~= "dead" do
+      local fine, err = coroutine.resume(co, gen)
+      if not fine then error(err, 0) end
+    end
+    gen.calcContext.co = nil
+    local category = gen.calcContext.itemCategory
+    gen:FinishQuery()
+    -- With nothing to weigh, PoB hands back a search without stats and says why: no search then.
+    if not query or queryError then return { error = queryError or "Path of Building made no search.", category = category } end
+    if req.status then query.status = { option = req.status } end
+
+    local item = itemsTab.items[slot.selItemId]
+    local worn = wornInfo(item)
+    -- The kept mods, as the trade site wants them: this roll or better (a mod the site states the
+    -- other way round: or lower), an exact choice for a mod that is one of a list, and "any of
+    -- these" when PoB can't tell which of several stats a line is.
+    if #keepMods > 0 then
+      query.stats[2].filters = {}
+      for _, m in ipairs(keepMods) do
+        local min = tonumber(m.min)
+        local function filter(id)
+          local f = { id = id }
+          if min then
+            if m.option then f.value = { min = min, max = min }
+            elseif m.invert then f.value = { max = -min }
+            else f.value = { min = min } end
+          end
+          return f
+        end
+        if #m.ids == 1 then
+          table.insert(query.stats[2].filters, filter(m.ids[1]))
+        else
+          local any = { type = "count", value = { min = 1 }, filters = {} }
+          for _, id in ipairs(m.ids) do table.insert(any.filters, filter(id)) end
+          table.insert(query.stats, any)
+        end
+      end
+    end
+    if keep.item and worn then
+      query.type = worn.base
+      if worn.unique then
+        -- The same unique, whatever it scores: the weights only order the results.
+        query.name = worn.name
+        query.stats[1].value = nil
+        local kinds = query.filters and query.filters.type_filters and query.filters.type_filters.filters
+        if kinds then kinds.rarity = nil end
+        if item.foulborn then
+          query.filters.misc_filters = query.filters.misc_filters or { filters = {} }
+          query.filters.misc_filters.filters.foulborn_item = { option = "true" }
+        end
+      end
+    end
+
+    local used = {}
+    for _, f in ipairs(query.stats[1].filters) do used[f.id] = true end
+    local weights = {}
+    for _, w in ipairs(gen.modWeights) do
+      weights[#weights + 1] = { id = w.tradeModId, text = texts[w.tradeModId] or w.tradeModId, weight = w.weight, gain = w.meanStatDiff / 10, used = used[w.tradeModId] or false }
+    end
+    local minWeight = query.stats[1].value and query.stats[1].value.min
+    return { query = dkjson.encode(query), weights = weights, minWeight = minWeight, category = category, worn = worn }
+  end)
+  build.viewMode = viewMode
+  main.OpenPopup, main.ClosePopup = openPopup, closePopup
+  if not ok then error(result, 0) end
+  return result
+end
+"#;
