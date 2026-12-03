@@ -1,0 +1,202 @@
+// ---------------------------------------------------------------------------------------
+// Gear slots
+// ---------------------------------------------------------------------------------------
+
+use super::data::{ItemBase, Items};
+use super::model::Item;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Slot {
+    Weapon,
+    Offhand,
+    /// Weapon set II (weapon swap).
+    Weapon2,
+    Offhand2,
+    Helmet,
+    BodyArmour,
+    Gloves,
+    Boots,
+    Amulet,
+    Ring1,
+    Ring2,
+    Belt,
+    LifeFlask,
+    ManaFlask,
+    Charm1,
+    Charm2,
+    Charm3,
+}
+
+impl Slot {
+    pub const ALL: [Slot; 17] = [
+        Slot::Weapon, Slot::Offhand, Slot::Helmet, Slot::BodyArmour, Slot::Gloves,
+        Slot::Boots, Slot::Amulet, Slot::Ring1, Slot::Ring2, Slot::Belt,
+        Slot::LifeFlask, Slot::ManaFlask, Slot::Charm1, Slot::Charm2, Slot::Charm3,
+        Slot::Weapon2, Slot::Offhand2,
+    ];
+
+    /// Weapon-set II slots only count while set II is active.
+    pub fn weapon_set(self) -> Option<u8> {
+        match self {
+            Slot::Weapon | Slot::Offhand => Some(0),
+            Slot::Weapon2 | Slot::Offhand2 => Some(1),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Slot::Weapon => "Weapon",
+            Slot::Offhand => "Offhand",
+            Slot::Weapon2 => "Weapon (set II)",
+            Slot::Offhand2 => "Offhand (set II)",
+            Slot::LifeFlask => "Life Flask",
+            Slot::ManaFlask => "Mana Flask",
+            Slot::Charm1 => "Charm 1",
+            Slot::Charm2 => "Charm 2",
+            Slot::Charm3 => "Charm 3",
+            Slot::Helmet => "Helmet",
+            Slot::BodyArmour => "Body Armour",
+            Slot::Gloves => "Gloves",
+            Slot::Boots => "Boots",
+            Slot::Amulet => "Amulet",
+            Slot::Ring1 => "Ring 1",
+            Slot::Ring2 => "Ring 2",
+            Slot::Belt => "Belt",
+        }
+    }
+
+    /// Whether `base` can go in this slot.
+    pub fn accepts(self, base: &ItemBase) -> bool {
+        let item_type = base.item_type.as_str();
+        match self {
+            Slot::LifeFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Life"),
+            Slot::ManaFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Mana"),
+            Slot::Charm1 | Slot::Charm2 | Slot::Charm3 => item_type == "Charm",
+            Slot::Offhand2 => Slot::Offhand.accepts(base),
+            Slot::Weapon2 => Slot::Weapon.accepts(base),
+            Slot::Helmet => item_type == "Helmet",
+            Slot::BodyArmour => item_type == "Body Armour",
+            Slot::Gloves => item_type == "Gloves",
+            Slot::Boots => item_type == "Boots",
+            Slot::Amulet => item_type == "Amulet",
+            Slot::Ring1 | Slot::Ring2 => item_type == "Ring",
+            Slot::Belt => item_type == "Belt",
+            Slot::Offhand => matches!(item_type, "Shield" | "Focus" | "Quiver"),
+            Slot::Weapon => matches!(
+                item_type,
+                "One Hand Sword" | "Two Hand Sword" | "One Hand Axe" | "Two Hand Axe" | "One Hand Mace"
+                    | "Two Hand Mace" | "Bow" | "Crossbow" | "Staff" | "Wand" | "Sceptre" | "Spear"
+                    | "Flail" | "Dagger" | "Claw" | "Talisman" | "Quarterstaff" | "Fishing Rod"
+            ),
+        }
+    }
+}
+
+/// Equipped and spare items. Lives on the build so it saves with it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Gear {
+    pub items: BTreeMap<u32, Item>,
+    pub slots: BTreeMap<Slot, u32>,
+    pub next_id: u32,
+    /// Active weapon set: 0 = I, 1 = II.
+    #[serde(default)]
+    pub weapon_set: u8,
+    /// Jewels in passive tree sockets: socket node id → item id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tree_sockets: BTreeMap<u32, u32>,
+    /// Items in PoB slots Doryani has no slot for yet (e.g. "Gloves Jewel Socket 1"): name → item id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub other_slots: BTreeMap<String, u32>,
+    /// Flasks and charms switched on (PoB counts their effects only when active).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub active: BTreeSet<Slot>,
+}
+
+impl Gear {
+    pub fn alloc_id(&mut self) -> u32 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    /// The first slot that accepts the item, preferring an empty one.
+    pub fn default_slot(&self, items: &Items, item: &Item) -> Option<Slot> {
+        let base = items.base(&item.base)?;
+        let ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| s.accepts(base)).collect();
+        ok.iter().copied().find(|s| !self.slots.contains_key(s)).or(ok.first().copied())
+    }
+
+    /// Items that currently affect the character (the inactive weapon set doesn't).
+    /// Two-handed conflicts never reach here: equipping resolves them (`resolve_hands`).
+    pub fn equipped(&self) -> impl Iterator<Item = (Slot, &Item)> {
+        self.slots
+            .iter()
+            .filter(|(s, _)| s.weapon_set().is_none_or(|w| w == self.weapon_set))
+            .filter_map(|(s, id)| self.items.get(id).map(|i| (*s, i)))
+    }
+
+    fn base_of<'a>(&self, items: &'a Items, id: u32) -> Option<&'a ItemBase> {
+        items.base(&self.items.get(&id)?.base)
+    }
+
+    /// Weapon slot that pairs with an offhand slot, and vice versa.
+    fn partner(slot: Slot) -> Option<Slot> {
+        match slot {
+            Slot::Weapon => Some(Slot::Offhand),
+            Slot::Offhand => Some(Slot::Weapon),
+            Slot::Weapon2 => Some(Slot::Offhand2),
+            Slot::Offhand2 => Some(Slot::Weapon2),
+            _ => None,
+        }
+    }
+
+    /// Whether `weapon` and `offhand` can be held together: two-handed weapons take both
+    /// hands, except a bow, which pairs with a quiver; and a quiver needs a bow.
+    pub fn hands_ok(weapon: Option<&ItemBase>, offhand: &ItemBase) -> Result<(), String> {
+        let quiver = offhand.item_type == "Quiver";
+        match weapon {
+            Some(w) if w.item_type == "Bow" => {
+                if quiver {
+                    Ok(())
+                } else {
+                    Err(format!("A bow is two-handed: only a quiver fits beside it, not a {}.", offhand.item_type))
+                }
+            }
+            Some(w) if w.tags.iter().any(|t| t == "twohand") => {
+                Err(format!("Your {} is two-handed, so the offhand slot is blocked.", w.item_type))
+            }
+            Some(w) if quiver => Err(format!("A quiver needs a bow, not a {}.", w.item_type)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Check that `base` may go in `slot` given what the other hand holds.
+    pub fn check_hands(&self, items: &Items, slot: Slot, base: &ItemBase) -> Result<(), String> {
+        let Some(other) = Self::partner(slot) else { return Ok(()) };
+        if matches!(slot, Slot::Offhand | Slot::Offhand2) {
+            let weapon = self.slots.get(&other).and_then(|id| self.base_of(items, *id));
+            return Self::hands_ok(weapon, base);
+        }
+        Ok(())
+    }
+
+    /// After a weapon is equipped, move an offhand it can't be held with to "not equipped".
+    /// Returns the unequipped item id.
+    pub fn resolve_hands(&mut self, items: &Items, weapon_slot: Slot) -> Option<u32> {
+        if !matches!(weapon_slot, Slot::Weapon | Slot::Weapon2) {
+            return None;
+        }
+        let off_slot = Self::partner(weapon_slot)?;
+        let weapon = self.slots.get(&weapon_slot).and_then(|id| self.base_of(items, *id));
+        let off_id = *self.slots.get(&off_slot)?;
+        let off = self.base_of(items, off_id)?;
+        if Self::hands_ok(weapon, off).is_err() {
+            self.slots.remove(&off_slot);
+            return Some(off_id);
+        }
+        None
+    }
+}
