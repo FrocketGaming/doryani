@@ -60,13 +60,35 @@ Switch on **Heatmap** and pick a number to raise. Every passive in reach is scor
 
 Copy an item in game and paste it on the Items tab. It is tried in every slot it fits, against what you're wearing: DPS, Effective Hit Pool, resistances and movement speed. Your build doesn't change until you choose **Equip**.
 
-**Find on trade** builds a weighted search for upgrades to a slot and opens it on the official trade site. You can also craft items, anoint amulets, and socket runes and jewels.
+**More stats** on a comparison lists every other number that would move.
+
+### Find an upgrade on trade
+
+![The weighted trade search for a weapon slot](docs/images/trade-search.png)
+
+Pick a gear slot and **Find upgrades**. Every mod that can roll on that kind of item is tried in your build and weighed by what it adds, for damage, survivability or a balance of both. You can keep mods from the item you have, set a price limit, then open the search on the official trade site.
+
+### Build or edit an item
+
+![The item editor, showing an equipped bow and its mods](docs/images/item-editor.png)
+
+Click any equipped item to edit it, or start from a base under **New item**. Add and remove mods, change rolls, quality and sockets, and the numbers update as you go. You can also anoint amulets and socket runes and jewels.
+
+### Set up your skills and supports
+
+![The Skills tab, with Lightning Arrow and its supports](docs/images/skills.png)
+
+The Skills tab shows each skill with its damage, cost, requirements and supports, and how much Spirit you have reserved. Set the level and quality, choose the main skill, and switch skills on and off.
+
+![The support picker, listing supports by damage gained](docs/images/support-picker.png)
+
+**Add support** lists only the supports that work with the skill, with the one that adds the most damage first.
 
 ### Compare your build with someone else's
 
 ![Two builds side by side in the Compare builds tab](docs/images/compare-builds.png)
 
-Paste another player's code or link into **Compare builds**. Their gear, skills, supports, configuration and notable passives sit next to yours, with the numbers for both and the difference. Their build is only shown; yours changes only if you copy something over.
+Paste another player's code or link into **Compare builds**. Their gear, skills, supports, configuration and notable passives sit next to yours, with the numbers for both and the difference. Click a gear slot to see the two items side by side and what you would gain by wearing theirs. Their build is only shown; yours changes only if you copy something over.
 
 ### Take your build back to Path of Building, or into the game
 
