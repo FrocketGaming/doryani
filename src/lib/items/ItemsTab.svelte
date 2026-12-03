@@ -1,0 +1,194 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { ArrowLeft, X } from "@lucide/svelte";
+  import { app } from "../state.svelte";
+  import { api, type JewelTarget, type Slot } from "../api";
+  import GearDoll from "./GearDoll.svelte";
+  import ItemCard from "./ItemCard.svelte";
+  import CreateItem from "./CreateItem.svelte";
+  import CompareView from "./CompareView.svelte";
+  import TradeSearch from "./TradeSearch.svelte";
+  import { compare } from "./compare.svelte";
+  import { slotLabel } from "./util";
+
+  /** The tab's width from which the list and an open item fit side by side. */
+  const WIDE = 2000;
+
+  // Very wide windows: an open item sits in a second column beside the list, instead of
+  // taking its place, so bases, comparisons and trade searches stay in view while crafting.
+  let width = $state(0);
+  const wide = $derived(width >= WIDE);
+
+  let targetSlot = $state<Slot | null>(null);
+  let targetJewel = $state<JewelTarget | null>(null);
+
+  // The third view beside New item and Compare: a trade site search for the picked slot.
+  let trading = $state(false);
+  const mode = $derived(compare.showing ? "compare" : trading ? "trade" : "new");
+  function show(m: "new" | "compare" | "trade") {
+    compare.showing = m === "compare";
+    trading = m === "trade";
+  }
+  /** From an item's card: search for upgrades to the slot or socket it is in. */
+  function findUpgrades(where: { slot: Slot } | { jewel: JewelTarget }) {
+    targetSlot = "slot" in where ? where.slot : null;
+    targetJewel = "jewel" in where ? where.jewel : null;
+    show("trade");
+    if (!wide) app.selectedItem = null;
+  }
+
+  const item = $derived(app.selectedItem !== null ? app.view?.build.gear.items[app.selectedItem] : undefined);
+  const view = $derived(app.selectedItem !== null ? app.view?.items[app.selectedItem] : undefined);
+  const showingCard = $derived(!!(item && view));
+
+  // The base list stays mounted under an open item, so Back returns to it as it was
+  // (rarity, type, search, item level), at the same scroll position.
+  let main = $state<HTMLDivElement>();
+  let listScroll = 0;
+  async function back() {
+    app.selectedItem = null;
+    await tick();
+    if (main) main.scrollTop = listScroll;
+  }
+  // An item opens at its top, wherever the list was scrolled.
+  $effect(() => {
+    if (showingCard && item && main && !wide) main.scrollTop = 0;
+  });
+  const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
+
+  // One paste = one item: ignore the same text arriving again within a moment
+  // (a paste event can fire alongside the button, or twice from some keyboards).
+  let lastPaste = { text: "", at: 0 };
+
+  async function pasteText(text: string) {
+    if (!text.trim()) return;
+    const now = performance.now();
+    if (text === lastPaste.text && now - lastPaste.at < 2000) return;
+    lastPaste = { text, at: now };
+    let parsed;
+    try {
+      parsed = await api.parseItem(text);
+    } catch (e) {
+      return app.fail(e);
+    }
+    // A jewel pasted while an empty jewel socket is picked goes in it (nothing is replaced, and
+    // comparison doesn't cover tree sockets). Everything else goes to Compare, never into the build.
+    if (parsed.view.itemType === "Jewel" && targetJewel) {
+      if (await app.itemOp(api.addItem(parsed.item))) {
+        const id = app.selectedItem;
+        if (id !== null && (await app.placeJewel(targetJewel, id))) {
+          app.selectedItem = id;
+          app.tell(`${parsed.view.name} socketed.`);
+        }
+      }
+      return;
+    }
+    compare.add(parsed.item, parsed.view);
+    show("compare");
+    if (!wide) app.selectedItem = null;
+  }
+
+  async function pasteButton() {
+    try {
+      await pasteText(await navigator.clipboard.readText());
+    } catch {
+      app.fail(new Error("Couldn't read the clipboard here. Press Ctrl+V instead."));
+    }
+  }
+
+  // Ctrl+V anywhere on the Items tab (outside text fields) pastes an item.
+  onMount(() => {
+    app.loadItemData();
+    const onPaste = (e: ClipboardEvent) => {
+      if (app.tab !== "items") return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      pasteText(e.clipboardData?.getData("text") ?? "");
+    };
+    // Esc on an open item goes back to the list (unless typing, or a picker inside is open).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || app.tab !== "items" || !showingCard || e.defaultPrevented) return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+      back();
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("keydown", onKey);
+    };
+  });
+</script>
+
+<div class="items" class:wide bind:clientWidth={width}>
+  <GearDoll bind:targetSlot bind:targetJewel onpaste={pasteButton} />
+  <div class="main" bind:this={main} onscroll={() => { if ((!showingCard || wide) && main) listScroll = main.scrollTop; }}>
+    {#if item && view && !wide}
+      <nav class="back-bar">
+        <button class="back" onclick={back} title="Back to the list (Esc)">
+          <ArrowLeft size={14} strokeWidth={1.8} />Back to {backLabel}
+        </button>
+      </nav>
+      {#key item.id}
+        <ItemCard {item} {view} ontrade={findUpgrades} />
+      {/key}
+    {/if}
+    <div hidden={showingCard && !wide}>
+      <div class="modes" role="tablist" aria-label="Items view">
+        <button role="tab" aria-selected={mode === "new"} class:on={mode === "new"} onclick={() => show("new")}>New item</button>
+        <button role="tab" aria-selected={mode === "compare"} class:on={mode === "compare"} onclick={() => show("compare")}>
+          Compare{#if compare.entries.length}<span class="n">{compare.entries.length}</span>{/if}
+        </button>
+        <button role="tab" aria-selected={mode === "trade"} class:on={mode === "trade"} onclick={() => show("trade")} title="Search the trade site for upgrades to the picked slot">Find on trade</button>
+      </div>
+      <div hidden={mode !== "new"}>
+        <CreateItem slot={targetJewel ? null : targetSlot} jewel={targetJewel} onpaste={pasteButton} />
+      </div>
+      {#if mode === "compare"}<CompareView onpaste={pasteButton} />{/if}
+      {#if mode === "trade"}<TradeSearch slot={targetJewel ? null : targetSlot} jewel={targetJewel} />{/if}
+    </div>
+  </div>
+  {#if wide}
+    <div class="main side">
+      {#if item && view}
+        <nav class="back-bar">
+          <button class="back" onclick={back} title="Close this item (Esc)"><X size={14} strokeWidth={1.8} />Close</button>
+        </nav>
+        {#key item.id}
+          <ItemCard {item} {view} ontrade={findUpgrades} />
+        {/key}
+      {:else}
+        <p class="hint">Click an item in the gear panel, or create one on the left, and it opens here beside the list.</p>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .modes { display: flex; gap: 4px; padding: 10px 24px 0; background: var(--panel); border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .modes button {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+  }
+  .modes button:hover { color: var(--ink); }
+  .modes button.on { color: var(--ink); border-bottom-color: var(--gold); }
+  .n { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--panel-3); font-size: var(--t-xs); line-height: 18px; text-align: center; }
+  .items { flex: 1; display: flex; min-width: 0; min-height: 0; }
+  .main { flex: 1; min-width: 0; overflow-y: auto; }
+  /* Very wide windows: the working column keeps a readable width, with a rule where it ends. */
+  .main > :global(*) { max-width: var(--col); }
+  .main { background: linear-gradient(var(--rule), var(--rule)) var(--col) 0 / 1px 100% no-repeat var(--panel); }
+  /* Two columns: each keeps the readable width, the item on the right. */
+  .items.wide { background: var(--panel); }
+  .items.wide .main { flex: 1 1 0; max-width: var(--col); background: var(--panel); }
+  .items.wide .side { border-right: 1px solid var(--rule); }
+  .hint { margin: 0; min-height: 100%; padding: 22px 24px; border-left: 1px solid var(--rule); color: var(--ink-3); font-size: var(--t-sm); line-height: 1.5; }
+  .back-bar { padding: 10px 24px 0; border-left: 1px solid var(--rule); }
+  .back {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 6px; margin-left: -6px;
+    border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+  }
+  .back:hover { color: var(--ink); background: var(--panel-2); }
+</style>

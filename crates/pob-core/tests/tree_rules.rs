@@ -1,0 +1,516 @@
+use pob_core::{Build, NodeKind, Tree, summarize};
+
+fn tree() -> Tree {
+    Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).expect("tree json")
+}
+
+#[test]
+fn every_class_has_start_and_ascendancy_starts() {
+    let t = tree();
+    assert_eq!(t.data.classes.len(), 8);
+    for c in &t.data.classes {
+        let start = t.node(c.start_node).unwrap();
+        assert_eq!(start.kind, NodeKind::ClassStart, "{}", c.name);
+        assert!(!c.ascendancies.is_empty(), "{}", c.name);
+        for a in &c.ascendancies {
+            assert!(a.start_node.is_some(), "{} / {} has no start node", c.name, a.id);
+        }
+    }
+}
+
+#[test]
+fn attribute_nodes_have_three_choices() {
+    let t = tree();
+    let attrs: Vec<_> = t.data.nodes.iter().filter(|n| n.kind == NodeKind::Attribute).collect();
+    assert!(!attrs.is_empty());
+    assert!(attrs.iter().all(|n| n.options.len() == 3), "attribute nodes should offer Str/Dex/Int");
+}
+
+/// Anoint recipes come across from upstream: three distilled emotions for a notable outside the
+/// ascendancies (and the one jewel socket an amulet can allocate, Zarokh's Gift).
+#[test]
+fn anointable_notables_carry_their_recipe() {
+    let t = tree();
+    let with: Vec<_> = t.data.nodes.iter().filter(|n| !n.recipe.is_empty()).collect();
+    assert!(with.len() > 500, "only {} passives have a recipe", with.len());
+    for n in &with {
+        assert!(matches!(n.kind, NodeKind::Notable | NodeKind::JewelSocket), "{} is a {:?}", n.name, n.kind);
+        assert!(n.ascendancy.is_none(), "{} is an ascendancy passive", n.name);
+        assert_eq!(n.recipe.len(), 3, "{}", n.name);
+    }
+    assert!(t.data.nodes.iter().filter(|n| n.kind == NodeKind::Keystone).all(|n| n.recipe.is_empty()));
+}
+
+/// Picks a notable a few steps from the class start, so the test exercises real pathing.
+fn nearby_notable(t: &Tree, b: &Build) -> (u32, Vec<u32>) {
+    t.data
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none())
+        .filter_map(|n| b.path_to(t, n.id).map(|p| (n.id, p)))
+        .filter(|(_, p)| p.len() >= 3)
+        .min_by_key(|(_, p)| p.len())
+        .expect("a reachable notable")
+}
+
+#[test]
+fn allocate_path_then_cascade_remove() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    assert_eq!(b.points_used(&t), (0, 0));
+
+    let (target, path) = nearby_notable(&t, &b);
+    assert_eq!(*path.last().unwrap(), target);
+    b.toggle(&t, target).unwrap();
+    assert_eq!(b.points_used(&t).0 as usize, path.len());
+
+    // Removing the first node on the path orphans everything after it.
+    let removal = b.removal_set(&t, path[0]);
+    assert_eq!(removal.len(), path.len());
+    b.toggle(&t, path[0]).unwrap();
+    assert_eq!(b.points_used(&t), (0, 0));
+}
+
+#[test]
+fn class_start_cannot_be_removed_and_other_starts_are_walls() {
+    let t = tree();
+    let b = Build::new(&t, "Witch").unwrap();
+    let witch = t.class("Witch").unwrap().start_node;
+    assert!(b.removal_set(&t, witch).is_empty());
+    let warrior = t.class("Warrior").unwrap().start_node;
+    assert!(b.path_to(&t, warrior).is_none());
+}
+
+#[test]
+fn ascendancy_nodes_need_the_ascendancy() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let lich_node = t
+        .data
+        .nodes
+        .iter()
+        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.kind == NodeKind::Notable)
+        .unwrap()
+        .id;
+    assert!(b.path_to(&t, lich_node).is_none(), "no ascendancy chosen yet");
+
+    b.set_class(&t, "Witch", Some("Lich")).unwrap();
+    b.toggle(&t, lich_node).unwrap();
+    let (main, asc) = b.points_used(&t);
+    assert_eq!(main, 0);
+    assert!(asc >= 1);
+
+    // Switching ascendancy keeps main-tree nodes but drops the old ascendancy's.
+    b.set_class(&t, "Witch", Some("Infernalist")).unwrap();
+    assert_eq!(b.points_used(&t).1, 0);
+}
+
+#[test]
+fn summary_merges_identical_lines_and_tracks_sources() {
+    let t = tree();
+    let mut b = Build::new(&t, "Ranger").unwrap();
+    // Allocate a handful of notables to get a real summary.
+    for _ in 0..4 {
+        let (n, _) = nearby_notable(&t, &b);
+        b.toggle(&t, n).unwrap();
+    }
+    let groups = summarize(&t, None, &b);
+    let total_sources: usize = groups.iter().flat_map(|g| &g.lines).map(|l| l.sources.len()).sum();
+    let total_lines: usize = b
+        .allocated
+        .iter()
+        .flat_map(|id| b.node_stats(&t, *id))
+        .flat_map(|s| s.lines())
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    assert_eq!(total_sources, total_lines, "every stat line is attributed to exactly one summary row");
+}
+
+#[test]
+fn abyssal_lich_uses_switchable_lich_nodes_with_overrides() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.set_class(&t, "Witch", Some("Abyssal Lich")).unwrap();
+    let price = t.data.nodes.iter().find(|n| n.name == "Price of Power").unwrap();
+    assert_eq!(price.name_for(Some("Abyssal Lich")), "Steward of Kulemak");
+    assert_eq!(price.name_for(Some("Lich")), "Price of Power");
+    b.toggle(&t, price.id).unwrap();
+    assert_eq!(b.node_name(&t, price.id), "Steward of Kulemak");
+
+    // Non-switchable Lich nodes stay off-limits to Abyssal Lich.
+    let lich_only = t
+        .data
+        .nodes
+        .iter()
+        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.variants.is_empty() && n.kind == NodeKind::Notable);
+    if let Some(n) = lich_only {
+        assert!(b.path_to(&t, n.id).is_none(), "{} should be Lich-only", n.name);
+    }
+}
+
+#[test]
+fn passive_budget_follows_level() {
+    use pob_core::build::passive_points_at;
+    // One point per level after the first, and 2 for each quest in the areas reached by then.
+    assert_eq!(passive_points_at(1), 0);
+    assert_eq!(passive_points_at(10), 9 + 2);
+    assert_eq!(passive_points_at(50), 49 + 12);
+    assert_eq!(passive_points_at(100), 123);
+}
+
+#[test]
+fn allocation_respects_passive_budget() {
+    use pob_core::BuildError;
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level_auto = false;
+    b.level = 21; // 20 from levels and 4 from the two Act 1 quests: 24 points
+    // Greedily allocate nearest notables until the budget refuses one.
+    let mut refused = None;
+    for _ in 0..40 {
+        let (n, _) = nearby_notable(&t, &b);
+        match b.toggle(&t, n) {
+            Ok(()) => {}
+            Err(e) => {
+                refused = Some(e);
+                break;
+            }
+        }
+    }
+    let (main, _) = b.points_used(&t);
+    assert!(main <= 24, "spent {main} of 24");
+    match refused {
+        Some(BuildError::OverBudget { ascendancy: false, left, .. }) => assert_eq!(left, 24 - main),
+        other => panic!("expected OverBudget, got {other:?}"),
+    }
+}
+
+#[test]
+fn allocation_respects_ascendancy_budget() {
+    use pob_core::BuildError;
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.set_class(&t, "Witch", Some("Lich")).unwrap();
+    let lich: Vec<u32> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.ascendancy.as_deref() == Some("Lich") && n.kind != NodeKind::AscendancyStart)
+        .map(|n| n.id)
+        .collect();
+    let mut refused = false;
+    for id in lich {
+        if b.allocated.contains(&id) || b.path_to(&t, id).is_none() {
+            continue;
+        }
+        match b.toggle(&t, id) {
+            Err(BuildError::OverBudget { ascendancy: true, .. }) => refused = true,
+            _ => {}
+        }
+    }
+    assert!(b.points_used(&t).1 <= 8, "spent {} of 8", b.points_used(&t).1);
+    assert!(refused, "the Lich tree has more than 8 points of nodes, so something must be refused");
+}
+
+/// Gemling's Implanted Gems (and the other "choose one" ascendancy nodes): the node costs a point,
+/// the option chosen under it is free, and choosing another option replaces it.
+#[test]
+fn choice_node_options_are_free_and_one_at_a_time() {
+    let t = tree();
+    let mut b = Build::new(&t, "Mercenary").unwrap();
+    b.set_class(&t, "Mercenary", Some("Gemling Legionnaire")).unwrap();
+    b.level = 100;
+    let id = |name: &str| t.data.nodes.iter().find(|n| n.name == name && n.ascendancy.as_deref() == Some("Gemling Legionnaire")).unwrap_or_else(|| panic!("{name}")).id;
+    let (parent, a, c) = (id("Implanted Gems"), id("Bolstering Implants"), id("Motoric Implants"));
+    assert!(t.node(parent).unwrap().choice && t.node(a).unwrap().choice_option);
+
+    // Choosing an option takes the path through Implanted Gems: only the path's nodes cost points.
+    b.toggle(&t, a).unwrap();
+    assert!(b.allocated.contains(&parent) && b.allocated.contains(&a));
+    let path_cost = b.allocated.iter().filter(|n| t.node(**n).is_some_and(|x| x.ascendancy.is_some() && !x.choice_option)).count() as u32
+        - b.roots(&t).iter().filter(|r| t.node(**r).is_some_and(|x| x.ascendancy.is_some())).count() as u32;
+    assert_eq!(b.points_used(&t).1, path_cost, "the option itself is free");
+
+    // Another option replaces it, at no cost; the hover preview says so first.
+    let p = b.preview(&t, c);
+    assert_eq!(p.add, vec![c]);
+    assert_eq!(p.remove, vec![a]);
+    let before = b.points_used(&t);
+    b.toggle(&t, c).unwrap();
+    assert!(b.allocated.contains(&c) && !b.allocated.contains(&a), "one option at a time");
+    assert_eq!(b.points_used(&t), before);
+}
+// ---- Weapon-set passives -------------------------------------------------------------------
+
+/// Notables reachable in `set` with paths of at least 3 new nodes, nearest first.
+fn notables_in(t: &Tree, b: &Build, set: u8) -> Vec<(u32, Vec<u32>, Vec<u32>)> {
+    let mut v: Vec<_> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none())
+        .filter_map(|n| b.path_in(t, n.id, set).map(|(p, promote)| (n.id, p, promote)))
+        .filter(|(_, p, _)| p.len() >= 3)
+        .collect();
+    v.sort_by_key(|(_, p, _)| p.len());
+    v
+}
+
+#[test]
+fn weapon_set_passives_join_their_set_and_pairs_cost_one_point() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let (a, path_a, _) = notables_in(&t, &b, 1).remove(0);
+    b.toggle_in(&t, a, 1).unwrap();
+    assert!(path_a.iter().all(|id| b.set_of(*id) == 1), "the path joins set I");
+    assert_eq!(b.weapon_set_used(), [path_a.len() as u32, 0]);
+    assert_eq!(b.points_used(&t).0 as usize, path_a.len());
+
+    // Set II can't path through set I, so its route avoids those passives.
+    let (c, path_c, promote) = notables_in(&t, &b, 2).into_iter().find(|(id, _, _)| *id != a).unwrap();
+    assert!(promote.is_empty() && path_c.iter().all(|id| b.set_of(*id) == 0 && !b.allocated.contains(id)));
+    b.toggle_in(&t, c, 2).unwrap();
+    let [s1, s2] = b.weapon_set_used();
+    assert_eq!(s2 as usize, path_c.len());
+    // A set I + set II pair costs one passive point (upstream: PointsUsed - min(set I, set II)).
+    assert_eq!(b.points_used(&t).0, s1 + s2 - s1.min(s2));
+}
+
+#[test]
+fn main_tree_paths_through_a_weapon_set_promote_it() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100; // room for long paths
+    let (a, path_a, _) = notables_in(&t, &b, 1).remove(0);
+    b.toggle_in(&t, a, 1).unwrap();
+    // A main-tree path that has to cross set I takes those passives into the main tree.
+    let beyond = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.ascendancy.is_none() && !b.allocated.contains(&n.id))
+        .find_map(|n| b.path_in(&t, n.id, 0).filter(|(_, promote)| !promote.is_empty()).map(|(_, p)| (n.id, p)));
+    let Some((target, _)) = beyond else { panic!("no main-tree path crosses set I") };
+    let (_, promote) = b.path_in(&t, target, 0).unwrap();
+    b.toggle_in(&t, target, 0).unwrap();
+    assert!(promote.iter().all(|id| b.set_of(*id) == 0 && b.allocated.contains(id)));
+    assert!(path_a.iter().any(|id| promote.contains(id)));
+}
+
+#[test]
+fn keystones_and_jewel_sockets_stay_on_the_main_tree() {
+    let t = tree();
+    let b = Build::new(&t, "Witch").unwrap();
+    let key = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket))
+        .filter_map(|n| b.path_to(&t, n.id).map(|p| (n.id, p.len())))
+        .min_by_key(|(_, l)| *l)
+        .map(|(id, _)| id)
+        .unwrap();
+    let mut b2 = b.clone();
+    assert!(b2.toggle_in(&t, key, 1).is_err(), "can't allocate a keystone or socket into a weapon set");
+    assert!(!b2.preview_in(&t, key, 1).reachable);
+    assert!(b2.toggle_in(&t, key, 0).is_ok());
+}
+
+#[test]
+fn removing_the_main_tree_under_a_weapon_set_removes_it_too() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let (m, path_m) = nearby_notable(&t, &b);
+    b.toggle(&t, m).unwrap();
+    // A set I branch off the end of that main-tree path.
+    let (w, path_w, _) = notables_in(&t, &b, 1).into_iter().find(|(_, p, _)| {
+        let linked = |a: u32, b: u32| t.node(a).is_some_and(|n| n.edges.iter().any(|e| e.to == b));
+        linked(p[0], m) || linked(m, p[0])
+    }).expect("a set I branch off the notable");
+    b.toggle_in(&t, w, 1).unwrap();
+    // Removing the set I branch leaves the main tree.
+    let mut only_set = b.clone();
+    only_set.toggle(&t, path_w[0]).unwrap();
+    assert!(path_m.iter().all(|id| only_set.allocated.contains(id)));
+    assert_eq!(only_set.weapon_set_used(), [0, 0]);
+    // Removing the main-tree notable it hangs from removes the branch with it.
+    b.toggle(&t, m).unwrap();
+    assert!(path_w.iter().all(|id| !b.allocated.contains(id)));
+    assert_eq!(b.weapon_set_used(), [0, 0]);
+}
+
+#[test]
+fn only_the_weapon_set_in_use_counts() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let (a, path_a, _) = notables_in(&t, &b, 2).remove(0);
+    b.toggle_in(&t, a, 2).unwrap();
+    b.gear.weapon_set = 0;
+    assert!(path_a.iter().all(|id| !b.active_nodes().any(|x| x == id)), "set II passives are off while set I is in use");
+    let off = summarize(&t, None, &b);
+    b.gear.weapon_set = 1;
+    assert!(path_a.iter().all(|id| b.active_nodes().any(|x| x == id)));
+    let on = summarize(&t, None, &b);
+    assert_ne!(format!("{off:?}"), format!("{on:?}"), "switching to set II adds its passives' stats");
+}
+
+#[test]
+fn a_weapon_set_has_24_points() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100; // room for long paths
+    let err = loop {
+        let next = t.data.nodes.iter().filter(|n| n.ascendancy.is_none() && !b.allocated.contains(&n.id) && Build::set_eligible(&t, n.id)).find_map(|n| b.path_in(&t, n.id, 1).filter(|(p, _)| p.len() == 1).map(|_| n.id));
+        match b.toggle_in(&t, next.expect("somewhere to grow"), 1) {
+            Ok(()) => assert!(b.weapon_set_used()[0] <= 24),
+            Err(e) => break e,
+        }
+    };
+    assert_eq!(b.weapon_set_used()[0], 24);
+    assert!(err.to_string().contains("weapon set I"), "{err}");
+}
+
+/// The Martyr of the First Edict's point: off by default, one more passive point when claimed.
+#[test]
+fn martyr_point_adds_one_passive_point() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    assert!(!b.martyr_point, "off by default");
+    let base = b.budget().0;
+    b.martyr_point = true;
+    assert_eq!(b.budget().0, base + 1);
+    b.level = 100;
+    assert_eq!(b.budget().0, 124, "99 from levels, 24 from quests, 1 from the Martyr");
+    // Saved only when on, so older saves and other builds are unchanged.
+    let json = serde_json::to_string(&b).unwrap();
+    assert!(json.contains("martyrPoint"));
+    b.martyr_point = false;
+    assert!(!serde_json::to_string(&b).unwrap().contains("martyrPoint"));
+}
+
+/// Split Personality ("Can Allocate Passive Skills from the Sorceress's starting point") in an
+/// allocated jewel socket makes that class's start a second root: passives are pathed from it,
+/// taking one away leaves the others, and they go when the socket does.
+#[test]
+fn split_personality_opens_a_second_starting_point() {
+    let t = tree();
+    let mut b = Build::new(&t, "Mercenary").unwrap();
+    b.level = 100;
+    let sorceress = t.class("Sorceress").unwrap().start_node;
+    let beside: Vec<u32> = t.node(sorceress).unwrap().edges.iter().map(|e| e.to).filter(|id| t.node(*id).is_some_and(|n| n.ascendancy.is_none() && !matches!(n.kind, NodeKind::ClassStart | NodeKind::AscendancyStart))).collect();
+    assert!(!beside.is_empty());
+    // Without the jewel, a passive beside the Sorceress's start is a long walk away.
+    assert!(b.path_to(&t, beside[0]).unwrap().len() > 5);
+
+    // The nearest jewel socket, with the jewel in it.
+    let socket = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::JewelSocket && n.ascendancy.is_none())
+        .filter_map(|n| b.path_to(&t, n.id).map(|p| (p.len(), n.id)))
+        .min()
+        .unwrap()
+        .1;
+    b.toggle(&t, socket).unwrap();
+    let jewel: pob_core::items::Item = serde_json::from_value(serde_json::json!({
+        "id": 1, "rarity": "Unique", "name": "Split Personality", "base": "Ruby", "itemLevel": 84,
+        "lines": [{ "text": "Can Allocate Passive Skills from the Sorceress's starting point", "kind": "explicit" }],
+    }))
+    .unwrap();
+    b.gear.items.insert(1, jewel);
+    b.gear.tree_sockets.insert(socket, 1);
+    assert_eq!(b.alternate_starts(&t), vec![(socket, sorceress)]);
+
+    // Now it is one point away, and so is the next one along.
+    assert_eq!(b.path_to(&t, beside[0]).unwrap(), vec![beside[0]]);
+    b.toggle(&t, beside[0]).unwrap();
+    assert!(!b.allocated.contains(&sorceress), "the other class's start is never allocated");
+    let next = t.node(beside[0]).unwrap().edges.iter().map(|e| e.to).find(|id| *id != sorceress && !b.allocated.contains(id)).unwrap();
+    b.toggle(&t, next).unwrap();
+
+    // Taking a passive from the main tree away leaves the second start's passives alone.
+    // One more passive on the main tree, away from the second start.
+    let second = [sorceress, beside[0], next];
+    let touches = |n: &pob_core::tree::Node| second.contains(&n.id) || n.edges.iter().any(|e| second.contains(&e.to));
+    let apart = |id: u32| !t.data.nodes.iter().any(|n| touches(n) && (n.id == id || n.edges.iter().any(|e| e.to == id)));
+    let main_leaf = t.data.nodes.iter().map(|n| n.id).find(|id| !b.allocated.contains(id) && apart(*id) && b.path_to(&t, *id).is_some_and(|p| p.len() == 1)).unwrap();
+    b.toggle(&t, main_leaf).unwrap();
+    assert_eq!(b.removal_set(&t, main_leaf), vec![main_leaf]);
+    assert_eq!(b.removal_set(&t, next), vec![next]);
+    let mut gone = b.removal_set(&t, beside[0]);
+    gone.sort();
+    let mut both = vec![beside[0], next];
+    both.sort();
+    assert_eq!(gone, both, "what hangs off a passive goes with it");
+    // The socket holds the jewel: without it the second start is closed.
+    let with_socket = b.removal_set(&t, socket);
+    assert!(with_socket.contains(&beside[0]) && with_socket.contains(&next));
+}
+
+/// From Nothing ("Passives in Radius of Eldritch Battery can be Allocated without being connected
+/// to your tree", which Path of Building builds write over two lines) in an allocated socket:
+/// passives around that keystone cost one point each and stay when unrelated passives go.
+#[test]
+fn from_nothing_holds_passives_without_a_connection() {
+    let t = tree();
+    assert_eq!(t.data.jewel_radii.first().map(|a| a.label.as_str()), Some("Small"), "the tree data carries jewel radii");
+    let mut b = Build::new(&t, "Mercenary").unwrap();
+    b.level = 100;
+    let keystone = t.data.nodes.iter().find(|n| n.name == "Eldritch Battery").unwrap();
+    let small = t.data.jewel_radii[0].outer;
+    let near = |n: &pob_core::tree::Node| ((n.x - keystone.x).powi(2) + (n.y - keystone.y).powi(2)).sqrt() <= small;
+    let notable = t.data.nodes.iter().find(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none() && near(n)).unwrap().id;
+    assert!(b.path_to(&t, notable).unwrap().len() > 5);
+
+    let socket = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::JewelSocket && n.ascendancy.is_none())
+        .filter_map(|n| b.path_to(&t, n.id).map(|p| (p.len(), n.id)))
+        .min()
+        .unwrap()
+        .1;
+    b.toggle(&t, socket).unwrap();
+    let jewel: pob_core::items::Item = serde_json::from_value(serde_json::json!({
+        "id": 1, "rarity": "Unique", "name": "From Nothing", "base": "Diamond", "itemLevel": 81, "radius": "Small",
+        "lines": [
+            { "text": "Passives in Radius of Eldritch Battery can be Allocated", "kind": "explicit" },
+            { "text": "without being connected to your tree", "kind": "explicit" },
+        ],
+    }))
+    .unwrap();
+    b.gear.items.insert(1, jewel);
+    b.gear.tree_sockets.insert(socket, 1);
+
+    assert_eq!(b.path_to(&t, notable).unwrap(), vec![notable]);
+    let before = b.points_used(&t).0;
+    b.toggle(&t, notable).unwrap();
+    assert_eq!(b.points_used(&t).0, before + 1);
+    assert_eq!(b.removal_set(&t, notable), vec![notable]);
+    // Passives on the way to the socket take the socket, and so the notable, with them.
+    let on_the_way = b.allocated.iter().copied().find(|id| b.removal_set(&t, *id).contains(&socket) && *id != socket).unwrap();
+    assert!(b.removal_set(&t, on_the_way).contains(&notable));
+    assert!(b.removal_set(&t, socket).contains(&notable));
+    // Without the jewel there, the notable is an orphan again.
+    b.gear.tree_sockets.clear();
+    assert!(b.removal_set(&t, socket).contains(&notable));
+}
+
+/// Two paths that cost the same: the one through passives with stats of their own is taken,
+/// not the one along plain attribute passives. (A level 9 Witch; passive 56935 is three points
+/// away either through two attribute passives or through Infused Spell Damage and Elemental Damage.)
+#[test]
+fn a_tie_between_paths_goes_through_the_passives_worth_more() {
+    let tree = Tree::from_json(pob_bundle::tree_json("0_5").unwrap()).unwrap();
+    let mut b = Build::new(&tree, "Witch").unwrap();
+    for id in [1755, 4739, 18845, 22314, 41965, 45522, 51184, 64046] {
+        b.allocated.insert(id);
+    }
+    let path = b.path_to(&tree, 56935).unwrap();
+    assert_eq!(path.len(), 3);
+    assert_eq!(path[2], 56935);
+    assert_eq!(path[1], 60230, "through Elemental Damage, not the attribute passive");
+    assert!(tree.node(path[0]).is_some_and(|n| n.kind != NodeKind::Attribute));
+}

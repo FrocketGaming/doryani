@@ -1,0 +1,10 @@
+[package]
+name = "pob-oracle"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Runs upstream Path of Building (PoE2) headless on build XML and records its calculated numbers"
+
+[dependencies]
+pob-engine = { path = "../pob-engine" }
+serde_json = "1"

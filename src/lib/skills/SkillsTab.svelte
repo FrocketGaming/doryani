@@ -1,0 +1,233 @@
+<script lang="ts">
+  import GemIcon from "./GemIcon.svelte";
+  import { onMount } from "svelte";
+  import { Plus } from "@lucide/svelte";
+  import { app } from "../state.svelte";
+  import { api, type GroupView } from "../api";
+  import SkillEditor from "./SkillEditor.svelte";
+  import GemPicker from "./GemPicker.svelte";
+  import SupportPicker from "./SupportPicker.svelte";
+
+  /** The tab's width from which a skill and its support picker fit side by side. */
+  const WIDE = 2000;
+  import { showGemTip, hideGemTip } from "./gemtext.svelte";
+
+  let adding = $state(false);
+  // Very wide windows: the support picker opens in a second column beside the skill, instead of
+  // taking its place, so each candidate's gain sits next to the supports already there.
+  let width = $state(0);
+  const wide = $derived(width >= WIDE);
+  let picking = $state<false | "support" | "socket">(false);
+
+  onMount(() => {
+    app.loadSkillData();
+    app.loadItemData(); // gem pictures live in the item art index
+  });
+
+  const groups = $derived(app.view?.build.skills.groups ?? []);
+  /** DPS shown in the list: with PoB's numbers, only the main skill has one (PoB calculates
+   *  the main skill); without them, Doryani's estimate for every skill. */
+  const dpsOf = (id: number) => {
+    const d = app.view?.damage.find((x) => x.group === id);
+    if (!d) return 0;
+    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : d.dps;
+  };
+  const views = $derived(app.view?.skills ?? []);
+  const spirit = $derived(app.view?.calc.stats.Spirit?.value ?? 0);
+  const reserved = $derived(app.view?.spiritReserved ?? 0);
+  /** Spirit per weapon set, shown when the two sets differ (a sceptre in one, a skill tied to one). */
+  const spiritSets = $derived.by(() => {
+    const s = app.view?.spiritSets;
+    return s && (s[0].total !== s[1].total || s[0].reserved !== s[1].reserved) ? s : null;
+  });
+  const overSpirit = $derived(spiritSets ? spiritSets.some((s) => s.reserved > s.total) : reserved > spirit);
+  const setOnly = (v: GroupView | undefined) => (v?.sets && v.sets.set1 !== v.sets.set2 ? (v.sets.set1 ? "Set I" : "Set II") : "");
+  /** Sidebar order: the main skill first, then alphabetical by gem name. Each row keeps its
+   *  index into `groups`, since `views` is parallel to it. */
+  const rows = $derived(
+    groups
+      .map((g, i) => ({ g, v: views[i], name: app.gemById.get(g.active.gem)?.name ?? g.active.gem }))
+      .sort((a, b) => {
+        const am = a.g.id === app.view?.mainSkill ? 0 : 1;
+        const bm = b.g.id === app.view?.mainSkill ? 0 : 1;
+        return am - bm || a.name.localeCompare(b.name);
+      }),
+  );
+  const selected = $derived(groups.find((g) => g.id === app.selectedSkill));
+  const selectedView = $derived(selected ? views[groups.indexOf(selected)] : undefined);
+
+  // The picker belongs to one skill: another skill starts without it, and it closes when the
+  // sockets are full.
+  let pickingFor: number | null = null;
+  $effect(() => {
+    const id = selected?.id ?? null;
+    const full = selected ? selected.supports.length + (selected.socketed?.length ?? 0) >= 5 : true;
+    if (id !== pickingFor || full) picking = false;
+    pickingFor = id;
+  });
+  $effect(() => {
+    // Open the first skill when nothing is selected (and we're not adding one).
+    if (!adding && app.selectedSkill === null && groups.length) app.selectedSkill = groups[0].id;
+  });
+</script>
+
+<div class="skills" class:wide bind:clientWidth={width}>
+  <aside class="list" aria-label="Skills">
+    <div class="spirit" class:over={overSpirit} class:held={!!app.view?.held}>
+      {#if spiritSets}
+        {#each spiritSets as s, i}
+          <div class="set" class:over={s.reserved > s.total}>
+            <div class="nums">
+              <span class="label">Spirit · Set {i ? "II" : "I"}</span>
+              <span><b>{s.reserved}</b> / {s.total} reserved</span>
+            </div>
+            <div class="bar" aria-hidden="true"><i style:transform="scaleX({s.total ? Math.min(1, s.reserved / s.total) : s.reserved ? 1 : 0})"></i></div>
+            {#if s.reserved > s.total}<p class="warn">Over by {s.reserved - s.total} in set {i ? "II" : "I"}: persistent skills beyond your spirit won't stay active.</p>{/if}
+          </div>
+        {/each}
+      {:else}
+        <div class="nums">
+          <span class="label">Spirit</span>
+          <span><b>{reserved}</b> / {spirit} reserved</span>
+        </div>
+        <div class="bar" aria-hidden="true"><i style:transform="scaleX({spirit ? Math.min(1, reserved / spirit) : reserved ? 1 : 0})"></i></div>
+        {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your spirit won't stay active.</p>{/if}
+      {/if}
+      <label class="quest">
+        <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
+        Include campaign quest spirit (+100)
+      </label>
+    </div>
+
+    <h2 class="label">Skills<span>{groups.length}</span></h2>
+    <ul>
+      {#each rows as { g, v } (g.id)}
+        {@const gem = app.gemById.get(g.active.gem)}
+        <li>
+          <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality); }} onmouseleave={hideGemTip}>
+            <span class="dot"><GemIcon {gem} size={30} /></span>
+            <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}<span class="sock"> · {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
+            <span class="meta">
+              {#if g.id === app.view?.mainSkill}<b class="main">Main</b> · {/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{Math.round(dpsOf(g.id)).toLocaleString("en-US")} DPS</b> · {/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
+              {#if v?.spirit}· {v.spirit} spirit{:else if v?.manaCost}· {v.manaCost} mana{:else if v?.manaPerSecond}· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}
+              {#if setOnly(v)}· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span>{/if}
+              {#if !g.enabled}· off{/if}
+            </span>
+            {#if v && (v.supportOk.some((ok) => !ok) || v.supportDupe.some((d) => d))}<span class="flag" title="Has an incompatible or duplicated support"></span>
+            {:else if g.enabled && g.supports.some((s) => app.lineageOver(s.gem))}<span class="flag" title="Has a Lineage support socketed in more skills than a build can hold"></span>{/if}
+          </button>
+          <button
+            class="switch"
+            class:on={g.enabled}
+            role="switch"
+            aria-checked={g.enabled}
+            aria-label="{g.enabled ? 'Disable' : 'Enable'} {gem?.name ?? 'skill'}"
+            title={g.enabled ? "On: click to disable" : "Off: click to enable"}
+            onclick={() => app.skillOp(api.toggleSkill(g.id))}
+          ><i></i></button>
+        </li>
+      {:else}
+        <li class="empty">No skills yet. Add your main skill first; supports go into its five sockets.</li>
+      {/each}
+    </ul>
+    <button class="add" class:on={adding} onclick={() => (adding = true)}><Plus size={15} strokeWidth={2} />Add skill</button>
+  </aside>
+
+  <div class="main">
+    {#if !app.skillData}
+      <p class="loading">Loading gems…</p>
+    {:else if adding || !selected}
+      <GemPicker onpick={async (id) => { if (await app.skillOp(api.addSkill(id))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
+    {:else if selected && selectedView}
+      {#key selected.id}
+        <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />
+      {/key}
+    {/if}
+  </div>
+  {#if wide}
+    <div class="main side">
+      {#if picking && selected && !adding}
+        {#key `${selected.id}:${picking}`}
+          <SupportPicker group={selected} socket={picking === "socket"} beside onclose={() => (picking = false)} />
+        {/key}
+      {:else}
+        <p class="hint">Add support on a skill opens the list of supports here, beside the skill, best damage gain first.</p>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .skills { flex: 1; display: flex; min-width: 0; min-height: 0; }
+  .list {
+    width: clamp(300px, 26vw, 380px); flex: none; overflow-y: auto; padding: 16px 14px 24px;
+    background: var(--panel); border-right: 1px solid var(--rule);
+  }
+  .spirit { padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--ground); }
+  .nums { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); color: var(--ink-2); }
+  .nums b { color: var(--ink); font-size: var(--t-md); }
+  .bar { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--panel-3); overflow: hidden; }
+  .bar i { position: absolute; inset: 0; transform-origin: left; background: var(--ink-2); transition: transform 200ms var(--ease-out); }
+  .spirit:not(:has(.set)).over .bar i, .set.over .bar i { background: var(--rose); }
+  .spirit:not(:has(.set)).over b, .set.over b { color: var(--rose); }
+  .set + .set { margin-top: 10px; }
+  .spirit .nums, .spirit .bar, .dps { transition: opacity 150ms var(--ease-out); }
+  .spirit.held .nums, .spirit.held .bar, .held-dps { opacity: 0.6; }
+  .ws { color: var(--ink-2); }
+  .warn { margin: 6px 0 0; font-size: var(--t-xs); color: var(--rose); }
+  .quest { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--t-xs); color: var(--ink-3); cursor: pointer; }
+  .quest input { accent-color: var(--ink-2); }
+
+  h2 { display: flex; justify-content: space-between; margin: 18px 2px 8px; }
+  h2 span { font-weight: 500; letter-spacing: 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .row {
+    position: relative; display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; row-gap: 1px; align-items: center; width: 100%;
+    padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--ground); text-align: left; cursor: pointer;
+  }
+  .row:hover { border-color: var(--rule-strong); background: var(--panel-2); }
+  .row.selected { border-color: var(--ink-3); background: var(--panel-2); }
+  .row.off { opacity: 0.55; }
+  .dot { width: 30px; height: 30px; display: grid; place-items: center; grid-row: span 2; }
+  .name { font: italic 600 15px/1.25 var(--serif); }
+  .sock { font: 400 var(--t-sm) var(--sans); font-style: normal; color: var(--ink-2); }
+  .meta { grid-column: 2; font-size: var(--t-xs); color: var(--ink-3); }
+  .dps { color: var(--ink-2); font-weight: 600; }
+  .flag { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose); }
+  .empty { padding: 10px 2px; color: var(--ink-3); font-size: var(--t-sm); line-height: 1.5; }
+  .add {
+    display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 36px; margin-top: 10px;
+    border: 1px dashed var(--rule-strong); border-radius: var(--r-sm); background: transparent;
+    color: var(--ink-2); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
+  }
+  .add:hover, .add.on { border-style: solid; background: var(--panel-2); color: var(--ink); }
+  .main { flex: 1; min-width: 0; overflow-y: auto; }
+  /* Very wide windows: the working column keeps a readable width, with a rule where it ends. */
+  .main > :global(*) { max-width: var(--col); }
+  .main { background: linear-gradient(var(--rule), var(--rule)) var(--col) 0 / 1px 100% no-repeat var(--panel); }
+  /* Two columns: each keeps the readable width, the picker on the right. */
+  .skills.wide { background: var(--panel); }
+  .skills.wide .main { flex: 1 1 0; max-width: var(--col); background: var(--panel); }
+  .skills.wide .side { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+  .hint { margin: 0; padding: 22px 24px; color: var(--ink-3); font-size: var(--t-sm); line-height: 1.5; }
+  .loading { padding: 24px; color: var(--ink-3); }
+  li { display: flex; gap: 4px; }
+  li .row { flex: 1; min-width: 0; }
+  /* Quick on/off beside each skill. */
+  .switch {
+    flex: none; width: 40px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--ground); cursor: pointer;
+  }
+  .switch:hover { border-color: var(--rule-strong); background: var(--panel-2); }
+  .switch i {
+    position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--rule-strong);
+    transition: background 120ms var(--ease-out);
+  }
+  .switch i::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
+  }
+  .switch.on i { background: var(--gold-dim); }
+  .switch.on i::after { transform: translateX(10px); background: var(--gold); }
+  .main { color: var(--gold); font-weight: 700; }
+</style>

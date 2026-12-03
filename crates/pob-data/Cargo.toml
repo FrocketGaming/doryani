@@ -1,0 +1,16 @@
+[package]
+name = "pob-data"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+ddsfile = "0.6.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+mlua = { version = "0.12.3", features = ["luajit", "vendored", "serialize", "send"] }
+pob-core = { version = "0.1.0", path = "../pob-core" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+texture2ddecoder = "0.1.2"
+webp = "0.3.1"
+zstd = "0.14.5"

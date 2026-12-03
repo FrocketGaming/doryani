@@ -1,0 +1,147 @@
+<script lang="ts">
+  import GemIcon from "./GemIcon.svelte";
+  import { Search, X } from "@lucide/svelte";
+  import { app } from "../state.svelte";
+  import type { GemDef } from "../api";
+
+  let { onpick, oncancel }: { onpick: (id: string) => void; oncancel?: () => void } = $props();
+
+  const KINDS: [string, (g: GemDef) => boolean][] = [
+    ["All", () => true],
+    ["Spells", (g) => g.gemType === "Spell"],
+    ["Attacks", (g) => g.gemType === "Attack"],
+    ["Persistent", (g) => g.types.includes("Persistent") || (g.levels[0]?.spirit ?? 0) > 0],
+    ["Minions", (g) => g.gemType === "Minion" || g.types.includes("Minion")],
+    ["Other", (g) => !["Spell", "Attack", "Minion"].includes(g.gemType)],
+  ];
+  const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
+
+  let q = $state("");
+  let kind = $state("All");
+  let color = $state<number | null>(null);
+  // A skill's tier is the level of Uncut Skill Gem (or Uncut Spirit Gem) it takes to unlock it.
+  // The filter keeps skills an uncut gem of that level or lower can make; remembered between visits.
+  const TIER_KEY = "doryani.skillTier";
+  let maxTier = $state(Number(localStorage.getItem(TIER_KEY)) || 0);
+  $effect(() => localStorage.setItem(TIER_KEY, String(maxTier)));
+  // Every gem but the skills items and passives grant, as in Path of Building's gem list. Gems
+  // without a tier (no uncut gem makes them) stay in whatever the uncut gem level filter says.
+  // "Spectre: {0}" and "Companion: {0}" need a creature chosen, which isn't possible here yet.
+  const pickable = $derived((app.skillData?.gems ?? []).filter((g) => !g.support && !g.granted && !g.name.includes("{0}")));
+  /** Every uncut gem level up to the highest tier, though only some levels unlock new skills. */
+  const tiers = $derived(Array.from({ length: Math.max(0, ...pickable.map((g) => g.tier)) }, (_, i) => i + 1));
+  let searchEl = $state<HTMLInputElement>();
+  $effect(() => searchEl?.focus());
+
+  const gems = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    const test = KINDS.find(([k]) => k === kind)![1];
+    return pickable
+      .filter(test)
+      .filter((g) => !maxTier || g.tier <= maxTier)
+      .filter((g) => color === null || g.color === color)
+      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.tags.some((t) => t.toLowerCase().includes(needle)) || (g.weaponReq ?? "").toLowerCase().includes(needle));
+  });
+</script>
+
+<section class="picker">
+  <header>
+    <div class="titlebar">
+      <h2>Add a skill</h2>
+      {#if oncancel}<button class="close" onclick={oncancel} aria-label="Cancel"><X size={16} /></button>{/if}
+    </div>
+    <label class="search">
+      <Search size={14} strokeWidth={1.8} />
+      <input bind:this={searchEl} bind:value={q} placeholder="Search skills, tags or weapons (e.g. cold, minion, bow)" />
+    </label>
+    <div class="chips">
+      {#each KINDS as [k]}
+        <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
+      {/each}
+      <span class="sep"></span>
+      {#each COLORS as [c, label]}
+        <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
+      {/each}
+      <span class="sep"></span>
+      <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
+        <span>Uncut gem level</span>
+        <select bind:value={maxTier}>
+          <option value={0}>Any</option>
+          {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <table>
+    <thead><tr><th>Skill</th><th class="num">Tier</th><th>Type</th><th>Tags</th><th class="num">Cost</th></tr></thead>
+    <tbody>
+      {#each gems as g (g.id)}
+        {@const l20 = g.levels[Math.min(g.levels.length, 20) - 1]}
+        <tr>
+          <td>
+            <button class="pick" onclick={() => onpick(g.id)}><GemIcon gem={g} size={24} /><span style:color="var(--g-{g.color})">{g.name}</span></button>
+            {#if g.weaponReq}<span class="weap">{g.weaponReq}</span>{/if}
+          </td>
+          <td class="num dim">{g.tier || "–"}</td>
+          <td class="dim">{g.gemType}</td>
+          <td class="dim tags">{g.tags.join(", ")}</td>
+          <td class="num dim">{#if l20?.spirit}{l20.spirit} spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
+        </tr>
+      {:else}
+        <tr><td colspan="5" class="empty">No skills match.{#if maxTier} Skills above tier {maxTier} are hidden.{/if}</td></tr>
+      {/each}
+    </tbody>
+  </table>
+</section>
+
+<style>
+  .picker { min-height: 100%; }
+  header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
+  .titlebar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  h2 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
+  .close { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
+  .close:hover { background: var(--panel-3); color: var(--ink); }
+  .search {
+    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+    background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
+  }
+  .search:focus-within { border-color: var(--ink-3); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; }
+  .search input::placeholder { color: var(--ink-3); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+  .chips button {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
+    border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+  }
+  .chips button:hover { color: var(--ink); }
+  .chips button.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
+  .chips i { width: 8px; height: 8px; border-radius: 50%; }
+  .tier {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
+    border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
+  }
+  .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
+  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .tier select option { background: var(--panel); color: var(--ink); }
+  .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-md); }
+  thead th {
+    position: sticky; top: 0; padding: 8px 10px; text-align: left; background: var(--panel); border-bottom: 1px solid var(--rule);
+    font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  }
+  th:first-child, td:first-child { padding-left: 24px; }
+  th:last-child, td:last-child { padding-right: 24px; }
+  tbody tr { border-bottom: 1px solid var(--rule); }
+  tbody tr:hover { background: var(--panel-2); }
+  td { padding: 6px 10px; vertical-align: middle; }
+  .pick { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: none; font: italic 600 15px var(--serif); text-align: left; cursor: pointer; }
+  .pick:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .weap { display: block; padding-left: 32px; font-size: var(--t-xs); color: var(--ink-3); }
+  .dim { color: var(--ink-2); font-size: var(--t-sm); }
+  .tags { max-width: 260px; }
+  .num { text-align: right; white-space: nowrap; }
+  th.num { text-align: right; }
+  .empty { padding: 18px 24px; color: var(--ink-2); }
+</style>

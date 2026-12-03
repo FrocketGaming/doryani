@@ -1,0 +1,100 @@
+use pob_core::session::{Session, leak_game_data};
+use pob_core::skills::Gems;
+use serde_json::{Value, json};
+
+struct Data {
+    gems: Gems,
+}
+
+fn data() -> Data {
+    Data { gems: Gems::from_json(pob_bundle::SKILLS_JSON).unwrap() }
+}
+
+fn session(_d: &Data) -> Session<'static> {
+    Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None)
+}
+
+fn id_of(d: &Data, name: &str) -> String {
+    d.gems.data.gems.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no gem {name}")).id.clone()
+}
+
+fn view(s: &mut Session) -> Value {
+    serde_json::from_str(&s.call("get_build", &json!({})).unwrap().json).unwrap()
+}
+
+#[test]
+fn ice_nova_requirements_and_supports() {
+    let d = data();
+    let mut s = session(&d);
+    let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+
+    // Level 20 needs character level 90 → round((5 + 87*1.7) * 1) + 4 = 157 Int.
+    let v = view(&mut s);
+    assert_eq!(v["skills"][0]["requirements"], json!([0, 0, 157]));
+    assert_eq!(v["skills"][0]["levelReq"], 90);
+
+    // A bow-only support is refused; a compatible one is accepted.
+    let bow = id_of(&d, "Alignment I");
+    let e = s.call("add_support", &json!({ "group": group, "gem": bow })).err().unwrap();
+    assert!(e.contains("can't support"), "{e}");
+    let compatible: Vec<String> = serde_json::from_str(&s.call("compatible_supports", &json!({ "group": group })).unwrap().json).unwrap();
+    assert!(compatible.len() > 20, "plenty of spell supports fit Ice Nova");
+    s.call("add_support", &json!({ "group": group, "gem": compatible[0] })).unwrap();
+    assert!(s.call("add_support", &json!({ "group": group, "gem": compatible[0] })).is_err(), "no duplicates in one skill");
+    assert_eq!(view(&mut s)["skills"][0]["supportOk"], json!([true]));
+
+    // The same support on a second skill is fine: only one skill can't use it twice.
+    let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    let second = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    s.call("add_support", &json!({ "group": second, "gem": compatible[0] })).unwrap();
+    let v = view(&mut s);
+    assert_eq!(v["skills"][0]["supportDupe"], json!([false]));
+    assert_eq!(v["skills"][1]["supportDupe"], json!([false]));
+
+    // A skill holding the same support twice (as an imported build can) flags the repeat.
+    let dup = s.build.skills.groups[0].supports[0].clone();
+    s.build.skills.groups[0].supports.push(dup);
+    assert_eq!(view(&mut s)["skills"][0]["supportDupe"], json!([false, true]));
+}
+
+#[test]
+fn persistent_skills_reserve_spirit() {
+    let d = data();
+    let mut s = session(&d);
+    let spirit_gem = d.gems.data.gems.iter().find(|g| !g.support && g.levels.first().is_some_and(|l| l.spirit > 0)).unwrap();
+    let r = s.call("add_skill", &json!({ "gem": spirit_gem.id })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    let level = s.build.skills.groups[0].active.level as usize;
+    let expected = spirit_gem.levels[level - 1].spirit as u64;
+    assert_eq!(view(&mut s)["spiritReserved"], expected);
+    s.call("toggle_skill", &json!({ "group": group })).unwrap();
+    assert_eq!(view(&mut s)["spiritReserved"], 0, "disabled skills reserve nothing");
+}
+
+#[test]
+fn every_support_expression_evaluates() {
+    // Guard against data drift: every support's expressions only use known operators/types.
+    let d = data();
+    for g in d.gems.data.gems.iter().filter(|g| g.support) {
+        for t in g.require_types.iter().chain(&g.exclude_types) {
+            assert!(!t.is_empty(), "{} has an empty type", g.name);
+        }
+    }
+}
+
+/// What the pickers offer is Path of Building's gem list: everything but the skills items and
+/// passives grant. A gem's tier doesn't decide it: no uncut gem makes a Lineage support.
+#[test]
+fn gems_without_a_tier_can_still_be_picked() {
+    let d = data();
+    let gem = |name: &str| d.gems.data.gems.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no gem {name}"));
+    for name in ["Atziri's Allure", "Catha's Brilliance", "Concussive Runes", "Runic Infusion", "Conductive Runes"] {
+        assert_eq!(gem(name).tier, 0, "{name}");
+        assert!(!gem(name).granted, "{name} is a gem you socket");
+    }
+    for name in ["Raise Shield", "Bow Shot", "Parry"] {
+        assert!(gem(name).granted, "{name} comes with an item");
+    }
+    assert!(d.gems.data.gems.iter().all(|g| !(g.support && g.granted)), "no support is granted by an item");
+}

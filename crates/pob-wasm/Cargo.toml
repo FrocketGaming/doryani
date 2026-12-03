@@ -1,0 +1,13 @@
+[package]
+name = "pob-wasm"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pob-bundle = { version = "0.1.0", path = "../pob-bundle" }
+pob-core = { version = "0.1.0", path = "../pob-core" }
+serde_json = "1.0.154"
+
+[lib]
+crate-type = ["cdylib", "rlib"]

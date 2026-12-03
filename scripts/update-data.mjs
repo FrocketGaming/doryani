@@ -1,0 +1,142 @@
+// One command to bring Doryani's game data up to date with upstream Path of Building (PoE2).
+//
+//   npm run update-data              pull upstream, re-extract, test, report
+//   npm run update-data -- --no-pull use the upstream checkout as it is
+//   npm run update-data -- --art     also re-dump item art from your game install (POE2_DIR)
+//
+// Writes data/UPDATE-REPORT.md: what upstream changed and what that means for Doryani
+// (new tree versions, passives added/removed/reworded, gems, bases, uniques, mods).
+// New tree versions are picked up automatically; saved builds on an older tree keep
+// working and get the "update to the new tree" banner.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const args = process.argv.slice(2);
+const flag = (f) => args.includes(f);
+const upstream = resolve(args.find((a) => a.startsWith("--upstream="))?.slice(11) ?? "../PathOfBuilding-PoE2");
+const run = (cmd, a, opts = {}) => execFileSync(cmd, a, { encoding: "utf8", stdio: opts.quiet ? "pipe" : "inherit", shell: process.platform === "win32" && cmd === "npm" });
+const git = (...a) => execFileSync("git", ["-C", upstream, ...a], { encoding: "utf8" }).trim();
+
+if (!existsSync(`${upstream}/src/TreeData`)) {
+  console.error(`No Path of Building checkout at ${upstream}. Clone it there or pass --upstream=<path>.`);
+  process.exit(1);
+}
+
+// ---- Snapshot what we have now --------------------------------------------------------
+function snapshot() {
+  const read = (f) => (existsSync(`data/${f}`) ? JSON.parse(readFileSync(`data/${f}`, "utf8")) : null);
+  const trees = {};
+  for (const f of readdirSync("data").filter((f) => /^tree-.*\.json$/.test(f))) trees[f.slice(5, -5)] = read(f);
+  return { trees, items: read("items.json"), skills: read("skills.json") };
+}
+const before = snapshot();
+
+// ---- Pull upstream --------------------------------------------------------------------
+const oldRev = git("rev-parse", "HEAD");
+if (!flag("--no-pull")) {
+  console.log(`\n▸ Pulling upstream (${upstream})…`);
+  try {
+    git("pull", "--ff-only");
+  } catch (e) {
+    console.error("git pull failed (local changes in the upstream checkout?). Fix that or rerun with --no-pull.");
+    process.exit(1);
+  }
+}
+const newRev = git("rev-parse", "HEAD");
+// The Path of Building commit the data comes from: release builds bundle exactly this one.
+writeFileSync("data/pob-upstream.txt", `${newRev}\n`);
+const commits = oldRev === newRev ? [] : git("log", "--oneline", `${oldRev}..${newRev}`, "--", "src/Data", "src/TreeData").split("\n").filter(Boolean);
+
+// ---- Extract --------------------------------------------------------------------------
+console.log("\n▸ Extracting tree, items and gems…");
+if (flag("--art")) {
+  const game = process.env.POE2_DIR;
+  if (!game) {
+    console.error("--art needs POE2_DIR set to your Path of Exile 2 folder.");
+    process.exit(1);
+  }
+  run("node", ["scripts/extract-item-art.mjs", game]); // dumps art, then runs the extractor
+} else {
+  run("cargo", ["run", "-q", "-p", "pob-data", "--release", "--", `${upstream}/src`, "data"]);
+}
+const after = snapshot();
+
+// ---- Diff -----------------------------------------------------------------------------
+const byKey = (list, key) => new Map((list ?? []).map((x) => [x[key], x]));
+function diffLists(a, b, key, label = (x) => x.name ?? x[key]) {
+  const A = byKey(a, key), B = byKey(b, key);
+  const added = [...B.values()].filter((x) => !A.has(x[key])).map(label);
+  const removed = [...A.values()].filter((x) => !B.has(x[key])).map(label);
+  const changed = [...B.values()].filter((x) => A.has(x[key]) && JSON.stringify(A.get(x[key])) !== JSON.stringify(x)).map(label);
+  return { added, removed, changed };
+}
+const list = (xs, n = 25) => (xs.length ? xs.slice(0, n).map((x) => `  - ${x}`).join("\n") + (xs.length > n ? `\n  - …and ${xs.length - n} more` : "") : "  - none");
+const section = (title, d, n) =>
+  `### ${title}\n- Added (${d.added.length})\n${list(d.added, n)}\n- Removed (${d.removed.length})\n${list(d.removed, n)}\n- Changed (${d.changed.length})\n${list(d.changed, n)}\n`;
+
+const verKey = (v) => v.split("_").map(Number);
+const sortVer = (vs) => vs.sort((a, b) => { const [x, y] = [verKey(a), verKey(b)]; for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return 0; });
+const oldVersions = sortVer(Object.keys(before.trees));
+const newVersions = sortVer(Object.keys(after.trees));
+const newTrees = newVersions.filter((v) => !oldVersions.includes(v));
+const latestOld = oldVersions.at(-1), latestNew = newVersions.at(-1);
+const nodeLabel = (n) => `${n.name || "(unnamed)"} [${n.kind}${n.ascendancy ? `, ${n.ascendancy}` : ""}] #${n.id}`;
+// Only passives people care about by name; small nodes are summarised by count.
+const named = (d, nodesA, nodesB) => {
+  const pick = (xs, src) => xs.filter((l) => { const id = Number(l.split("#").pop()); const n = src.get(id); return n && n.kind !== "normal" && n.kind !== "attribute"; });
+  return { added: pick(d.added, nodesB), removed: pick(d.removed, nodesA), changed: pick(d.changed, nodesB) };
+};
+
+let md = `# Data update report\n\nGenerated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.\n\n`;
+md += `Upstream ${oldRev.slice(0, 8)} → ${newRev.slice(0, 8)}: ${commits.length ? `${commits.length} commit(s) touching game data` : "no new data commits"}.\n`;
+if (commits.length) md += list(commits, 30) + "\n";
+md += `\n## Passive tree\n\nBundled versions: ${newVersions.map((v) => v.replace("_", ".")).join(", ")}. Latest: **${latestNew.replace("_", ".")}**.\n\n`;
+const treeCompare = newTrees.length ? [latestOld, latestNew] : [latestNew, latestNew];
+const [fromV, toV] = treeCompare;
+const A = before.trees[fromV]?.nodes ?? [], B = after.trees[toV]?.nodes ?? [];
+const d = diffLists(
+  A.map((n) => ({ id: n.id, name: n.name, kind: n.kind, ascendancy: n.ascendancy, stats: n.stats, options: n.options })),
+  B.map((n) => ({ id: n.id, name: n.name, kind: n.kind, ascendancy: n.ascendancy, stats: n.stats, options: n.options })),
+  "id",
+  nodeLabel,
+);
+if (newTrees.length) {
+  md += `**New tree ${newTrees.map((v) => v.replace("_", ".")).join(", ")}.** Builds saved on ${latestOld.replace("_", ".")} keep working and offer to move to the new tree (passives that no longer exist are dropped and listed).\n\n`;
+}
+md += `Comparing ${fromV.replace("_", ".")} → ${toV.replace("_", ".")}: ${d.added.length} passives added, ${d.removed.length} removed, ${d.changed.length} changed (all kinds).\n\n`;
+md += section("Notables, keystones, sockets and ascendancy passives", named(d, byKey(A, "id"), byKey(B, "id")), 40);
+
+const gd = diffLists(before.skills?.gems, after.skills?.gems, "id");
+md += `\n## Gems\n\n${after.skills.gems.length} gems.\n\n` + section("Gems", gd, 40);
+const bd = diffLists(before.items?.bases, after.items?.bases, "name");
+const ud = diffLists(before.items?.uniques, after.items?.uniques, "name");
+const md2 = diffLists(before.items?.mods, after.items?.mods, "id", (m) => `${m.id}: ${m.lines.join(" / ")}`);
+md += `\n## Items\n\n${after.items.bases.length} bases, ${after.items.uniques.length} uniques, ${after.items.mods.length} craftable mods.\n\n`;
+md += section("Item bases", bd, 30) + "\n" + section("Uniques", ud, 30) + "\n" + section("Craftable mods", md2, 20);
+const artBases = Object.keys(after.items.art?.bases ?? {}).length;
+const missingArt = after.items.bases.filter((b) => !after.items.art?.bases?.[b.name]).length;
+md += `\nItem art: ${artBases ? `${artBases} bases have pictures; ${missingArt} don't` : "no art index (run with --art, or keep .cache/poe2-dump)"}.${bd.added.length && !flag("--art") ? " New bases may need `--art` to get pictures." : ""}\n`;
+
+// ---- Verify ---------------------------------------------------------------------------
+console.log("\n▸ Running tests…");
+let tests = "passed";
+try {
+  run("cargo", ["test", "-q", "-p", "pob-core"], { quiet: true });
+} catch (e) {
+  tests = "FAILED";
+  md += `\n## Tests failed\n\nThe data changed in a way pob-core's tests don't accept. Output:\n\n\`\`\`\n${String(e.stdout ?? "").split("\n").filter((l) => /panicked|FAILED|assert|error/.test(l)).slice(0, 40).join("\n")}\n\`\`\`\n`;
+}
+console.log("\n▸ Rebuilding the web build (wasm)…");
+run("npm", ["run", "-s", "wasm"]);
+
+md += `\n## Checks\n\n- pob-core tests: **${tests}**\n- Web build (wasm): rebuilt\n- Next: open the app and check the tree, a build on the old tree (banner), and a damage number you know.\n`;
+writeFileSync("data/UPDATE-REPORT.md", md);
+
+console.log(`\n${"─".repeat(60)}`);
+console.log(`Upstream: ${commits.length} data commit(s). Trees: ${newVersions.join(", ")}${newTrees.length ? ` (new: ${newTrees.join(", ")})` : ""}.`);
+console.log(`Passives ${fromV}→${toV}: +${d.added.length} −${d.removed.length} ~${d.changed.length}. Gems: +${gd.added.length} −${gd.removed.length} ~${gd.changed.length}.`);
+console.log(`Bases: +${bd.added.length} −${bd.removed.length}. Uniques: +${ud.added.length} −${ud.removed.length} ~${ud.changed.length}. Mods: +${md2.added.length} −${md2.removed.length} ~${md2.changed.length}.`);
+console.log(`Tests: ${tests}. Full report: data/UPDATE-REPORT.md`);
+process.exit(tests === "passed" ? 0 : 1);

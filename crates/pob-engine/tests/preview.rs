@@ -1,0 +1,194 @@
+//! Previews must agree with full calculations. Needs the upstream checkout and the round-trip
+//! export of the parity builds (`npm run parity`); skipped when they're missing.
+
+use pob_engine::{Engine, default_upstream};
+use serde_json::{Value, json};
+use std::time::Instant;
+
+fn setup() -> Option<(Engine, String)> {
+    let xml = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/roundtrip/user-flicker.xml")).ok()?;
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        return None;
+    }
+    Some((Engine::start(&up).expect("PoB starts"), xml))
+}
+
+/// Hover each node as the app does and compare PoB's preview with a full calculation after the
+/// click. Returns how many were checked (up to 3).
+fn check_hovers(engine: &Engine, s: &mut pob_core::session::Session<'static>, nodes: Vec<u32>, removing: bool) -> usize {
+    let xml = s.engine_xml();
+    let full = engine.calculate(&xml).unwrap();
+    let mut checked = 0;
+    for n in nodes {
+        let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": n })).unwrap().json).unwrap();
+        let (add, remove) = (p["add"].clone(), p["remove"].clone());
+        let is_removal = remove.as_array().is_some_and(|a| !a.is_empty());
+        if !p["reachable"].as_bool().unwrap_or(false) || is_removal != removing || add.as_array().map_or(0, Vec::len) > 4 {
+            continue;
+        }
+        let before = s.build.clone();
+        if s.call("toggle_node", &json!({ "node": n })).is_err() {
+            continue;
+        }
+        let after_xml = s.engine_xml();
+        s.build = before;
+        let t = Instant::now();
+        let pv = engine.preview(&xml, &json!({ "addNodes": add, "removeNodes": remove })).unwrap();
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let real = engine.calculate(&after_xml).unwrap();
+        let changed = add.as_array().map_or(0, Vec::len) + remove.as_array().map_or(0, Vec::len);
+        eprintln!("{} {n} ({changed} nodes): preview {ms:.0} ms; DPS {:.0} → {:.0}, ES {} → {}", if removing { "remove" } else { "add" }, num(&full["output"], "TotalDPS"), num(&pv, "DPS"), num(&full["output"], "EnergyShield"), num(&pv, "EnergyShield"));
+        for k in ["Life", "EnergyShield", "Evasion", "Mana", "Str", "Dex", "Int", "FireResist", "ColdResist"] {
+            assert_eq!(num(&pv, k), num(&real["output"], k), "node {n}: {k}");
+        }
+        let (a, b) = (num(&pv, "HitDPS"), num(&real["output"], "TotalDPS"));
+        assert!((a - b).abs() <= b.abs() * 1e-9, "node {n}: hit DPS {a} vs {b}");
+        // "DPS" is the build's damage (ailments and minions included), as a full calculation totals it.
+        let (a, b) = (num(&pv, "DPS"), num(&real["damage"], "value"));
+        assert!((a - b).abs() <= b.abs() * 1e-9, "node {n}: damage {a} vs {b}");
+        // Back to the base build for the next hover.
+        engine.calculate(&xml).unwrap();
+        checked += 1;
+        if checked == 3 {
+            break;
+        }
+    }
+    checked
+}
+
+fn num(v: &Value, k: &str) -> f64 {
+    v[k].as_f64().unwrap_or(f64::NAN)
+}
+
+#[test]
+fn previews_match_full_calculations() {
+    let Some((engine, xml)) = setup() else {
+        eprintln!("skipped: no upstream checkout or parity/roundtrip/user-flicker.xml");
+        return;
+    };
+    let full = engine.calculate(&xml).unwrap();
+
+    // Nothing changed: the preview is the build itself.
+    let t = Instant::now();
+    let same = engine.preview(&xml, &json!({})).unwrap();
+    eprintln!("empty preview: {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
+    for k in ["Life", "EnergyShield", "Evasion", "ColdResist", "Dex"] {
+        assert_eq!(num(&same, k), num(&full["output"], k), "{k}");
+    }
+    assert!((num(&same, "HitDPS") - num(&full["output"], "TotalDPS")).abs() < 1e-6);
+    assert!((num(&same, "DPS") - num(&full["damage"], "value")).abs() < 1e-6);
+
+    // Hovering a node, as the app does: Doryani works out what clicking would add or remove
+    // (including passives that would be cut off), PoB previews that, and the result must equal
+    // a full calculation of the build after the click.
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("import_build", &json!({ "code": xml })).unwrap();
+    assert_eq!(s.engine_xml(), xml, "the round-trip file is Doryani's export of this build");
+    let allocated: Vec<u32> = s.build.allocated.iter().copied().collect();
+    let removals = check_hovers(&engine, &mut s, allocated.iter().rev().take(12).copied().collect(), true);
+    // The build has no points left: free some by removing a passive, then try additions.
+    // (It's one point over, as in PoB.) Remove three passives to free some.
+    let mut freed = vec![];
+    for n in allocated.iter().rev() {
+        if freed.len() < 3 && s.build.allocated.contains(n) && s.call("toggle_node", &json!({ "node": n })).is_ok() {
+            freed.push(*n);
+        }
+    }
+    eprintln!("freed points by removing {freed:?}");
+    // Unallocated nodes next to the build (edges are stored on one end only, so check both ways).
+    let alloc = &s.build.allocated;
+    let open: Vec<u32> = s
+        .tree
+        .data
+        .nodes
+        .iter()
+        .filter(|n| !alloc.contains(&n.id))
+        .filter(|n| n.edges.iter().any(|e| alloc.contains(&e.to)) || s.tree.data.nodes.iter().any(|m| alloc.contains(&m.id) && m.edges.iter().any(|e| e.to == n.id)))
+        .map(|n| n.id)
+        .collect();
+    let additions = check_hovers(&engine, &mut s, open, false);
+    assert!(removals > 0 && additions > 0, "checked {removals} removals, {additions} additions");
+    engine.calculate(&xml).unwrap();
+
+    // Replacing an item with an edited copy of itself (Ring 2, a rare): +100 life shows up.
+    let ring_id = xml.split("<Slot name=\"Ring 2\" itemId=\"").nth(1).unwrap().split('"').next().unwrap();
+    let raw = xml.split(&format!("<Item id=\"{ring_id}\"")).nth(1).unwrap().split_once('>').unwrap().1.split("</Item>").next().unwrap();
+    let text: String = raw.split('<').next().unwrap().replace("&apos;", "'").replace("&amp;", "&");
+    let same_item = engine.preview(&xml, &json!({ "slot": "Ring 2", "item": text, "itemId": 900 })).unwrap();
+    assert_eq!(num(&same_item, "EnergyShield"), num(&full["output"], "EnergyShield"));
+    let more_life = engine.preview(&xml, &json!({ "slot": "Ring 2", "item": format!("{}\n+100 to maximum Life", text.trim_end()), "itemId": 900 })).unwrap();
+    eprintln!("ring +100 life: Life {} → {}", num(&full["output"], "Life"), num(&more_life, "Life"));
+    // This build has Chaos Inoculation (life is 1), so compare mana instead if life is pinned.
+    if num(&full["output"], "Life") > 1.0 {
+        assert!(num(&more_life, "Life") > num(&full["output"], "Life"));
+    }
+    let more_mana = engine.preview(&xml, &json!({ "slot": "Ring 2", "item": format!("{}\n+100 to maximum Mana", text.trim_end()), "itemId": 900 })).unwrap();
+    assert!(num(&more_mana, "Mana") > num(&full["output"], "Mana"), "{} vs {}", num(&more_mana, "Mana"), num(&full["output"], "Mana"));
+
+    // Item comparison numbers: PoB's Effective Hit Pool and movement speed come through, and
+    // the same item changes neither.
+    assert_eq!(num(&same_item, "EHP"), num(&full["output"], "TotalEHP"));
+    assert_eq!(num(&same_item, "MoveSpeed"), num(&full["output"], "EffectiveMovementSpeedMod"));
+    assert!(num(&same_item, "EHP") > 0.0);
+
+    // The Compare path end to end: an item that isn't in the build (the worn ring plus mana),
+    // turned into PoB's slot and text by `compare_item`, previewed in the other ring slot.
+    let mut ring: Value = serde_json::to_value(&s.build.gear.items[&s.build.gear.slots[&pob_core::items::Slot::Ring2]]).unwrap();
+    ring["lines"].as_array_mut().unwrap().push(json!({ "text": "+100 to maximum Mana", "kind": "explicit" }));
+    for slot in ["Ring1", "Ring2"] {
+        let c: Value = serde_json::from_str(&s.call("compare_item", &json!({ "item": ring, "slot": slot })).unwrap().json).unwrap();
+        let pv = engine.preview(&xml, &json!({ "slot": c["pobSlot"], "item": c["text"], "itemId": c["itemId"] })).unwrap();
+        eprintln!("compare in {slot}: Mana {} → {}, EHP {} → {}", num(&full["output"], "Mana"), num(&pv, "Mana"), num(&same_item, "EHP"), num(&pv, "EHP"));
+        assert!(pv["EHP"].is_number(), "{slot}: no EHP");
+        if slot == "Ring2" {
+            assert!(num(&pv, "Mana") > num(&full["output"], "Mana"), "replacing the ring with itself plus mana adds mana");
+        }
+    }
+}
+
+/// Config set in Doryani reaches PoB: turning off power charges lowers the build's DPS, PoB
+/// reports the option as off, and putting it back restores the original numbers exactly.
+#[test]
+fn config_changes_reach_path_of_building() {
+    let Some((engine, xml)) = setup() else { return };
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("import_build", &json!({ "code": xml })).unwrap();
+    let before = engine.calculate(&s.engine_xml()).unwrap();
+    let option = |r: &Value, var: &str| r["config"].as_array().unwrap().iter().find(|o| o["var"] == var).cloned().unwrap();
+    assert_eq!(option(&before, "usePowerCharges")["value"], true);
+
+    s.call("set_config", &json!({ "name": "usePowerCharges", "value": null })).unwrap();
+    let off = engine.calculate(&s.engine_xml()).unwrap();
+    assert_ne!(option(&off, "usePowerCharges")["value"], true);
+    assert!(num(&off["output"], "TotalDPS") < num(&before["output"], "TotalDPS"), "fewer charges, less damage");
+
+    s.call("set_config", &json!({ "name": "usePowerCharges", "value": true })).unwrap();
+    let back = engine.calculate(&s.engine_xml()).unwrap();
+    assert_eq!(num(&back["output"], "TotalDPS"), num(&before["output"], "TotalDPS"));
+}
+
+/// PoB's Calcs tab comes through: its sections for the main skill, formatted cells, and
+/// breakdowns (text lines and modifier lists with sources).
+#[test]
+fn calcs_tab_sections_and_breakdowns() {
+    let Some((engine, xml)) = setup() else { return };
+    engine.calculate(&xml).unwrap();
+    let t = Instant::now();
+    let c = engine.calcs(&xml).unwrap();
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let sections = c["sections"].as_array().unwrap();
+    let ids: Vec<&str> = sections.iter().filter_map(|s| s["id"].as_str()).collect();
+    let bytes = c.to_string().len();
+    eprintln!("calcs: {} sections in {ms:.0} ms, {} KB: {ids:?}", sections.len(), bytes / 1024);
+    assert_eq!(c["skill"], "Flicker Strike");
+    for want in ["HitDamage", "Speed", "Crit"] {
+        assert!(ids.contains(&want), "missing {want}");
+    }
+    // A row PoB fills with the crit chance it calculated, and a cell with modifiers behind it.
+    let cells: Vec<&Value> = sections.iter().flat_map(|s| s["subsections"].as_array().into_iter().flatten()).flat_map(|s| s["rows"].as_array().into_iter().flatten()).flat_map(|r| r["cells"].as_array().into_iter().flatten()).collect();
+    assert!(cells.iter().any(|c| c["breakdown"].as_array().is_some_and(|b| b.iter().any(|p| p["kind"] == "mods" && p["mods"].as_array().is_some_and(|m| m.iter().any(|x| x["source"].as_str().unwrap_or("").starts_with("Tree:")))))));
+    assert!(cells.iter().any(|c| c["breakdown"].as_array().is_some_and(|b| b.iter().any(|p| p["kind"] == "text"))));
+}

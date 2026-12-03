@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="91" targetVersion="0_1" className="Ranger" ascendClassName="Deadeye" mainSocketGroup="1" characterLevelAutoMode="false">
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="Lightning Arrow Deadeye" treeVersion="0_5" classId="0" ascendClassId="1" classInternalId="2" ascendancyInternalId="Ranger1" secondaryAscendClassId="nil" nodes="30,336,1020,1631,1953,3987,4157,4544,4709,4806,5817,7344,10053,10277,10944,11472,12253,13411,13783,14658,14725,15301,15829,15975,16401,16460,18548,19104,19470,19880,20831,20916,21380,21746,22115,22517,22795,23508,23905,23915,24070,24120,24239,24295,24825,26598,26931,27875,28371,28992,29049,29479,29527,29843,30132,30695,32183,32683,32701,33366,34136,34168,34233,35234,35477,35660,35696,35801,35987,36479,36778,37304,37336,37408,39723,40068,40213,40270,40480,41529,42781,42959,43090,43877,43923,44239,44490,44527,44974,46782,46990,48198,49220,50328,50459,50469,51522,52053,52501,53698,54176,54631,55193,55227,55397,55463,55846,56493,56651,56893,58182,58397,59644,60083,60560,60700,60738,61263,61921,62984,63064,64064,64543,65437" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false">
+		<Item id="1">
+Rarity: RARE
+Lightning Weapon
+Fanatic Bow
+Item Level: 82
+Implicits: 0
+{prefix}132% increased Physical Damage
+{prefix}Adds 22 to 40 Physical Damage
+{prefix}Adds 4 to 88 Lightning Damage
+{suffix}16% increased Attack Speed
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Lightning Offhand
+Visceral Quiver
+Item Level: 80
+Implicits: 0
++70 to maximum Life
+{prefix}Adds 7 to 13 Physical Damage to Attacks
++38% to Fire Resistance
+		</Item>
+		<Item id="3">
+Rarity: RARE
+Lightning Helmet
+Freebooter Cap
+Item Level: 82
+Quality: 20
+Implicits: 0
+{prefix}+85 to maximum Life
+{prefix}80% increased Evasion Rating
+{suffix}+36% to Cold Resistance
+		</Item>
+		<Item id="4">
+Rarity: RARE
+Lightning Body Armour
+Corsair Coat
+Item Level: 82
+Quality: 20
+Implicits: 0
+{prefix}+110 to maximum Life
+{prefix}92% increased Evasion Rating
+{suffix}+34% to Lightning Resistance
+		</Item>
+		<Item id="5">
+Rarity: RARE
+Lightning Gloves
+Polished Bracers
+Item Level: 80
+Implicits: 0
+{prefix}+65 to maximum Life
+{suffix}+30 to Dexterity
+{suffix}+32% to Fire Resistance
+		</Item>
+		<Item id="6">
+Rarity: RARE
+Lightning Boots
+Drakeskin Boots
+Item Level: 80
+Implicits: 0
+{prefix}+70 to maximum Life
+{prefix}30% increased Movement Speed
+{suffix}+35% to Cold Resistance
+		</Item>
+		<Item id="7">
+Rarity: RARE
+Lightning Amulet
+Absent Amulet
+Item Level: 80
+Implicits: 0
++40 to Dexterity
+{prefix}+60 to maximum Life
+{suffix}+33% to Lightning Resistance
+		</Item>
+		<Item id="8">
+Rarity: RARE
+Lightning Ring 1
+Gold Ring
+Item Level: 80
+Implicits: 0
+{prefix}+60 to maximum Life
+Adds 3 to 54 Lightning Damage to Attacks
+{suffix}+20% to Lightning Resistance
+		</Item>
+		<Item id="9">
+Rarity: RARE
+Lightning Ring 2
+Prismatic Ring
+Item Level: 80
+Implicits: 0
+{prefix}+55 to maximum Life
+{suffix}+12% to Chaos Resistance
+{suffix}+25 to Dexterity
+		</Item>
+		<Item id="10">
+Rarity: RARE
+Lightning Belt
+Fine Belt
+Item Level: 80
+Implicits: 0
+{prefix}+85 to maximum Life
+{suffix}+20% to Fire Resistance
+		</Item>
+		<Item id="11">
+Rarity: NORMAL
+Ultimate Life Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<Item id="12">
+Rarity: NORMAL
+Ultimate Mana Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1"/>
+			<Slot name="Weapon 2" itemId="2"/>
+			<Slot name="Helmet" itemId="3"/>
+			<Slot name="Body Armour" itemId="4"/>
+			<Slot name="Gloves" itemId="5"/>
+			<Slot name="Boots" itemId="6"/>
+			<Slot name="Amulet" itemId="7"/>
+			<Slot name="Ring 1" itemId="8"/>
+			<Slot name="Ring 2" itemId="9"/>
+			<Slot name="Belt" itemId="10"/>
+			<Slot name="Flask 1" itemId="11"/>
+			<Slot name="Flask 2" itemId="12"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="LightningArrowPlayer" level="20" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedChaosDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedColdDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedFireDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedLightningDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="GasArrowPlayer" level="18" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="CompressedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="ProlongedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="SnipersMarkPlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="HeraldOfThunderPlayer" level="18" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="WindDancerPlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config/>
+</PathOfBuilding2>

@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["crates/pob-core", "crates/pob-parity", "crates/pob-data", "crates/pob-engine", "crates/pob-wasm", "crates/pob-bundle", "src-tauri", "crates/pob-oracle"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"

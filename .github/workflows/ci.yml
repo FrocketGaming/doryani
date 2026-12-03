@@ -1,0 +1,44 @@
+# Checks every push to main and every pull request: the Rust tests, the WebAssembly core,
+# and the frontend's types and build. The desktop shell (src-tauri) is built by the Release
+# workflow; tests that need a Path of Building checkout skip themselves when there is none.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Rust tests
+        run: cargo test --workspace --exclude doryani
+
+      - name: WebAssembly core (the frontend imports it)
+        run: npm run wasm
+
+      - name: Frontend types
+        run: npm run check
+
+      - name: Frontend build
+        run: npm run build

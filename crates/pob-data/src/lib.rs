@@ -1,0 +1,457 @@
+//! Converts upstream Path of Building PoE2 Lua data into Doryani JSON: the passive trees (and
+//! their art), items and gems. The `pob-data` binary runs it at build time (`npm run extract`);
+//! the desktop app runs the same code when it syncs a newer Path of Building.
+
+pub mod art;
+mod item_art;
+mod items;
+mod skills;
+
+use anyhow::{Context, Result};
+pub use mlua::Lua;
+use mlua::LuaSerdeExt;
+use pob_core::items::ItemData;
+use pob_core::skills::SkillData;
+use pob_core::tree::{ArtRect, AscendancyInfo, AttrOption, ClassInfo, Edge, Node, NodeKind, TreeData, Unlock, Variant};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+
+#[derive(Deserialize)]
+struct RawTree {
+    classes: Vec<RawClass>,
+    constants: RawConstants,
+    groups: HashMap<u32, RawGroup>,
+    nodes: HashMap<u32, RawNode>,
+    #[serde(default, rename = "ddsCoords")]
+    dds_coords: art::DdsCoords,
+}
+
+#[derive(Deserialize)]
+struct RawBackground {
+    image: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl RawBackground {
+    fn rect(&self) -> ArtRect {
+        ArtRect { image: self.image.clone(), x: self.x as f32, y: self.y as f32, width: self.width as f32, height: self.height as f32 }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawClass {
+    name: String,
+    integer_id: Option<u32>,
+    background: Option<RawBackground>,
+    #[serde(default)]
+    ascendancies: Vec<RawAsc>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawAsc {
+    id: String,
+    name: String,
+    internal_id: Option<String>,
+    background: Option<RawBackground>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawConstants {
+    orbit_radii: Vec<f64>,
+    orbit_angles_by_orbit: Vec<Vec<f64>>,
+}
+
+#[derive(Deserialize)]
+struct RawGroup {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize)]
+struct RawConn {
+    id: u32,
+    #[serde(default)]
+    orbit: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawUnlock {
+    ascendancy: Option<String>,
+    #[serde(default)]
+    nodes: Vec<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawNode {
+    #[serde(default)]
+    name: String,
+    icon: Option<String>,
+    group: Option<u32>,
+    #[serde(default)]
+    orbit: usize,
+    #[serde(default)]
+    orbit_index: usize,
+    #[serde(default)]
+    stats: Vec<String>,
+    #[serde(default)]
+    connections: Vec<RawConn>,
+    ascendancy_name: Option<String>,
+    #[serde(default)]
+    classes_start: Vec<String>,
+    #[serde(default)]
+    is_notable: bool,
+    #[serde(default)]
+    is_keystone: bool,
+    #[serde(default)]
+    is_jewel_socket: bool,
+    #[serde(default)]
+    is_attribute: bool,
+    #[serde(default)]
+    is_ascendancy_start: bool,
+    #[serde(default)]
+    is_only_image: bool,
+    #[serde(default)]
+    is_multiple_choice: bool,
+    #[serde(default)]
+    is_multiple_choice_option: bool,
+    /// Array of attribute choices, or a map keyed by ascendancy for switchable nodes.
+    options: Option<serde_json::Value>,
+    flavour_text: Option<serde_json::Value>,
+    unlock_constraint: Option<RawUnlock>,
+    /// Distilled emotions that anoint this notable.
+    #[serde(default)]
+    recipe: Vec<String>,
+}
+
+fn load_lua_table<T: for<'de> Deserialize<'de>>(lua: &Lua, path: &Path) -> Result<T> {
+    let src = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let value: mlua::Value = lua
+        .load(&src)
+        .set_name(path.display().to_string())
+        .eval()
+        .with_context(|| format!("evaluating {}", path.display()))?;
+    lua.from_value(value)
+        .with_context(|| format!("decoding {}", path.display()))
+}
+
+fn attr_options(v: &Option<serde_json::Value>) -> Vec<AttrOption> {
+    let Some(serde_json::Value::Array(items)) = v else { return vec![] };
+    items
+        .iter()
+        .filter_map(|o| {
+            Some(AttrOption {
+                name: o.get("name")?.as_str()?.to_owned(),
+                stats: o
+                    .get("stats")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|s| s.as_str().map(str::to_owned))
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// Switchable nodes: `options` is a map keyed by ascendancy/class name.
+fn variants(v: &Option<serde_json::Value>) -> Vec<Variant> {
+    let Some(serde_json::Value::Object(map)) = v else { return vec![] };
+    let mut out: Vec<Variant> = map
+        .iter()
+        .map(|(key, o)| Variant {
+            ascendancy: o
+                .get("ascendancyName")
+                .and_then(|s| s.as_str())
+                .unwrap_or(key)
+                .to_owned(),
+            name: o.get("name").and_then(|s| s.as_str()).map(str::to_owned),
+            stats: o.get("stats").and_then(|s| s.as_array()).map(|a| {
+                a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect()
+            }),
+            icon: o.get("icon").and_then(|s| s.as_str()).map(str::to_owned),
+        })
+        .collect();
+    out.sort_by(|a, b| a.ascendancy.cmp(&b.ascendancy));
+    out
+}
+
+fn flavour(v: &Option<serde_json::Value>) -> Option<String> {
+    match v.as_ref()? {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Array(a) => Some(
+            a.iter().filter_map(|s| s.as_str()).collect::<Vec<_>>().join("\n"),
+        ),
+        _ => None,
+    }
+}
+
+fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32; 3]>) -> Result<TreeData> {
+    let c = &raw.constants;
+    let mut nodes = Vec::with_capacity(raw.nodes.len());
+    for (&id, n) in &raw.nodes {
+        if n.is_only_image {
+            continue;
+        }
+        let Some(gid) = n.group else { continue };
+        let g = raw.groups.get(&gid).with_context(|| format!("node {id}: missing group {gid}"))?;
+        let angle = c
+            .orbit_angles_by_orbit
+            .get(n.orbit)
+            .and_then(|a| a.get(n.orbit_index))
+            .copied()
+            .with_context(|| format!("node {id}: bad orbit {}/{}", n.orbit, n.orbit_index))?;
+        let r = c.orbit_radii.get(n.orbit).copied().unwrap_or(0.0);
+        let kind = if !n.classes_start.is_empty() {
+            NodeKind::ClassStart
+        } else if n.is_ascendancy_start {
+            NodeKind::AscendancyStart
+        } else if n.is_keystone {
+            NodeKind::Keystone
+        } else if n.is_jewel_socket {
+            NodeKind::JewelSocket
+        } else if n.is_notable {
+            NodeKind::Notable
+        } else if n.is_attribute {
+            NodeKind::Attribute
+        } else {
+            NodeKind::Normal
+        };
+        nodes.push(Node {
+            id,
+            name: n.name.clone(),
+            kind,
+            x: (g.x + angle.sin() * r) as f32,
+            y: (g.y - angle.cos() * r) as f32,
+            group: gid,
+            orbit: n.orbit as u8,
+            stats: n.stats.clone(),
+            icon: n.icon.clone(),
+            ascendancy: n.ascendancy_name.clone(),
+            class_start: n.classes_start.clone(),
+            options: attr_options(&n.options),
+            flavour: flavour(&n.flavour_text),
+            unlock: n.unlock_constraint.as_ref().map(|u| Unlock {
+                ascendancy: u.ascendancy.clone(),
+                nodes: u.nodes.clone(),
+            }),
+            variants: variants(&n.options),
+            choice: n.is_multiple_choice,
+            choice_option: n.is_multiple_choice_option,
+            recipe: n.recipe.clone(),
+            edges: n
+                .connections
+                .iter()
+                .map(|e| Edge { to: e.id, orbit: e.orbit as i8 })
+                .collect(),
+        });
+    }
+    // Drop edges to filtered-out nodes; keep output deterministic.
+    let ids: std::collections::HashSet<u32> = nodes.iter().map(|n| n.id).collect();
+    for n in &mut nodes {
+        n.edges.retain(|e| ids.contains(&e.to));
+    }
+    nodes.sort_by_key(|n| n.id);
+
+    let mut classes = Vec::new();
+    for rc in &raw.classes {
+        let base = base_attrs.get(&rc.name).copied().unwrap_or([0, 0, 0]);
+        let start = nodes
+            .iter()
+            .find(|n| n.class_start.iter().any(|s| s == &rc.name))
+            .with_context(|| format!("no start node for class {}", rc.name))?;
+        classes.push(ClassInfo {
+            name: rc.name.clone(),
+            integer_id: rc.integer_id,
+            start_node: start.id,
+            base_attributes: base,
+            background: rc.background.as_ref().map(RawBackground::rect),
+            ascendancies: rc
+                .ascendancies
+                .iter()
+                .map(|a| AscendancyInfo {
+                    id: a.id.clone(),
+                    name: a.name.clone(),
+                    internal_id: a.internal_id.clone(),
+                    start_node: nodes
+                        .iter()
+                        .find(|n| n.kind == NodeKind::AscendancyStart && n.ascendancy.is_some() && n.available_to(Some(&a.id)))
+                        .map(|n| n.id),
+                    background: a.background.as_ref().map(RawBackground::rect),
+                })
+                .collect(),
+        });
+    }
+
+    let groups: BTreeMap<u32, [f32; 2]> =
+        raw.groups.iter().map(|(k, g)| (*k, [g.x as f32, g.y as f32])).collect();
+
+    Ok(TreeData {
+        version: version.to_owned(),
+        orbit_radii: c.orbit_radii.iter().map(|r| *r as f32).collect(),
+        groups,
+        classes,
+        nodes,
+        jewel_radii: vec![],
+        art: None,
+    })
+}
+
+/// The areas jewels affect on tree `version`: upstream's `data.jewelRadii` (Modules/Data.lua, the
+/// newest table at or before the version) scaled by PassiveTreeJewelDistanceMultiplier
+/// (Data/Misc.lua), as Data.lua's setJewelRadiiGlobally does. Empty if either can't be read.
+fn jewel_radii(src: &Path, version: &str) -> Vec<pob_core::tree::JewelArea> {
+    let number = |s: &str, key: &str| -> Option<f32> {
+        let rest = s[s.find(key)? + key.len()..].trim_start().strip_prefix('=')?.trim_start();
+        rest[..rest.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(rest.len())].parse().ok()
+    };
+    let ver = |v: &str| -> Option<(u32, u32)> {
+        let (a, b) = v.split_once('_')?;
+        Some((a.parse().ok()?, b.parse().ok()?))
+    };
+    let read = || -> Option<Vec<pob_core::tree::JewelArea>> {
+        let mult = number(&std::fs::read_to_string(src.join("Data/Misc.lua")).ok()?, "[\"PassiveTreeJewelDistanceMultiplier\"]")?;
+        let data = std::fs::read_to_string(src.join("Modules/Data.lua")).ok()?;
+        let table = &data[data.find("data.jewelRadii = {")?..];
+        let table = &table[..table.find("
+}")?];
+        let want = ver(version)?;
+        // Blocks start at `["0_1"] = {`; rows are `{ inner = 0, outer = 1000, …, label = "Small" }`.
+        let mut best: Option<((u32, u32), Vec<pob_core::tree::JewelArea>)> = None;
+        for block in table.split("[\"").skip(1) {
+            let Some(v) = block.split('"').next().and_then(ver) else { continue };
+            if v > want || best.as_ref().is_some_and(|(b, _)| *b > v) {
+                continue;
+            }
+            let rows = block
+                .lines()
+                .filter_map(|l| {
+                    let label = l.split("label = \"").nth(1)?.split('"').next()?.to_owned();
+                    Some(pob_core::tree::JewelArea { label, inner: number(l, "inner")? * mult, outer: number(l, "outer")? * mult })
+                })
+                .collect();
+            best = Some((v, rows));
+        }
+        best.map(|(_, rows)| rows)
+    };
+    read().unwrap_or_default()
+}
+
+/// Tree versions upstream ships ("0_5", "1_0", …), oldest first.
+pub fn tree_versions(src: &Path) -> Result<Vec<String>> {
+    let mut v: Vec<(u32, u32, String)> = std::fs::read_dir(src.join("TreeData"))
+        .context("reading TreeData")?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().join("tree.lua").exists())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let (a, b) = name.split_once('_')?;
+            Some((a.parse().ok()?, b.parse().ok()?, name))
+        })
+        .collect();
+    v.sort();
+    Ok(v.into_iter().map(|(_, _, n)| n).collect())
+}
+
+/// A tree converted from upstream's tree.lua, before its art.
+pub struct ReadTree {
+    pub tree: TreeData,
+    coords: art::DdsCoords,
+}
+
+/// Convert upstream's `TreeData/<version>` (tree.lua and tree.json). The tree has no art yet:
+/// see `ReadTree::convert_art` and `ReadTree::reuse_art`.
+pub fn read_tree(lua: &Lua, src: &Path, version: &str) -> Result<ReadTree> {
+    let tree_dir = src.join("TreeData").join(version);
+    let raw: RawTree = load_lua_table(lua, &tree_dir.join("tree.lua"))?;
+    // Class base attributes live in upstream's tree.json (not tree.lua).
+    let base_attrs: HashMap<String, [u32; 3]> = std::fs::read_to_string(tree_dir.join("tree.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("classes").and_then(|c| c.as_array()).cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|c| {
+            let n = |k: &str| c.get(k).and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+            Some((c.get("name")?.as_str()?.to_owned(), [n("base_str"), n("base_dex"), n("base_int")]))
+        })
+        .collect();
+    let mut tree = convert_tree(&raw, version, &base_attrs)?;
+    tree.jewel_radii = jewel_radii(src, version);
+    Ok(ReadTree { tree, coords: raw.dds_coords })
+}
+
+impl ReadTree {
+    /// Convert upstream's textures in `tree_dir` into `<web_root>/tree/<version>/`.
+    pub fn convert_art(&mut self, tree_dir: &Path, web_root: &Path) -> Result<()> {
+        art::convert(&mut self.tree, &self.coords, tree_dir, web_root)
+    }
+
+    /// The texture files (in upstream's `TreeData/<version>`) `convert_art` reads.
+    pub fn texture_files(&self) -> Vec<String> {
+        art::texture_files(&self.coords)
+    }
+
+    /// Use art converted earlier for this tree version, if it has everything this tree draws.
+    /// Only right when the textures it was converted from are unchanged (the caller's to check).
+    pub fn reuse_art(&mut self, have: &pob_core::tree::ArtIndex) -> bool {
+        let covered = art::covers(&self.tree, &self.coords, have);
+        if covered {
+            self.tree.art = Some(have.clone());
+        }
+        covered
+    }
+}
+
+/// Items, tagged with the tree version they belong to. No pictures: see `add_item_art`.
+pub fn extract_items(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
+    items::convert(lua, src, version)
+}
+
+/// Item and gem pictures from a game dump made by scripts/extract-item-art.mjs.
+pub fn add_item_art(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Path) -> Result<()> {
+    item_art::convert(items, gems, dump, web_root)
+}
+
+/// Gems. Runs in its own Lua state: skills need permissive globals (see skills.rs).
+pub fn extract_skills(src: &Path, version: &str) -> Result<SkillData> {
+    skills::convert(&Lua::new(), src, version)
+}
+
+/// Writes the pob-bundle manifest: every tree-*.json in `out` (so earlier versions stay
+/// loadable for old builds), plus the latest items/skills data.
+pub fn write_bundle(out: &Path, bundle_src: &Path) -> Result<Vec<String>> {
+    let mut trees: Vec<(u32, u32, String)> = std::fs::read_dir(out)?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let v = name.strip_prefix("tree-")?.strip_suffix(".json")?.to_owned();
+            let (a, b) = v.split_once('_')?;
+            Some((a.parse().ok()?, b.parse().ok()?, v))
+        })
+        .collect();
+    trees.sort();
+    let versions: Vec<String> = trees.into_iter().map(|(_, _, v)| v).collect();
+    let latest = versions.last().context("no tree-*.json in the data folder")?;
+    let mut code = String::from(
+        "// @generated by pob-data. Do not edit: run `npm run extract`.\n\n\
+         /// Newest bundled tree version (new builds use it).\n",
+    );
+    code += &format!("pub const LATEST_TREE: &str = {latest:?};\n\n");
+    code += "/// Every bundled tree version, oldest first, with its JSON.\npub const TREES: &[(&str, &str)] = &[\n";
+    for v in &versions {
+        code += &format!("    ({v:?}, include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/tree-{v}.json\"))),\n");
+    }
+    code += "];\n\n";
+    code += "pub const ITEMS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/items.json\"));\n";
+    code += "pub const SKILLS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/skills.json\"));\n";
+    std::fs::write(bundle_src.join("generated.rs"), code)?;
+    Ok(versions)
+}

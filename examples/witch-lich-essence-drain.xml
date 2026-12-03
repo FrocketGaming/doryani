@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="88" targetVersion="0_1" className="Witch" ascendClassName="Lich" mainSocketGroup="1" characterLevelAutoMode="false">
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="Essence Drain Lich" treeVersion="0_5" classId="5" ascendClassId="3" classInternalId="1" ascendancyInternalId="Witch3" secondaryAscendClassId="nil" nodes="59,94,116,517,703,2254,2516,2732,2995,3215,3443,3688,3823,4748,5257,5501,5703,6715,8569,8611,9642,10552,11672,11722,12661,13542,13769,14548,14666,15358,15443,16367,16790,17394,17788,17973,18895,21540,21779,22219,22290,22314,22821,23352,23710,23738,24035,25557,25620,25827,26804,27658,28573,29502,29695,30346,31517,31928,33922,34367,34520,36302,37593,38338,38614,39037,40760,40783,41029,41033,41372,41654,41905,43736,44255,44563,44871,44917,45522,45530,46034,46124,47177,47307,47614,48030,48774,48821,49088,50574,51184,51335,51968,52241,54447,54805,55180,55241,55405,55507,57204,58090,58115,58751,59053,59541,59636,59651,60692,60741,61027,62431,62436,62797,63009,63739,64046,65393" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false">
+		<Item id="1">
+Rarity: RARE
+Essence Weapon
+Dueling Wand
+Item Level: 80
+Implicits: 0
+{prefix}78% increased Spell Damage
+{prefix}52% increased Chaos Damage
+{suffix}18% increased Cast Speed
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Essence Offhand
+Tasalian Focus
+Item Level: 80
+Implicits: 0
+{prefix}+70 to maximum Energy Shield
+{prefix}+45 to maximum Mana
+{suffix}+35% to Cold Resistance
+		</Item>
+		<Item id="3">
+Rarity: RARE
+Essence Helmet
+Ancestral Tiara
+Item Level: 82
+Quality: 20
+Implicits: 0
++80 to maximum Energy Shield
+{prefix}+60 to maximum Life
+{suffix}+38% to Fire Resistance
+		</Item>
+		<Item id="4">
+Rarity: RARE
+Essence Body Armour
+Feathered Raiment
+Item Level: 82
+Quality: 20
+Implicits: 0
++110 to maximum Energy Shield
+{prefix}+80 to maximum Life
+{suffix}+36% to Lightning Resistance
+		</Item>
+		<Item id="5">
+Rarity: RARE
+Essence Gloves
+Sirenscale Gloves
+Item Level: 80
+Implicits: 0
+{prefix}+40 to maximum Energy Shield
+{prefix}+55 to maximum Life
+{suffix}+33% to Fire Resistance
+		</Item>
+		<Item id="6">
+Rarity: RARE
+Essence Boots
+Sekhema Sandals
+Item Level: 80
+Implicits: 0
+{prefix}+38 to maximum Energy Shield
+{prefix}30% increased Movement Speed
+{suffix}+34% to Cold Resistance
+		</Item>
+		<Item id="7">
+Rarity: RARE
+Essence Amulet
+Absent Amulet
+Item Level: 80
+Implicits: 0
++35 to Intelligence
+{prefix}+60 to maximum Energy Shield
+{suffix}+20% to Chaos Resistance
+		</Item>
+		<Item id="8">
+Rarity: RARE
+Essence Ring 1
+Gold Ring
+Item Level: 80
+Implicits: 0
+{prefix}+55 to maximum Life
+{suffix}+35% to Lightning Resistance
+{suffix}+25 to Intelligence
+		</Item>
+		<Item id="9">
+Rarity: RARE
+Essence Ring 2
+Amethyst Ring
+Item Level: 80
+Implicits: 0
+{prefix}+50 to maximum Life
+{suffix}+18% to Chaos Resistance
+{suffix}+28% to Fire Resistance
+		</Item>
+		<Item id="10">
+Rarity: RARE
+Essence Belt
+Fine Belt
+Item Level: 80
+Implicits: 0
+{prefix}+75 to maximum Life
+{suffix}+30% to Cold Resistance
+		</Item>
+		<Item id="11">
+Rarity: NORMAL
+Ultimate Life Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<Item id="12">
+Rarity: NORMAL
+Ultimate Mana Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1"/>
+			<Slot name="Weapon 2" itemId="2"/>
+			<Slot name="Helmet" itemId="3"/>
+			<Slot name="Body Armour" itemId="4"/>
+			<Slot name="Gloves" itemId="5"/>
+			<Slot name="Boots" itemId="6"/>
+			<Slot name="Amulet" itemId="7"/>
+			<Slot name="Ring 1" itemId="8"/>
+			<Slot name="Ring 2" itemId="9"/>
+			<Slot name="Belt" itemId="10"/>
+			<Slot name="Flask 1" itemId="11"/>
+			<Slot name="Flask 2" itemId="12"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="EssenceDrainPlayer" level="20" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="CompressedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="ProlongedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAcrimonyPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedChaosDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="ContagionPlayer" level="19" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="CompressedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="ProlongedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAcrimonyPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="RaiseZombiePlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="CompressedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="GrimFeastPlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config/>
+</PathOfBuilding2>

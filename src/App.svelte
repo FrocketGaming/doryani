@@ -1,0 +1,256 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { Search, ChevronUp, ChevronDown, X } from "@lucide/svelte";
+  import { app } from "./lib/state.svelte";
+  import TopBar from "./lib/TopBar.svelte";
+  import BudgetMeters from "./lib/tree/BudgetMeters.svelte";
+  import SkyChart from "./lib/tree/SkyChart.svelte";
+  import StatIndex from "./lib/StatIndex.svelte";
+  import ItemsTab from "./lib/items/ItemsTab.svelte";
+  import SkillsTab from "./lib/skills/SkillsTab.svelte";
+  import ConfigTab from "./lib/ConfigTab.svelte";
+  import CalcsTab from "./lib/CalcsTab.svelte";
+  import VersusTab from "./lib/VersusTab.svelte";
+  import TreeUpdate from "./lib/tree/TreeUpdate.svelte";
+  import GemTooltip from "./lib/skills/GemTooltip.svelte";
+  import GameData from "./lib/GameData.svelte";
+  import { gameData } from "./lib/updates.svelte";
+
+  const tabs = [
+    { id: "tree", label: "Tree", ready: true },
+    { id: "skills", label: "Skills", ready: true },
+    { id: "items", label: "Items", ready: true },
+    { id: "config", label: "Config", ready: true },
+    { id: "calcs", label: "Calcs", ready: true },
+    { id: "versus", label: "Compare builds", ready: true },
+  ];
+
+  let searchEl = $state<HTMLInputElement>();
+
+  onMount(() => {
+    app.load();
+    gameData.start();
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+      // Undo and redo for the build. A text field keeps its own while it holds typing that isn't
+      // part of the build yet; merely having focus (a search box that focuses itself, a checkbox
+      // just clicked) doesn't take the keys away from the build.
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      const inText = e.target instanceof Element && typed.has(e.target);
+      if (mod && !e.altKey && !inText && (key === "z" || key === "y")) {
+        e.preventDefault();
+        void app.undoStep(key === "y" || e.shiftKey);
+        return;
+      }
+      // Interface size, as a browser zooms: Ctrl and + or -, Ctrl+0 for the usual size.
+      if (mod && !e.altKey && ["=", "+", "-", "0"].includes(e.key)) {
+        e.preventDefault();
+        if (e.key === "0") app.setScale(1);
+        else app.stepScale(e.key === "-" ? -1 : 1);
+        return;
+      }
+      if ((e.key === "/" || (e.key === "f" && (e.ctrlKey || e.metaKey))) && !typing && app.tab === "tree") {
+        e.preventDefault();
+        searchEl?.focus();
+        searchEl?.select();
+      }
+    };
+    // Fields with typing of their own to undo: typed in since they were focused or last committed.
+    const typed = new WeakSet<Element>();
+    const isText = (t: EventTarget | null): t is HTMLElement =>
+      t instanceof HTMLTextAreaElement ||
+      (t instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(t.type)) ||
+      (t instanceof HTMLElement && t.isContentEditable);
+    const onInput = (e: Event) => {
+      if (isText(e.target)) typed.add(e.target);
+    };
+    const onDone = (e: Event) => {
+      if (e.target instanceof Element) typed.delete(e.target);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("input", onInput, true);
+    window.addEventListener("change", onDone, true);
+    window.addEventListener("focusout", onDone, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("input", onInput, true);
+      window.removeEventListener("change", onDone, true);
+      window.removeEventListener("focusout", onDone, true);
+    };
+  });
+
+  function step(d: number) {
+    const m = app.matches;
+    if (!m.length) return;
+    app.searchCursor = (app.searchCursor + d + m.length) % m.length;
+    app.focus(m[app.searchCursor]);
+  }
+
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      step(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape") {
+      app.search = "";
+      searchEl?.blur();
+    }
+  }
+
+  $effect(() => {
+    app.search;
+    app.searchCursor = -1;
+  });
+</script>
+
+<div class="shell">
+  <TopBar />
+
+  <nav class="tabs" aria-label="Sections">
+    {#each tabs as t}
+      <button
+        class="tab"
+        class:active={t.id === app.tab}
+        disabled={!t.ready}
+        aria-current={t.id === app.tab ? "page" : undefined}
+        onclick={() => (app.tab = t.id as typeof app.tab)}
+      >
+        {t.label}{#if !t.ready}<span class="soon">soon</span>{/if}
+      </button>
+    {/each}
+    <BudgetMeters />
+    {#if app.view}
+      {#if gameData.status}
+        <!-- Desktop app: the label opens the Game data panel, and flags a newer Path of Building. -->
+        <button class="ver data" onclick={() => (gameData.open = true)} title="Game data: which Path of Building this is, and updates">
+          Passive tree {app.view.treeVersion.replace("_", ".")}
+          {#if gameData.status.syncing}<span class="flag">Syncing…</span>
+          {:else if gameData.status.next}<span class="flag">Restart to update</span>
+          {:else if gameData.flagged}<span class="flag">PoB update available</span>{/if}
+        </button>
+      {:else}
+        <span class="ver">Passive tree {app.view.treeVersion.replace("_", ".")}</span>
+      {/if}
+    {/if}
+  </nav>
+  {#if gameData.open}<GameData onclose={() => (gameData.open = false)} />{/if}
+  <TreeUpdate />
+  <GemTooltip />
+
+  <main>
+    {#if app.tree && app.view}
+      {#if app.tab === "items"}<ItemsTab />{/if}
+      {#if app.tab === "skills"}<SkillsTab />{/if}
+      {#if app.tab === "config"}<ConfigTab />{/if}
+      {#if app.tab === "calcs"}<CalcsTab />{/if}
+      {#if app.tab === "versus"}<VersusTab />{/if}
+      <div class="stage night" class:hidden={app.tab !== "tree"}>
+        <SkyChart />
+        <div class="search" class:has={app.search.length > 1}>
+          <Search size={15} strokeWidth={1.8} />
+          <input
+            bind:this={searchEl}
+            bind:value={app.search}
+            onkeydown={onSearchKey}
+            placeholder="Search stars and stats"
+            aria-label="Search the passive tree"
+            spellcheck="false"
+          />
+          {#if app.search.length > 1}
+            <span class="hits" aria-live="polite">
+              {#if app.matches.length}
+                {app.searchCursor >= 0 ? `${app.searchCursor + 1} of ` : ""}{app.matches.length}
+              {:else}No matches{/if}
+            </span>
+            <button onclick={() => step(-1)} disabled={!app.matches.length} aria-label="Previous match"><ChevronUp size={15} /></button>
+            <button onclick={() => step(1)} disabled={!app.matches.length} aria-label="Next match"><ChevronDown size={15} /></button>
+            <button onclick={() => (app.search = "")} aria-label="Clear search"><X size={14} /></button>
+          {:else}
+            <kbd>/</kbd>
+          {/if}
+        </div>
+      </div>
+      <!-- Your build's stat index; not beside a comparison, PoB's calculations or its config. -->
+      {#if app.tab !== "versus" && app.tab !== "calcs" && app.tab !== "config"}<StatIndex />{/if}
+    {:else}
+      <div class="loading">Charting the sky…</div>
+    {/if}
+  </main>
+
+  {#if app.error}
+    <div class="toast" role="alert">{app.error}</div>
+  {:else if app.notice}
+    <div class="toast note" role="status">
+      {app.notice}
+      {#if app.undo}
+        <button onclick={() => { const u = app.undo; app.undo = null; app.notice = null; u?.run(); }}>{app.undo.label}</button>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .shell { display: flex; flex-direction: column; height: 100%; }
+  .tabs {
+    display: flex; align-items: stretch; gap: 4px; height: 38px; padding: 0 12px;
+    background: var(--panel); border-bottom: 1px solid var(--rule);
+  }
+  .tab {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px;
+    border: 0; background: none; color: var(--ink-2); font-weight: 600; font-size: var(--t-md); cursor: pointer;
+  }
+  .tab:hover:not(:disabled) { color: var(--ink); }
+  .tab.active { color: var(--ink); }
+  .tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--ink); border-radius: 2px; }
+  .tab:disabled { color: var(--ink-3); cursor: default; }
+  .soon {
+    padding: 1px 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .ver { margin-left: 18px; align-self: center; color: var(--ink-3); font-size: var(--t-xs); white-space: nowrap; }
+  button.ver.data {
+    display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm);
+    background: none; cursor: pointer; font-family: inherit;
+  }
+  button.ver.data:hover { background: var(--panel-2); color: var(--ink-2); }
+  .flag { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 600; }
+  .flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  .stage { position: relative; flex: 1; display: flex; min-width: 0; }
+  .stage.hidden { display: none; }
+
+  .search {
+    position: absolute; top: 14px; left: 14px; z-index: 3;
+    display: flex; align-items: center; gap: 8px; width: 340px; height: 38px; padding: 0 6px 0 12px;
+    background: var(--float-bg); border: 1px solid var(--rule-strong); border-radius: var(--r-md);
+    color: var(--ink-3); box-shadow: var(--shadow-float);
+  }
+  .search:focus-within { border-color: var(--ink-3); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; }
+  .search input::placeholder { color: var(--ink-3); }
+  .hits { color: var(--ink-2); font-size: var(--t-sm); white-space: nowrap; }
+  .search button {
+    display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--ink-2); cursor: pointer;
+  }
+  .search button:hover:not(:disabled) { background: var(--panel-3); color: var(--ink); }
+  .search button:disabled { opacity: 0.4; cursor: default; }
+  kbd {
+    padding: 1px 7px; margin-right: 4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    font: 600 11px var(--sans); color: var(--ink-3);
+  }
+
+  .loading { flex: 1; display: grid; place-items: center; font: italic 17px var(--serif); color: var(--ink-3); }
+
+  .toast.note { display: flex; align-items: center; gap: 14px; border-color: var(--rule-strong); }
+  .toast.note button {
+    height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
+    padding: 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
+    color: var(--ink); box-shadow: var(--shadow-float);
+  }
+</style>

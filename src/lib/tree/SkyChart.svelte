@@ -1,0 +1,923 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
+  import { app } from "../state.svelte";
+  import { availableTo, nodeView, type NodeKind, type TreeNode } from "../api";
+  import NodeTooltip from "./NodeTooltip.svelte";
+  import TreeCompare from "./TreeCompare.svelte";
+  import { TreeArt } from "../art";
+
+  let host: HTMLDivElement;
+  let canvas: HTMLCanvasElement;
+  let ctx: CanvasRenderingContext2D;
+  let W = $state(0), H = $state(0);
+  let dpr = 1;
+
+  // Camera: world point at screen centre, and pixels per world unit.
+  let cam = { x: 0, y: 0, s: 0.05 };
+  let mouse = $state({ x: 0, y: 0, inside: false });
+  let menu = $state<{ id: number; x: number; y: number } | null>(null);
+  let away = $state({ x: 1, y: 1 });
+  let lastKey = "", fadeStart = 0;
+  /** When the chart last flew to a node on request (e.g. "Show on the tree"); it flashes for FLASH_MS. */
+  let focusAt = -Infinity;
+  const FLASH_MS = 4000;
+  const reduceMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Seeded background dust (deterministic so it doesn't shimmer between sessions).
+  const dust: [number, number, number][] = (() => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    return Array.from({ length: 1400 }, () => {
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 17500;
+      return [Math.cos(a) * d, Math.sin(a) * d, rnd() < 0.15 ? 1.6 : 1] as [number, number, number];
+    });
+  })();
+
+  // Star magnitude ramp: world radius and the minimum on-screen radius when zoomed far out.
+  const MAG: Record<NodeKind, { r: number; min: number; alpha: number }> = {
+    normal: { r: 21, min: 0.85, alpha: 0.55 },
+    attribute: { r: 22, min: 0.95, alpha: 0.65 },
+    ascendancyStart: { r: 22, min: 1.4, alpha: 0.8 },
+    jewelSocket: { r: 28, min: 1.5, alpha: 0.85 },
+    notable: { r: 30, min: 1.6, alpha: 0.9 },
+    keystone: { r: 44, min: 2.6, alpha: 1 },
+    classStart: { r: 56, min: 3.4, alpha: 1 },
+  };
+  /** The sky behind the tree (app.css --ground in the dark theme; the tree is dark in both). */
+  const SKY = "#05070d";
+  const C = {
+    ink: "#e8edf5", ink2: "#b0bcd1", ink3: "#8b9bb8", rule: "#1a2338",
+    gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
+    set1: "#b48cf2", set2: "#3fcab4", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a",
+  };
+  /** Colour of your allocated passive by set (main tree gold, weapon sets their own). */
+  const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
+  /** Colour of the compared build's passive by its set. */
+  const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
+  /** Item rarity colours (app.css --r-*), for jewels drawn in their sockets. */
+  const RARITY: Record<string, string> = { Normal: "#c9d0dc", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
+
+  type Seg =
+    | { a: number; b: number; arc: false }
+    | { a: number; b: number; arc: true; cx: number; cy: number; r: number; a1: number; a2: number; ccw: boolean };
+
+  // Geometry rebuilt when the tree or ascendancy changes.
+  let stars: TreeNode[] = [];
+  let segs: Seg[] = [];
+  let grid = new Map<string, TreeNode[]>();
+  const CELL = 400;
+  let ascField: { x: number; y: number; r: number; image?: string; centred?: boolean } | null = null;
+  let art: TreeArt | null = null;
+  /** Nodes as drawn: the chosen ascendancy is moved into the centre circle, as in game. */
+  let shown = new Map<number, TreeNode>();
+  let artFor: unknown = null;
+  let mainBounds = { x0: -1, y0: -1, x1: 1, y1: 1 };
+
+  function rebuild() {
+    const t = app.tree;
+    if (!t) return;
+    const asc = app.asc;
+    // Ascendancy subtrees are authored to fit the centre circle (radius ~1500, class starts
+    // ring it at ~1465). Shift the chosen one from its art's centre to the class centre.
+    const ascBg = app.classInfo?.ascendancies.find((a) => a.id === asc)?.background;
+    const centre = app.classInfo?.background;
+    const dx = ascBg && centre ? centre.x - ascBg.x : 0;
+    const dy = ascBg && centre ? centre.y - ascBg.y : 0;
+    stars = t.nodes
+      // Sockets an item allocates (Voices' Sinister sockets, Zarokh's Gift) connect to nothing and
+      // show only while granted, as in game. An anointed notable is lit like an allocated one.
+      .filter((n) => availableTo(n, asc) && (app.reachableIds.has(n.id) || app.grantedNodes.has(n.id)))
+      .map((n) => (n.ascendancy && (dx || dy) ? { ...n, x: n.x + dx, y: n.y + dy } : n));
+    shown = new Map(stars.map((n) => [n.id, n]));
+    const vis = new Map(stars.map((n) => [n.id, n]));
+    segs = [];
+    const seen = new Set<string>();
+    for (const n of stars)
+      for (const e of n.edges) {
+        const m = vis.get(e.to);
+        if (!m || m.ascendancy !== n.ascendancy) continue;
+        // Class starts fan out to many nodes; upstream doesn't draw start-to-start webs.
+        if (n.kind === "classStart" && m.kind === "classStart") continue;
+        const key = n.id < m.id ? `${n.id}-${m.id}` : `${m.id}-${n.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        segs.push(segment(n, m, e.orbit, t.orbitRadii));
+      }
+    grid = new Map();
+    for (const n of stars) {
+      const k = `${Math.floor(n.x / CELL)},${Math.floor(n.y / CELL)}`;
+      (grid.get(k) ?? grid.set(k, []).get(k)!).push(n);
+    }
+    const main = stars.filter((n) => !n.ascendancy);
+    mainBounds = {
+      x0: Math.min(...main.map((n) => n.x)), y0: Math.min(...main.map((n) => n.y)),
+      x1: Math.max(...main.map((n) => n.x)), y1: Math.max(...main.map((n) => n.y)),
+    };
+    if (artFor !== t) {
+      artFor = t;
+      art = new TreeArt(t, () => redraw());
+    }
+    // Upstream draws ascendancy art centred on background (x, y) at twice its listed width.
+    const bg = app.classInfo?.ascendancies.find((a) => a.id === asc)?.background;
+    const an = stars.filter((n) => n.ascendancy);
+    if (bg && centre) {
+      ascField = { x: centre.x, y: centre.y, r: bg.width, image: bg.image, centred: true };
+    } else if (bg) {
+      ascField = { x: bg.x, y: bg.y, r: bg.width, image: bg.image };
+    } else if (an.length) {
+      const x = an.reduce((s, n) => s + n.x, 0) / an.length;
+      const y = an.reduce((s, n) => s + n.y, 0) / an.length;
+      const r = Math.max(...an.map((n) => Math.hypot(n.x - x, n.y - y))) + 160;
+      ascField = { x, y, r };
+    } else ascField = null;
+  }
+
+  // Same construction as upstream PassiveTree: arcs on the given orbit's radius.
+  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[]): Seg {
+    const r = radii[Math.abs(orbit)];
+    const dx = n2.x - n1.x, dy = n2.y - n1.y;
+    const d = Math.hypot(dx, dy);
+    if (orbit === 0 || !r || d >= r * 2) return { a: n1.id, b: n2.id, arc: false };
+    const perp = Math.sqrt(r * r - (d * d) / 4) * (orbit > 0 ? 1 : -1);
+    const cx = n1.x + dx / 2 + perp * (dy / d);
+    const cy = n1.y + dy / 2 - perp * (dx / d);
+    const a1 = Math.atan2(n1.y - cy, n1.x - cx);
+    const a2 = Math.atan2(n2.y - cy, n2.x - cx);
+    let diff = a2 - a1;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    return { a: n1.id, b: n2.id, arc: true, cx, cy, r, a1, a2, ccw: diff < 0 };
+  }
+
+  const sx = (x: number) => (x - cam.x) * cam.s + W / 2;
+  const sy = (y: number) => (y - cam.y) * cam.s + H / 2;
+  const wx = (px: number) => (px - W / 2) / cam.s + cam.x;
+  const wy = (py: number) => (py - H / 2) / cam.s + cam.y;
+  const starR = (n: TreeNode) => Math.max(MAG[n.kind].r * cam.s, MAG[n.kind].min);
+
+  function fit(animate = true) {
+    const b = mainBounds;
+    const s = Math.min(W / (b.x1 - b.x0 + 1400), H / (b.y1 - b.y0 + 1400));
+    flyTo((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, s, animate);
+  }
+
+  // Slow sidereal easing for every camera move.
+  let anim: number | null = null;
+  function flyTo(x: number, y: number, s: number, animate = true) {
+    if (anim) cancelAnimationFrame(anim);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!animate || reduce) {
+      cam = { x, y, s };
+      redraw();
+      return;
+    }
+    const from = { ...cam };
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 650);
+      const e = 1 - Math.pow(1 - k, 4);
+      cam = {
+        x: from.x + (x - from.x) * e,
+        y: from.y + (y - from.y) * e,
+        s: Math.exp(Math.log(from.s) + (Math.log(s) - Math.log(from.s)) * e),
+      };
+      draw();
+      anim = k < 1 ? requestAnimationFrame(step) : null;
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  function zoomBy(f: number, px = W / 2, py = H / 2) {
+    const s = Math.min(1.6, Math.max(0.018, cam.s * f));
+    const x = wx(px), y = wy(py);
+    cam.s = s;
+    cam.x = x - (px - W / 2) / s;
+    cam.y = y - (py - H / 2) / s;
+    redraw();
+  }
+
+  let queued = false;
+  function redraw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      draw();
+    });
+  }
+
+  function pathSeg(p: Path2D, s: Seg, byId: Map<number, TreeNode>) {
+    if (s.arc) {
+      p.moveTo(sx(s.cx + s.r * Math.cos(s.a1)), sy(s.cy + s.r * Math.sin(s.a1)));
+      p.arc(sx(s.cx), sy(s.cy), s.r * cam.s, s.a1, s.a2, s.ccw);
+    } else {
+      const a = byId.get(s.a)!, b = byId.get(s.b)!;
+      p.moveTo(sx(a.x), sy(a.y));
+      p.lineTo(sx(b.x), sy(b.y));
+    }
+  }
+
+  function draw() {
+    if (!ctx || !app.tree) return;
+    const byId = shown;
+    const alloc = app.allocated;
+    const add = new Set(app.preview?.add ?? []);
+    const remove = new Set(app.preview?.remove ?? []);
+    // Tree compare: the other build's passives (only theirs in blue, only yours ringed gold).
+    const theirs = app.treeDiff?.theirs ?? null;
+    const theirSet = app.treeDiff?.theirSet;
+    const mySet = app.weaponSetOf;
+    // A connection takes the set of whichever end is a weapon-set passive.
+    const segSet = (m: Map<number, 1 | 2> | undefined, s: Seg) => m?.get(s.a) ?? m?.get(s.b) ?? 0;
+    const trace = new Set(app.trace);
+    const traceOut = new Set(app.traceOut);
+    // "Get more" open on a stat line, or PoB's power heat map: passives that would add to the
+    // stat, by strength per point; with the heat map, also what allocated passives carry.
+    const heat = app.moreFor ? app.moreHeat : app.powerHeat.gain;
+    const carry = app.moreFor ? new Map<number, number>() : app.powerHeat.loss;
+    const dim = trace.size > 0 || heat.size > 0 || carry.size > 0;
+    const matches = app.matches;
+    const current = matches.length && app.searchCursor >= 0 ? matches[app.searchCursor % matches.length] : null;
+
+    // Amber marks fade in over 120ms whenever what's under the eye changes.
+    const key = `${app.trace.join(",")}|${app.traceOut.length}|${app.hover}|${current}|${app.preview?.add.length}`;
+    const now = performance.now();
+    if (key !== lastKey) { lastKey = key; fadeStart = now; }
+    const fade = reduceMotion ? 1 : Math.min(1, (now - fadeStart) / 120);
+    if (fade < 1) redraw();
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = SKY;
+    ctx.fillRect(0, 0, W, H);
+
+    // Background dust: faint magnitude-6 stars that give the empty sky depth.
+    ctx.fillStyle = "rgba(169,181,203,0.16)";
+    for (const [x, y, r] of dust) {
+      const px = sx(x), py = sy(y);
+      if (px < 0 || py < 0 || px > W || py > H) continue;
+      ctx.fillRect(px, py, r, r);
+    }
+
+    // Portraits sit under the chart, faint enough that the stars stay the content.
+    const drawArt = (image: string | undefined, x: number, y: number, half: number, alpha: number) => {
+      const img = art?.background(image);
+      if (!img) return;
+      const px = sx(x - half), py = sy(y - half), size = half * 2 * cam.s;
+      if (px > W || py > H || px + size < 0 || py + size < 0) return;
+      ctx.globalAlpha = alpha * (dim ? 0.5 : 1);
+      ctx.drawImage(img, px, py, size, size);
+      ctx.globalAlpha = 1;
+    };
+    const cbg = app.classInfo?.background;
+    // Centre circle: the ascendancy's portrait under its own nodes, else the class portrait.
+    if (cbg) drawArt(ascField?.image ?? cbg.image, cbg.x, cbg.y, cbg.width, ascField?.image ? 0.42 : 0.3);
+
+    // Graticule: right ascension spokes and declination circles around the tree's pole.
+    if (app.showGraticule) {
+      ctx.strokeStyle = "rgba(42,56,88,0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let r = 2000; r <= 16000; r += 2000) {
+        ctx.moveTo(sx(r), sy(0));
+        ctx.arc(sx(0), sy(0), r * cam.s, 0, Math.PI * 2);
+      }
+      for (let a = 0; a < 24; a++) {
+        const t = (a / 24) * Math.PI * 2;
+        ctx.moveTo(sx(Math.cos(t) * 1000), sy(Math.sin(t) * 1000));
+        ctx.lineTo(sx(Math.cos(t) * 16000), sy(Math.sin(t) * 16000));
+      }
+      ctx.stroke();
+    }
+
+    if (ascField) {
+      ctx.strokeStyle = "rgba(217,180,90,0.32)";
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(sx(ascField.x), sy(ascField.y), ascField.r * cam.s, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Connections, batched by state. While tracing, everything but the figure recedes.
+    const base = new Path2D(), amber = new Path2D(), rose = new Path2D();
+    // Yours by set (main, I, II) and theirs by set, so each weapon set reads as its own path.
+    const mine = [new Path2D(), new Path2D(), new Path2D()];
+    const other = [new Path2D(), new Path2D(), new Path2D()];
+    for (const s of segs) {
+      const aIn = alloc.has(s.a), bIn = alloc.has(s.b);
+      if ((remove.has(s.a) || remove.has(s.b)) && aIn && bIn) pathSeg(rose, s, byId);
+      else if (aIn && bIn) pathSeg(mine[segSet(mySet, s)], s, byId);
+      else if ((add.has(s.a) || aIn) && (add.has(s.b) || bIn)) pathSeg(amber, s, byId);
+      else if (theirs?.has(s.a) && theirs.has(s.b)) pathSeg(other[segSet(theirSet, s)], s, byId);
+      else pathSeg(base, s, byId);
+    }
+    const lw = Math.min(1, Math.max(0.35, cam.s * 6));
+    ctx.lineCap = "round";
+    ctx.globalAlpha = dim ? 0.35 : 1;
+    ctx.strokeStyle = "rgba(128,144,174,0.30)";
+    ctx.lineWidth = lw * 1.2;
+    ctx.stroke(base);
+    ctx.lineWidth = lw * 2.2;
+    other.forEach((p, i) => { ctx.strokeStyle = theirColor(i); ctx.stroke(p); });
+    ctx.lineWidth = lw * 2.6;
+    mine.forEach((p, i) => { ctx.strokeStyle = mineColor(i); ctx.stroke(p); });
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.amber;
+    ctx.stroke(amber);
+    ctx.strokeStyle = C.rose;
+    ctx.stroke(rose);
+
+    // Jewel radii (from PoB): a faint dashed boundary for each, the area itself when hovered.
+    // Always visible: a ring with a light tint. Highlighted (hovering the socket, or just flown to
+    // from the Items tab): stronger, with the jewel's name on top.
+    const jewels = (app.view?.jewels ?? []).filter((j) => j.outer > 0 && byId.has(j.socket));
+    const flashing = app.focusTarget !== null && performance.now() - focusAt < FLASH_MS;
+    const hotSocket = app.hover ?? (flashing ? app.focusTarget : null);
+    for (const j of jewels) {
+      const n = byId.get(j.socket)!;
+      const x = sx(n.x), y = sy(n.y), hot = hotSocket === j.socket;
+      const ro = j.outer * cam.s, ri = j.inner * cam.s;
+      ctx.beginPath();
+      ctx.arc(x, y, ro, 0, Math.PI * 2);
+      if (j.inner > 0) ctx.arc(x, y, ri, 0, Math.PI * 2, true);
+      ctx.fillStyle = hot ? "rgba(239,125,67,0.11)" : "rgba(239,125,67,0.04)";
+      ctx.fill("evenodd");
+      ctx.strokeStyle = hot ? "rgba(239,125,67,0.95)" : "rgba(239,125,67,0.55)";
+      ctx.lineWidth = hot ? 2 : 1.5;
+      ctx.stroke();
+      if (hot) {
+        const item = app.view?.build.gear.items[j.item];
+        const name = item ? (app.view?.items[j.item]?.name ?? "Jewel") : "Jewel";
+        ctx.font = "600 12px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = C.amber;
+        ctx.fillText(`${name} · ${j.label ?? ""} radius`, x, y - ro - 6);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+    }
+    const socketed = app.view?.build.gear.treeSockets ?? {};
+
+    // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
+    // Icons take over from ~3px, so small passives are recognisable at mid zoom too.
+    const ICON_FROM = 2.6, ICON_SPAN = 2;
+    for (const n of stars) {
+      const x = sx(n.x), y = sy(n.y);
+      const r = starR(n);
+      if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
+      const on = alloc.has(n.id) || app.grantedNodes.has(n.id);
+      const m = MAG[n.kind];
+      const dimF = dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1;
+      const iconable = n.kind === "normal" || n.kind === "attribute" || n.kind === "notable" || n.kind === "keystone";
+      const t = iconable ? Math.min(1, Math.max(0, (r - ICON_FROM) / ICON_SPAN)) : 0;
+      const onlyTheirs = !on && !!theirs?.has(n.id);
+      const lit = on || onlyTheirs || add.has(n.id) || trace.has(n.id) || n.id === app.hover;
+      const sprite = t > 0 && art ? art.icon(nodeView(n, app.asc).icon, lit) : null;
+      const dotA = sprite ? 1 - t : 1;
+      // Traced (a hovered stat line's sources): the star itself turns amber, no marks around it.
+      const traced = trace.has(n.id);
+      const fill = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? mineColor(mySet.get(n.id)) : onlyTheirs ? theirColor(theirSet?.get(n.id)) : C.ink;
+
+      if (dotA > 0) {
+        ctx.globalAlpha = (on || traced || onlyTheirs ? 1 : m.alpha) * dimF * dotA;
+        if (n.kind === "keystone" || n.kind === "classStart") {
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = Math.max(1, r * 0.16);
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (n.kind === "jewelSocket") {
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = Math.max(1, r * 0.22);
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
+          ctx.stroke();
+          // A socketed jewel shows as a gem in its rarity colour.
+          const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
+          if (jewel) {
+            ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+            ctx.beginPath();
+            ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : C.ink;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          if (n.kind === "notable" && r > 4 && !sprite) {
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = 1;
+            ctx.globalAlpha *= 0.5;
+            ctx.beginPath();
+            ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (sprite) {
+        const key = n.kind === "keystone";
+        const ir = key ? r * 0.8 : r;
+        ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
+        ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - ir, y - ir, ir * 2, ir * 2);
+        // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
+        // build's, slate = available.
+        const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(169,181,203,0.5)";
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : on || add.has(n.id) || onlyTheirs ? Math.max(1.6, r * 0.12) : Math.max(1, r * 0.06);
+        ctx.beginPath();
+        ctx.arc(x, y, ir + ctx.lineWidth / 2, 0, Math.PI * 2);
+        if (key || n.kind === "notable") {
+          const outer = key ? r + 3 : ir + ctx.lineWidth + 2.5;
+          ctx.moveTo(x + outer, y);
+          ctx.arc(x, y, outer, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Marks: dashed chalk ring for search matches; atlas reticle (ring + ticks) for what's under the eye.
+    const ring = (id: number, color: string, pad: number, width = 1.6, dash: number[] = []) => {
+      const n = byId.get(id);
+      if (!n) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.arc(sx(n.x), sy(n.y), starR(n) + pad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    const reticle = (id: number, color: string) => {
+      const n = byId.get(id);
+      if (!n) return;
+      const x = sx(n.x), y = sy(n.y), r = starR(n) + 6, t = 7;
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.moveTo(x, y - r - 2); ctx.lineTo(x, y - r - 2 - t);
+      ctx.moveTo(x, y + r + 2); ctx.lineTo(x, y + r + 2 + t);
+      ctx.moveTo(x - r - 2, y); ctx.lineTo(x - r - 2 - t, y);
+      ctx.moveTo(x + r + 2, y); ctx.lineTo(x + r + 2 + t, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    for (const id of matches) if (id !== current) ring(id, "rgba(230,235,243,0.7)", 5, 1.2, [3, 3]);
+    // Traced stars (a hovered or pinned stat line's sources): a solid amber ring hugging each.
+    for (const id of trace) if (!traceOut.has(id)) ring(id, C.amber, 2.5, 2);
+    // Traced stars a plan takes out: a dashed rose ring and a cross through the star.
+    for (const id of traceOut) {
+      const n = byId.get(id);
+      if (!n) continue;
+      ring(id, C.rose, 2.5, 2, [4, 3]);
+      const x = sx(n.x), y = sy(n.y), d = (starR(n) + 2.5) * 0.7;
+      ctx.strokeStyle = C.rose;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d);
+      ctx.moveTo(x + d, y - d); ctx.lineTo(x - d, y + d);
+      ctx.stroke();
+    }
+    // "Get more" candidates: gold rings, brighter and heavier the more they add per point.
+    for (const [id, w] of heat) {
+      ctx.globalAlpha = 0.35 + 0.65 * w;
+      ring(id, C.gold, 3.5, 1 + 2.2 * w);
+    }
+    // Allocated passives by what removing them would cost: rose rings, heavier for more.
+    for (const [id, w] of carry) {
+      ctx.globalAlpha = 0.3 + 0.7 * w;
+      ring(id, C.rose, 3.5, 1 + 2.2 * w);
+    }
+    ctx.globalAlpha = 1;
+    // Hovering a radius jewel's socket: ring the allocated passives it affects.
+    const hotJewel = jewels.find((j) => j.socket === hotSocket);
+    if (hotJewel) for (const id of hotJewel.nodes) if (alloc.has(id)) ring(id, C.amber, 3, 1.2);
+    // Tree compare: yours that the other build doesn't have get a gold ring, so differences stand out.
+    if (theirs) for (const id of alloc) if (!theirs.has(id)) ring(id, mineColor(mySet.get(id)), 3.5, 1.4);
+    // In both, but they have it in another set: a ring in their set's colour.
+    if (theirs) for (const id of app.treeDiff?.otherSet ?? []) ring(id, theirColor(theirSet?.get(id)), 3.5, 1.6, [3, 2]);
+    for (const id of add) ring(id, C.amber, 3, 1.4);
+    for (const id of remove) ring(id, C.rose, 3, 1.4);
+
+    if (current !== null) reticle(current, C.amber);
+    // Just flown to on request: reticle plus two expanding pulses, so it's obvious which node it is.
+    if (flashing && app.focusTarget !== null) {
+      const n = byId.get(app.focusTarget);
+      if (n) {
+        const x = sx(n.x), y = sy(n.y), r = starR(n);
+        const age = (performance.now() - focusAt) / FLASH_MS;
+        reticle(n.id, C.amber);
+        for (const phase of [0, 0.5]) {
+          const t = ((age * 4 + phase) % 1);
+          ctx.globalAlpha = (1 - t) * (1 - age * 0.6);
+          ctx.strokeStyle = C.amber;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(x, y, r + 8 + t * 34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        if (!reduceMotion) redraw();
+      }
+    }
+    if (app.hover !== null) reticle(app.hover, C.amber);
+
+    // Region lettering: class regions and the ascendancy field, letterspaced small caps.
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const placed: number[][] = [];
+    const halo = (text: string, x: number, y: number, fill: string, alpha: number) => {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = SKY;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = "round";
+      ctx.strokeText(text, x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fill;
+      ctx.fillText(text, x, y);
+      ctx.globalAlpha = 1;
+    };
+    ctx.letterSpacing = "0.22em";
+    ctx.font = `600 11px ${sans}`;
+    for (const n of stars) {
+      if (n.kind !== "classStart") continue;
+      const label = classLabel(n).toUpperCase();
+      const x = sx(n.x), y = sy(n.y) + starR(n) + 6;
+      const w = ctx.measureText(label).width;
+      placed.push([x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15]);
+      halo(label, x, y, alloc.has(n.id) ? C.gold : C.ink2, dim ? 0.45 : 1);
+    }
+    // A centred ascendancy is named by its portrait; only an off-centre field needs a label.
+    if (ascField && app.asc && !ascField.centred) {
+      const label = app.asc.toUpperCase();
+      // Inside the bottom of the field, clear of the class-start ring around it.
+      const x = sx(ascField.x), y = sy(ascField.y + ascField.r * 0.86);
+      const w = ctx.measureText(label).width;
+      placed.push([x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15]);
+      halo(label, x, y, C.gold, dim ? 0.45 : 0.9);
+    }
+    ctx.letterSpacing = "0px";
+
+    // Star names in serif italic. Other stars are obstacles, so a name never covers one.
+    const discs: [number, number, number, number, number][] = [];
+    for (const n of stars) {
+      const r = starR(n);
+      if (r < 2.5) continue;
+      const x = sx(n.x), y = sy(n.y);
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      discs.push([x - r, y - r, x + r, y + r, n.id]);
+    }
+    const rank = (n: TreeNode) =>
+      n.id === current ? -2 : (n.kind === "keystone" ? 0 : 2) - (alloc.has(n.id) || trace.has(n.id) ? 1 : 0);
+    const cands = stars
+      .filter((n) =>
+        n.id === current || (n.kind === "keystone" ? cam.s > 0.075 : n.kind === "notable" ? cam.s > 0.2 : false),
+      )
+      .filter((n) => {
+        const x = sx(n.x), y = sy(n.y);
+        return x > -100 && y > -40 && x < W + 100 && y < H + 40;
+      })
+      .sort((a, b) => rank(a) - rank(b));
+    const overlaps = (b: number[], p: number[]) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1];
+    for (const n of cands) {
+      const big = n.kind === "keystone";
+      const name = nodeView(n, app.asc).name;
+      ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
+      const w = ctx.measureText(name).width;
+      const isCur = n.id === current;
+      const x = sx(n.x), y = sy(n.y) + starR(n) + (isCur ? 14 : 5);
+      const box = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + (big ? 17 : 15)];
+      if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
+      placed.push(box);
+      const fill = isCur ? C.amber : alloc.has(n.id) ? C.gold : big ? C.ink : C.ink2;
+      halo(name, x, y, fill, dim && !trace.has(n.id) ? 0.45 : 1);
+    }
+
+    // Tell the tooltip which side is clear: away from the preview path and nearby constellation.
+    if (app.hover !== null) {
+      const h = byId.get(app.hover);
+      if (h) {
+        let dx = 0, dy = 0;
+        const hx = sx(h.x), hy = sy(h.y);
+        const near = [...add, ...remove, ...alloc];
+        for (const id of near) {
+          const m = byId.get(id);
+          if (!m) continue;
+          const mx = sx(m.x) - hx, my = sy(m.y) - hy;
+          if (Math.hypot(mx, my) > 320) continue;
+          dx += mx;
+          dy += my;
+        }
+        const ax = dx > 0 ? -1 : 1, ay = dy > 0 ? -1 : 1;
+        if (ax !== away.x || ay !== away.y) away = { x: ax, y: ay };
+      }
+    }
+  }
+
+  // Start nodes list both PoE1 and PoE2 class names; show the one this tree knows.
+  // Several classes can share one start; name all of them ("WITCH · SORCERESS").
+  const classLabel = (n: TreeNode) =>
+    app.tree?.classes.filter((c) => c.startNode === n.id).map((c) => c.name).join(" · ") || n.name;
+
+  function hit(px: number, py: number): TreeNode | null {
+    const x = wx(px), y = wy(py);
+    const reach = Math.max(10 / cam.s, 40);
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    let best: TreeNode | null = null, bd = Infinity;
+    const span = Math.ceil(reach / CELL);
+    for (let i = cx - span; i <= cx + span; i++)
+      for (let j = cy - span; j <= cy + span; j++)
+        for (const n of grid.get(`${i},${j}`) ?? []) {
+          const d = Math.hypot(n.x - x, n.y - y);
+          const lim = Math.max(MAG[n.kind].r * 1.25, 9 / cam.s);
+          if (d < lim && d < bd) { bd = d; best = n; }
+        }
+    return best;
+  }
+
+  // Pointer: drag pans, click toggles, wheel zooms about the cursor, right-click picks attributes.
+  let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  function onDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    menu = null;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  }
+  function onMove(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect();
+    mouse = { x: e.clientX - r.left, y: e.clientY - r.top, inside: true };
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (drag.moved || Math.hypot(dx, dy) > 4) {
+        drag.moved = true;
+        cam.x = drag.cx - dx / cam.s;
+        cam.y = drag.cy - dy / cam.s;
+        app.setHover(null);
+        redraw();
+        return;
+      }
+    }
+    app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
+  }
+  function onUp() {
+    // An unreachable star: the tooltip already says why, so a click does nothing.
+    if (drag && !drag.moved && app.hover !== null && app.preview?.reachable !== false) app.toggle(app.hover);
+    drag = null;
+  }
+  function onLeave() {
+    mouse.inside = false;
+    if (!drag) app.setHover(null);
+  }
+  function onWheel(e: WheelEvent) {
+    e.preventDefault();
+    // Alt + wheel steps the allocation mode (main tree, weapon set I, weapon set II), as in PoB.
+    if (e.altKey) {
+      const next = Math.max(0, Math.min(2, app.allocMode + (e.deltaY < 0 ? 1 : -1)));
+      app.setAllocMode(next as 0 | 1 | 2);
+      return;
+    }
+    const r = canvas.getBoundingClientRect();
+    zoomBy(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top);
+  }
+  function onContext(e: MouseEvent) {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const n = hit(e.clientX - r.left, e.clientY - r.top);
+    menu = n && n.options?.length && app.allocated.has(n.id) ? { id: n.id, x: e.clientX - r.left, y: e.clientY - r.top } : null;
+  }
+
+  function centerOnClass() {
+    const id = app.classInfo?.startNode;
+    const n = id !== undefined ? app.byId.get(id) : undefined;
+    if (n) flyTo(n.x, n.y, Math.max(cam.s, 0.16));
+  }
+
+  let serif = "serif", sans = "sans-serif";
+  onMount(() => {
+    ctx = canvas.getContext("2d")!;
+    serif = getComputedStyle(host).getPropertyValue("--serif") || "serif";
+    sans = getComputedStyle(host).getPropertyValue("--sans") || "sans-serif";
+    const ro = new ResizeObserver(() => {
+      const r = host.getBoundingClientRect();
+      dpr = window.devicePixelRatio || 1;
+      W = r.width;
+      H = r.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${W}px`;
+      canvas.style.height = `${H}px`;
+      draw();
+    });
+    ro.observe(host);
+    if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
+      (window as any).__pobChart = {
+        toScreen: (id: number) => {
+          const n = shown.get(id);
+          const r = canvas.getBoundingClientRect();
+          return n ? { x: r.left + sx(n.x), y: r.top + sy(n.y) } : null;
+        },
+        flyTo: (x: number, y: number, s: number) => flyTo(x, y, s, false),
+      };
+    }
+    return () => ro.disconnect();
+  });
+
+  // Geometry follows tree + ascendancy; first load frames the whole sky.
+  let framed = false;
+  $effect(() => {
+    app.tree;
+    app.asc;
+    rebuild();
+    if (!framed && app.tree && W) {
+      framed = true;
+      // A returning build opens on its constellation; a fresh one shows the whole sky.
+      const mine = stars.filter((n) => app.allocated.has(n.id) && !n.ascendancy && n.kind !== "classStart");
+      if (mine.length) {
+        const xs = mine.map((n) => n.x), ys = mine.map((n) => n.y);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        const sc = Math.min(0.35, Math.max(0.08, Math.min(W / (x1 - x0 + 1600), H / (y1 - y0 + 1600))));
+        flyTo((x0 + x1) / 2, (y0 + y1) / 2, sc, false);
+      } else fit(false);
+    }
+    redraw();
+  });
+  // Any state the chart shows triggers a redraw.
+  $effect(() => {
+    app.view; app.preview; app.trace; app.traceOut; app.moreHeat; app.powerHeat; app.matches; app.searchCursor; app.showGraticule; app.hover; app.focusTarget; app.treeDiff; app.allocMode;
+    redraw();
+  });
+  $effect(() => {
+    app.focusTick;
+    focusAt = performance.now();
+    const n = app.focusTarget !== null ? shown.get(app.focusTarget) : undefined;
+    if (n) flyTo(n.x, n.y, Math.max(cam.s, 0.28));
+  });
+
+  const legend: [NodeKind, string][] = [
+    ["normal", "Small passive"],
+    ["attribute", "Attribute"],
+    ["notable", "Notable"],
+    ["jewelSocket", "Jewel socket"],
+    ["keystone", "Keystone"],
+  ];
+</script>
+
+<div class="chart" bind:this={host}>
+  <canvas
+    bind:this={canvas}
+    class:pointing={app.hover !== null}
+    onpointerdown={onDown}
+    onpointermove={onMove}
+    onpointerup={onUp}
+    onpointerleave={onLeave}
+    onwheel={onWheel}
+    oncontextmenu={onContext}
+    aria-label="Passive tree chart"
+  ></canvas>
+
+  {#if app.hover !== null && mouse.inside && !menu}
+    <NodeTooltip id={app.hover} x={mouse.x} y={mouse.y} {W} {H} awayX={away.x} awayY={away.y} />
+  {/if}
+
+  {#if menu}
+    {@const n = app.byId.get(menu.id)!}
+    <div class="menu" style:left="{menu.x + 12}px" style:top="{menu.y - 8}px" role="menu">
+      <div class="label">Attribute</div>
+      {#each n.options ?? [] as opt, i}
+        <button
+          role="menuitemradio"
+          aria-checked={app.view?.build.attributeChoices[menu.id] === i}
+          class:picked={app.view?.build.attributeChoices[menu.id] === i}
+          onclick={() => { app.chooseAttribute(menu!.id, i); menu = null; }}
+        >{opt.name}<span>{opt.stats[0]}</span></button>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="legend">
+    {#each legend as [k, label]}
+      <span class="mag">
+        <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
+          {#if k === "keystone"}
+            <circle r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><circle r="3.2" fill="currentColor" />
+          {:else if k === "jewelSocket"}
+            <circle r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
+          {:else}
+            <circle r={k === "notable" ? 4.6 : k === "attribute" ? 2.8 : 2.2} fill="currentColor" />
+          {/if}
+        </svg>{label}
+      </span>
+    {/each}
+    <span class="sep"></span>
+    {#if app.treeDiff}
+      <span class="mag"><i class="dot gold"></i>In both</span>
+      <span class="mag"><i class="dot gold ringed"></i>Only yours</span>
+      <span class="mag"><i class="dot theirs"></i>Only theirs</span>
+      {#if app.treeDiff.theirSet.size}
+        <span class="mag"><i class="dot theirs-set1"></i>Their set I</span>
+        <span class="mag"><i class="dot theirs-set2"></i>Their set II</span>
+      {/if}
+      {#if app.treeDiff.otherSet.length}<span class="mag"><i class="dot gold dashed"></i>Other set</span>{/if}
+    {:else}
+      <span class="mag"><i class="dot gold"></i>Allocated</span>
+    {/if}
+    {#if app.weaponSetOf.size || app.allocMode}
+      <span class="mag"><i class="dot set1"></i>Set I</span>
+      <span class="mag"><i class="dot set2"></i>Set II</span>
+    {/if}
+    <span class="mag"><i class="dot amber"></i>Preview</span>
+    <span class="sep"></span>
+    <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
+      {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }] as o}
+        <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as 0 | 1 | 2)}>{o.label}</button>
+      {/each}
+    </div>
+    <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
+      <Grid3x3 size={15} strokeWidth={1.6} />
+    </button>
+  </div>
+
+  <TreeCompare />
+
+  <div class="zoom">
+    <button class="icon" onclick={() => zoomBy(1.4)} title="Zoom in" aria-label="Zoom in"><Plus size={16} strokeWidth={1.7} /></button>
+    <button class="icon" onclick={() => zoomBy(1 / 1.4)} title="Zoom out" aria-label="Zoom out"><Minus size={16} strokeWidth={1.7} /></button>
+    <button class="icon" onclick={() => fit()} title="Show whole tree" aria-label="Show whole tree"><Maximize size={15} strokeWidth={1.7} /></button>
+    <button class="icon" onclick={centerOnClass} title="Go to class start" aria-label="Go to class start"><LocateFixed size={15} strokeWidth={1.7} /></button>
+  </div>
+</div>
+
+<style>
+  .chart { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--ground); }
+  canvas { display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  canvas.pointing { cursor: pointer; }
+
+  .legend {
+    position: absolute; left: 14px; bottom: 14px;
+    display: flex; align-items: center; gap: 14px;
+    padding: 6px 8px 6px 12px;
+    background: var(--float-bg); border: 1px solid var(--rule); border-radius: var(--r-md);
+    color: var(--ink-2); font-size: var(--t-xs);
+  }
+  .mag { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
+  .mag svg { color: var(--ink); }
+  .sep { width: 1px; height: 16px; background: var(--rule-strong); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.gold { background: var(--gold); }
+  .dot.amber { background: var(--amber); }
+  .dot.theirs { background: var(--theirs); }
+  .dot.set1 { background: var(--set1); }
+  .dot.set2 { background: var(--set2); }
+  .dot.theirs-set1 { background: var(--theirs-set1); }
+  .dot.theirs-set2 { background: var(--theirs-set2); }
+  .dot.dashed { background: var(--gold); outline: 1.5px dashed var(--ink-2); outline-offset: 1.5px; }
+
+  .modes { display: flex; gap: 2px; padding: 2px; background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-sm); }
+  .mode {
+    height: 24px; padding: 0 9px; border: 0; border-radius: 3px; background: none;
+    color: var(--ink-3); font-size: var(--t-xs); font-weight: 600; cursor: pointer;
+    transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+  }
+  .mode:hover { color: var(--ink); }
+  .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+  .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
+  .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }
+  .dot.ringed { box-shadow: 0 0 0 1.5px var(--ground), 0 0 0 2.8px var(--gold); }
+
+  .zoom {
+    position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px;
+    padding: 3px; background: var(--float-bg); border: 1px solid var(--rule); border-radius: var(--r-md);
+  }
+  .icon {
+    display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--ink-2); cursor: pointer;
+    transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+  }
+  .icon:hover { background: var(--panel-3); color: var(--ink); }
+  .icon.on { color: var(--ink); background: var(--panel-3); }
+
+  .menu {
+    position: absolute; z-index: 5; min-width: 200px; padding: 6px;
+    background: var(--panel-2); border: 1px solid var(--rule-strong); border-radius: var(--r-md);
+    box-shadow: var(--shadow-float);
+  }
+  .menu .label { padding: 4px 8px 6px; }
+  .menu button {
+    display: flex; justify-content: space-between; gap: 16px; width: 100%;
+    padding: 7px 8px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer; text-align: left;
+  }
+  .menu button span { color: var(--ink-3); }
+  .menu button:hover { background: var(--panel-3); }
+  .menu button.picked { color: var(--gold); }
+</style>

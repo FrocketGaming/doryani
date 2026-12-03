@@ -1,0 +1,166 @@
+//! The passive budget counts the quests a character of that level has done, a new build's level
+//! follows its tree, and each loadout's tree keeps its own level.
+
+use pob_core::build::{QUEST_POINT_LEVELS, level_for_points, passive_points_at, quest_points_at};
+use pob_core::session::{Session, leak_game_data};
+use pob_core::{Build, NodeKind, Tree};
+use serde_json::{Value, json};
+
+fn session() -> Session<'static> {
+    Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None)
+}
+
+fn call(s: &mut Session, cmd: &str, args: Value) -> Value {
+    serde_json::from_str(&s.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}")).json).unwrap()
+}
+
+/// The nearest notable not yet allocated.
+fn notable(t: &Tree, b: &Build) -> u32 {
+    t.data
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none() && !b.allocated.contains(&n.id))
+        .filter_map(|n| b.path_to(t, n.id).map(|p| (n.id, p.len())))
+        .min_by_key(|(_, l)| *l)
+        .unwrap()
+        .0
+}
+
+#[test]
+fn quest_points_come_with_level() {
+    assert_eq!(quest_points_at(1), 0);
+    assert_eq!(quest_points_at(9), 0);
+    assert_eq!(quest_points_at(10), 2);
+    assert_eq!(quest_points_at(12), 4);
+    assert_eq!(quest_points_at(64), 24);
+    assert_eq!(quest_points_at(100), 24);
+    // And back: the lowest level that affords a tree.
+    assert_eq!(level_for_points(0, 0), 1);
+    assert_eq!(level_for_points(5, 0), 6);
+    assert_eq!(level_for_points(11, 0), 10, "the quest at level 10 pays for two");
+    assert_eq!(level_for_points(3, 2), 10, "weapon set points need the quest");
+    assert_eq!(level_for_points(123, 24), 100);
+    assert_eq!(level_for_points(500, 0), 100);
+    for level in 1..=100 {
+        assert_eq!(level_for_points(passive_points_at(level), 0), level, "every level adds a point");
+    }
+}
+
+/// The 12 quests in the table are the ones upstream gives passive points for.
+#[test]
+fn quest_levels_match_upstream() {
+    let Ok(lua) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../PathOfBuilding-PoE2/src/Data/QuestRewards.lua")) else {
+        return; // no upstream checkout here
+    };
+    let mut levels = vec![];
+    for block in lua.replace("\r\n", "\n").split("\n\t{").skip(1) {
+        if !block.contains("[\"questPoints\"] = 2") {
+            assert!(!block.contains("questPoints"), "a quest that gives other than 2 points: {block}");
+            continue;
+        }
+        let at = block.split("[\"AreaLevel\"] = ").nth(1).expect("an area level");
+        levels.push(at.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u32>().unwrap());
+    }
+    levels.sort();
+    assert_eq!(levels, QUEST_POINT_LEVELS);
+}
+
+/// A new build's level follows its tree; a level typed in holds the tree to its budget.
+#[test]
+fn level_follows_the_tree_until_it_is_set() {
+    let mut s = session();
+    let v = call(&mut s, "get_build", json!({}));
+    assert_eq!(v["build"]["levelAuto"], true);
+    assert_eq!(v["build"]["level"], 1);
+
+    let n = notable(s.tree, &s.build);
+    let v = call(&mut s, "toggle_node", json!({ "node": n }));
+    let used = v["points"]["main"].as_u64().unwrap() as u32;
+    assert!(used > 1);
+    assert_eq!(s.build.level, level_for_points(used, 0));
+    assert_eq!(s.build.budget().0, passive_points_at(s.build.level));
+    assert_eq!(v["points"]["maxMain"], 123, "everything can be planned while the level follows");
+    assert_eq!(v["points"]["maxWeaponSet"], 24);
+
+    // Removing it brings the level back down.
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    assert!(s.build.level < level_for_points(used, 0));
+
+    // Typing a level holds it: one point at level 2, so the notable is refused.
+    call(&mut s, "reset_tree", json!({}));
+    assert_eq!(s.build.level, 1, "an empty tree is a level 1 character's");
+    let name = s.build.name.clone();
+    let v = call(&mut s, "set_meta", json!({ "name": name, "level": 2 }));
+    assert_eq!(v["build"]["levelAuto"], false);
+    assert_eq!(v["points"]["maxMain"], 1);
+    assert_eq!(v["points"]["maxWeaponSet"], quest_points_at(2));
+    let err = s.call("toggle_node", &json!({ "node": n })).err().unwrap();
+    assert!(err.contains("Not enough passive points"), "{err}");
+    assert_eq!(s.build.level, 2);
+
+    // Renaming alone leaves an automatic level automatic.
+    call(&mut s, "set_level_auto", json!({ "on": true }));
+    let level = s.build.level;
+    let v = call(&mut s, "set_meta", json!({ "name": "Renamed", "level": level }));
+    assert_eq!(v["build"]["levelAuto"], true);
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    assert_eq!(s.build.level, level_for_points(used, 0), "and it follows the tree again");
+}
+
+/// A save from before quests were counted by level: a tree that no longer fits its level makes
+/// the level follow the tree; one that fits is left alone.
+#[test]
+fn older_saves_keep_working() {
+    let mut s = session();
+    let n = notable(s.tree, &s.build);
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    let used = s.build.points_used(s.tree).0;
+    let fitted = s.build.level;
+    let old = |level: u32| {
+        let mut v = serde_json::to_value(&s.build).unwrap();
+        v.as_object_mut().unwrap().remove("levelAuto");
+        v["level"] = json!(level);
+        v.to_string()
+    };
+    let (low, high) = (old(1), old(90));
+    let v = call(&mut s, "load_build", json!({ "json": low }));
+    assert_eq!(v["build"]["levelAuto"], true);
+    assert_eq!(v["build"]["level"], fitted);
+    assert_eq!(v["points"]["main"], used);
+    let v = call(&mut s, "load_build", json!({ "json": high }));
+    assert_eq!(v["build"]["levelAuto"], false);
+    assert_eq!(v["build"]["level"], 90);
+}
+
+/// Each loadout's passive tree keeps its own level.
+#[test]
+fn each_loadout_keeps_its_level() {
+    let mut s = session();
+    let name = s.build.name.clone();
+    call(&mut s, "set_meta", json!({ "name": name, "level": 30 }));
+    call(&mut s, "new_loadout", json!({ "name": "End game" }));
+    let end = s.build.loadouts.active;
+    assert_eq!(s.build.level, 30, "a new loadout starts as a copy");
+    call(&mut s, "set_meta", json!({ "name": name, "level": 95 }));
+
+    let v = call(&mut s, "switch_loadout", json!({ "index": 0 }));
+    assert_eq!(v["build"]["level"], 30);
+    assert_eq!(v["points"]["maxMain"], passive_points_at(30));
+    let v = call(&mut s, "switch_loadout", json!({ "index": end }));
+    assert_eq!(v["build"]["level"], 95);
+
+    // Undo takes the level back with the loadout.
+    let v = call(&mut s, "undo", json!({}));
+    assert_eq!(v["build"]["level"], 30);
+
+    // A save from before levels were kept per loadout: the build's level stays.
+    let mut saved = serde_json::to_value(&s.build).unwrap();
+    for p in saved["loadouts"]["trees"].as_array_mut().unwrap() {
+        p.as_object_mut().unwrap().remove("level");
+        p.as_object_mut().unwrap().remove("levelAuto");
+    }
+    let mut old: Build = serde_json::from_value(saved).unwrap();
+    let level = old.level;
+    old.switch_loadout(end).unwrap();
+    assert_eq!(old.level, level);
+}

@@ -1,0 +1,822 @@
+//! Build state: class, ascendancy, allocated passives and the rules for changing them.
+
+use crate::tree::{NodeId, NodeKind, Tree};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+pub const MAX_PASSIVE_POINTS: u32 = 123; // 99 from levels + 24 from quests
+pub const QUEST_PASSIVE_POINTS: u32 = 24;
+/// Weapon-set passive points per set (upstream Build.lua: maxWeaponSets = the quest points).
+pub const MAX_WEAPON_SET_POINTS: u32 = QUEST_PASSIVE_POINTS;
+pub const MAX_ASCENDANCY_POINTS: u32 = 8;
+
+/// The area level of each campaign quest that gives 2 passive points, which are also the
+/// weapon set points (upstream Data/QuestRewards.lua, the entries with `questPoints`).
+pub const QUEST_POINT_LEVELS: [u32; 12] = [10, 12, 25, 28, 34, 44, 51, 51, 61, 62, 62, 64];
+
+/// Passive points from campaign quests by `level`: a character is taken to have done the
+/// quests in the areas it has reached (PoB estimates progress from level the same way).
+pub fn quest_points_at(level: u32) -> u32 {
+    2 * QUEST_POINT_LEVELS.iter().filter(|l| **l <= level).count() as u32
+}
+
+/// Passive points available at `level`: one per level after the first, and the quests so far.
+pub fn passive_points_at(level: u32) -> u32 {
+    let level = level.clamp(1, 100);
+    (level - 1 + quest_points_at(level)).min(MAX_PASSIVE_POINTS)
+}
+
+/// The lowest level with `points` passive points, of which `quest` come from quests.
+pub fn level_for_points(points: u32, quest: u32) -> u32 {
+    (1..=100).find(|l| passive_points_at(*l) >= points && quest_points_at(*l) >= quest).unwrap_or(100)
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Build {
+    /// Passive tree version this build was made on ("0_5", "1_0", …).
+    #[serde(default = "first_versioned_tree")]
+    pub tree_version: String,
+    pub name: String,
+    pub level: u32,
+    /// The level follows the passive tree: the lowest level that affords what is allocated
+    /// (PoB's automatic level). Off once a level is typed in, which then limits the tree.
+    /// Always saved: a save without it is from before the budget counted quests by level.
+    #[serde(default)]
+    pub level_auto: bool,
+    pub class: String,
+    pub ascendancy: Option<String>,
+    pub allocated: BTreeSet<NodeId>,
+    /// Chosen option index for attribute nodes (Str/Dex/Int).
+    #[serde(default)]
+    pub attribute_choices: BTreeMap<NodeId, usize>,
+    /// Equipped and spare items.
+    #[serde(default)]
+    pub gear: crate::items::Gear,
+    /// Skill gems and their supports.
+    #[serde(default)]
+    pub skills: crate::skills::Skills,
+    /// Count the campaign's spirit quest rewards (+30 Act 1, +30 Act 3, +40 Interlude 3).
+    #[serde(default = "default_true")]
+    pub quest_spirit: bool,
+    /// The passive point from a league's Martyr of the First Edict (0.5.4: once someone
+    /// sacrifices a level 100 character, every character can claim one more passive point at the
+    /// Site of the Chosen). Off by default: it has to be claimed, and only once a league has one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub martyr_point: bool,
+    /// The skill group shown as the main skill (group id). None: the first one that deals damage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_group: Option<u32>,
+    /// Weapon-set passives: allocated nodes that only count while weapon set I (index 0) or
+    /// II (index 1) is in use. Nodes in neither count all the time.
+    #[serde(default, skip_serializing_if = "no_weapon_set_nodes")]
+    pub weapon_set_nodes: [BTreeSet<NodeId>; 2],
+    /// Path of Building configuration (enemy, conditions, charges, quest choices…), as PoB
+    /// stores it. Kept so PoB calculates imported builds exactly as their authors set them up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub config: Vec<ConfigInput>,
+    /// Loadouts: other passive trees, gear sets, skill sets and configurations (see `loadout`).
+    /// The active loadout's parts are the fields above.
+    #[serde(default, skip_serializing_if = "crate::loadout::Loadouts::is_empty")]
+    pub loadouts: crate::loadout::Loadouts,
+}
+
+/// One entry of PoB's ConfigSet: `<Input name=… number|boolean|string=…/>` (or a Placeholder,
+/// PoB's remembered default for a field the user left empty).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigInput {
+    pub name: String,
+    /// "number", "boolean" or "string".
+    pub kind: String,
+    pub value: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub placeholder: bool,
+}
+
+fn no_weapon_set_nodes(v: &[BTreeSet<NodeId>; 2]) -> bool {
+    v.iter().all(BTreeSet::is_empty)
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Saves from before builds recorded their tree were all made on 0.5.
+fn first_versioned_tree() -> String {
+    "0_5".into()
+}
+
+/// What converting a build to another tree version would do.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Conversion {
+    pub from: String,
+    pub to: String,
+    /// Allocated passives kept (excluding class/ascendancy starts).
+    pub kept: usize,
+    /// Passives that no longer exist, or are no longer connected: (id, name in the old tree).
+    pub dropped: Vec<(NodeId, String)>,
+    /// The chosen ascendancy doesn't exist in the new tree and is cleared.
+    pub ascendancy_dropped: bool,
+}
+
+/// Spirit from campaign quests (upstream Data/QuestRewards.lua).
+pub const QUEST_SPIRIT: u32 = 30 + 30 + 40;
+
+/// A breadth-first search over the tree from the allocated passives (`Build::search`).
+struct Search {
+    prev: Vec<Option<usize>>,
+    seen: Vec<bool>,
+    source: Vec<bool>,
+    /// Nodes in the order they were reached (nearest first).
+    order: Vec<usize>,
+    /// How many passives away each node is.
+    depth: Vec<u32>,
+    /// What the passives on the way are worth (see `Build::step_worth`): between paths of the
+    /// same length, the one worth most is kept.
+    worth: Vec<u32>,
+}
+
+/// What would change if the user clicked a node.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    pub add: Vec<NodeId>,
+    pub remove: Vec<NodeId>,
+    pub reachable: bool,
+    /// Weapon-set passives on the path that would become main-tree passives (allocating on the
+    /// main tree through a weapon-set branch).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub promote: Vec<NodeId>,
+    /// Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II.
+    pub set: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildError {
+    UnknownClass(String),
+    UnknownAscendancy(String),
+    UnknownNode(NodeId),
+    Unreachable(NodeId),
+    /// Allocating would spend more points than the build has.
+    OverBudget { ascendancy: bool, needed: u32, left: u32 },
+    /// Allocating would use more weapon-set points than the set has.
+    WeaponSetOverBudget { set: u8, max: u32 },
+    /// Keystones and jewel sockets can't be weapon-set passives.
+    NotForWeaponSet(NodeId),
+}
+
+impl std::fmt::Display for BuildError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownClass(c) => write!(f, "unknown class '{c}'"),
+            Self::UnknownAscendancy(a) => write!(f, "unknown ascendancy '{a}'"),
+            Self::UnknownNode(n) => write!(f, "unknown node {n}"),
+            Self::Unreachable(n) => write!(f, "node {n} can't be reached from your tree"),
+            Self::OverBudget { ascendancy, needed, left } => {
+                let kind = if *ascendancy { "ascendancy points" } else { "passive points" };
+                write!(f, "Not enough {kind}: this needs {needed}, you have {left} left")
+            }
+            Self::WeaponSetOverBudget { set, max } => {
+                write!(f, "Not enough weapon set {} points: a set has {max}", if *set == 1 { "I" } else { "II" })
+            }
+            Self::NotForWeaponSet(_) => {
+                write!(f, "Keystones and jewel sockets can't be weapon set passives; switch to the main tree to allocate it")
+            }
+        }
+    }
+}
+impl std::error::Error for BuildError {}
+
+impl Build {
+    pub fn new(tree: &Tree, class: &str) -> Result<Self, BuildError> {
+        let mut b = Self {
+            tree_version: tree.data.version.clone(),
+            name: "New build".into(),
+            level: 1, // a new character; the level follows the tree until one is typed in
+            level_auto: true,
+            class: String::new(),
+            ascendancy: None,
+            allocated: BTreeSet::new(),
+            attribute_choices: BTreeMap::new(),
+            gear: Default::default(),
+            skills: Default::default(),
+            quest_spirit: true,
+            martyr_point: false,
+            main_group: None,
+            weapon_set_nodes: Default::default(),
+            config: vec![],
+            loadouts: Default::default(),
+        };
+        b.set_class(tree, class, None)?;
+        Ok(b)
+    }
+
+    /// Switch class/ascendancy. Changing class resets the tree; changing only the
+    /// ascendancy keeps main-tree nodes and drops the old ascendancy's nodes.
+    pub fn set_class(
+        &mut self,
+        tree: &Tree,
+        class: &str,
+        ascendancy: Option<&str>,
+    ) -> Result<(), BuildError> {
+        let info = tree
+            .class(class)
+            .ok_or_else(|| BuildError::UnknownClass(class.into()))?;
+        if let Some(a) = ascendancy {
+            if !info.ascendancies.iter().any(|x| x.id == a) {
+                return Err(BuildError::UnknownAscendancy(a.into()));
+            }
+        }
+        if self.class != class {
+            self.allocated.clear();
+            self.attribute_choices.clear();
+            self.weapon_set_nodes = Default::default();
+            // Every loadout's tree started from the old class: they all start over.
+            for p in &mut self.loadouts.trees {
+                let title = std::mem::take(&mut p.title);
+                *p = crate::loadout::TreePart { title, allocated: [info.start_node].into(), ..Default::default() };
+            }
+        } else {
+            self.allocated
+                .retain(|id| tree.node(*id).is_some_and(|n| n.ascendancy.is_none()));
+        }
+        self.class = class.into();
+        self.ascendancy = ascendancy.map(str::to_owned);
+        for root in self.roots(tree) {
+            self.allocated.insert(root);
+        }
+        self.tidy_sets(tree);
+        Ok(())
+    }
+
+    /// Which set an allocated passive belongs to: 0 = main tree (always counts), 1 or 2 = weapon
+    /// set I or II (counts only while that weapon set is in use).
+    pub fn set_of(&self, id: NodeId) -> u8 {
+        if self.weapon_set_nodes[0].contains(&id) {
+            1
+        } else if self.weapon_set_nodes[1].contains(&id) {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// Allocated passives that count right now: the main tree and the weapon set in use.
+    pub fn active_nodes(&self) -> impl Iterator<Item = &NodeId> {
+        let off = &self.weapon_set_nodes[if self.gear.weapon_set == 1 { 0 } else { 1 }];
+        self.allocated.iter().filter(move |id| !off.contains(id))
+    }
+
+    /// Weapon-set passives allocated in set I and set II.
+    pub fn weapon_set_used(&self) -> [u32; 2] {
+        self.weapon_set_nodes.each_ref().map(|s| s.iter().filter(|id| self.allocated.contains(id)).count() as u32)
+    }
+
+    /// Whether a passive can be a weapon-set passive (upstream AllocNode: keystones, jewel
+    /// sockets and ascendancy passives always go to the main tree).
+    pub fn set_eligible(tree: &Tree, id: NodeId) -> bool {
+        tree.node(id).is_some_and(|n| {
+            n.ascendancy.is_none() && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
+        })
+    }
+
+    /// Weapon-set membership only for allocated, eligible passives, each in one set.
+    pub(crate) fn tidy_sets(&mut self, tree: &Tree) {
+        let [a, b] = &mut self.weapon_set_nodes;
+        a.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id));
+        b.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id) && !a.contains(id));
+    }
+
+    /// Nodes that are always allocated: class start and ascendancy start.
+    pub fn roots(&self, tree: &Tree) -> Vec<NodeId> {
+        let Some(info) = tree.class(&self.class) else { return vec![] };
+        let mut r = vec![info.start_node];
+        if let Some(asc) = &self.ascendancy {
+            if let Some(s) = info
+                .ascendancies
+                .iter()
+                .find(|a| &a.id == asc)
+                .and_then(|a| a.start_node)
+            {
+                r.push(s);
+            }
+        }
+        r
+    }
+
+    /// Other classes' starting points this build may allocate from, as (jewel socket, class start):
+    /// the jewel Split Personality ("Can Allocate Passive Skills from the Sorceress's starting
+    /// point") in an allocated socket. Upstream PassiveSpec: alternateClassStartNodes. The start
+    /// itself is never allocated; passives next to it count as connected while the socket is.
+    pub fn alternate_starts(&self, tree: &Tree) -> Vec<(NodeId, NodeId)> {
+        let class_of = |text: &str| -> Option<String> {
+            let t = text.trim().to_lowercase();
+            let rest = t.strip_prefix("can allocate passive skills from the ").or_else(|| t.strip_prefix("can allocate passives from the "))?;
+            Some(rest.strip_suffix("'s starting point")?.to_owned())
+        };
+        let mut out = vec![];
+        for (socket, item) in &self.gear.tree_sockets {
+            let Some(item) = self.gear.items.get(item).filter(|_| self.allocated.contains(socket)) else { continue };
+            for class in item.lines.iter().filter_map(|l| class_of(&l.text)) {
+                let start = tree.data.nodes.iter().find(|n| n.kind == NodeKind::ClassStart && n.class_start.iter().any(|c| c.eq_ignore_ascii_case(&class)));
+                if let Some(n) = start {
+                    out.push((*socket, n.id));
+                }
+            }
+        }
+        out
+    }
+
+    /// Passives a jewel lets the build allocate without a connection, as (jewel socket, passive):
+    /// From Nothing ("Passives in Radius of Eldritch Battery can be Allocated without being
+    /// connected to your tree": the area is around that keystone) and jewels that say it of
+    /// their own radius, while the jewel sits in an allocated socket. The area is the jewel's
+    /// radius from the tree data. Upstream PassiveSpec: intuitiveLeapLikesAffecting.
+    pub fn unconnected_allowed(&self, tree: &Tree) -> Vec<(NodeId, NodeId)> {
+        let mut out = vec![];
+        for (socket, item) in &self.gear.tree_sockets {
+            let Some(item) = self.gear.items.get(item).filter(|_| self.allocated.contains(socket)) else { continue };
+            let Some(area) = item.radius.as_ref().and_then(|r| tree.data.jewel_radii.iter().find(|a| &a.label == r)) else { continue };
+            for line in &item.lines {
+                // PoB builds write the mod over two lines; the first one names the area.
+                let t = line.text.trim().to_lowercase();
+                let Some(rest) = t.strip_prefix("passives in radius ") else { continue };
+                let Some(of) = rest.strip_suffix("can be allocated").or_else(|| rest.strip_suffix("can be allocated without being connected to your tree")) else { continue };
+                let centre = match of.trim().strip_prefix("of ") {
+                    Some(name) => tree.data.nodes.iter().find(|n| n.kind == NodeKind::Keystone && n.name.eq_ignore_ascii_case(name.trim())),
+                    None if of.trim().is_empty() => tree.node(*socket),
+                    None => None,
+                };
+                let Some(c) = centre else { continue };
+                for n in &tree.data.nodes {
+                    let d = ((n.x - c.x).powi(2) + (n.y - c.y).powi(2)).sqrt();
+                    let inside = n.id != c.id && d <= area.outer && d >= area.inner;
+                    if inside && n.ascendancy.is_none() && !matches!(n.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
+                        out.push((*socket, n.id));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The allocated passives still connected with `without` taken away: to a root, to another
+    /// class's start opened by a jewel (see `alternate_starts`), or held by a jewel that needs no
+    /// connection (see `unconnected_allowed`; nothing is reached through those). As in Path of
+    /// Building a jewel's socket only has to be allocated, not reached from the build's own start:
+    /// the socket is often among the passives taken from the other start. A jewel counts only
+    /// while its socket is itself still connected. `linked` says whether an allocated passive may
+    /// be walked onto.
+    fn connected(&self, tree: &Tree, without: Option<NodeId>, linked: impl Fn(NodeId) -> bool) -> BTreeSet<NodeId> {
+        let mut open: Vec<(NodeId, NodeId)> = self.alternate_starts(tree).into_iter().filter(|(socket, _)| Some(*socket) != without).collect();
+        let mut held: Vec<(NodeId, NodeId)> = self
+            .unconnected_allowed(tree)
+            .into_iter()
+            .filter(|(socket, id)| Some(*socket) != without && Some(*id) != without && self.allocated.contains(id) && linked(*id))
+            .collect();
+        loop {
+            let mut keep: BTreeSet<NodeId> = self.roots(tree).into_iter().collect();
+            let mut q: VecDeque<usize> = keep.iter().chain(open.iter().map(|(_, start)| start)).filter_map(|id| tree.idx(*id)).collect();
+            while let Some(i) = q.pop_front() {
+                for &j in tree.neighbors(i) {
+                    let id = tree.at(j).id;
+                    if Some(id) != without && self.allocated.contains(&id) && linked(id) && keep.insert(id) {
+                        q.push_back(j);
+                    }
+                }
+            }
+            let before = (open.len(), held.len());
+            open.retain(|(socket, _)| keep.contains(socket));
+            held.retain(|(socket, _)| keep.contains(socket));
+            if (open.len(), held.len()) == before {
+                keep.extend(held.iter().map(|(_, id)| *id));
+                return keep;
+            }
+        }
+    }
+
+    fn traversable(&self, tree: &Tree, i: usize) -> bool {
+        let n = tree.at(i);
+        match n.kind {
+            NodeKind::ClassStart | NodeKind::AscendancyStart => return false,
+            _ => {}
+        }
+        if !n.available_to(self.ascendancy.as_deref()) {
+            return false;
+        }
+        if let Some(u) = &n.unlock {
+            if u.nodes.iter().any(|id| !self.allocated.contains(id)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Shortest set of unallocated nodes (ending at `target`) that would connect it to the main tree.
+    pub fn path_to(&self, tree: &Tree, target: NodeId) -> Option<Vec<NodeId>> {
+        self.path_in(tree, target, 0).map(|(p, _)| p)
+    }
+
+    /// Shortest path allocating `target` in `set` (0 = main tree, 1 or 2 = weapon set): the
+    /// unallocated nodes to add (ending at `target`), and weapon-set passives on the way that
+    /// become main-tree passives. Upstream GetAllocationPath: the main tree and each weapon set
+    /// are separate graphs. Main-tree paths start from the main tree and may run through
+    /// weapon-set passives (which then join the main tree); weapon-set paths start from the main
+    /// tree or their own set and never cross the other set.
+    pub fn path_in(&self, tree: &Tree, target: NodeId, set: u8) -> Option<(Vec<NodeId>, Vec<NodeId>)> {
+        let t = tree.idx(target)?;
+        if self.allocated.contains(&target) {
+            return Some((vec![], vec![]));
+        }
+        if !self.traversable(tree, t) {
+            return None;
+        }
+        // A passive a jewel lets the build take without a connection costs just itself.
+        if self.unconnected_allowed(tree).iter().any(|(_, id)| *id == target) {
+            return Some((vec![target], vec![]));
+        }
+        let s = self.search(tree, set, Some(t));
+        s.seen[t].then(|| self.walk_back(tree, &s, t))
+    }
+
+    /// Shortest paths to every passive you could allocate in `set` (see `path_in`), nearest
+    /// first: (target, the passives to add ending with it). One search for the whole tree, for
+    /// scoring every reachable passive (the power heat map).
+    pub fn paths_all(&self, tree: &Tree, set: u8) -> Vec<(NodeId, Vec<NodeId>)> {
+        let s = self.search(tree, set, None);
+        s.order
+            .iter()
+            .filter(|&&i| !s.source[i] && !self.allocated.contains(&tree.at(i).id))
+            .map(|&i| (tree.at(i).id, self.walk_back(tree, &s, i).0))
+            .collect()
+    }
+
+    /// What a passive on a path is worth when two paths cost the same points: a notable most,
+    /// then any passive with stats of its own, and a plain attribute passive (or one already
+    /// allocated) nothing. So a tie goes through a cluster rather than along the attribute
+    /// passives between clusters.
+    fn step_worth(&self, tree: &Tree, i: usize) -> u32 {
+        let n = tree.at(i);
+        if self.allocated.contains(&n.id) {
+            return 0;
+        }
+        match n.kind {
+            NodeKind::Attribute => 0,
+            NodeKind::Notable => 100,
+            _ => 1,
+        }
+    }
+
+    /// Breadth-first search from the passives a `set` path may start at (stops at `stop`).
+    /// Paths are the shortest; between equally short ones, the one worth most (`step_worth`).
+    fn search(&self, tree: &Tree, set: u8, stop: Option<usize>) -> Search {
+        let n = tree.data.nodes.len();
+        let mut s = Search { prev: vec![None; n], seen: vec![false; n], source: vec![false; n], order: vec![], depth: vec![0; n], worth: vec![0; n] };
+        let mut q = VecDeque::new();
+        for id in &self.allocated {
+            let st = self.set_of(*id);
+            if st == 0 || st == set {
+                if let Some(i) = tree.idx(*id) {
+                    s.seen[i] = true;
+                    s.source[i] = true;
+                    q.push_back(i);
+                }
+            }
+        }
+        // Another class's start a jewel opens (see `alternate_starts`): paths may begin there too.
+        for (_, start) in self.alternate_starts(tree) {
+            if let Some(i) = tree.idx(start).filter(|&i| !s.seen[i]) {
+                s.seen[i] = true;
+                s.source[i] = true;
+                q.push_back(i);
+            }
+        }
+        // Allocated nodes a path may run through: in main mode a weapon-set passive (it joins the
+        // main tree); in a set mode nothing of the other set.
+        let passable = |id: NodeId| {
+            if !self.allocated.contains(&id) {
+                return true;
+            }
+            let st = self.set_of(id);
+            set == 0 || st == 0 || st == set
+        };
+        while let Some(i) = q.pop_front() {
+            s.order.push(i);
+            if Some(i) == stop {
+                break;
+            }
+            for &j in tree.neighbors(i) {
+                if !s.seen[j] && self.traversable(tree, j) && passable(tree.at(j).id) {
+                    s.seen[j] = true;
+                    s.prev[j] = Some(i);
+                    s.depth[j] = s.depth[i] + 1;
+                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
+                    q.push_back(j);
+                } else if s.seen[j] && !s.source[j] && s.depth[j] == s.depth[i] + 1 && s.worth[i] + self.step_worth(tree, j) > s.worth[j] {
+                    // As short a way to `j`, and worth more. Every node this near is visited
+                    // before `j` is, so `j`'s path is settled by the time paths run on from it.
+                    s.prev[j] = Some(i);
+                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
+                }
+            }
+        }
+        s
+    }
+
+    /// The path a search found to `i`: unallocated passives to add (ending at `i`), and
+    /// weapon-set passives on the way that would join the main tree.
+    fn walk_back(&self, tree: &Tree, s: &Search, i: usize) -> (Vec<NodeId>, Vec<NodeId>) {
+        let (mut path, mut promote) = (vec![], vec![]);
+        let mut cur = Some(i);
+        while let Some(c) = cur {
+            if s.source[c] {
+                break;
+            }
+            let id = tree.at(c).id;
+            if self.allocated.contains(&id) {
+                promote.push(id);
+            } else {
+                path.push(id);
+            }
+            cur = s.prev[c];
+        }
+        path.reverse();
+        (path, promote)
+    }
+
+    /// Nodes that would be removed if `target` were deallocated (target first).
+    pub fn removal_set(&self, tree: &Tree, target: NodeId) -> Vec<NodeId> {
+        if !self.allocated.contains(&target) || self.roots(tree).contains(&target) {
+            return vec![];
+        }
+        // What stays connected: the main tree from the roots, then each weapon set from the main
+        // tree (a set's passives connect through the main tree and their own set only).
+        let mut keep = self.connected(tree, Some(target), |id| self.set_of(id) == 0);
+        for set in [1, 2] {
+            let mut q: VecDeque<usize> = keep.iter().filter(|id| self.set_of(**id) == 0).filter_map(|id| tree.idx(*id)).collect();
+            while let Some(i) = q.pop_front() {
+                for &j in tree.neighbors(i) {
+                    let id = tree.at(j).id;
+                    if id != target && self.allocated.contains(&id) && self.set_of(id) == set && keep.insert(id) {
+                        q.push_back(j);
+                    }
+                }
+            }
+        }
+        // Weapon-set passives a jewel holds without a connection (see `unconnected_allowed`).
+        for (socket, id) in self.unconnected_allowed(tree) {
+            if id != target && self.allocated.contains(&id) && keep.contains(&socket) {
+                keep.insert(id);
+            }
+        }
+        let mut out = vec![target];
+        out.extend(
+            self.allocated
+                .iter()
+                .filter(|id| **id != target && !keep.contains(id)),
+        );
+        out
+    }
+
+    pub fn preview(&self, tree: &Tree, target: NodeId) -> Preview {
+        self.preview_in(tree, target, 0)
+    }
+
+    /// What clicking `target` would do while allocating in `set` (0 = main tree).
+    pub fn preview_in(&self, tree: &Tree, target: NodeId, set: u8) -> Preview {
+        if self.allocated.contains(&target) {
+            return Preview { remove: self.removal_set(tree, target), reachable: true, ..Default::default() };
+        }
+        let blocked = set > 0 && tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
+        let set = if tree.node(target).is_some_and(|n| n.ascendancy.is_some()) { 0 } else { set };
+        match self.path_in(tree, target, set).filter(|_| !blocked) {
+            Some((add, promote)) => {
+                // Choosing an option replaces the one already chosen.
+                let remove = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
+                Preview { add, remove, reachable: true, promote, set }
+            }
+            None => Preview::default(),
+        }
+    }
+
+    /// The other options of `option`'s choice node that are allocated now (a choice node takes
+    /// one option, so choosing another replaces them). Empty for anything but a choice option.
+    fn chosen_siblings(&self, tree: &Tree, option: NodeId) -> Vec<NodeId> {
+        let Some(i) = tree.idx(option).filter(|&i| tree.at(i).choice_option) else { return vec![] };
+        let mut out = vec![];
+        for &p in tree.neighbors(i) {
+            if !tree.at(p).choice {
+                continue;
+            }
+            for &s in tree.neighbors(p) {
+                let n = tree.at(s);
+                if n.choice_option && n.id != option && self.allocated.contains(&n.id) && !out.contains(&n.id) {
+                    out.push(n.id);
+                }
+            }
+        }
+        out
+    }
+
+    /// This build moved to tree `to` (made from `from`): passives that still exist are kept, then
+    /// anything no longer connected to the class start is dropped. Gear and skills are untouched.
+    pub fn convert(&self, from: &Tree, to: &Tree) -> Result<(Build, Conversion), BuildError> {
+        let (mut b, conv) = self.convert_tree(from, to)?;
+        // Every other loadout's tree moves too (the report covers the active one).
+        let mut lo = self.loadouts_now();
+        let active_tree = lo.list.get(lo.active).map(|l| l.tree);
+        for (i, part) in lo.trees.iter_mut().enumerate() {
+            if Some(i) == active_tree {
+                *part = b.tree_part();
+                continue;
+            }
+            let mut tmp = self.clone();
+            tmp.put_tree_part(part);
+            let (c, _) = tmp.convert_tree(from, to)?;
+            let title = std::mem::take(&mut part.title);
+            *part = c.tree_part();
+            part.title = title;
+        }
+        b.loadouts = lo;
+        Ok((b, conv))
+    }
+
+    /// `convert` for the active passive tree only.
+    fn convert_tree(&self, from: &Tree, to: &Tree) -> Result<(Build, Conversion), BuildError> {
+        let mut b = self.clone();
+        let info = to.class(&b.class).ok_or_else(|| BuildError::UnknownClass(b.class.clone()))?;
+        let asc_ok = b.ascendancy.as_ref().is_none_or(|a| info.ascendancies.iter().any(|x| &x.id == a));
+        if !asc_ok {
+            b.ascendancy = None;
+        }
+        b.tree_version = to.data.version.clone();
+        b.allocated.retain(|id| to.node(*id).is_some());
+        for r in b.roots(to) {
+            b.allocated.insert(r);
+        }
+        // Keep only what's still connected to a root.
+        let roots = b.roots(to);
+        let keep = b.connected(to, None, |_| true);
+        b.allocated.retain(|id| keep.contains(id));
+        b.attribute_choices.retain(|id, _| b.allocated.contains(id));
+        b.tidy_sets(to);
+
+        let old_roots = self.roots(from);
+        let dropped: Vec<(NodeId, String)> = self
+            .allocated
+            .iter()
+            .filter(|id| !old_roots.contains(id) && !b.allocated.contains(id))
+            .map(|id| (*id, self.node_name(from, *id).to_owned()))
+            .collect();
+        let kept = b.allocated.len() - roots.len();
+        let conv = Conversion { from: self.tree_version.clone(), to: b.tree_version.clone(), kept, dropped, ascendancy_dropped: !asc_ok };
+        Ok((b, conv))
+    }
+
+    /// Click behaviour: allocate along the shortest path, or deallocate (with orphans).
+    pub fn toggle(&mut self, tree: &Tree, target: NodeId) -> Result<(), BuildError> {
+        self.toggle_in(tree, target, 0)
+    }
+
+    /// Click while allocating in `set` (0 = main tree, 1 or 2 = weapon set I or II).
+    pub fn toggle_in(&mut self, tree: &Tree, target: NodeId, set: u8) -> Result<(), BuildError> {
+        let node = tree.node(target).ok_or(BuildError::UnknownNode(target))?;
+        let set = set.min(2);
+        if self.allocated.contains(&target) {
+            for id in self.removal_set(tree, target) {
+                self.allocated.remove(&id);
+                self.attribute_choices.remove(&id);
+            }
+            self.tidy_sets(tree);
+            self.fit_level(tree);
+            return Ok(());
+        }
+        // Upstream: keystones and jewel sockets can't be allocated in a weapon set; an
+        // ascendancy passive just goes to its own (separate) tree.
+        if set > 0 && matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) {
+            return Err(BuildError::NotForWeaponSet(target));
+        }
+        let set = if node.ascendancy.is_some() { 0 } else { set };
+        let (path, promote) = self.path_in(tree, target, set).ok_or(BuildError::Unreachable(target))?;
+
+        // Budget is enforced here, the single place allocation happens: apply to a copy, then count.
+        // A choice node's options are free, and a set I + set II pair costs one point.
+        let mut after = self.clone();
+        for s in self.chosen_siblings(tree, target) {
+            for id in after.removal_set(tree, s) {
+                after.allocated.remove(&id);
+                after.attribute_choices.remove(&id);
+            }
+        }
+        for id in &promote {
+            after.weapon_set_nodes[0].remove(id);
+            after.weapon_set_nodes[1].remove(id);
+        }
+        for id in &path {
+            after.allocated.insert(*id);
+            if set > 0 && Self::set_eligible(tree, *id) {
+                after.weapon_set_nodes[set as usize - 1].insert(*id);
+            }
+        }
+        after.tidy_sets(tree);
+        let (used_main, used_asc) = self.points_used(tree);
+        let (new_main, new_asc) = after.points_used(tree);
+        let (max_main, max_asc) = self.limit();
+        if new_main > max_main && new_main > used_main {
+            let left = max_main.saturating_sub(used_main);
+            return Err(BuildError::OverBudget { ascendancy: false, needed: new_main - used_main, left });
+        }
+        if new_asc > max_asc && new_asc > used_asc {
+            let left = max_asc.saturating_sub(used_asc);
+            return Err(BuildError::OverBudget { ascendancy: true, needed: new_asc - used_asc, left });
+        }
+        if set > 0 {
+            let i = set as usize - 1;
+            let (was, now) = (self.weapon_set_used()[i], after.weapon_set_used()[i]);
+            let max = self.weapon_set_limit();
+            if now > max && now > was {
+                return Err(BuildError::WeaponSetOverBudget { set, max });
+            }
+        }
+        *self = after;
+        self.fit_level(tree);
+        Ok(())
+    }
+
+    /// (passive points, ascendancy points) available at this build's level.
+    pub fn budget(&self) -> (u32, u32) {
+        (passive_points_at(self.level) + u32::from(self.martyr_point), MAX_ASCENDANCY_POINTS)
+    }
+
+    /// Weapon set points per set at this build's level: the quest points so far.
+    pub fn weapon_set_budget(&self) -> u32 {
+        quest_points_at(self.level)
+    }
+
+    /// What allocating is held to: the budget at this level, or, while the level follows the
+    /// tree, everything a level 100 character has.
+    pub fn limit(&self) -> (u32, u32) {
+        if self.level_auto { (MAX_PASSIVE_POINTS + u32::from(self.martyr_point), MAX_ASCENDANCY_POINTS) } else { self.budget() }
+    }
+    pub fn weapon_set_limit(&self) -> u32 {
+        if self.level_auto { MAX_WEAPON_SET_POINTS } else { self.weapon_set_budget() }
+    }
+
+    /// While the level follows the tree: set it to the lowest level that affords the tree.
+    pub fn fit_level(&mut self, tree: &Tree) {
+        if !self.level_auto {
+            return;
+        }
+        let points = self.points_used(tree).0.saturating_sub(u32::from(self.martyr_point));
+        let [ws1, ws2] = self.weapon_set_used();
+        self.level = level_for_points(points, ws1.max(ws2));
+    }
+
+    /// (main tree points, ascendancy points) spent, excluding free root nodes.
+    pub fn points_used(&self, tree: &Tree) -> (u32, u32) {
+        let roots = self.roots(tree);
+        let (mut main, mut asc) = (0, 0);
+        for id in &self.allocated {
+            if roots.contains(id) {
+                continue;
+            }
+            match tree.node(*id) {
+                // A choice node's option comes free (PoB: CountAllocNodes skips isMultipleChoiceOption).
+                Some(n) if n.choice_option => {}
+                Some(n) if n.ascendancy.is_some() => asc += 1,
+                Some(_) => main += 1,
+                None => {}
+            }
+        }
+        // Weapon-set passives: one point buys a node for set I and another for set II, so the
+        // pairs count once (upstream Build.lua: PointsUsed - min(weaponSet1Used, weaponSet2Used)).
+        let [ws1, ws2] = &self.weapon_set_nodes;
+        let in_set = |s: &BTreeSet<NodeId>| s.iter().filter(|id| self.allocated.contains(id)).count() as u32;
+        main -= in_set(ws1).min(in_set(ws2)).min(main);
+        (main, asc)
+    }
+
+    /// Stat lines a node contributes given current choices (attribute nodes resolve to the pick).
+    pub fn node_stats<'t>(&self, tree: &'t Tree, id: NodeId) -> &'t [String] {
+        let Some(n) = tree.node(id) else { return &[] };
+        match self.attribute_choices.get(&id).and_then(|&c| n.options.get(c)) {
+            Some(opt) => &opt.stats,
+            None => n.stats_for(self.ascendancy.as_deref()),
+        }
+    }
+
+    pub fn node_name<'t>(&self, tree: &'t Tree, id: NodeId) -> &'t str {
+        tree.node(id).map(|n| n.name_for(self.ascendancy.as_deref())).unwrap_or("")
+    }
+
+    /// Pick Str/Dex/Int (option index) for an allocated attribute node.
+    pub fn choose_attribute(&mut self, tree: &Tree, id: NodeId, choice: usize) -> Result<(), BuildError> {
+        let n = tree.node(id).ok_or(BuildError::UnknownNode(id))?;
+        if choice < n.options.len() {
+            self.attribute_choices.insert(id, choice);
+        }
+        Ok(())
+    }
+}

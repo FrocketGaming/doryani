@@ -1,0 +1,105 @@
+//! pob-extract: converts upstream Path of Building PoE2 Lua data into Doryani JSON.
+//!
+//! Usage: pob-data <upstream-src-dir> <out-dir> [--tree <v> | --all-trees] [--web <dir>] [--game-dump <dir>]
+//!   e.g. cargo run -p pob-data --release -- ../PathOfBuilding-PoE2/src data
+//! Tree JSON goes to <out-dir>; converted art goes to <web-root>/tree/<version>/.
+
+use anyhow::{Context, Result, bail};
+use pob_core::tree::NodeKind;
+use pob_data::{Lua, add_item_art, extract_items, extract_skills, read_tree, tree_versions, write_bundle};
+use std::path::{Path, PathBuf};
+
+fn extract_tree(lua: &Lua, src: &Path, out: &Path, web_root: &Path, version: &str) -> Result<()> {
+    let mut read = read_tree(lua, src, version)?;
+    read.convert_art(&src.join("TreeData").join(version), web_root)?;
+    let tree = read.tree;
+
+    let path = out.join(format!("tree-{version}.json"));
+    std::fs::write(&path, serde_json::to_string(&tree)?)?;
+    let count = |k: NodeKind| tree.nodes.iter().filter(|n| n.kind == k).count();
+    println!(
+        "wrote {} — {} nodes ({} notables, {} keystones, {} jewel sockets, {} ascendancy), {} classes",
+        path.display(),
+        tree.nodes.len(),
+        count(NodeKind::Notable),
+        count(NodeKind::Keystone),
+        count(NodeKind::JewelSocket),
+        tree.nodes.iter().filter(|n| n.ascendancy.is_some()).count(),
+        tree.classes.len(),
+    );
+    Ok(())
+}
+
+const USAGE: &str = "usage: pob-data <upstream-src-dir> <out-dir> [--tree <version> | --all-trees] [--web <dir>] [--game-dump <dir>]
+  Default: extract the newest tree upstream ships (e.g. 1_0), keeping trees extracted earlier.";
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut pos = vec![];
+    let (mut tree_arg, mut all_trees, mut web, mut dump) = (None, false, "public".to_string(), None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--tree" => tree_arg = it.next().cloned(),
+            "--all-trees" => all_trees = true,
+            "--web" => web = it.next().cloned().context(USAGE)?,
+            "--game-dump" => dump = it.next().cloned(),
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            _ => pos.push(a.clone()),
+        }
+    }
+    if pos.len() < 2 {
+        bail!("{USAGE}");
+    }
+    let src = PathBuf::from(&pos[0]);
+    let out = PathBuf::from(&pos[1]);
+    let web_root = PathBuf::from(web);
+    std::fs::create_dir_all(&out)?;
+
+    let available = tree_versions(&src)?;
+    let latest = available.last().cloned().context("upstream has no TreeData/<version>/tree.lua")?;
+    let wanted: Vec<String> = match (&tree_arg, all_trees) {
+        (Some(v), _) => {
+            if !available.contains(v) {
+                bail!("tree version {v} not found upstream (have: {})", available.join(", "));
+            }
+            vec![v.clone()]
+        }
+        (None, true) => available.clone(),
+        (None, false) => vec![latest.clone()],
+    };
+    println!("upstream tree versions: {} (latest {latest})", available.join(", "));
+
+    let lua = Lua::new();
+    for v in &wanted {
+        extract_tree(&lua, &src, &out, &web_root, v)?;
+    }
+
+    // Items and gems are only ever "current" upstream: one copy, tagged with the latest tree version.
+    let mut item_data = extract_items(&lua, &src, &latest)?;
+    let skill_data = extract_skills(&src, &latest)?;
+    let gem_names: Vec<String> = skill_data.gems.iter().map(|g| g.name.clone()).collect();
+    // Item art from a game dump made by scripts/extract-item-art.mjs (your own PoE2 install).
+    // Defaults to .cache/poe2-dump so a plain `npm run extract` never drops the art.
+    let dump = dump.map(PathBuf::from).or_else(|| Some(PathBuf::from(".cache/poe2-dump")).filter(|p| p.join("tables").exists()));
+    match &dump {
+        Some(d) => add_item_art(&mut item_data, &gem_names, d, &web_root)?,
+        None => println!("  note: no game dump (.cache/poe2-dump); items will have no pictures. Run `npm run extract-art`."),
+    }
+    let ipath = out.join("items.json");
+    std::fs::write(&ipath, serde_json::to_string(&item_data)?)?;
+    println!("wrote {} — {} bases, {} mods, {} uniques", ipath.display(), item_data.bases.len(), item_data.mods.len(), item_data.uniques.len());
+
+    let spath = out.join("skills.json");
+    std::fs::write(&spath, serde_json::to_string(&skill_data)?)?;
+    let n_sup = skill_data.gems.iter().filter(|g| g.support).count();
+    println!("wrote {} — {} active gems, {} supports", spath.display(), skill_data.gems.len() - n_sup, n_sup);
+
+    let bundle_src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pob-bundle/src");
+    let bundled = write_bundle(&out, &bundle_src)?;
+    println!("bundled trees: {}", bundled.join(", "));
+    Ok(())
+}

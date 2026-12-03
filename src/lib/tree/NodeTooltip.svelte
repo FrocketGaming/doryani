@@ -1,0 +1,303 @@
+<script lang="ts">
+  import { app } from "../state.svelte";
+  import { nodeView, type NodeKind } from "../api";
+  import { compare, pobChanges } from "../items/compare.svelte";
+
+  let {
+    id, x, y, W, H, awayX = 0, awayY = 0,
+  }: { id: number; x: number; y: number; W: number; H: number; awayX?: number; awayY?: number } = $props();
+
+  const KIND: Record<NodeKind, string> = {
+    normal: "Passive",
+    attribute: "Attribute",
+    notable: "Notable",
+    keystone: "Keystone",
+    jewelSocket: "Jewel socket",
+    classStart: "Class start",
+    ascendancyStart: "Ascendancy start",
+  };
+
+  // Measured live, so the clamp follows content that arrives with the preview.
+  let tw = $state(320), th = $state(160);
+  const size = $derived({ w: tw, h: th });
+  const CAP = 8;
+
+  const n = $derived(app.byId.get(id)!);
+  const choice = $derived(app.view?.build.attributeChoices[id]);
+  const v = $derived(nodeView(n, app.asc, choice));
+  const on = $derived(app.allocated.has(id));
+
+  // Icon as a CSS sprite from the same sheet the chart draws from.
+  const sprite = $derived.by(() => {
+    const a = app.tree?.art;
+    const hit = v.icon ? a?.icons[v.icon] : undefined;
+    if (!a || !hit) return null;
+    const sh = a.sheets[hit[0]];
+    const D = 44, k = D / sh.cell;
+    const col = hit[1] % sh.cols, row = Math.floor(hit[1] / sh.cols);
+    return {
+      url: `${a.base}/${on ? sh.file : sh.dimFile}`,
+      pos: `${-col * sh.cell * k}px ${-row * sh.cell * k}px`,
+      size: `${sh.cols * sh.cell * k}px auto`,
+    };
+  });
+  const p = $derived(app.preview);
+  // The power heat map's score for this passive (Character panel → Get more).
+  const pw = $derived(app.power);
+  const gainHere = $derived(pw?.gains.find((g) => g.node === id));
+  const lossHere = $derived(pw?.losses.find((l) => l.node === id));
+  function powerText(v: number): string {
+    const res = pw?.stat.endsWith("Resist");
+    const a = Math.abs(v);
+    const n = (a >= 100 ? Math.round(a).toLocaleString("en-US") : (Math.round(a * 10) / 10).toString()) + (res ? "%" : "");
+    const share = pw && pw.base > 0 && !res ? ` (${(Math.round((a / pw.base) * 1000) / 10).toString()}%)` : "";
+    return `${v < 0 ? "−" : "+"}${n}${share} ${pw?.label ?? ""}`;
+  }
+  const pts = $derived(app.view?.points);
+  const isRoot = $derived(n.kind === "classStart" || n.kind === "ascendancyStart");
+  // A jewel socket shows the jewel in it and, for radius jewels, the area it affects.
+  const jewelId = $derived(n.kind === "jewelSocket" ? app.view?.build.gear.treeSockets?.[id] : undefined);
+  const jewel = $derived(jewelId !== undefined ? app.view?.build.gear.items[jewelId] : undefined);
+  const jewelRadius = $derived(app.view?.jewels.find((j) => j.socket === id));
+  const RARITY: Record<string, string> = { Normal: "var(--r-normal)", Magic: "var(--r-magic)", Rare: "var(--r-rare)", Unique: "var(--r-unique)" };
+
+  const cost = $derived.by(() => {
+    if (!p || !pts) return null;
+    const asc = p.add.filter((i) => app.byId.get(i)?.ascendancy).length;
+    const main = p.add.length - asc;
+    const overMain = pts.main + main - pts.maxMain;
+    const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
+    return { main, asc, over: Math.max(overMain, overAsc, 0) };
+  });
+
+  // What the click would change, as Path of Building's own node tooltips list it: every stat in
+  // its display list that moves, for the main skill, with the whole path counted. The build's
+  // own values (and PoB's labels and formats) come once per build; the "what if" with each hover.
+  let baseFor = $state<string | null>(null);
+  $effect(() => {
+    const xml = app.currentEngineXml;
+    if (!p?.pob || !p.calc || !xml || baseFor === xml) return;
+    void compare.ensureBaseline().then(() => {
+      if (app.currentEngineXml === xml) baseFor = xml;
+    });
+  });
+  // Passives joining the weapon set that isn't in use change nothing until you swap to it.
+  const otherSet = $derived(!!p?.set && p.set !== (app.view?.build.gear.weaponSet ?? 0) + 1);
+  const changes = $derived(
+    p?.pob && p.calc && !otherSet && baseFor !== null && baseFor === app.currentEngineXml ? pobChanges(p.calc, compare.baseline) : null,
+  );
+  // The passive on its own, when the click takes a path to it or the passives depending on it.
+  const several = $derived(!!p && (p.add.length > 1 || p.remove.length > 1));
+  const alone = $derived(changes && several && p?.calcAlone ? pobChanges(p.calcAlone, compare.baseline) : null);
+  const STATS = $derived(several ? 8 : 12);
+  // The main skill by name, when the gem list is loaded (it is once Skills has been opened).
+  const mainName = $derived.by(() => {
+    const g = app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill);
+    return (g && app.gemById.get(g.active.gem)?.name) || "your main skill";
+  });
+
+  // Whole-path grants: the click buys every node on the path, not just the target.
+  const pathDeltas = $derived(
+    p && p.add.length > 1 ? [...app.previewDelta.add.values()] : p && p.remove.length > 1 ? [...app.previewDelta.remove.values()] : [],
+  );
+
+  // Sit on the side away from the path/constellation (awayX/awayY point away from it),
+  // then clamp inside the chart.
+  const left = $derived.by(() => {
+    const right = x + 34, leftSide = x - 34 - size.w; // clear of the reticle
+    const want = awayX < 0 ? leftSide : right;
+    const alt = awayX < 0 ? right : leftSide;
+    const fits = (v: number) => v >= 8 && v + size.w <= W - 8;
+    return fits(want) ? want : fits(alt) ? alt : Math.max(8, Math.min(want, W - size.w - 8));
+  });
+  const top = $derived.by(() => {
+    const want = awayY < 0 ? y - size.h - 24 : y + 24;
+    return Math.min(Math.max(8, want), H - size.h - 8);
+  });
+</script>
+
+<div class="tip" bind:offsetWidth={tw} bind:offsetHeight={th} style:left="{left}px" style:top="{top}px" role="tooltip">
+  <header>
+    {#if sprite}
+      <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
+    {/if}
+    <div class="titles">
+      <h3 class:on>{v.name}</h3>
+      <span class="label">{KIND[n.kind]}{#if n.ascendancy}&ensp;·&ensp;{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}&ensp;·&ensp;<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>
+    </div>
+  </header>
+
+  {#if v.stats.length}
+    <ul>
+      {#each v.stats as s}
+        {#each s.split("\n") as line}<li>{line}</li>{/each}
+      {/each}
+    </ul>
+  {/if}
+
+  {#if n.kind === "jewelSocket"}
+    {#if jewel}
+      <section class="jewel">
+        <h4 style:color={RARITY[jewel.rarity]}>{app.view?.items[jewel.id]?.name}</h4>
+        {#if jewelRadius?.label}
+          <span class="label">{jewelRadius.label} radius&ensp;·&ensp;{jewelRadius.nodes.filter((i) => app.allocated.has(i)).length} of your passives inside</span>
+        {/if}
+        <ul>
+          {#each jewel.lines.slice(0, CAP) as l}<li>{l.text}</li>{/each}
+          {#if jewel.lines.length > CAP}<li class="more">+{jewel.lines.length - CAP} more on the Items tab</li>{/if}
+        </ul>
+      </section>
+    {:else}
+      <p class="hint">Empty. Socket a jewel on the Items tab.</p>
+    {/if}
+  {/if}
+
+  {#if n.options?.length && choice === undefined}
+    <p class="hint">
+      {#if on}Right-click to choose {n.options.map((o) => o.name).join(", ").replace(/, ([^,]*)$/, " or $1")}.
+      {:else}Grants one attribute of your choice once allocated.{/if}
+    </p>
+  {/if}
+
+  {#if n.flavour}<p class="flavour">{n.flavour}</p>{/if}
+
+  {#if gainHere && gainHere.gain !== 0}
+    <p class="power">{powerText(gainHere.gain)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}, from Path of Building</span></p>
+  {:else if lossHere && lossHere.loss !== 0}
+    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that depend on it` : ""}</span></p>
+  {/if}
+
+  {#if pathDeltas.length}
+    <section class="path" class:loss={on}>
+      <span class="label">{on ? `Removing all ${p!.remove.length} nodes loses` : `The whole path (${p!.add.length} nodes) grants`}</span>
+      <ul>
+        {#each pathDeltas.slice(0, CAP) as d}<li>{d.text}</li>{/each}
+        {#if pathDeltas.length > CAP}<li class="more">+{pathDeltas.length - CAP} more in the stat index</li>{/if}
+      </ul>
+    </section>
+  {/if}
+
+  {#if alone && !isRoot}
+    <section class="calc">
+      <span class="label">{on ? "Removing this passive alone changes" : "This passive alone changes"}</span>
+      {#if alone.length}
+        <ul>
+          {#each alone.slice(0, STATS) as c}
+            <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
+          {/each}
+          {#if alone.length > STATS}<li class="more">+{alone.length - STATS} more</li>{/if}
+        </ul>
+      {:else}
+        <p class="none">No number Path of Building shows would move.</p>
+      {/if}
+    </section>
+  {/if}
+  {#if changes && !isRoot}
+    <section class="calc">
+      <span class="label">
+        {#if on}Removing {p!.remove.length > 1 ? `it and the ${p!.remove.length - 1} that depend on it` : "this passive"} changes
+        {:else}Allocating {p!.add.length > 1 ? `the whole path (${p!.add.length} passives)` : "this passive"} changes{/if}
+      </span>
+      {#if changes.length}
+        <ul>
+          {#each changes.slice(0, STATS) as c}
+            <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
+          {/each}
+          {#if changes.length > STATS}<li class="more">+{changes.length - STATS} more</li>{/if}
+        </ul>
+      {:else}
+        <p class="none">No number Path of Building shows would move. Damage is counted for {mainName} only.</p>
+      {/if}
+    </section>
+  {:else if otherSet && p?.reachable && !on}
+    <p class="hint">Joins weapon set {p.set === 1 ? "I" : "II"}, which isn't in use: swap sets on the Items tab to see what it changes.</p>
+  {/if}
+
+  {#if !on && n.kind !== "jewelSocket" && app.grantedNodes.has(id)}
+    <p class="granted">Allocated by an item's anoint: it counts without a passive point.</p>
+  {/if}
+
+  {#if !isRoot && p}
+    <footer>
+      {#if on}
+        <span class="rose">Click to remove</span>
+        <span class="meta">
+          refunds {p.remove.length} point{p.remove.length === 1 ? "" : "s"}{#if p.remove.length > 1}, including {p.remove.length - 1} node{p.remove.length === 2 ? "" : "s"} that depend on it{/if}
+        </span>
+      {:else if p.reachable && cost && cost.over > 0}
+        <span class="rose">Not enough points</span>
+        <span class="meta">
+          needs {cost.main ? `${cost.main} passive` : ""}{cost.main && cost.asc ? " + " : ""}{cost.asc ? `${cost.asc} ascendancy` : ""}, {cost.over} more than you have. Raise your level or free some points.
+        </span>
+      {:else if p.reachable && cost}
+        <span class="amber">Click to allocate</span>
+        <span class="meta">
+          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy{/if}
+        </span>
+      {:else if n.ascendancy && !app.asc}
+        <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
+      {:else if n.unlock}
+        {@const keys = n.unlock.nodes.map((id) => app.byId.get(id)?.name ?? `passive ${id}`).join(" or ")}
+        {#if n.unlock.ascendancy && n.unlock.ascendancy !== app.view?.build.ascendancy}
+          <span class="rose">{n.unlock.ascendancy} only</span>
+          <span class="meta">Opened by the {n.unlock.ascendancy} ascendancy passive {keys}.</span>
+        {:else}
+          <span class="meta">Allocate {keys}{n.unlock.ascendancy ? ` (${n.unlock.ascendancy} ascendancy)` : ""} to open this.</span>
+        {/if}
+      {:else if app.grantedSockets.has(id)}
+        <span class="meta">Allocated by an item, not by passive points.</span>
+      {:else}
+        <span class="meta">Not reachable from your tree.</span>
+      {/if}
+    </footer>
+  {/if}
+</div>
+
+<style>
+  .tip {
+    position: absolute; z-index: 4; width: max-content; max-width: 340px; pointer-events: none;
+    padding: 12px 14px; background: var(--panel-2);
+    border: 1px solid var(--rule-strong); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+    animation: in 120ms var(--ease-out);
+  }
+  @keyframes in { from { opacity: 0; transform: translateY(3px); } }
+  header { display: flex; align-items: center; gap: 11px; margin-bottom: 9px; }
+  .titles { display: flex; flex-direction: column; gap: 2px; }
+  .icon {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    background-repeat: no-repeat; box-shadow: 0 0 0 1.5px var(--rule-strong);
+  }
+  .icon.on { box-shadow: 0 0 0 2px var(--gold); }
+  h3 { margin: 0; font: italic 600 17px/1.2 var(--serif); color: var(--ink); }
+  h3.on { color: var(--gold); }
+  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; color: var(--ink); }
+  .hint { margin: 8px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
+  .path { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
+  .path .label { display: block; margin-bottom: 5px; color: var(--amber); }
+  .path.loss .label { color: var(--rose); }
+  .path ul { color: var(--ink-2); font-size: var(--t-sm); }
+  .more { color: var(--ink-3); }
+  .calc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
+  .calc .label { display: block; margin-bottom: 5px; }
+  .calc ul { color: var(--ink-2); font-size: var(--t-sm); }
+  .calc b { font-weight: 600; color: var(--ink); }
+  .calc b.up { color: var(--good); }
+  .calc b.down { color: var(--rose); }
+  .none { margin: 0; color: var(--ink-3); font-size: var(--t-sm); }
+  .flavour { margin: 10px 0 0; font: italic 13px/1.4 var(--serif); color: var(--ink-3); }
+  footer {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+    margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); font-size: var(--t-sm);
+  }
+  .meta { color: var(--ink-2); }
+  .power { margin: 8px 0 0; font-weight: 600; color: var(--gold); font-size: var(--t-sm); }
+  .power.loss { color: var(--rose); }
+  .granted { margin: 8px 0 0; font-size: var(--t-sm); color: var(--gold); }
+  .power span { font-weight: 400; color: var(--ink-3); }
+  .amber { color: var(--amber); font-weight: 600; }
+  .rose { color: var(--rose); font-weight: 600; }
+  .jewel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  .jewel h4 { margin: 0 0 2px; font: italic 600 14px/1.3 var(--serif); }
+  .ws.s1 { color: var(--set1); }
+  .ws.s2 { color: var(--set2); }
+</style>

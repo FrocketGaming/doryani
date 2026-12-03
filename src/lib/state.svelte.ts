@@ -1,0 +1,1059 @@
+import { SCALES, applyScale, canScale, savedScale } from "./scale";
+import { netDelta, sumGrants, type Delta } from "./delta";
+import { api, engineCalc, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
+
+/** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
+export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number }
+/** A passive you have: what removing it (and what depends on it) would take away. */
+export interface PowerLoss { node: number; nodes: number[]; loss: number }
+export interface PowerState {
+  stat: string;
+  label: string;
+  /** The stat as the build has it now. */
+  base: number;
+  gains: PowerGain[];
+  losses: PowerLoss[];
+  done: number;
+  total: number;
+  running: boolean;
+  error?: string;
+}
+
+/** While PoB recalculates, keep its figures from before the change on screen instead of dropping
+ *  to Doryani's rough estimate for a moment and jumping back (`held` marks them; they show dimmed).
+ *  Only for the same build and loadout; what the change itself decides (the build, which sets a
+ *  skill is tied to) is always the new view's. */
+function holdEngine(v: BuildView, old: BuildView | null): BuildView {
+  if (!old?.engine || old.buildId !== v.buildId || old.loadouts.active !== v.loadouts.active) return v;
+  const before = new Map(old.build.skills.groups.map((g, i) => [g.id, old.skills[i]] as const));
+  const main = old.mainSkill === v.mainSkill ? old.damage.find((d) => d.group === v.mainSkill) : undefined;
+  return {
+    ...v,
+    held: old.engine,
+    calc: old.calc,
+    spiritReserved: old.spiritReserved,
+    spiritSets: old.spiritSets,
+    lineageLimit: old.lineageLimit,
+    jewels: old.jewels,
+    damage: main ? v.damage.map((d) => (d.group === main.group ? main : d)) : v.damage,
+    skills: v.skills.map((s, i) => {
+      const o = before.get(v.build.skills.groups[i]?.id);
+      return o ? { ...s, spirit: o.spirit, manaCost: o.manaCost, manaPerSecond: o.manaPerSecond, sets: { ...s.sets, locked: o.sets.locked, forcedBoth: o.sets.forcedBoth } } : s;
+    }),
+  };
+}
+
+/** One reactive store for the shell. Rust owns build truth; this mirrors it plus UI-only state. */
+class AppState {
+  tree = $state.raw<TreeData | null>(null);
+  byId = $state.raw(new Map<number, TreeNode>());
+  private _view = $state.raw<BuildView | null>(null);
+  /** The build as Rust last returned it. A view without PoB's results asks the engine for them. */
+  get view(): BuildView | null {
+    return this._view;
+  }
+  set view(v: BuildView | null) {
+    this.latest = v;
+    if (v?.engine) this.lastEngine = v;
+    this._view = v && !v.engine && this.engineState !== "off" ? holdEngine(v, this.lastEngine) : v;
+    if (v && !v.engine) this.requestEngine();
+  }
+  /** The view exactly as Rust last returned it (`view` may hold PoB's previous figures over it). */
+  private latest: BuildView | null = null;
+  /** The last view that had PoB's results. */
+  private lastEngine: BuildView | null = null;
+
+  /** The XML PoB last calculated; current whenever `view.engine` is set. */
+  private engineXml: string | null = null;
+  /** The build as PoB has it, while PoB's results are current (for the Calcs tab). */
+  get currentEngineXml(): string | null {
+    return this.view?.engine ? this.engineXml : null;
+  }
+
+  /** Path of Building's engine: "busy" while calculating, "off" when it can't be reached. */
+  engineState = $state<"idle" | "busy" | "off">("idle");
+  engineError = $state<string | null>(null);
+  private engineRunning = false;
+  private engineDirty = false;
+
+  /** Calculate the current build with PoB. Coalesces: one run at a time, then one more if the build changed meanwhile. */
+  private async requestEngine() {
+    if (this.engineRunning) {
+      this.engineDirty = true;
+      return;
+    }
+    this.engineRunning = true;
+    this.engineState = "busy";
+    try {
+      do {
+        this.engineDirty = false;
+        const xml = await api.engineXml();
+        const result = await engineCalc(xml);
+        const v = await api.setEngineResult(xml, result);
+        this.engineError = null;
+        this.engineXml = xml;
+        // Stale (the build changed while PoB worked): that newer view already set the dirty flag.
+        if (v.engine) {
+          this.latest = this.lastEngine = this._view = v;
+          // The heat map scores the build PoB has: score again for the changed build.
+          if (this.power && !this.engineDirty) void this.startPower(this.power.stat, this.power.label);
+          // A passive still under the pointer was previewed with Doryani's estimate while PoB
+          // worked: ask PoB now, so its tooltip and the ghost numbers are PoB's.
+          if (this.hover !== null && !this.engineDirty) void this.setHover(this.hover, true);
+        }
+      } while (this.engineDirty);
+      this.engineState = "idle";
+    } catch (e) {
+      this.engineState = "off";
+      this.engineError = e instanceof Error ? e.message : String(e);
+      // No answer is coming: show Doryani's own estimate rather than PoB's figures for an older build.
+      if (this._view?.held) this._view = this.latest;
+    } finally {
+      this.engineRunning = false;
+    }
+  }
+
+  /** Star under the cursor, and what clicking it would do. */
+  hover = $state<number | null>(null);
+  preview = $state.raw<Preview | null>(null);
+  /** Stars traced from the stat index (signature interaction). */
+  trace = $state.raw<number[]>([]);
+  /** Traced stars that a plan would take out: drawn crossed out in rose, not amber. */
+  traceOut = $state.raw<number[]>([]);
+  /** Gear slots traced from the stat index (the same interaction, on the Items tab). */
+  traceSlots = $state.raw<Slot[]>([]);
+
+  /** Stat-index rows to light up from the item card (stat templates). */
+  hoverTemplates = $state.raw<string[]>([]);
+  /** Card lines to light up from the stat index: "Slot|line text". */
+  traceLines = $state.raw<string[]>([]);
+  /** Item edit being considered (picker hover, roll drag, remove hover). */
+  linePreview = $state.raw<{ add: string[]; remove: string[] } | null>(null);
+  /** Calculated values if the considered item edit were saved (see considerItem). */
+  itemCalc = $state.raw<Record<string, number> | null>(null);
+  /** The item as the considered edit would make it (the item card's comparison follows it). */
+  consideredItem = $state.raw<Item | null>(null);
+  /** Calculated values after the change being previewed (tree hover or item edit). */
+  /** Calculated values after the change being previewed (tree hover or item edit). With PoB's
+   *  numbers on screen, these come from PoB too (see pobPreview); Doryani's estimate otherwise. */
+  calcPreview = $derived(this.preview?.calc ?? this.itemCalc);
+
+  /** One PoB preview at a time; while one runs, only the newest request waits (hovers come fast). */
+  private previewBusy = false;
+  private previewNext: { req: EnginePreviewReq; done: (v: Record<string, number> | null) => void } | null = null;
+  private pobPreview(req: EnginePreviewReq): Promise<Record<string, number> | null> {
+    const xml = this.view?.engine ? this.engineXml : null;
+    if (!xml) return Promise.resolve(null);
+    return new Promise((done) => {
+      this.previewNext?.done(null); // superseded
+      this.previewNext = { req, done };
+      if (!this.previewBusy) void this.drainPreviews(xml);
+    });
+  }
+  private async drainPreviews(xml: string) {
+    this.previewBusy = true;
+    while (this.previewNext) {
+      const { req, done } = this.previewNext;
+      this.previewNext = null;
+      done(await enginePreview(this.engineXml ?? xml, req).catch(() => null));
+    }
+    this.previewBusy = false;
+  }
+  private itemSeq = 0;
+
+  /**
+   * Preview an item edit everywhere: stat-index ghosts (`lines`) and calculated values
+   * (`item` as it would be saved). Pass nulls to clear.
+   */
+  async considerItem(item: Item | null, lines: { add: string[]; remove: string[] } | null) {
+    this.linePreview = lines;
+    const seq = ++this.itemSeq;
+    if (!item) {
+      this.itemCalc = null;
+      this.consideredItem = null;
+      return;
+    }
+    const snap = $state.snapshot(item) as Item;
+    this.consideredItem = snap;
+    let v: Record<string, number> | null;
+    if (this.view?.engine) {
+      const e = await api.engineItem(snap).catch(() => null);
+      v = e?.slot ? await this.pobPreview({ slot: e.slot, item: e.text, itemId: e.itemId }) : null;
+    } else {
+      v = await api.previewItem(snap).catch(() => null);
+    }
+    if (seq === this.itemSeq) this.itemCalc = v;
+  }
+
+  /** Last reversible item change, offered as Undo. */
+  undo = $state.raw<{ label: string; run: () => Promise<unknown> } | null>(null);
+  notice = $state<string | null>(null);
+
+  tab = $state<"tree" | "items" | "skills" | "config" | "calcs" | "versus">("tree");
+  skillData = $state.raw<SkillData | null>(null);
+  gemById = $derived(new Map((this.skillData?.gems ?? []).map((g) => [g.id, g])));
+  /** Lineage supports by gem id: the enabled skills each is socketed in, and how many skills may
+   *  hold a copy. A build may hold one copy of each unless something allows more; Path of
+   *  Building still counts every copy and warns, and so does Doryani. Empty without PoB's engine. */
+  lineageUse = $derived.by(() => {
+    const use = new Map<string, { skills: string[]; limit: number }>();
+    const limit = this.view?.lineageLimit;
+    if (limit == null) return use;
+    for (const g of this.view?.build.skills.groups ?? []) {
+      if (!g.enabled) continue;
+      for (const s of g.supports) {
+        if (!this.gemById.get(s.gem)?.tags.includes("Lineage")) continue;
+        const u = use.get(s.gem) ?? { skills: [], limit };
+        u.skills.push(this.gemById.get(g.active.gem)?.name ?? "a skill");
+        use.set(s.gem, u);
+      }
+    }
+    return use;
+  });
+  /** A Lineage support socketed in more skills than allowed, or undefined. */
+  lineageOver(gem: string) {
+    const u = this.lineageUse.get(gem);
+    return u && u.skills.length > u.limit ? u : undefined;
+  }
+  selectedSkill = $state<number | null>(null);
+
+  async loadSkillData() {
+    if (this.skillData) return;
+    try {
+      this.skillData = await api.skillData();
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Run a skill command; keeps the view and selection in sync. */
+  async skillOp(p: Promise<BuildView | { view: BuildView; group: number }>) {
+    try {
+      const r = await p;
+      if ("group" in r) {
+        this.view = r.view;
+        this.selectedSkill = r.group;
+      } else this.view = r;
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  async removeSkill(g: SkillGroup) {
+    const index = this.view?.build.skills.groups.findIndex((x) => x.id === g.id) ?? 0;
+    const snap = $state.snapshot(g) as SkillGroup;
+    if (await this.skillOp(api.removeSkill(g.id))) {
+      if (this.selectedSkill === g.id) this.selectedSkill = null;
+      this.tell(`Removed ${this.gemById.get(g.active.gem)?.name ?? "skill"}.`, {
+        label: "Undo",
+        run: () => this.skillOp(api.restoreSkill(snap, index)).then(() => (this.selectedSkill = g.id)),
+      });
+    }
+  }
+  selectedItem = $state<number | null>(null);
+  itemData = $state.raw<ItemData | null>(null);
+
+  search = $state("");
+  searchCursor = $state(0);
+  showGraticule = $state(true);
+  /** Gear panel: draw each item's sockets (and what's in them) over it. Remembered. */
+  showSockets = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.showSockets") === "1");
+  toggleSockets() {
+    this.showSockets = !this.showSockets;
+    try {
+      localStorage.setItem("doryani.showSockets", this.showSockets ? "1" : "0");
+    } catch {}
+  }
+  error = $state<string | null>(null);
+  /** Increment to ask the chart to fly to `focusTarget`. */
+  focusTarget = $state<number | null>(null);
+  focusTick = $state(0);
+
+  allocated = $derived(new Set(this.view?.build.allocated ?? []));
+  /** Where clicks allocate: the main tree, or weapon set I or II. */
+  allocMode = $state<AllocMode>(0);
+  /** Your weapon-set passives: id → 1 (set I) or 2 (set II). */
+  weaponSetOf = $derived.by(() => {
+    const m = new Map<number, 1 | 2>();
+    const [a, b] = this.view?.build.weaponSetNodes ?? [[], []];
+    for (const id of a) m.set(id, 1);
+    for (const id of b) m.set(id, 2);
+    return m;
+  });
+
+  setAllocMode(mode: AllocMode) {
+    if (mode === this.allocMode) return;
+    this.allocMode = mode;
+    // What a click would do changes with the mode.
+    if (this.hover !== null) void this.setHover(this.hover, true);
+  }
+
+  /** Tree compare: another build's passives drawn over yours. `source` is a saved build's id, or
+   *  "versus" for the build loaded in the Compare builds tab. */
+  treeCompare = $state.raw<(PeekedBuild & { source: string }) | null>(null);
+  /** Passives in both builds, only in yours and only in theirs (null when not comparing). */
+  treeDiff = $derived.by(() => {
+    const c = this.treeCompare;
+    if (!c) return null;
+    const theirs = new Set(c.allocated);
+    const mine = this.allocated;
+    // Their weapon-set passives: id → 1 (set I) or 2 (set II).
+    const theirSet = new Map<number, 1 | 2>();
+    for (const id of c.weaponSetNodes?.[0] ?? []) theirSet.set(id, 1);
+    for (const id of c.weaponSetNodes?.[1] ?? []) theirSet.set(id, 2);
+    const setOf = (m: Map<number, 1 | 2>, id: number) => m.get(id) ?? 0;
+    return {
+      theirs,
+      theirSet,
+      both: [...mine].filter((id) => theirs.has(id)),
+      /** In both builds, but in a different set (main tree, set I, set II). */
+      otherSet: [...mine].filter((id) => theirs.has(id) && setOf(this.weaponSetOf, id) !== setOf(theirSet, id)),
+      onlyMine: [...mine].filter((id) => !theirs.has(id)),
+      onlyTheirs: [...theirs].filter((id) => !mine.has(id)),
+    };
+  });
+
+  /** Draw another build's passives over the tree (null: stop comparing). */
+  async compareTreeWith(source: string | null) {
+    if (source === null) {
+      this.treeCompare = null;
+      return;
+    }
+    try {
+      let b: PeekedBuild;
+      if (source === "versus") {
+        const v = await api.versusGet();
+        if (!v) throw new Error("Load a build in the Compare builds tab first.");
+        const cls = this.tree?.classes.find((c) => c.name === v.build.class);
+        const asc = cls?.ascendancies.find((a) => a.id === v.build.ascendancy)?.name ?? v.build.ascendancy;
+        b = { name: v.build.name, class: v.build.class, ascendancy: asc, treeVersion: v.build.treeVersion, allocated: v.build.allocated };
+      } else if (source.startsWith("loadout:")) {
+        b = await api.peekLoadout(Number(source.slice(8)));
+      } else {
+        b = await api.peekBuild(source);
+      }
+      this.treeCompare = { ...b, source };
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+  asc = $derived(this.view?.build.ascendancy ?? null);
+
+  /** Nodes with at least one connection. Isolated ones (Sinister sockets, item-granted notables)
+   *  can't be pathed to, so the chart and search leave them out. */
+  reachableIds = $derived.by(() => {
+    const ids = new Set<number>();
+    for (const n of this.tree?.nodes ?? [])
+      for (const e of n.edges) {
+        ids.add(n.id);
+        ids.add(e.to);
+      }
+    return ids;
+  });
+
+  matches = $derived.by(() => {
+    const q = this.search.trim().toLowerCase();
+    if (q.length < 2 || !this.tree) return [] as number[];
+    const asc = this.asc;
+    return this.tree.nodes
+      .filter((n) => this.reachableIds.has(n.id))
+      .filter((n) => !n.ascendancy || n.ascendancy === asc || n.variants?.some((v) => v.ascendancy === asc))
+      .filter((n) => {
+        const v = nodeView(n, asc);
+        return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
+      })
+      .map((n) => n.id);
+  });
+
+  /** What the hovered click (tree) or considered edit (items) would change, per stat template. */
+  previewDelta = $derived.by(() => {
+    const lp = this.linePreview;
+    if (lp) return netDelta(lp.add, lp.remove);
+    const p = this.preview;
+    const choices = this.view?.build.attributeChoices ?? {};
+    if (!p) return { add: new Map<string, Delta>(), remove: new Map<string, Delta>() };
+    const index = (ds: Delta[]) => new Map(ds.map((d) => [d.template, d]));
+    return {
+      add: index(sumGrants(p.add, this.byId, this.asc, choices)),
+      remove: index(sumGrants(p.remove, this.byId, this.asc, choices)),
+    };
+  });
+
+  async load() {
+    try {
+      const [tree, view] = await Promise.all([api.tree(), api.build()]);
+      this.byId = new Map(tree.nodes.map((n) => [n.id, n]));
+      this.tree = tree;
+      this.view = view;
+      if (view.loadNotice) this.tell(view.loadNotice);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  fail(e: unknown) {
+    this.error = e instanceof Error ? e.message : String(e);
+    setTimeout(() => (this.error = null), 4000);
+  }
+
+  /** Undo the last change to the open build (Ctrl+Z), or redo the last one undone (Ctrl+Y). */
+  async undoStep(redo = false) {
+    if (!(redo ? this.view?.canRedo : this.view?.canUndo)) return;
+    const tree = this.view?.treeVersion;
+    let view: BuildView;
+    try {
+      view = await (redo ? api.redo() : api.undo());
+    } catch (e) {
+      return this.fail(e);
+    }
+    this.view = view;
+    if (this.hover !== null) await this.setHover(this.hover, true);
+    // Named from the reply, not from what the button said: an edit still on its way when this
+    // was asked for (a field committing as it loses focus) is the step that was undone.
+    const what = redo ? view.undoWhat : view.redoWhat;
+    // The step moved the build to another passive tree: draw that one.
+    if (this.view?.treeVersion !== tree) await this.load();
+    // What was selected may not exist in the build as it is now.
+    if (this.selectedItem !== null && !this.view?.items[this.selectedItem]) this.selectedItem = null;
+    if (this.selectedSkill !== null && !this.view?.build.skills.groups.some((g) => g.id === this.selectedSkill)) this.selectedSkill = null;
+    this.tell(`${redo ? "Redid" : "Undid"}${what ? `: ${what}` : ""}.`);
+  }
+
+  private async apply(p: Promise<BuildView>) {
+    try {
+      this.view = await p;
+      if (this.hover !== null) await this.setHover(this.hover, true);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  private hoverSeq = 0;
+  async setHover(id: number | null, force = false) {
+    if (id === this.hover && !force) return;
+    this.hover = id;
+    const seq = ++this.hoverSeq;
+    if (id === null) {
+      this.preview = null;
+      return;
+    }
+    const p = await api.preview(id, this.allocMode).catch(() => null);
+    if (seq !== this.hoverSeq) return;
+    if (!p || !this.view?.engine) {
+      this.preview = p;
+      return;
+    }
+    // PoB's numbers are on screen: show the path now, PoB's "what if" when it arrives.
+    this.preview = { ...p, calc: null };
+    if (!p.reachable || (!p.add.length && !p.remove.length)) return;
+    // Passives of the weapon set not in use don't count, so PoB shouldn't count them either.
+    const active = (this.view.build.gear.weaponSet ?? 0) + 1;
+    const counts = (id: number, set = this.weaponSetOf.get(id)) => !set || set === active;
+    const addNodes = p.set && p.set !== active ? [] : p.add;
+    const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)) });
+    if (seq !== this.hoverSeq || !calc) return;
+    this.preview = { ...p, calc, pob: true };
+    // As PoB's tooltip: the passive on its own as well, when the click takes more than it.
+    const more = p.add.length > 1 || p.remove.length > 1;
+    const adding = p.add.length > 0;
+    if (!more || (adding ? !addNodes.length : !counts(id))) return;
+    const alone = await this.pobPreview(adding ? { addNodes: [id] } : { removeNodes: [id] });
+    if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone };
+  }
+
+  /** Point the tree and gear at a stat line's sources. */
+  traceSources(sources: StatSource[]) {
+    this.trace = sources.flatMap((s) => (s.node !== undefined ? [s.node] : []));
+    this.traceOut = [];
+    this.traceSlots = sources.flatMap((s) => (s.slot ? [s.slot] : []));
+    this.traceLines = sources.flatMap((s) => (s.slot ? [`${s.slot}|${s.text}`] : []));
+  }
+  /** Back to the pinned stat's sources, or nothing. */
+  clearTrace() {
+    this.traceSources(this.pinned?.sources ?? []);
+  }
+
+  /** The power heat map: Path of Building scores every passive you could take, and every one
+   *  you have, for one of its outputs. Runs in chunks, nearest passives first, and starts over
+   *  when the build changes. */
+  power = $state.raw<PowerState | null>(null);
+  private powerRun = 0;
+  /** Light or dark panels (the tree is dark in both). Applied to <html data-theme>. */
+  theme = $state<"dark" | "light">(typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  toggleTheme() {
+    this.theme = this.theme === "light" ? "dark" : "light";
+    if (this.theme === "light") document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+    try {
+      localStorage.setItem("doryani.theme", this.theme);
+    } catch {}
+  }
+  /** Interface size: the window's zoom (desktop app), remembered between sessions. */
+  scale = $state(savedScale());
+  setScale(scale: number) {
+    if (!canScale || !SCALES.includes(scale) || scale === this.scale) return;
+    this.scale = scale;
+    applyScale(scale).catch((e) => this.fail(e));
+  }
+  /** One size larger (1) or smaller (-1). */
+  stepScale(by: number) {
+    const i = SCALES.indexOf(this.scale) + by;
+    if (i >= 0 && i < SCALES.length) this.setScale(SCALES[i]);
+  }
+  /** The Heatmap switch (Character panel). Off at start: scoring keeps PoB's engine busy. */
+  heatmap = $state(false);
+  /** The PoB output the heat map last ranked by, remembered between sessions. */
+  heatStat = $state((typeof localStorage !== "undefined" && localStorage.getItem("doryani.heatStat")) || "");
+  setHeatmap(on: boolean) {
+    this.heatmap = on;
+    if (on) this.planning = false;
+    else this.stopPower();
+  }
+  /** The Plan switch (Character panel, Tree tab): the tree planner's panel (Planner.svelte). The
+   *  planner and the heat map both keep PoB's engine busy, so one on switches the other off. */
+  planning = $state(false);
+  setPlanning(on: boolean) {
+    this.planning = on;
+    if (on) this.setHeatmap(false);
+  }
+  /** Take a plan's passives (see plan.svelte.ts) as one change: one step to undo. */
+  async applyPlan(remove: number[], steps: number[]): Promise<boolean> {
+    try {
+      this.view = await api.applyPlan(remove, steps);
+      if (this.hover !== null) await this.setHover(this.hover, true);
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+  setHeatStat(stat: string) {
+    this.heatStat = stat;
+    try {
+      localStorage.setItem("doryani.heatStat", stat);
+    } catch {}
+  }
+  /** How far the heat map looks: passives whose path costs more points than this aren't scored
+   *  (0: any distance). Far passives are the bulk of the tree and the least use for the next points. */
+  heatReach = $state(Number((typeof localStorage !== "undefined" && localStorage.getItem("doryani.heatReach")) ?? 10) || 0);
+  setHeatReach(points: number) {
+    this.heatReach = points;
+    try {
+      localStorage.setItem("doryani.heatReach", String(points));
+    } catch {}
+  }
+  /** Heat map filter: only passives whose own name or text mentions one of these
+   *  comma-separated words ("spell, elemental"). Empty: every passive. */
+  heatFilter = $state("");
+  /** Does passive `id`'s own name or text match the heat map filter? */
+  heatMatches = $derived.by(() => this.textMatcher(this.heatFilter));
+  /** Does a passive's own name or text mention one of `filter`'s comma-separated words? Null
+   *  for an empty filter (every passive matches). The heat map and the tree planner share it. */
+  textMatcher(filter: string): ((id: number) => boolean) | null {
+    const terms = filter.toLowerCase().split(",").map((t) => t.trim()).filter(Boolean);
+    if (!terms.length) return null;
+    const asc = this.asc;
+    const cache = new Map<number, boolean>();
+    return (id: number) => {
+      let hit = cache.get(id);
+      if (hit === undefined) {
+        const n = this.byId.get(id);
+        const v = n ? nodeView(n, asc) : null;
+        // An attribute passive matches on the attribute it could be (Strength, Dexterity…).
+        const text = n && v ? [v.name, ...v.stats, ...(n.options ?? []).flatMap((o) => [o.name, ...o.stats])].join("\n").toLowerCase() : "";
+        hit = terms.some((t) => text.includes(t));
+        cache.set(id, hit);
+      }
+      return hit;
+    };
+  }
+  /** How the heat map ranks passives: gain per point (where the next points go) or total gain. */
+  powerSort = $state<"per" | "total">(typeof localStorage !== "undefined" && localStorage.getItem("doryani.powerSort") === "total" ? "total" : "per");
+  setPowerSort(sort: "per" | "total") {
+    this.powerSort = sort;
+    try {
+      localStorage.setItem("doryani.powerSort", sort);
+    } catch {}
+  }
+  /** A scored passive's value under the current sort. */
+  powerScore = (g: PowerGain) => (this.powerSort === "total" ? g.gain : g.gain / Math.max(1, g.points));
+  /** Passives already scored for the build PoB has now (same stat and allocation set). A wider
+   *  filter then scores only what is new, and nothing is scored twice. */
+  private scored: { xml: string; stat: string; mode: number; gains: Map<number, PowerGain>; losses: Map<number, PowerLoss>; base: number } | null = null;
+
+  /** Score passives for PoB output `stat` ("Life", …, or "Damage" for the build's damage); `label` names it in the UI. Only passives
+   *  the heat map filter matches are scored (all of them with no filter): each costs a full
+   *  recalculation in PoB, so a filter is also what keeps a pass short. */
+  async startPower(stat: string, label: string) {
+    const run = ++this.powerRun;
+    const xml = this.view?.engine ? this.engineXml : null;
+    if (!xml) {
+      this.power = { stat, label, base: 0, gains: [], losses: [], done: 0, total: 0, running: false, error: "Needs Path of Building's engine, which isn't running." };
+      return;
+    }
+    // Scoring the same stat again (the build changed): keep the old map on screen until replaced.
+    const keep = this.power?.stat === stat ? this.power : null;
+    const mode = this.allocMode;
+    const memo =
+      this.scored && this.scored.xml === xml && this.scored.stat === stat && this.scored.mode === mode
+        ? this.scored
+        : { xml, stat, mode, gains: new Map<number, PowerGain>(), losses: new Map<number, PowerLoss>(), base: keep?.base ?? 0 };
+    this.scored = memo;
+    this.power = { stat, label, base: memo.base, gains: keep?.gains ?? [], losses: keep?.losses ?? [], done: 0, total: 0, running: true };
+    let targets: PowerTargets;
+    try {
+      targets = await api.powerTargets(mode);
+    } catch (e) {
+      if (run === this.powerRun) this.power = { ...this.power, running: false, error: e instanceof Error ? e.message : String(e) };
+      return;
+    }
+    // What you have first (a hundred or so, and it says what's carrying the build), then what you
+    // could take, nearest first so the area around your tree lights up within a second or two.
+    // Only passives the filter matches, and not ones already scored for this build.
+    const wanted = this.heatMatches ?? (() => true);
+    const reach = this.heatReach;
+    const near = (points: number) => !reach || points <= reach;
+    type Job = { kind: "remove"; node: number; nodes: number[] } | ({ kind: "add" } & PowerTargets["add"][number]);
+    const jobs: Job[] = [
+      ...targets.remove.filter((r) => wanted(r.node) && !memo.losses.has(r.node)).map((r) => ({ kind: "remove" as const, ...r })),
+      ...targets.add.filter((a) => wanted(a.node) && near(a.points) && !memo.gains.has(a.node)).map((a) => ({ kind: "add" as const, ...a })),
+    ];
+    // What to show while it runs: what is scored for this build, plus the previous scores of
+    // targets not rescored yet, so the map stays full after a change instead of emptying.
+    const addable = new Set(targets.add.map((a) => a.node));
+    const removable = new Set(targets.remove.map((r) => r.node));
+    const staleFrom = <T extends { node: number }>(old: T[] | undefined, scored: Map<number, T>, valid: Set<number>): T[] =>
+      old?.length ? old.filter((x) => valid.has(x.node) && !scored.has(x.node)) : [];
+    const publish = (finished: boolean, done: number) => {
+      // Scores from a wider reach stay remembered, but only what is in reach now is shown.
+      const inReach = [...memo.gains.values()].filter((g) => near(g.points));
+      this.power = {
+        stat, label, base: memo.base,
+        gains: finished ? inReach : [...inReach, ...staleFrom(keep?.gains, memo.gains, addable).filter((g) => near(g.points))],
+        losses: finished ? [...memo.losses.values()] : [...memo.losses.values(), ...staleFrom(keep?.losses, memo.losses, removable)],
+        done, total: finished ? inReach.length + memo.losses.size : jobs.length, running: !finished,
+      };
+    };
+    const CHUNK = 48;
+    for (let i = 0; i < jobs.length; i += CHUNK) {
+      // Stopped, another stat, or the build changed (the engine run that follows starts over).
+      if (run !== this.powerRun || this.engineXml !== xml) return;
+      const chunk = jobs.slice(i, i + CHUNK);
+      let r: { base: number; values: number[] };
+      try {
+        r = await enginePower(xml, { stat, entries: chunk.map((j) => (j.kind === "add" ? { add: j.path } : { remove: j.nodes })) });
+      } catch (e) {
+        if (run === this.powerRun && this.power) this.power = { ...this.power, running: false, error: e instanceof Error ? e.message : String(e) };
+        return;
+      }
+      if (run !== this.powerRun) return;
+      memo.base = r.base;
+      chunk.forEach((j, k) => {
+        const v = r.values[k] ?? r.base;
+        if (j.kind === "add") memo.gains.set(j.node, { node: j.node, path: j.path, points: j.points, ascendancy: j.ascendancy, gain: v - r.base });
+        else memo.losses.set(j.node, { node: j.node, nodes: j.nodes, loss: r.base - v });
+      });
+      publish(i + CHUNK >= jobs.length, Math.min(i + CHUNK, jobs.length));
+      // Let hover previews and clicks in between chunks.
+      await new Promise((res) => setTimeout(res, 0));
+    }
+    // Nothing new to score (already scored, or nothing matches): just show what there is.
+    if (!jobs.length && run === this.powerRun) publish(true, 0);
+  }
+  stopPower() {
+    this.powerRun++;
+    this.power = null;
+  }
+  /** Passives by power: score under the current sort (1 = the best) and what allocated ones
+   *  carry (1 = the most). */
+  powerHeat = $derived.by(() => {
+    const gain = new Map<number, number>();
+    const loss = new Map<number, number>();
+    const p = this.power;
+    if (!p) return { gain, loss };
+    const score = this.powerScore;
+    void this.powerSort;
+    // With a filter, only matching passives light up, scaled among themselves.
+    const ok = this.heatMatches ?? (() => true);
+    const gains = p.gains.filter((g) => ok(g.node));
+    const losses = p.losses.filter((l) => ok(l.node));
+    const best = Math.max(0, ...gains.map(score));
+    if (best > 0) for (const g of gains) if (score(g) > best * 0.02) gain.set(g.node, score(g) / best);
+    const most = Math.max(0, ...losses.map((l) => l.loss));
+    if (most > 0) for (const l of losses) if (l.loss > most * 0.02) loss.set(l.node, l.loss / most);
+    return { gain, loss };
+  });
+
+  /** "Get more" open on a stat line (its index key and template), and the passives that would
+   *  add to it, best per point first. Refreshed by the stat index as the build changes. */
+  moreFor = $state.raw<{ key: string; template: string } | null>(null);
+  moreList = $state.raw<MoreCandidate[]>([]);
+  /** Main-tree candidates drawn on the tree: id → strength (per point, 1 = the best). */
+  moreHeat = $derived.by(() => {
+    const m = new Map<number, number>();
+    if (!this.moreFor) return m;
+    const per = (c: MoreCandidate) => c.pathGain / Math.max(1, c.points);
+    const best = Math.max(0, ...this.moreList.map(per));
+    if (best <= 0) return m;
+    for (const c of this.moreList) if (per(c) > 0) m.set(c.node, per(c) / best);
+    return m;
+  });
+  showMore(key: string, template: string) {
+    if (this.moreFor?.key === key) return;
+    this.moreList = [];
+    this.moreFor = { key, template };
+  }
+  hideMore(key?: string) {
+    if (!this.moreFor || (key !== undefined && this.moreFor.key !== key)) return;
+    this.moreFor = null;
+    this.moreList = [];
+  }
+
+  /** A clicked stat line whose sources stay highlighted after the mouse leaves. */
+  pinned = $state.raw<{ key: string; sources: StatSource[] } | null>(null);
+  /** Pin (or, if it's already pinned, unpin) a stat line's sources. */
+  togglePin(key: string, sources: StatSource[]) {
+    this.pinned = this.pinned?.key === key ? null : { key, sources };
+    this.traceSources(this.pinned?.sources ?? sources);
+  }
+  unpin(key?: string) {
+    if (!this.pinned || (key !== undefined && this.pinned.key !== key)) return;
+    this.pinned = null;
+    this.traceSources([]);
+  }
+
+  /** Show a short message, optionally with an Undo. */
+  tell(msg: string, undo?: { label: string; run: () => Promise<unknown> }) {
+    this.notice = msg;
+    this.undo = undo ?? null;
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => {
+      this.notice = null;
+      this.undo = null;
+    }, undo ? 7000 : 3500);
+  }
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Delete an item, keeping it recoverable for a few seconds. */
+  async deleteItem(item: Item, slot: Slot | null) {
+    if (await this.itemOp(api.deleteItem(item.id))) {
+      this.selectedItem = null;
+      this.tell(`Deleted ${item.name || item.base}.`, {
+        label: "Undo",
+        run: () => this.itemOp(api.restoreItem(item, slot ?? undefined)).then(() => (this.selectedItem = item.id)),
+      });
+    }
+  }
+
+  /** Remove a mod line, keeping the previous item for Undo. */
+  async removeLine(item: Item, index: number) {
+    const before = structuredClone($state.snapshot(item)) as Item;
+    this.considerItem(null, null);
+    if (await this.itemOp(api.removeLine(item.id, index)))
+      this.tell(`Removed "${item.lines[index].text}".`, { label: "Undo", run: () => this.itemOp(api.updateItem(before)) });
+  }
+
+  /** Jump from a stat source to where it lives. */
+  openSource(s: StatSource) {
+    if (s.node !== undefined) {
+      this.tab = "tree";
+      this.focus(s.node);
+    } else if (s.slot) {
+      this.tab = "items";
+      this.selectedItem = this.view?.build.gear.slots[s.slot] ?? null;
+    }
+  }
+
+  async loadItemData() {
+    if (this.itemData) return;
+    try {
+      this.itemData = await api.itemData();
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /**
+   * Passives that items allocate rather than passive points: an amulet's anoint ("Allocates Well
+   * of Power"), a jewel socket named on an item ("Allocates Zarokh's Gift"), and Voices' "Allocates
+   * N Sinister Jewel sockets", which opens the first N of the Sinister sockets. A name is looked
+   * up as Path of Building does (PassiveSpec:ResolveGrantedPassiveNodes): a notable, then a
+   * keystone, then a jewel socket. Only items in effect count: worn gear and jewels in sockets
+   * that are themselves allocated, so a jewel in a granted socket can grant another.
+   */
+  grantedNodes = $derived.by(() => {
+    const granted = new Set<number>();
+    const g = this.view?.build.gear;
+    if (!this.tree || !g) return granted;
+    const socketNodes = this.tree.nodes.filter((n) => n.kind === "jewelSocket");
+    const byName = new Map<string, number>();
+    for (const kind of ["jewelSocket", "keystone", "notable"] as const)
+      for (const n of this.tree.nodes) if (n.kind === kind && !n.ascendancy) byName.set(n.name.toLowerCase(), n.id);
+    // The game numbers the Sinister sockets from the bottom of their column up (Path of Building's
+    // voices_jewel_slot1…5), and a jewel opens them in that order.
+    const sinister = socketNodes.filter((n) => n.name === "Sinister Jewel Socket").sort((a, b) => b.y - a.y);
+    const worn = Object.values(g.slots).filter((id): id is number => id !== null && id !== undefined);
+    for (let pass = 0; pass < 3; pass++) {
+      const before = granted.size;
+      const inTree = Object.entries(g.treeSockets ?? {})
+        .filter(([node, item]) => item !== null && (this.allocated.has(Number(node)) || granted.has(Number(node))))
+        .map(([, item]) => item as number);
+      let open = 0;
+      for (const id of [...worn, ...inTree]) {
+        for (const line of g.items[id]?.lines ?? []) {
+          const count = /^Allocates (\d+) Sinister Jewel sockets?$/i.exec(line.text);
+          if (count) open += Number(count[1]);
+          const named = /^Allocates (.+)$/i.exec(line.text);
+          const node = named && byName.get(named[1].trim().toLowerCase());
+          if (node) granted.add(node);
+        }
+      }
+      for (const n of sinister.slice(0, open)) granted.add(n.id);
+      if (granted.size === before) break;
+    }
+    return granted;
+  });
+  /** The jewel sockets among `grantedNodes`. */
+  grantedSockets = $derived(new Set([...this.grantedNodes].filter((id) => this.byId.get(id)?.kind === "jewelSocket")));
+
+  /**
+   * Every place a jewel can go: allocated passive tree sockets (plus any unallocated one still
+   * holding a jewel), then jewel sockets on items. Tree sockets are named after their nearest
+   * notable, since every one of them is just "Jewel Socket".
+   */
+  jewelSockets = $derived.by(() => {
+    const out: { target: JewelTarget; key: string; label: string; item: number | null; allocated: boolean; radius: JewelRadius | null }[] = [];
+    const g = this.view?.build.gear;
+    if (!this.tree || !g) return out;
+    const sockets = g.treeSockets ?? {};
+    const notables = this.tree.nodes.filter((n) => (n.kind === "notable" || n.kind === "keystone") && !n.ascendancy);
+    for (const n of this.tree.nodes) {
+      if (n.kind !== "jewelSocket") continue;
+      const item = sockets[n.id] ?? null;
+      const allocated = this.allocated.has(n.id) || this.grantedSockets.has(n.id);
+      if (!allocated && item === null) continue;
+      let near = "", best = Infinity;
+      for (const m of notables) {
+        const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
+        if (d < best) { best = d; near = nodeView(m, this.asc).name; }
+      }
+      out.push({
+        target: { kind: "tree", node: n.id },
+        key: `tree:${n.id}`,
+        // A socket with a name of its own (Zarokh's Gift, the Sinister sockets) goes by it.
+        label: n.name && n.name !== "Jewel Socket" ? n.name : near ? `Socket near ${near}` : "Tree socket",
+        item,
+        allocated,
+        radius: this.view?.jewels.find((j) => j.socket === n.id) ?? null,
+      });
+    }
+    for (const [name, item] of Object.entries(g.otherSlots ?? {})) {
+      // "Gloves Jewel Socket 1" → "Gloves jewel socket 1"
+      out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, radius: null });
+    }
+    return out;
+  });
+
+  /** Put a jewel in a tree or item socket (or take it out with `item` null). */
+  async placeJewel(target: JewelTarget, item: number | null) {
+    const p =
+      target.kind === "tree"
+        ? item === null ? api.unsocketJewel(target.node) : api.socketJewel(target.node, item)
+        : api.setOtherSlot(target.name, item);
+    return this.itemOp(p);
+  }
+
+  /** Where an item is socketed as a jewel, if it is. */
+  jewelPlace(id: number): JewelTarget | null {
+    const g = this.view?.build.gear;
+    const node = Object.entries(g?.treeSockets ?? {}).find(([, v]) => v === id)?.[0];
+    if (node !== undefined) return { kind: "tree", node: Number(node) };
+    const name = Object.entries(g?.otherSlots ?? {}).find(([, v]) => v === id)?.[0];
+    return name !== undefined ? { kind: "item", name } : null;
+  }
+
+  /** Run an item command; on success select the created/changed item. */
+  async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>) {
+    const offBefore = { ...(this.view?.build.gear.slots ?? {}) };
+    try {
+      const r = await p;
+      const after = "item" in r ? r.view : r;
+      // A two-handed weapon can push the offhand out; say so rather than let it vanish.
+      for (const [off, weap] of [["Offhand", "Weapon"], ["Offhand2", "Weapon2"]] as const) {
+        const was = offBefore[off];
+        if (was !== undefined && after.build.gear.slots[off] === undefined && after.build.gear.slots[weap] !== offBefore[weap]) {
+          const name = after.items[was]?.name ?? "Your offhand";
+          queueMicrotask(() => this.tell(`${name} moved to Not equipped: your new weapon is two-handed.`));
+        }
+      }
+      if ("item" in r) {
+        this.view = r.view;
+        this.selectedItem = r.item;
+      } else this.view = r;
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  /** Add an imported PoB build to the build list and open it; Undo removes it again. */
+  async importBuild(code: string) {
+    try {
+      const before = this.view?.buildId;
+      const { view, report } = await api.importBuild(code);
+      await this.reopen();
+      const who = report.ascendancy ?? report.class;
+      const n = report.warnings.length;
+      const skipped = n ? ` ${n === 1 ? "One thing" : `${n} things`} didn't come across.` : "";
+      this.tell(`Imported a level ${report.level} ${who} as a new build.${skipped}`, this.undoAdd(view.buildId, before));
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  /** After another build opens: its tree may be another version, and old previews are stale. */
+  private async reopen() {
+    this.preview = null;
+    this.hover = null;
+    this.hideMore();
+    await this.load();
+  }
+
+  /** Undo for adding a build: go back to the one that was open and remove the added one. */
+  private undoAdd(added: string, before: string | undefined) {
+    return {
+      label: "Undo",
+      run: async () => {
+        try {
+          if (before) await api.switchBuild(before);
+          await api.deleteBuild(added);
+          await this.reopen();
+        } catch (e) {
+          this.fail(e);
+        }
+      },
+    };
+  }
+
+  /** Start a new, empty build; the open one stays in the build list. */
+  async newBuild() {
+    try {
+      const before = this.view?.buildId;
+      const view = await api.newBuild();
+      await this.reopen();
+      this.tell("Started a new build.", this.undoAdd(view.buildId, before));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  // ---- Loadouts ------------------------------------------------------------------------
+  async switchLoadout(i: number) {
+    const from = this.view?.loadouts.active;
+    await this.apply(api.switchLoadout(i));
+    // Comparing with the loadout just opened: compare the other way round instead.
+    if (from !== undefined && this.treeCompare?.source === `loadout:${i}`) await this.compareTreeWith(`loadout:${from}`);
+    else if (this.treeCompare?.source.startsWith("loadout:")) await this.compareTreeWith(this.treeCompare.source);
+  }
+  async newLoadout(name?: string) {
+    await this.apply(api.newLoadout(name));
+    const l = this.view?.loadouts;
+    if (l) this.tell(`New loadout "${l.list[l.active]?.name}", a copy of the one you were on. Changes now go to it.`);
+  }
+  renameLoadout = (i: number, name: string) => this.apply(api.renameLoadout(i, name));
+  setLoadoutPart = (part: LoadoutPart, index: number | null) => this.apply(api.setLoadoutPart(part, index));
+  /** Delete a loadout, keeping the whole build as it was for Undo. */
+  async deleteLoadout(i: number) {
+    try {
+      const name = this.view?.loadouts.list[i]?.name ?? "loadout";
+      const before = await api.exportBuild();
+      await this.apply(api.deleteLoadout(i));
+      if (this.treeCompare?.source === `loadout:${i}`) this.treeCompare = null;
+      this.tell(`Deleted loadout "${name}".`, { label: "Undo", run: () => this.apply(api.loadBuild(before)) });
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async switchBuild(id: string) {
+    if (id === this.view?.buildId) return;
+    try {
+      const from = this.view?.buildId;
+      await api.switchBuild(id);
+      await this.reopen();
+      // Comparing with the build just opened: compare the other way round instead.
+      if (from && this.treeCompare?.source === id) await this.compareTreeWith(from);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async duplicateBuild() {
+    try {
+      const before = this.view?.buildId;
+      const view = await api.duplicateBuild();
+      await this.reopen();
+      this.tell(`Opened a copy: ${view.build.name}.`, this.undoAdd(view.buildId, before));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Delete a saved build; Undo puts it back. */
+  async deleteBuild(id: string) {
+    try {
+      const name = this.view?.builds.find((b) => b.id === id)?.name ?? "build";
+      const wasOpen = id === this.view?.buildId;
+      const { deleted, view } = await api.deleteBuild(id);
+      if (this.treeCompare?.source === id) this.treeCompare = null;
+      await this.reopen();
+      this.tell(`Deleted "${name}".`, {
+        label: "Undo",
+        run: async () => {
+          try {
+            await api.restoreBuild(deleted);
+            // Restoring opens it; stay on the build that was open if this one wasn't.
+            if (!wasOpen) await api.switchBuild(view.buildId);
+            await this.reopen();
+          } catch (e) {
+            this.fail(e);
+          }
+        },
+      });
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Move the build to another tree version, then reload that tree. */
+  async convertTree(to?: string) {
+    try {
+      await api.convertTree(to);
+      await this.load();
+      this.tell(`Build updated to passive tree ${this.view?.treeVersion.replace("_", ".")}.`);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  toggle = (id: number) => this.apply(api.toggle(id, this.allocMode));
+  chooseAttribute = (id: number, choice: number) => this.apply(api.chooseAttribute(id, choice));
+  reset = () => this.apply(api.reset());
+  setClass = (cls: string, asc: string | null) => this.apply(api.setClass(cls, asc));
+  setMeta = (name: string, level: number) => this.apply(api.setMeta(name, level));
+  setLevelAuto = (on: boolean) => this.apply(api.setLevelAuto(on));
+
+  focus(id: number) {
+    this.focusTarget = id;
+    this.focusTick++;
+  }
+
+  classInfo = $derived(this.tree?.classes.find((c) => c.name === this.view?.build.class) ?? null);
+}
+
+export const app = new AppState();

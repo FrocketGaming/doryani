@@ -1,0 +1,2168 @@
+{
+  "ascendancy": "Titan",
+  "build": "warrior-defences",
+  "caps": {
+    "ChaosResist": 75,
+    "ColdResist": 75,
+    "FireResist": 75,
+    "LightningResist": 75
+  },
+  "class": "Warrior",
+  "config": [
+    {
+      "default": -60,
+      "label": "Elemental Resistance penalty:",
+      "list": [
+        {
+          "label": "Act 1 (0%)",
+          "val": 0
+        },
+        {
+          "label": "Act 2 (-10%)",
+          "val": -10
+        },
+        {
+          "label": "Act 3 (-20%)",
+          "val": -20
+        },
+        {
+          "label": "Act 4 (-30%)",
+          "val": -30
+        },
+        {
+          "label": "Act 5 (-40%)",
+          "val": -40
+        },
+        {
+          "label": "Act 6 (-50%)",
+          "val": -50
+        },
+        {
+          "label": "Endgame (-60%)",
+          "val": -60
+        }
+      ],
+      "section": "General",
+      "type": "list",
+      "value": -60,
+      "var": "resistancePenalty"
+    },
+    {
+      "default": 0,
+      "label": "Time spent stationary",
+      "section": "General",
+      "tooltip": "Applies mods that use `while stationary` and `per / every second while stationary`",
+      "type": "count",
+      "var": "conditionStationary"
+    },
+    {
+      "default": false,
+      "label": "Are you always moving?",
+      "section": "General",
+      "type": "check",
+      "var": "conditionMoving"
+    },
+    {
+      "default": "AVERAGE",
+      "label": "Ailment calculation mode:",
+      "list": [
+        {
+          "label": "Average",
+          "val": "AVERAGE"
+        },
+        {
+          "label": "Crits Only",
+          "val": "CRIT"
+        }
+      ],
+      "section": "General",
+      "tooltip": "Controls how the base damage for applying Ailments is calculated:\n\tAverage: damage is based on the average application, including both crits and non-crits\n\tCrits Only: damage is based solely on Ailments inflicted with crits",
+      "type": "list",
+      "var": "ailmentMode"
+    },
+    {
+      "default": "BASE",
+      "label": "Cooldown calculation mode:",
+      "list": [
+        {
+          "label": "Base",
+          "val": "BASE"
+        },
+        {
+          "label": "Average",
+          "val": "AVERAGE"
+        }
+      ],
+      "section": "General",
+      "tooltip": "Controls how the cooldown for skills is calculated:\n\tBase: The cooldown is calculated with normal behavior.\n\tAverage: The cooldown is adjusted to reflect the average time between uses, factoring in effects such as a chance to not consume a cooldown.",
+      "type": "list",
+      "var": "cooldownMode"
+    },
+    {
+      "default": 1,
+      "label": "EHP calc unlucky:",
+      "list": [
+        {
+          "label": "Average",
+          "val": 1
+        },
+        {
+          "label": "Unlucky",
+          "val": 2
+        },
+        {
+          "label": "Very Unlucky",
+          "val": 4
+        }
+      ],
+      "section": "General",
+      "tooltip": "Sets the EHP calc to pretend its unlucky and reduce the effects of random events such as\n\tBlock/Spell Block Chance\n\tDodge/Spell Dodge Chance\n\tSpell Suppression Chance\n\tAvoidance Chance",
+      "type": "list",
+      "var": "EHPUnluckyWorstOf"
+    },
+    {
+      "default": "AVERAGE",
+      "label": "Boosted calc mode:",
+      "list": [
+        {
+          "label": "Average",
+          "val": "AVERAGE"
+        },
+        {
+          "label": "Max Hit",
+          "val": "MAX"
+        }
+      ],
+      "section": "General",
+      "tooltip": "Controls how ancestrally boosted attacks are calculated:\nAverage: Averages out Boost usage with cast time, attack speed and cooldown.\nMax Hit: Shows maximum hit for lining up all sources of ancestral boost.",
+      "type": "list",
+      "var": "warcryMode"
+    },
+    {
+      "default": false,
+      "label": "Ignore Jewel Limits",
+      "section": "General",
+      "tooltip": "Ignore the limits on jewels",
+      "type": "check",
+      "var": "ignoreJewelLimits"
+    },
+    {
+      "default": false,
+      "label": "Do you use Power Charges?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "usePowerCharges"
+    },
+    {
+      "default": false,
+      "label": "Do you use Frenzy Charges?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "useFrenzyCharges"
+    },
+    {
+      "default": false,
+      "label": "Do you use Endurance Charges?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "useEnduranceCharges"
+    },
+    {
+      "default": false,
+      "label": "Are you Sprinting?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionSprinting"
+    },
+    {
+      "default": false,
+      "label": "Do you have Onslaught?",
+      "section": "When In Combat",
+      "tooltip": "In addition to allowing any 'while you have Onslaught' modifiers to apply,\nthis will enable the Onslaught buff itself. (Grants 20% increased Attack, Cast, and Movement Speed)",
+      "type": "check",
+      "var": "buffOnslaught"
+    },
+    {
+      "default": false,
+      "label": "Do you have Arcane Surge?",
+      "section": "When In Combat",
+      "tooltip": "In addition to allowing any 'while you have Arcane Surge' modifiers to apply,\nthis will enable the Arcane Surge buff itself. (Grants 15% increased Cast Speed and 20% more Mana Regeneration rate)",
+      "type": "check",
+      "var": "buffArcaneSurge"
+    },
+    {
+      "default": false,
+      "label": "Do you have Unholy Might?",
+      "section": "When In Combat",
+      "tooltip": "This will enable the Unholy Might buff.\n(Grants 30% of All Damage as extra Chaos Damage)",
+      "type": "check",
+      "var": "buffUnholyMight"
+    },
+    {
+      "default": false,
+      "label": "Do you have Chaotic Might?",
+      "section": "When In Combat",
+      "tooltip": "This will enable the Chaotic Might buff.\n(Grants 30% of Physical Damage as Extra Chaos Damage)",
+      "type": "check",
+      "var": "buffChaoticMight"
+    },
+    {
+      "default": false,
+      "label": "Do you have Adrenaline?",
+      "section": "When In Combat",
+      "tooltip": "This will enable the Adrenaline buff, which grants:\n\t100% increased Damage\n\t25% increased Attack, Cast and Movement Speed\n\t10% additional Physical Damage Reduction",
+      "type": "check",
+      "var": "buffAdrenaline"
+    },
+    {
+      "default": false,
+      "label": "Are you on Consecrated Ground?",
+      "section": "When In Combat",
+      "tooltip": "In addition to allowing any 'while on Consecrated Ground' modifiers to apply,\nConsecrated Ground grants 5% Life Regeneration to players and allies.",
+      "type": "check",
+      "var": "conditionOnConsecratedGround"
+    },
+    {
+      "default": false,
+      "label": "Are you Ignited?",
+      "section": "When In Combat",
+      "tooltip": "This also implies that you are Burning.",
+      "type": "check",
+      "var": "conditionIgnited"
+    },
+    {
+      "default": false,
+      "label": "Are you Bleeding?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionBleeding"
+    },
+    {
+      "default": false,
+      "label": "Are you Poisoned?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionPoisoned"
+    },
+    {
+      "default": false,
+      "label": "Have you been Stunned Recently?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionStunnedRecently"
+    },
+    {
+      "default": false,
+      "label": "Currently Shapeshifted?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionShapeshifted"
+    },
+    {
+      "default": false,
+      "label": "Infusion consumed recently?",
+      "section": "When In Combat",
+      "type": "check",
+      "var": "conditionInfusionConsumedRecently"
+    },
+    {
+      "default": 0,
+      "label": "Distance to enemy:",
+      "placeholder": 20,
+      "section": "For Effective DPS",
+      "tooltip": "10 units equals 1 metre\nPlayer and Minion Attacks incur an Accuracy penalty based on distance from the origin of the damage to the target,\nwith no penalty for targets within 2 metres and up to 90% less Accuracy for targets further than 12 metres away-",
+      "type": "count",
+      "var": "enemyDistance"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Dazed?",
+      "section": "For Effective DPS",
+      "tooltip": "Dazed enemies take 50% more stun buildup for 8 seconds.",
+      "type": "check",
+      "var": "conditionEnemyDazed"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Heavy Stunned?",
+      "section": "For Effective DPS",
+      "tooltip": "This also implies that the enemy is stunned.",
+      "type": "check",
+      "var": "conditionEnemyHeavyStunned"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Maimed?",
+      "section": "For Effective DPS",
+      "tooltip": "In addition to allowing 'against Maimed Enemies' modifiers to apply,\n Maim applies the following effects.\n -30% Reduced Movement Speed \n -15% Reduced Evasion",
+      "type": "check",
+      "var": "conditionEnemyMaimed"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Blinded?",
+      "section": "For Effective DPS",
+      "tooltip": "In addition to allowing 'against Blinded Enemies' modifiers to apply,\n Blind applies the following effects.\n -20% Less Accuracy \n -20% Less Evasion",
+      "type": "check",
+      "var": "conditionEnemyBlinded"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Pinned?",
+      "section": "For Effective DPS",
+      "tooltip": "Pinned enemies cannot move and cannot evade 4 seconds.\n They are also Light Stunned when they become pinned.",
+      "type": "check",
+      "var": "conditionEnemyPinned"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Burning?",
+      "section": "For Effective DPS",
+      "type": "check",
+      "var": "conditionEnemyBurning"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Ignited?",
+      "section": "For Effective DPS",
+      "tooltip": "This also implies that the enemy is Burning.",
+      "type": "check",
+      "var": "conditionEnemyIgnited"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Chilled?",
+      "section": "For Effective DPS",
+      "type": "check",
+      "var": "conditionEnemyChilled"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Frozen?",
+      "section": "For Effective DPS",
+      "type": "check",
+      "var": "conditionEnemyFrozen"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Shocked?",
+      "section": "For Effective DPS",
+      "tooltip": "In addition to allowing any 'against Shocked Enemies' modifiers to apply,\nthis will allow you to input the effect of the Shock applied to the enemy.",
+      "type": "check",
+      "var": "conditionEnemyShocked"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Intimidated?",
+      "section": "For Effective DPS",
+      "tooltip": "Intimidate is a Debuff that inflicts 10% increased damage taken and 10% reduced damage dealt.",
+      "type": "check",
+      "var": "conditionEnemyIntimidated"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Crushed?",
+      "section": "For Effective DPS",
+      "tooltip": "Crushed enemies have 15% reduced Physical Damage Reduction.",
+      "type": "check",
+      "var": "conditionEnemyCrushed"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy Unnerved?",
+      "section": "For Effective DPS",
+      "tooltip": "Unnerved enemies take 10% increased Spell Damage.",
+      "type": "check",
+      "var": "conditionEnemyUnnerved"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy covered in Ash?",
+      "section": "For Effective DPS",
+      "tooltip": "Covered in Ash applies the following to the enemy:\n\t20% increased Fire Damage taken\n\t20% less Movement Speed",
+      "type": "check",
+      "var": "conditionEnemyCoveredInAsh"
+    },
+    {
+      "default": false,
+      "label": "Is the enemy covered in Frost?",
+      "section": "For Effective DPS",
+      "tooltip": "Covered in Frost applies the following to the enemy:\n\t20% increased Cold Damage taken\n\t50% less Critical Strike Chance",
+      "type": "check",
+      "var": "conditionEnemyCoveredInFrost"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Level:",
+      "placeholder": 82,
+      "section": "Enemy Stats",
+      "tooltip": "This overrides the default enemy level used to estimate your hit, evade chance, and damage reduction.\n\nThe maximum level for normal enemies and all bosses is 85.\n\nThe default level of normal enemies and bosses scales with player level unless manually set.\n\nThe default and minimum level for pinnacle bosses and uber pinnacle bosses is 82.",
+      "type": "count",
+      "var": "enemyLevel"
+    },
+    {
+      "default": "Pinnacle",
+      "label": "Is the enemy a Boss?",
+      "list": [
+        {
+          "label": "No",
+          "val": "None"
+        },
+        {
+          "label": "Standard Boss",
+          "val": "Boss"
+        },
+        {
+          "label": "Guardian/Pinnacle Boss",
+          "val": "Pinnacle"
+        },
+        {
+          "label": "Uber Pinnacle Boss",
+          "val": "Uber"
+        }
+      ],
+      "section": "Enemy Stats",
+      "tooltip": "Bosses' damage is monster damage scaled to an average damage of their attacks\nThis is divided by 4.40 to represent 4 damage types + some (40% as much) chaos\nFill in the exact damage numbers if more precision is needed\n\nBosses' armour and evasion multiplier are calculated using the average of the boss type\n\nStandard Boss adds the following modifiers:\n\t+30% to enemy Elemental Resistances\n\t90% of monster Damage of each type\n\t400% of monster Damage total\n\nGuardian / Pinnacle Boss adds the following modifiers:\n\t+50% to enemy Elemental Resistances\n\t150% of monster Armour\n\t124% of monster Evasion\n\t181% of monster Damage of each type\n\t800% of monster Damage total\n\t3% penetration\n\nUber Pinnacle Boss adds the following modifiers:\n\t+50% to enemy Elemental Resistances\n\t125% of monster Armour\n\t116% of monster Evasion\n\t70% less to enemy Damage taken\n\t235% of monster Damage of each type\n\t1000% of monster Damage total\n\t8% penetration",
+      "type": "list",
+      "value": "Pinnacle",
+      "var": "enemyIsBoss"
+    },
+    {
+      "default": 0,
+      "label": "Delirious Effect:",
+      "list": [
+        {
+          "label": "None",
+          "val": 0
+        },
+        {
+          "label": "20% Delirious",
+          "val": "20Percent"
+        },
+        {
+          "label": "40% Delirious",
+          "val": "40Percent"
+        },
+        {
+          "label": "60% Delirious",
+          "val": "60Percent"
+        },
+        {
+          "label": "80% Delirious",
+          "val": "80Percent"
+        },
+        {
+          "label": "100% Delirious",
+          "val": "100Percent"
+        }
+      ],
+      "section": "Enemy Stats",
+      "tooltip": "Delirium scales enemy 'less Damage Taken' as well as enemy 'increased Damage dealt'\nAt 100% effect:\nEnemies Deal 30% Increased Damage\nEnemies take 80% Less Damage",
+      "type": "list",
+      "var": "deliriousPercentage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Phys. Damage Reduction:",
+      "section": "Enemy Stats",
+      "type": "integer",
+      "var": "enemyPhysicalReduction"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Lightning Resistance:",
+      "placeholder": 50,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyLightningResist"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Cold Resistance:",
+      "placeholder": 50,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyColdResist"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Fire Resistance:",
+      "placeholder": 50,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyFireResist"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Chaos Resistance:",
+      "placeholder": 0,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyChaosResist"
+    },
+    {
+      "default": false,
+      "label": "Enemy Max Resistance is always 75%",
+      "section": "Enemy Stats",
+      "tooltip": "Enemy Maximum resistance is increased by the resistance configurations \nThis locks it at the default value",
+      "type": "check",
+      "var": "enemyMaxResist"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Block Chance:",
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyBlockChance"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Base Evasion:",
+      "placeholder": 1175,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyEvasion"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Base Armour:",
+      "placeholder": 8063,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyArmour"
+    },
+    {
+      "default": "None",
+      "label": "Boss Skill Preset",
+      "list": [
+        {
+          "label": "None",
+          "val": "None"
+        },
+        {
+          "label": "Atziri Flameblast",
+          "val": "Atziri Flameblast"
+        },
+        {
+          "label": "Shaper Ball",
+          "val": "Shaper Ball"
+        },
+        {
+          "label": "Shaper Slam",
+          "val": "Shaper Slam"
+        },
+        {
+          "label": "Shaper Beam",
+          "val": "Shaper Beam"
+        },
+        {
+          "label": "Sirus Meteor",
+          "val": "Sirus Meteor"
+        },
+        {
+          "label": "Cortex Ground Degen",
+          "val": "Cortex Ground Degen"
+        },
+        {
+          "label": "Exarch Ball",
+          "val": "Exarch Ball"
+        },
+        {
+          "label": "Eater Beam",
+          "val": "Eater Beam"
+        },
+        {
+          "label": "Maven Fireball",
+          "val": "Maven Fireball"
+        },
+        {
+          "label": "Maven Memory Game",
+          "val": "Maven Memory Game"
+        }
+      ],
+      "section": "Enemy Stats",
+      "type": "list",
+      "value": "None",
+      "var": "presetBossSkills"
+    },
+    {
+      "default": "Average",
+      "label": "Enemy Damage Type:",
+      "list": [
+        {
+          "label": "Average",
+          "val": "Average"
+        },
+        {
+          "label": "Untyped",
+          "val": "Untyped"
+        },
+        {
+          "label": "Damage Over Time",
+          "val": "DamageOverTime"
+        },
+        {
+          "label": "Melee",
+          "val": "Melee"
+        },
+        {
+          "label": "Projectile",
+          "val": "Projectile"
+        },
+        {
+          "label": "Spell",
+          "val": "Spell"
+        },
+        {
+          "label": "Projectile Spell",
+          "val": "SpellProjectile"
+        }
+      ],
+      "section": "Enemy Stats",
+      "tooltip": "Controls which types of damage the EHP calculation uses:\n\tAverage: uses the Average of all typed damage types (except Damage Over Time and Untyped)\n\nIf a specific damage type is selected, that will be the only type used.",
+      "type": "list",
+      "var": "enemyDamageType"
+    },
+    {
+      "default": 0,
+      "label": "Enemy attack / cast time in ms:",
+      "placeholder": 700,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemySpeed"
+    },
+    {
+      "default": 0,
+      "label": "Enemy critical strike chance:",
+      "placeholder": 5,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyCritChance"
+    },
+    {
+      "default": 0,
+      "label": "Enemy critical strike multiplier:",
+      "placeholder": 30,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyCritDamage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Physical Damage:",
+      "placeholder": 965,
+      "section": "Enemy Stats",
+      "tooltip": "This overrides the default damage amount used to estimate your damage reduction from armour.\nThe default is 1.5 times the enemy's base damage, which is the same value\nused in-game to calculate the estimate shown on the character sheet.",
+      "type": "countAllowZero",
+      "var": "enemyPhysicalDamage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Physical Overwhelm:",
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyPhysicalOverwhelm"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Lightning Damage:",
+      "placeholder": 965,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyLightningDamage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Lightning Pen:",
+      "placeholder": 3,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyLightningPen"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Cold Damage:",
+      "placeholder": 965,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyColdDamage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Cold Pen:",
+      "placeholder": 3,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyColdPen"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Fire Damage:",
+      "placeholder": 965,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyFireDamage"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Fire Pen:",
+      "placeholder": 3,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyFirePen"
+    },
+    {
+      "default": 0,
+      "label": "Enemy Skill Chaos Damage:",
+      "placeholder": 386,
+      "section": "Enemy Stats",
+      "type": "countAllowZero",
+      "var": "enemyChaosDamage"
+    },
+    {
+      "default": true,
+      "label": "Act 1: Clearfell",
+      "section": "Quest Rewards",
+      "tooltip": "Beira\n+10% to Cold Resistance",
+      "type": "check",
+      "value": true,
+      "var": "questAct 1ClearfellBeira"
+    },
+    {
+      "default": true,
+      "label": "Act 1: Freythorn",
+      "section": "Quest Rewards",
+      "tooltip": "King In The Mists\n+30 to Spirit",
+      "type": "check",
+      "value": true,
+      "var": "questAct 1FreythornKing In The Mists"
+    },
+    {
+      "default": true,
+      "label": "Act 1: Ogham Manor",
+      "section": "Quest Rewards",
+      "tooltip": "Candlemass\n+20 to maximum Life",
+      "type": "check",
+      "value": true,
+      "var": "questAct 1Ogham ManorCandlemass"
+    },
+    {
+      "default": "None",
+      "label": "Act 2: Valley of the Titans",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "30% increased Charm Charges Gained\n\t+1 Charm Slot",
+          "val": "30% increased Charm Charges Gained\n\t+1 Charm Slot"
+        },
+        {
+          "label": "30% increased Charm Effect Duration\n\t+1 Charm Slot",
+          "val": "30% increased Charm Effect Duration\n\t+1 Charm Slot"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Medallion\nOne of the following:\n30% increased Charm Charges Gained\n\t+1 Charm Slot\n30% increased Charm Effect Duration\n\t+1 Charm Slot",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 2Valley of the TitansMedallion"
+    },
+    {
+      "default": true,
+      "label": "Act 2: Spires of Deshar",
+      "section": "Quest Rewards",
+      "tooltip": "Sisters of Garukhan Shrine\n+10% to Lightning Resistance",
+      "type": "check",
+      "value": true,
+      "var": "questAct 2Spires of DesharSisters of Garukhan Shrine"
+    },
+    {
+      "default": true,
+      "label": "Act 3: Azak Bog",
+      "section": "Quest Rewards",
+      "tooltip": "Ignagduk\n+30 to Spirit",
+      "type": "check",
+      "value": true,
+      "var": "questAct 3Azak BogIgnagduk"
+    },
+    {
+      "default": "None",
+      "label": "Act 3: Venom Crypts",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "25% increased Stun Threshold",
+          "val": "25% increased Stun Threshold"
+        },
+        {
+          "label": "30% increased Elemental Ailment Threshold",
+          "val": "30% increased Elemental Ailment Threshold"
+        },
+        {
+          "label": "25% increased Mana Regeneration Rate",
+          "val": "25% increased Mana Regeneration Rate"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Venom Draught\nOne of the following:\n25% increased Stun Threshold\n30% increased Elemental Ailment Threshold\n25% increased Mana Regeneration Rate",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 3Venom CryptsVenom Draught"
+    },
+    {
+      "default": true,
+      "label": "Act 3: Jiquani's Machinarium",
+      "section": "Quest Rewards",
+      "tooltip": "Blackjaw\n+10% to Fire Resistance",
+      "type": "check",
+      "value": true,
+      "var": "questAct 3Jiquani's MachinariumBlackjaw"
+    },
+    {
+      "default": true,
+      "label": "Act 4: Eye of Hinekora",
+      "section": "Quest Rewards",
+      "tooltip": "Silent Hall\n5% increased Maximum Mana",
+      "type": "check",
+      "value": true,
+      "var": "questAct 4Eye of HinekoraSilent Hall"
+    },
+    {
+      "default": "None",
+      "label": "Act 4: Eye of Hinekora",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "30% increased Global Armour, Evasion and Energy Shield",
+          "val": "30% increased Global Armour, Evasion and Energy Shield"
+        },
+        {
+          "label": "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge",
+          "val": "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Tribal Medicine\nOne of the following:\n30% increased Global Armour, Evasion and Energy Shield\n+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 4Eye of HinekoraTribal Medicine"
+    },
+    {
+      "default": "None",
+      "label": "Act 4: Halls Of The Dead",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "+5 to Dexterity",
+          "val": "+5 to Dexterity"
+        },
+        {
+          "label": "+5% to Lightning Resistance",
+          "val": "+5% to Lightning Resistance"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Tawhoa's Test\nOne of the following:\n+5 to Dexterity\n+5% to Lightning Resistance",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 4Halls Of The DeadTawhoa's Test"
+    },
+    {
+      "default": "None",
+      "label": "Act 4: Halls Of The Dead",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "+5 to Intelligence",
+          "val": "+5 to Intelligence"
+        },
+        {
+          "label": "+5% to Cold Resistance",
+          "val": "+5% to Cold Resistance"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Tasalio's Test\nOne of the following:\n+5 to Intelligence\n+5% to Cold Resistance",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 4Halls Of The DeadTasalio's Test"
+    },
+    {
+      "default": "None",
+      "label": "Act 4: Halls Of The Dead",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "+5 to Strength",
+          "val": "+5 to Strength"
+        },
+        {
+          "label": "+5% to Fire Resistance",
+          "val": "+5% to Fire Resistance"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Ngamahu's Test\nOne of the following:\n+5 to Strength\n+5% to Fire Resistance",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 4Halls Of The DeadNgamahu's Test"
+    },
+    {
+      "default": "None",
+      "label": "Act 4: Abandoned Prison",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "30% increased Life Recovery from Flasks",
+          "val": "30% increased Life Recovery from Flasks"
+        },
+        {
+          "label": "30% increased Mana Recovery from Flasks",
+          "val": "30% increased Mana Recovery from Flasks"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Goddess of Justice\nOne of the following:\n30% increased Life Recovery from Flasks\n30% increased Mana Recovery from Flasks",
+      "type": "list",
+      "value": "None",
+      "var": "questAct 4Abandoned PrisonGoddess of Justice"
+    },
+    {
+      "default": true,
+      "label": "Interlude 2: Khari Crossing",
+      "section": "Quest Rewards",
+      "tooltip": "Molten Shrine\n5% increased maximum Life",
+      "type": "check",
+      "value": true,
+      "var": "questInterlude 2Khari CrossingMolten Shrine"
+    },
+    {
+      "default": "None",
+      "label": "Interlude 2: Qimah",
+      "list": [
+        {
+          "label": "Nothing",
+          "val": "None"
+        },
+        {
+          "label": "+5% to all Elemental Resistances",
+          "val": "+5% to all Elemental Resistances"
+        },
+        {
+          "label": "3% increased Movement Speed",
+          "val": "3% increased Movement Speed"
+        },
+        {
+          "label": "15% increased Global Armour, Evasion and Energy Shield",
+          "val": "15% increased Global Armour, Evasion and Energy Shield"
+        },
+        {
+          "label": "20% increased Presence Area Of Effect",
+          "val": "20% increased Presence Area Of Effect"
+        },
+        {
+          "label": "12% increased Cooldown Recovery Rate",
+          "val": "12% increased Cooldown Recovery Rate"
+        },
+        {
+          "label": "+5 to all Attributes",
+          "val": "+5 to all Attributes"
+        },
+        {
+          "label": "5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes",
+          "val": "5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes"
+        }
+      ],
+      "section": "Quest Rewards",
+      "tooltip": "Seven Pillars\nOne of the following:\n+5% to all Elemental Resistances\n3% increased Movement Speed\n15% increased Global Armour, Evasion and Energy Shield\n20% increased Presence Area Of Effect\n12% increased Cooldown Recovery Rate\n+5 to all Attributes\n5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes",
+      "type": "list",
+      "value": "None",
+      "var": "questInterlude 2QimahSeven Pillars"
+    },
+    {
+      "default": true,
+      "label": "Interlude 3: Kriar Village",
+      "section": "Quest Rewards",
+      "tooltip": "Lythara\n+40 to Spirit",
+      "type": "check",
+      "value": true,
+      "var": "questInterlude 3Kriar VillageLythara"
+    }
+  ],
+  "costs": {},
+  "damage": {
+    "kind": "hit",
+    "lines": [
+      {
+        "label": "Hit DPS",
+        "minion": false,
+        "stat": "TotalDPS",
+        "value": 3.302049770971875
+      }
+    ],
+    "value": 3.302049770971875
+  },
+  "jewels": {},
+  "level": 70,
+  "mainSkill": "Punch",
+  "output": {
+    "AbsorptionCharges": 0,
+    "AbsorptionChargesMax": 0,
+    "AbsorptionChargesMin": 0,
+    "AccuracyHitChance": 71,
+    "ActionSpeedMod": 1,
+    "ActiveMineLimit": 15,
+    "ActiveTrapLimit": 15,
+    "AfflictionCharges": 0,
+    "AfflictionChargesMax": 0,
+    "AfflictionChargesMin": 0,
+    "AilmentThreshold": 789,
+    "AilmentWarcryEffect": 1,
+    "AncestralCallCooldown": 0,
+    "AreaOfEffectMod": 1.48,
+    "Armour": 4521,
+    "ArmourBreakPerHit": 0,
+    "ArmourDefense": 0,
+    "ArmourOnAllArmourItems": 1401,
+    "ArmourOnBody Armour": 952,
+    "ArmourOnBoots": 280,
+    "ArmourOnHelmet": 169,
+    "AttackDodgeChance": 0,
+    "AttackDodgeChanceOverCap": 0,
+    "AttackTakenHitMult": 1,
+    "AverageBurstDamage": 1.962002240625,
+    "AverageBurstHits": 1,
+    "AverageDamage": 1.962002240625,
+    "AverageEvadeChance": 0,
+    "AverageNotHitChance": 0,
+    "AvoidAllDamageFromHitsChance": 0,
+    "AvoidChaosDamageChance": 0,
+    "AvoidColdDamageChance": 0,
+    "AvoidFireDamageChance": 0,
+    "AvoidLightningDamageChance": 0,
+    "AvoidPhysicalDamageChance": 0,
+    "AvoidProjectilesChance": 0,
+    "BaseChaosDamageReduction": 0,
+    "BaseChaosDamageReductionWhenHit": 0,
+    "BaseColdDamageReduction": 0,
+    "BaseColdDamageReductionWhenHit": 0,
+    "BaseFireDamageReduction": 0,
+    "BaseFireDamageReductionWhenHit": 0,
+    "BaseLightningDamageReduction": 0,
+    "BaseLightningDamageReductionWhenHit": 0,
+    "BasePhysicalDamageReduction": 0,
+    "BasePhysicalDamageReductionWhenHit": 0,
+    "BleedAvoidChance": 0,
+    "BlindAvoidChance": 0,
+    "BlitzCharges": 0,
+    "BlitzChargesMax": 0,
+    "BlockChance": 0,
+    "BlockChanceMax": 50,
+    "BlockChanceOverCap": 0,
+    "BlockDuration": 0.528,
+    "BlockEffect": 100,
+    "BloodCharges": 5,
+    "BloodChargesMax": 5,
+    "BoostedAttackUptimeRatio": 0,
+    "BrutalCharges": 0,
+    "BrutalChargesMax": 0,
+    "BrutalChargesMin": 0,
+    "ChallengerCharges": 0,
+    "ChallengerChargesMax": 0,
+    "ChaosAegis": 0,
+    "ChaosAfterReductionTakenHitMulti": 1,
+    "ChaosAttackTakenHitMult": 1,
+    "ChaosBaseTakenHitMult": 0.89,
+    "ChaosDamageReduction": 0,
+    "ChaosDamageReductionMax": 90,
+    "ChaosDotEHP": 2041.573033707865,
+    "ChaosEffectiveAppliedArmour": 0,
+    "ChaosEnemyDamage": 391.79,
+    "ChaosEnemyDamageMult": 1,
+    "ChaosEnemyOverwhelm": 0,
+    "ChaosEnemyPen": 0,
+    "ChaosEnergyShieldBypass": 0,
+    "ChaosEnergyShieldRecoup": 0,
+    "ChaosGuardAbsorbRate": 0,
+    "ChaosLifeRecoup": 0,
+    "ChaosManaEffectiveLife": 1577,
+    "ChaosManaRecoup": 0,
+    "ChaosMaximumHitTaken": 2042,
+    "ChaosMindOverMatter": 0,
+    "ChaosMoMHitPool": 1577,
+    "ChaosRecoupableDamageTaken": 348.6931,
+    "ChaosResist": 11,
+    "ChaosResistOver75": 0,
+    "ChaosResistOverCap": 0,
+    "ChaosResistOverTime": 11,
+    "ChaosResistTakenHitMulti": 0.89,
+    "ChaosResistTotal": 11,
+    "ChaosSpellTakenHitMult": 1,
+    "ChaosStoredCombinedAvg": 0,
+    "ChaosTakenDamage": 391.79,
+    "ChaosTakenDotMult": 0.89,
+    "ChaosTakenHit": 348.6931,
+    "ChaosTakenHitMult": 0.89,
+    "ChaosTakenReflect": 1,
+    "ChaosTotalHitPool": 1817,
+    "ChaosTotalPool": 1817,
+    "ChaostakenFlat": 0,
+    "CharmEffect": 0,
+    "CharmLimit": 0,
+    "ChillAvoidChance": 0,
+    "ColdAegis": 0,
+    "ColdAegisDisplay": 0,
+    "ColdAfterReductionTakenHitMulti": 1,
+    "ColdAttackTakenHitMult": 1,
+    "ColdBaseTakenHitMult": 1.222,
+    "ColdDamageReduction": 6,
+    "ColdDamageReductionMax": 90,
+    "ColdDotEHP": 1397.6923076923076,
+    "ColdEffectiveAppliedArmour": 678.15,
+    "ColdEnemyDamage": 979.475,
+    "ColdEnemyDamageMult": 1,
+    "ColdEnemyOverwhelm": 0,
+    "ColdEnemyPen": 3,
+    "ColdEnergyShieldBypass": 0,
+    "ColdEnergyShieldRecoup": 0,
+    "ColdGuardAbsorbRate": 0,
+    "ColdLifeRecoup": 0,
+    "ColdManaEffectiveLife": 1577,
+    "ColdManaRecoup": 0,
+    "ColdMaximumHitTaken": 1462,
+    "ColdMindOverMatter": 0,
+    "ColdMoMHitPool": 1577,
+    "ColdRecoupableDamageTaken": 1196.91845,
+    "ColdResist": -30,
+    "ColdResistOver75": 0,
+    "ColdResistOverCap": 0,
+    "ColdResistOverTime": -30,
+    "ColdResistTakenHitMulti": 1.3,
+    "ColdResistTotal": -30,
+    "ColdSpellTakenHitMult": 1,
+    "ColdStoredCombinedAvg": 0,
+    "ColdTakenDamage": 979.475,
+    "ColdTakenDotMult": 1.3,
+    "ColdTakenHit": 1196.91845,
+    "ColdTakenHitMult": 1.222,
+    "ColdTakenReflect": 1,
+    "ColdTotalHitPool": 1817,
+    "ColdTotalPool": 1817,
+    "ColdtakenFlat": 0,
+    "CombinedAvg": 3.302049770971875,
+    "CombinedDPS": 3.302049770971875,
+    "CompanionAllyDamageMitigation": 0,
+    "ConfiguredDamageChance": 100,
+    "ConfiguredEvadeChance": 0,
+    "ConfiguredNotHitChance": 0,
+    "CrabBarriers": 0,
+    "CrabBarriersMax": 0,
+    "CritChance": 3.905,
+    "CritExtraDamageReduction": 0,
+    "CritMultiplier": 2.35,
+    "CullMultiplier": 1,
+    "CullPercent": 0,
+    "CullingDPS": 0,
+    "CurrentChill": 0,
+    "CurrentShock": 0,
+    "CurseAvoidChance": 0,
+    "CurseEffectOnSelf": 100,
+    "DamageReductionMax": 90,
+    "DamageTakenOnBlock": 0,
+    "Darkness": 0,
+    "DebuffExpirationModifier": 100,
+    "DebuffExpirationRate": 0,
+    "DeflectChance": 0,
+    "DeflectEffect": 40,
+    "DeflectionRating": 0,
+    "Devotion": 0,
+    "Dex": 7,
+    "DpsMultiplier": 1,
+    "DurationMod": 0.92,
+    "EHPSurvivalTime": 0.2847079140848037,
+    "ESCost": 0,
+    "ESPerSecondCost": 0,
+    "ESPercentPerSecondCost": 0,
+    "EffectiveAttackDodgeChance": 0,
+    "EffectiveAverageBlockChance": 0,
+    "EffectiveBlockChance": 0,
+    "EffectiveLootRarityMod": 1,
+    "EffectiveMovementSpeedMod": 0.95,
+    "EffectiveProjectileBlockChance": 0,
+    "EffectiveSpellBlockChance": 0,
+    "EffectiveSpellDodgeChance": 0,
+    "EffectiveSpellProjectileBlockChance": 0,
+    "EffectiveSpellSuppressionChance": 0,
+    "ElectrocuteBuildupAvg": 0,
+    "EmptyCharms": 0,
+    "EnduranceCharges": 0,
+    "EnduranceChargesDuration": 15,
+    "EnduranceChargesMax": 4,
+    "EnduranceChargesMin": 0,
+    "EnemyAilmentThreshold": 71303,
+    "EnemyCritChance": 5,
+    "EnemyCritEffect": 1.015,
+    "EnemyCurseLimit": 1,
+    "EnemyMarkLimit": 1,
+    "EnergyShield": 0,
+    "EnergyShieldDegen": 0,
+    "EnergyShieldLeechDuration": 0,
+    "EnergyShieldLeechGainRate": 0,
+    "EnergyShieldLeechInstanceRate": 0,
+    "EnergyShieldLeechInstances": 0,
+    "EnergyShieldLeechInstant": 0,
+    "EnergyShieldLeechInstantProportion": 0,
+    "EnergyShieldLeechInstantRate": 0,
+    "EnergyShieldLeechPerHit": 0,
+    "EnergyShieldLeechRate": 0,
+    "EnergyShieldOnBlock": 0,
+    "EnergyShieldOnHit": 0,
+    "EnergyShieldOnHitRate": 0,
+    "EnergyShieldOnKill": 0,
+    "EnergyShieldOnSpellBlock": 0,
+    "EnergyShieldOnSuppress": 0,
+    "EnergyShieldRecharge": 0,
+    "EnergyShieldRechargeDelay": 3.636363636363636,
+    "EnergyShieldRecoup": 0,
+    "EnergyShieldRecoupRecoveryAvg": 0,
+    "EnergyShieldRecoupRecoveryMax": 0,
+    "EnergyShieldRecovery": 0,
+    "EnergyShieldRecoveryCap": 0,
+    "EnergyShieldRecoveryRateMod": 1,
+    "EnergyShieldRegen": 0,
+    "EnergyShieldRegenInc": 0,
+    "EnergyShieldRegenPercent": 0,
+    "EnergyShieldRegenRecovery": 0,
+    "EvadeChance": 0,
+    "Evasion": 7,
+    "ExertedAttackUptimeRatio": 0,
+    "ExposureEffectOnSelf": 100,
+    "ExtraPoints": 0,
+    "FireAegis": 0,
+    "FireAegisDisplay": 0,
+    "FireAfterReductionTakenHitMulti": 1,
+    "FireAttackTakenHitMult": 1,
+    "FireBaseTakenHitMult": 1.128,
+    "FireDamageReduction": 6,
+    "FireDamageReductionMax": 90,
+    "FireDotEHP": 1514.1666666666667,
+    "FireEffectiveAppliedArmour": 678.15,
+    "FireEnemyDamage": 979.475,
+    "FireEnemyDamageMult": 1,
+    "FireEnemyOverwhelm": 0,
+    "FireEnemyPen": 3,
+    "FireEnergyShieldBypass": 0,
+    "FireEnergyShieldRecoup": 0,
+    "FireGuardAbsorbRate": 0,
+    "FireLifeRecoup": 0,
+    "FireManaEffectiveLife": 1577,
+    "FireManaRecoup": 0,
+    "FireMaximumHitTaken": 1579,
+    "FireMindOverMatter": 0,
+    "FireMoMHitPool": 1577,
+    "FireRecoupableDamageTaken": 1104.8477999999998,
+    "FireResist": -20,
+    "FireResistOver75": 0,
+    "FireResistOverCap": 0,
+    "FireResistOverTime": -20,
+    "FireResistTakenHitMulti": 1.2,
+    "FireResistTotal": -20,
+    "FireSpellTakenHitMult": 1,
+    "FireStoredCombinedAvg": 0,
+    "FireTakenDamage": 979.475,
+    "FireTakenDotMult": 1.2,
+    "FireTakenHit": 1104.8477999999998,
+    "FireTakenHitMult": 1.128,
+    "FireTakenReflect": 1,
+    "FireTotalHitPool": 1817,
+    "FireTotalPool": 1817,
+    "FiretakenFlat": 0,
+    "FistOfWarCooldown": 0,
+    "FlaskChargeGen": 0,
+    "FlaskEffect": 0,
+    "FreezeAvoidChance": 0,
+    "FreezeBuildupAvg": 0,
+    "FrenzyCharges": 0,
+    "FrenzyChargesDuration": 15,
+    "FrenzyChargesMax": 3,
+    "FrenzyChargesMin": 0,
+    "FrostShieldDamageMitigation": 0,
+    "FrostShieldLife": 0,
+    "FullDPS": 0,
+    "FullDotDPS": 0,
+    "FullLifePercentage": 100,
+    "Gear:Armour": 1401,
+    "Gear:EnergyShield": 0,
+    "Gear:Evasion": 0,
+    "Gear:Ward": 240,
+    "GhostShrouds": 0,
+    "GlobalGemAttributeRequirements": 1,
+    "GlobalItemAttributeRequirements": 1,
+    "GlobalWarcryUptimeRatio": 0,
+    "GlobalWeaponAttributeRequirements": 1,
+    "HeavyStunBuildupAvg": 0.000032997663550194916,
+    "HitChance": 71,
+    "IgniteAvoidChance": 0,
+    "ImpaleAvoidChance": 0,
+    "ImpaleChance": 0,
+    "InspirationCharges": 5,
+    "InspirationChargesMax": 5,
+    "Int": 17,
+    "InterruptStunAvoidChance": 0,
+    "Life": 1577,
+    "LifeCancellableReservation": 100,
+    "LifeCost": 0,
+    "LifeDegen": 0,
+    "LifeFlaskChargeGen": 0,
+    "LifeHitPool": 1577,
+    "LifeLeechDuration": 0,
+    "LifeLeechGainRate": 0,
+    "LifeLeechInstanceRate": 31.54,
+    "LifeLeechInstances": 0,
+    "LifeLeechInstant": 0,
+    "LifeLeechInstantProportion": 0,
+    "LifeLeechInstantRate": 0,
+    "LifeLeechPerHit": 0,
+    "LifeLeechRate": 0,
+    "LifeOnBlock": 0,
+    "LifeOnHit": 0,
+    "LifeOnHitRate": 0,
+    "LifeOnKill": 0,
+    "LifeOnSuppress": 0,
+    "LifePerSecondCost": 0,
+    "LifePercentCost": 0,
+    "LifePercentPerSecondCost": 0,
+    "LifeRecoup": 5,
+    "LifeRecoupRecoveryAvg": 26.96163534869475,
+    "LifeRecoupRecoveryMax": 27.921159218749995,
+    "LifeRecoverable": 1577,
+    "LifeRecovery": 0,
+    "LifeRecoveryRateMod": 1,
+    "LifeRegen": 53.9,
+    "LifeRegenInc": 80,
+    "LifeRegenPercent": 3.4,
+    "LifeRegenRecovery": 53.9,
+    "LifeReserved": 0,
+    "LifeReservedPercent": 0,
+    "LifeUncancellableReservation": 0,
+    "LifeUnreserved": 1577,
+    "LifeUnreservedPercent": 100,
+    "LightRadiusMod": 1,
+    "LightningAegis": 0,
+    "LightningAegisDisplay": 0,
+    "LightningAfterReductionTakenHitMulti": 1,
+    "LightningAttackTakenHitMult": 1,
+    "LightningBaseTakenHitMult": 1.1749999999999998,
+    "LightningDamageReduction": 6,
+    "LightningDamageReductionMax": 90,
+    "LightningDotEHP": 1453.6,
+    "LightningEffectiveAppliedArmour": 678.15,
+    "LightningEnemyDamage": 979.475,
+    "LightningEnemyDamageMult": 1,
+    "LightningEnemyOverwhelm": 0,
+    "LightningEnemyPen": 3,
+    "LightningEnergyShieldBypass": 0,
+    "LightningEnergyShieldRecoup": 0,
+    "LightningGuardAbsorbRate": 0,
+    "LightningLifeRecoup": 0,
+    "LightningManaEffectiveLife": 1577,
+    "LightningManaRecoup": 0,
+    "LightningMaximumHitTaken": 1518,
+    "LightningMindOverMatter": 0,
+    "LightningMoMHitPool": 1577,
+    "LightningRecoupableDamageTaken": 1150.8831249999996,
+    "LightningResist": -25,
+    "LightningResistOver75": 0,
+    "LightningResistOverCap": 0,
+    "LightningResistOverTime": -25,
+    "LightningResistTakenHitMulti": 1.25,
+    "LightningResistTotal": -25,
+    "LightningSpellTakenHitMult": 1,
+    "LightningStoredCombinedAvg": 0,
+    "LightningTakenDamage": 979.475,
+    "LightningTakenDotMult": 1.25,
+    "LightningTakenHit": 1150.8831249999996,
+    "LightningTakenHitMult": 1.1749999999999996,
+    "LightningTakenReflect": 1,
+    "LightningTotalHitPool": 1817,
+    "LightningTotalPool": 1817,
+    "LightningtakenFlat": 0,
+    "LootQuantityNormalEnemies": 0,
+    "LootRarityMagicEnemies": 0,
+    "LowLifePercentage": 35,
+    "LowestAttribute": 7,
+    "LowestOfArmourAndEvasion": 7,
+    "LowestOfArmourAndEvasionOnBody Armour": 0,
+    "LowestOfArmourAndEvasionOnBoots": 0,
+    "LowestOfArmourAndEvasionOnHelmet": 0,
+    "LowestOfMaximumLifeAndMaximumMana": 393,
+    "Mana": 393,
+    "ManaCancellableReservation": 100,
+    "ManaCost": 0,
+    "ManaCostPayablePool": 393,
+    "ManaCostRaw": 0,
+    "ManaDegen": 0,
+    "ManaFlaskChargeGen": 0,
+    "ManaLeechDuration": 0,
+    "ManaLeechGainRate": 0,
+    "ManaLeechInstanceRate": 7.86,
+    "ManaLeechInstances": 0,
+    "ManaLeechInstant": 0,
+    "ManaLeechInstantProportion": 0,
+    "ManaLeechInstantRate": 0,
+    "ManaLeechPerHit": 0,
+    "ManaLeechRate": 0,
+    "ManaOnBlock": 0,
+    "ManaOnHit": 0,
+    "ManaOnHitRate": 0,
+    "ManaOnKill": 0,
+    "ManaPerSecondCost": 0,
+    "ManaPercentCost": 0,
+    "ManaPercentPerSecondCost": 0,
+    "ManaRecoup": 0,
+    "ManaRecoupRecoveryAvg": 0,
+    "ManaRecoupRecoveryMax": 0,
+    "ManaRecovery": 0,
+    "ManaRecoveryRateMod": 1,
+    "ManaRegen": 20.3,
+    "ManaRegenInc": 29,
+    "ManaRegenPercent": 5.2,
+    "ManaRegenRecovery": 20.3,
+    "ManaReserved": 0,
+    "ManaReservedPercent": 0,
+    "ManaUncancellableReservation": 0,
+    "ManaUnreserved": 393,
+    "ManaUnreservedPercent": 100,
+    "MaxEnergyShieldLeechInstance": 0,
+    "MaxEnergyShieldLeechRate": 0,
+    "MaxLifeLeechInstance": 157.7,
+    "MaxLifeLeechRate": 315.4,
+    "MaxLifeLeechRatePercent": 20,
+    "MaxManaLeechInstance": 39.3,
+    "MaxManaLeechRate": 78.6,
+    "MaxOffensiveWarcryEffect": 1,
+    "MaximumChill": 50,
+    "MaximumEnergyShield": 0,
+    "MaximumShock": 100,
+    "MeleeEvadeChance": 0,
+    "MeleeEvasion": 7,
+    "MeleeNotHitChance": 0,
+    "MinimumBypass": 0,
+    "MissingChaosResist": 64,
+    "MissingColdResist": 105,
+    "MissingFireResist": 95,
+    "MissingLightningResist": 100,
+    "MissingTotemChaosResist": 55,
+    "MissingTotemColdResist": 35,
+    "MissingTotemFireResist": 35,
+    "MissingTotemLightningResist": 35,
+    "MovementSpeedMod": 0.95,
+    "NumberOfDamagingHits": 0.40672559154971966,
+    "NumberOfMitigatedDamagingHits": 0.40672559154971966,
+    "OffensiveWarcryEffect": 1,
+    "PassivePointsToWeaponSetPoints": 0,
+    "PhysicalAegis": 0,
+    "PhysicalAfterReductionTakenHitMulti": 1,
+    "PhysicalAttackTakenHitMult": 1,
+    "PhysicalBaseTakenHitMult": 0.6799999999999999,
+    "PhysicalDamageReduction": 32,
+    "PhysicalDamageReductionMax": 90,
+    "PhysicalDotEHP": 1817,
+    "PhysicalEffectiveAppliedArmour": 4521,
+    "PhysicalEnemyDamage": 979.475,
+    "PhysicalEnemyDamageMult": 1,
+    "PhysicalEnemyOverwhelm": 0,
+    "PhysicalEnemyPen": 0,
+    "PhysicalEnergyShieldBypass": 0,
+    "PhysicalEnergyShieldRecoup": 0,
+    "PhysicalGuardAbsorbRate": 0,
+    "PhysicalLifeRecoup": 0,
+    "PhysicalManaEffectiveLife": 1577,
+    "PhysicalManaRecoup": 0,
+    "PhysicalMaximumHitTaken": 2191,
+    "PhysicalMindOverMatter": 0,
+    "PhysicalMoMHitPool": 1577,
+    "PhysicalRecoupableDamageTaken": 666.0429999999999,
+    "PhysicalResist": 0,
+    "PhysicalResistTakenHitMulti": 1,
+    "PhysicalSpellTakenHitMult": 1,
+    "PhysicalStoredCombinedAvg": 11.05353375,
+    "PhysicalTakenDamage": 979.475,
+    "PhysicalTakenDotMult": 1,
+    "PhysicalTakenHit": 666.0429999999999,
+    "PhysicalTakenHitMult": 0.6799999999999999,
+    "PhysicalTakenReflect": 1,
+    "PhysicalTotalHitPool": 1817,
+    "PhysicalTotalPool": 1817,
+    "PhysicaltakenFlat": 0,
+    "PinBuildupAvg": 0,
+    "PoisonAvoidChance": 0,
+    "PowerCharges": 0,
+    "PowerChargesDuration": 15,
+    "PowerChargesMax": 3,
+    "PowerChargesMin": 0,
+    "PreEffectiveCritChance": 5.5,
+    "PreEffectiveCritMultiplier": 2.35,
+    "PresenceRadius": 40,
+    "PresenceRadiusMetres": 4,
+    "ProjectileBlockChance": 0,
+    "ProjectileEvadeChance": 0,
+    "ProjectileEvasion": 7,
+    "ProjectileNotHitChance": 0,
+    "RadianceSentinelAllyDamageMitigation": 0,
+    "RageCost": 0,
+    "RageDegen": 0,
+    "RageRecovery": 0,
+    "RageRegen": 0,
+    "RageRegenInc": 0,
+    "RageRegenPercent": 0,
+    "RageRegenRecovery": 0,
+    "RallyingHitEffect": 1,
+    "RemovableEnduranceCharges": 0,
+    "RemovableFrenzyCharges": 0,
+    "RemovablePowerCharges": 0,
+    "RemovableTotalCharges": 0,
+    "Repeats": 1,
+    "ReqDexString": 0,
+    "ReqIntString": 0,
+    "ReqStr": 121,
+    "ReservationDPS": 0,
+    "ReservationDpsMultiplier": 1,
+    "ReservedDarkness": 0,
+    "SecondMinimalMaximumHitTaken": 1518,
+    "SelfBleedDuration": 100,
+    "SelfBleedEffect": 100,
+    "SelfBlindDuration": 100,
+    "SelfChillDuration": 100,
+    "SelfChillEffect": 100,
+    "SelfFreezeDuration": 100,
+    "SelfFreezeEffect": 100,
+    "SelfIgniteDuration": 100,
+    "SelfIgniteEffect": 100,
+    "SelfPoisonDuration": 100,
+    "SelfPoisonEffect": 100,
+    "SelfShockDuration": 100,
+    "SelfShockEffect": 100,
+    "SelfStunChance": 100,
+    "ShieldBlockChance": 0,
+    "ShockAvoidChance": 0,
+    "SilenceAvoidChance": 0,
+    "SiphoningCharges": 0,
+    "SiphoningChargesMax": 0,
+    "SoulCost": 0,
+    "SoulLinkMitigation": 0,
+    "Spec:ArmourInc": 80,
+    "Spec:EnergyShieldInc": 0,
+    "Spec:EvasionInc": 0,
+    "Spec:LifeInc": 5,
+    "Spec:ManaInc": 0,
+    "SpectreAllyDamageMitigation": 0,
+    "Speed": 1.683,
+    "SpellBlockChance": 0,
+    "SpellBlockChanceMax": 50,
+    "SpellBlockChanceOverCap": 0,
+    "SpellDodgeChance": 0,
+    "SpellDodgeChanceOverCap": 0,
+    "SpellEvadeChance": 0,
+    "SpellEvasion": 7,
+    "SpellNotHitChance": 0,
+    "SpellProjectileBlockChance": 0,
+    "SpellProjectileEvadeChance": 0,
+    "SpellProjectileEvasion": 7,
+    "SpellProjectileNotHitChance": 0,
+    "SpellSuppressionChance": 0,
+    "SpellSuppressionChanceOverCap": 0,
+    "SpellSuppressionEffect": 50,
+    "SpellTakenHitMult": 1,
+    "Spirit": 100,
+    "SpiritCancellableReservation": 100,
+    "SpiritCharges": 0,
+    "SpiritChargesMax": 0,
+    "SpiritReserved": 0,
+    "SpiritReservedPercent": 0,
+    "SpiritUncancellableReservation": 0,
+    "SpiritUnreserved": 100,
+    "SpiritUnreservedPercent": 100,
+    "Str": 80,
+    "StrRequirementsOnBody Armour": 121,
+    "StrRequirementsOnBoots": 108,
+    "StrRequirementsOnHelmet": 115,
+    "StrikeTargets": 1,
+    "StunAvoidChance": 0,
+    "StunDuration": 0.528,
+    "StunThreshold": 2538.97,
+    "SurroundedRadius": 30,
+    "SurroundedRadiusMetres": 3,
+    "TheoreticalMaxOffensiveWarcryEffect": 1,
+    "TheoreticalOffensiveWarcryEffect": 1,
+    "Time": 0.5941770647653001,
+    "TotalAttr": 104,
+    "TotalCharges": 0,
+    "TotalDPS": 3.302049770971875,
+    "TotalDot": 0,
+    "TotalDotCalcSection": 0,
+    "TotalDotDPS": 0,
+    "TotalDotInstance": 0,
+    "TotalEHP": 1726.9568617201096,
+    "TotalEnergyShieldPseudoRecoup": 0,
+    "TotalEnergyShieldRecoupRecovery": 0,
+    "TotalLifePseudoRecoup": 0,
+    "TotalLifeRecoupRecovery": 223.36927374999996,
+    "TotalManaPseudoRecoup": 0,
+    "TotalManaRecoupRecovery": 0,
+    "TotalNumberOfHits": 0.40672559154971966,
+    "TotemAllyDamageMitigation": 0,
+    "TotemChaosResist": 20,
+    "TotemChaosResistOverCap": 0,
+    "TotemChaosResistTotal": 20,
+    "TotemColdResist": 40,
+    "TotemColdResistOverCap": 0,
+    "TotemColdResistTotal": 40,
+    "TotemDuration": 0,
+    "TotemDurationMod": 1,
+    "TotemFireResist": 40,
+    "TotemFireResistOverCap": 0,
+    "TotemFireResistTotal": 40,
+    "TotemLightningResist": 40,
+    "TotemLightningResistOverCap": 0,
+    "TotemLightningResistTotal": 40,
+    "Tribute": 0,
+    "UnreservedDarkness": 0,
+    "UntypedNotHitChance": 0,
+    "UtilityFlaskChargeGen": 0,
+    "VaalArcticArmourLife": 0,
+    "VaalArcticArmourMitigation": -0.0,
+    "VaalRejuvenationTotemAllyDamageMitigation": 0,
+    "WarcryPower": 20,
+    "Ward": 240,
+    "WardCost": 0,
+    "WardDegen": 0,
+    "WardOnAllArmourItems": 240,
+    "WardOnBlock": 0,
+    "WardOnHelmet": 240,
+    "WardPerSecondCost": 0,
+    "WardPercentCost": 0,
+    "WardRecovery": 0,
+    "WardRegen": 12,
+    "WardRegenInc": 0,
+    "WardRegenPercent": 5,
+    "WardRegenRecovery": 12,
+    "WeaponRange": 8,
+    "WeaponRangeMetre": 0.8,
+    "WeaponSetPassivePoints": 0,
+    "WeaponSwapSpeed": 0,
+    "WeaponSwapSpeedMod": 1,
+    "WithBleedDPS": 3.302049770971875,
+    "WithIgniteDPS": 3.302049770971875,
+    "WithPoisonDPS": 3.302049770971875,
+    "WitherEffectOnSelf": 100,
+    "anyRecoup": 5,
+    "enemySkillTime": 0.7,
+    "netLifeRecoupAndLossLostOverTimeAvg": 26.96163534869475,
+    "netLifeRecoupAndLossLostOverTimeMax": 27.921159218749995,
+    "preventedLifeLoss": 0,
+    "preventedLifeLossBelowHalf": 0,
+    "preventedLifeLossTotal": 0,
+    "sharedAegis": 0,
+    "sharedElementalAegis": 0,
+    "sharedGuardAbsorbRate": 0,
+    "sharedManaEffectiveLife": 1577,
+    "sharedMindOverMatter": 0,
+    "sharedMoMHitPool": 1577,
+    "totalEnemyDamage": 4309.69,
+    "totalEnemyDamageIn": 4246,
+    "totalTakenDamage": 4309.69,
+    "totalTakenHit": 4467.385474999999
+  },
+  "reservations": {},
+  "sources": {
+    "bodyArmourSlot": {
+      "Armour": [
+        {
+          "name": "Armour",
+          "source": "Tree:6529",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:7721",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:32416",
+          "type": "INC",
+          "value": 80
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:28950",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:27726",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:29323",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:24807",
+          "type": "MORE",
+          "value": 50
+        }
+      ],
+      "Evasion": [
+        {
+          "name": "Evasion",
+          "source": "Base",
+          "type": "BASE",
+          "value": 7
+        }
+      ]
+    },
+    "player": {
+      "Armour": [
+        {
+          "name": "Armour",
+          "source": "Tree:6529",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:7721",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:28950",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:27726",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Armour",
+          "source": "Tree:29323",
+          "type": "INC",
+          "value": 20
+        }
+      ],
+      "ChaosResist": [
+        {
+          "name": "ChaosResist",
+          "source": "Item:3:warrior-defences Test, Tasalian Greaves",
+          "type": "BASE",
+          "value": 11
+        }
+      ],
+      "ColdResist": [
+        {
+          "name": "ColdResist",
+          "source": "Base",
+          "type": "BASE",
+          "value": -60
+        },
+        {
+          "name": "ColdResist",
+          "source": "Quest:Act 1: Clearfell",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "ColdResist",
+          "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
+          "type": "BASE",
+          "value": 20
+        }
+      ],
+      "Dex": [
+        {
+          "name": "Dex",
+          "source": "Base",
+          "type": "BASE",
+          "value": 7
+        }
+      ],
+      "Evasion": [
+        {
+          "name": "Evasion",
+          "source": "Base",
+          "type": "BASE",
+          "value": 7
+        }
+      ],
+      "FireResist": [
+        {
+          "name": "FireResist",
+          "source": "Base",
+          "type": "BASE",
+          "value": -60
+        },
+        {
+          "name": "FireResist",
+          "source": "Quest:Act 3: Jiquani's Machinarium",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "FireResist",
+          "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
+          "type": "BASE",
+          "value": 30
+        }
+      ],
+      "Int": [
+        {
+          "name": "Int",
+          "source": "Base",
+          "type": "BASE",
+          "value": 7
+        },
+        {
+          "name": "Int",
+          "source": "Tree:6898",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:28950",
+          "type": "BASE",
+          "value": 5
+        }
+      ],
+      "Life": [
+        {
+          "name": "Life",
+          "source": "Base",
+          "type": "BASE",
+          "value": 856
+        },
+        {
+          "name": "Life",
+          "source": "Quest:Act 1: Ogham Manor",
+          "type": "BASE",
+          "value": 20
+        },
+        {
+          "name": "Life",
+          "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
+          "type": "BASE",
+          "value": 70
+        },
+        {
+          "name": "Life",
+          "source": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "type": "BASE",
+          "value": 90
+        },
+        {
+          "name": "Life",
+          "source": "Item:3:warrior-defences Test, Tasalian Greaves",
+          "type": "BASE",
+          "value": 50
+        },
+        {
+          "name": "Life",
+          "source": "Item:4:warrior-defences Test, Fine Belt",
+          "type": "BASE",
+          "value": 60
+        },
+        {
+          "name": "Life",
+          "source": "Strength",
+          "type": "BASE",
+          "value": 160
+        },
+        {
+          "name": "Life",
+          "source": "Quest:Interlude 2: Khari Crossing",
+          "type": "INC",
+          "value": 5
+        },
+        {
+          "name": "Life",
+          "source": "Tree:12000",
+          "type": "MORE",
+          "value": 15
+        }
+      ],
+      "LightningResist": [
+        {
+          "name": "LightningResist",
+          "source": "Base",
+          "type": "BASE",
+          "value": -60
+        },
+        {
+          "name": "LightningResist",
+          "source": "Quest:Act 2: Spires of Deshar",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "LightningResist",
+          "source": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "type": "BASE",
+          "value": 25
+        }
+      ],
+      "Mana": [
+        {
+          "name": "Mana",
+          "source": "Base",
+          "type": "BASE",
+          "value": 310
+        },
+        {
+          "name": "Mana",
+          "source": "Tree:57967",
+          "type": "BASE",
+          "value": 30
+        },
+        {
+          "name": "Mana",
+          "source": "Intelligence",
+          "type": "BASE",
+          "value": 34
+        },
+        {
+          "name": "Mana",
+          "source": "Quest:Act 4: Eye of Hinekora",
+          "type": "INC",
+          "value": 5
+        }
+      ],
+      "Spirit": [
+        {
+          "name": "Spirit",
+          "source": "Quest:Act 1: Freythorn",
+          "type": "BASE",
+          "value": 30
+        },
+        {
+          "name": "Spirit",
+          "source": "Quest:Act 3: Azak Bog",
+          "type": "BASE",
+          "value": 30
+        },
+        {
+          "name": "Spirit",
+          "source": "Quest:Interlude 3: Kriar Village",
+          "type": "BASE",
+          "value": 40
+        }
+      ],
+      "Str": [
+        {
+          "name": "Str",
+          "source": "Base",
+          "type": "BASE",
+          "value": 15
+        },
+        {
+          "name": "Str",
+          "source": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "type": "BASE",
+          "value": 15
+        },
+        {
+          "name": "Str",
+          "source": "Item:4:warrior-defences Test, Fine Belt",
+          "type": "BASE",
+          "value": 20
+        },
+        {
+          "name": "Str",
+          "source": "Tree:7721",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "Str",
+          "source": "Tree:6898",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Str",
+          "source": "Tree:28950",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Str",
+          "source": "Tree:5710",
+          "type": "BASE",
+          "value": 10
+        }
+      ]
+    },
+    "skill": {
+      "Accuracy": [
+        {
+          "name": "Accuracy",
+          "source": "Base",
+          "type": "BASE",
+          "value": 414
+        },
+        {
+          "name": "Accuracy",
+          "source": "Dexterity",
+          "type": "BASE",
+          "value": 42
+        }
+      ],
+      "CritChance": [
+        {
+          "name": "CritChance",
+          "source": "Tree:6898",
+          "type": "INC",
+          "value": 10
+        }
+      ],
+      "CritMultiplier": [
+        {
+          "name": "CritMultiplier",
+          "source": "Base",
+          "type": "BASE",
+          "value": 100
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:18465",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:36602",
+          "type": "INC",
+          "value": 15
+        }
+      ],
+      "Damage": [
+        {
+          "name": "Damage",
+          "source": "Tree:3936",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:53443",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:63209",
+          "type": "INC",
+          "value": 5
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:58528",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:48006",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:6898",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:45363",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:30704",
+          "type": "INC",
+          "value": 5
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:55478",
+          "type": "INC",
+          "value": 6
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:5710",
+          "type": "INC",
+          "value": 16
+        }
+      ],
+      "FireDamage": [
+        {
+          "name": "FireDamage",
+          "source": "Tree:51248",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "FireDamage",
+          "source": "Tree:53294",
+          "type": "INC",
+          "value": 15
+        }
+      ],
+      "Speed": [
+        {
+          "name": "Speed",
+          "source": "Tree:50216",
+          "type": "INC",
+          "value": 2
+        }
+      ]
+    }
+  },
+  "upstreamCommit": "601768b",
+  "upstreamVersion": "0.23.1 (601768b, 2026-11-10)"
+}

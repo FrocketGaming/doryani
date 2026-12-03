@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="70" targetVersion="0_1" className="Warrior" ascendClassName="Titan" mainSocketGroup="1" characterLevelAutoMode="false">
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="warrior-defences" treeVersion="0_5" classId="2" ascendClassId="1" classInternalId="6" ascendancyInternalId="Warrior1" secondaryAscendClassId="nil" nodes="1207,2863,3762,3936,5544,5692,5710,5777,6015,6222,6304,6529,6898,7721,8406,9037,9908,12000,13233,13397,13505,14459,14654,16168,16311,17260,17294,17517,17655,18465,18629,18742,19122,19873,20303,20416,22045,22616,24807,25429,27501,27726,28432,28950,29323,30704,30834,32353,32416,32534,32600,34340,35426,35453,35581,35708,36602,37956,38014,38103,38323,39594,41615,42275,43396,43711,44951,45363,45916,47175,48006,48305,48631,49192,50216,51248,51690,53294,53443,54232,55478,57967,58528,59006,59767,61703,62732,63209,64299,64327,65189" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false">
+		<Item id="1">
+Rarity: RARE
+warrior-defences Test
+Runeforged Imperial Greathelm
+Item Level: 75
+Implicits: 0
+{prefix}+70 to maximum Life
+{suffix}+30% to Fire Resistance
+{suffix}+20% to Cold Resistance
+		</Item>
+		<Item id="2">
+Rarity: RARE
+warrior-defences Test
+Warlord Cuirass
+Item Level: 75
+Quality: 20
+Implicits: 0
+{prefix}+90 to maximum Life
+{prefix}60% increased Armour
+{suffix}+25% to Lightning Resistance
+{suffix}+15 to Strength
+		</Item>
+		<Item id="3">
+Rarity: RARE
+warrior-defences Test
+Tasalian Greaves
+Item Level: 75
+Implicits: 0
+{prefix}+50 to maximum Life
+{suffix}+11% to Chaos Resistance
+		</Item>
+		<Item id="4">
+Rarity: RARE
+warrior-defences Test
+Fine Belt
+Item Level: 75
+Implicits: 0
+{prefix}+60 to maximum Life
+{suffix}+20 to Strength
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Helmet" itemId="1"/>
+			<Slot name="Body Armour" itemId="2"/>
+			<Slot name="Boots" itemId="3"/>
+			<Slot name="Belt" itemId="4"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+		</SkillSet>
+	</Skills>
+	<Config/>
+</PathOfBuilding2>

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="90" targetVersion="0_1" className="Warrior" ascendClassName="Titan" mainSocketGroup="1" characterLevelAutoMode="false">
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="Boneshatter Titan" treeVersion="0_5" classId="2" ascendClassId="1" classInternalId="6" ascendancyInternalId="Warrior1" secondaryAscendClassId="nil" nodes="1207,1973,2863,3218,3601,3723,3762,3936,5544,5692,5710,5777,6015,6222,6304,6529,6898,7060,7721,8406,8554,8607,9037,9908,12000,13233,13397,13505,14459,14654,16168,16311,16413,17260,17294,17517,17655,18465,18629,18742,19122,19873,20303,20416,22045,22616,23930,24339,24430,24807,25429,26291,26518,27501,27726,28214,28432,28564,28950,29323,29762,30662,30704,30834,32353,32416,32534,32600,34340,35426,35453,35581,35708,36602,37956,38014,38053,38103,38323,38707,39594,40328,40803,41615,42275,42660,43396,43653,43711,44951,45363,45383,45916,46024,47175,47191,48006,48171,48305,48631,49192,50216,50629,51248,51690,53131,53294,53443,54232,55478,57967,58295,58528,59006,59767,61703,62732,63037,63209,64299,64327,65189" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false">
+		<Item id="1">
+Rarity: RARE
+Boneshatter Weapon
+Ruination Maul
+Item Level: 82
+Implicits: 0
+{prefix}148% increased Physical Damage
+{prefix}Adds 31 to 52 Physical Damage
+{suffix}12% increased Attack Speed
++35 to Strength
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Boneshatter Helmet
+Gladiatorial Helm
+Item Level: 82
+Quality: 20
+Implicits: 0
+{prefix}+90 to maximum Life
+{suffix}+38% to Fire Resistance
+{suffix}+25 to Strength
+		</Item>
+		<Item id="3">
+Rarity: RARE
+Boneshatter Body Armour
+Warlord Cuirass
+Item Level: 82
+Quality: 20
+Implicits: 0
+{prefix}+120 to maximum Life
+{prefix}95% increased Armour
+{suffix}+36% to Cold Resistance
+		</Item>
+		<Item id="4">
+Rarity: RARE
+Boneshatter Gloves
+Massive Mitts
+Item Level: 80
+Implicits: 0
+{prefix}+70 to maximum Life
+{prefix}Adds 8 to 14 Physical Damage to Attacks
+{suffix}+34% to Lightning Resistance
+		</Item>
+		<Item id="5">
+Rarity: RARE
+Boneshatter Boots
+Tasalian Greaves
+Item Level: 80
+Implicits: 0
+{prefix}+75 to maximum Life
+{prefix}30% increased Movement Speed
+{suffix}+31% to Fire Resistance
+		</Item>
+		<Item id="6">
+Rarity: RARE
+Boneshatter Amulet
+Absent Amulet
+Item Level: 80
+Implicits: 0
++40 to Strength
+{prefix}+70 to maximum Life
+{suffix}+33% to Lightning Resistance
+		</Item>
+		<Item id="7">
+Rarity: RARE
+Boneshatter Ring 1
+Gold Ring
+Item Level: 80
+Implicits: 0
+{prefix}+65 to maximum Life
+{suffix}+40% to Cold Resistance
+{prefix}Adds 6 to 11 Physical Damage to Attacks
+		</Item>
+		<Item id="8">
+Rarity: RARE
+Boneshatter Ring 2
+Prismatic Ring
+Item Level: 80
+Implicits: 0
+{prefix}+60 to maximum Life
+{suffix}+30% to Lightning Resistance
+{suffix}+15% to Chaos Resistance
+		</Item>
+		<Item id="9">
+Rarity: RARE
+Boneshatter Belt
+Heavy Belt
+Item Level: 80
+Implicits: 0
+{prefix}+90 to maximum Life
+{suffix}+35 to Strength
+		</Item>
+		<Item id="10">
+Rarity: NORMAL
+Ultimate Life Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<Item id="11">
+Rarity: NORMAL
+Ultimate Mana Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1"/>
+			<Slot name="Helmet" itemId="2"/>
+			<Slot name="Body Armour" itemId="3"/>
+			<Slot name="Gloves" itemId="4"/>
+			<Slot name="Boots" itemId="5"/>
+			<Slot name="Amulet" itemId="6"/>
+			<Slot name="Ring 1" itemId="7"/>
+			<Slot name="Ring 2" itemId="8"/>
+			<Slot name="Belt" itemId="9"/>
+			<Slot name="Flask 1" itemId="10"/>
+			<Slot name="Flask 2" itemId="11"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="BoneshatterPlayer" level="20" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="ImpactShockwaveSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedChaosDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedColdDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedFireDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="RollingSlamPlayer" level="19" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="FistOfWarSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedChaosDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="SupportAddedColdDamagePlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="LeapSlamPlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="FistOfWarSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem skillId="ShockwaveTotemPlayer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="CompressedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem skillId="ProlongedDurationSupportPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config/>
+</PathOfBuilding2>

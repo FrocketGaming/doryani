@@ -1,0 +1,175 @@
+<script lang="ts">
+  // Path of Building's configuration: the conditions, charges, buffs and enemy it calculates
+  // with. PoB lists only the options that matter to the current build, and so does this tab.
+  import { RotateCcw, Search } from "@lucide/svelte";
+  import { app } from "./state.svelte";
+  import { api, type ConfigOption, type ConfigValue } from "./api";
+
+  let q = $state("");
+  let onlyChanged = $state(false);
+
+  // Every change sends the build back to PoB, and until it answers the view has no options. Keep
+  // showing the last ones for this build meanwhile, so the screen doesn't blank and redraw.
+  let kept = $state.raw<{ build: string; options: ConfigOption[] } | null>(null);
+  $effect(() => {
+    const v = app.view;
+    if (v?.engine) kept = { build: v.buildId, options: v.configOptions };
+  });
+  const waiting = $derived(!app.view?.engine && app.engineState !== "off" && !!kept && kept.build === app.view?.buildId);
+  const options = $derived(app.view?.engine ? app.view.configOptions : waiting ? (kept?.options ?? []) : []);
+  const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
+  const sections = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    const out: { name: string; items: ConfigOption[] }[] = [];
+    for (const o of options) {
+      if (needle && !o.label.toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
+      if (onlyChanged && !changed(o)) continue;
+      const sec = out.find((s) => s.name === o.section) ?? (out.push({ name: o.section, items: [] }), out[out.length - 1]);
+      sec.items.push(o);
+    }
+    return out;
+  });
+  const changedCount = $derived(options.filter(changed).length);
+
+  // Character settings that are Doryani's own (PoB doesn't know them), shown even without its engine.
+  const martyr = $derived(!!app.view?.build.martyrPoint);
+  const pts = $derived(app.view?.points);
+  /** Over the passive budget by exactly the one point the Martyr would give. */
+  const overByOne = $derived(!martyr && !!pts && pts.main === pts.maxMain + 1);
+
+  /** Set an option; its default (or an empty field) clears it, as PoB stores only what you change. */
+  function set(o: ConfigOption, v: ConfigValue | null) {
+    const value = v === null || v === "" || v === o.default ? null : v;
+    app.skillOp(api.setConfig(o.var, value));
+  }
+  function setNumber(o: ConfigOption, raw: string) {
+    const t = raw.trim();
+    if (t === "") return set(o, null);
+    const n = o.type === "float" ? parseFloat(t) : parseInt(t, 10);
+    if (Number.isFinite(n)) set(o, n);
+  }
+  const listIndex = (o: ConfigOption) => {
+    const v = o.value ?? o.default;
+    const i = (o.list ?? []).findIndex((x) => x.val === v);
+    return i < 0 ? 0 : i;
+  };
+</script>
+
+<section class="config">
+  <header>
+    <div>
+      <h2>Configuration</h2>
+      <p class="lead">
+        The conditions Path of Building calculates with: charges, buffs, what the enemy is suffering, enemy stats. It lists only what matters to this build.
+      </p>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <Search size={14} strokeWidth={1.8} />
+        <input bind:value={q} placeholder="Search options" />
+      </label>
+      <label class="only"><input type="checkbox" bind:checked={onlyChanged} /> Changed only{#if changedCount}<span>{changedCount}</span>{/if}</label>
+    </div>
+  </header>
+
+  <div class="sec own">
+    <h3 class="label">Character</h3>
+    <div class="opt" class:changed={martyr} title="Once a level 100 character has been sacrificed at the Site of the Chosen in your league, every character can claim one more passive skill point there (patch 0.5.4).">
+      <label class="check">
+        <input type="checkbox" checked={martyr} onchange={(e) => app.skillOp(api.setMartyrPoint(e.currentTarget.checked))} />
+        <span>Claimed the Martyr of the First Edict's passive point (+1)?</span>
+      </label>
+      {#if martyr}
+        <button class="reset" onclick={() => app.skillOp(api.setMartyrPoint(false))} aria-label="Turn off the Martyr point" title="Back to default"><RotateCcw size={12} /></button>
+      {:else}<span></span>{/if}
+    </div>
+    {#if overByOne}<p class="hint">This build uses one passive point more than its budget; if the character claimed the Martyr's point, tick this.</p>{/if}
+  </div>
+
+  {#if !app.view?.engine && !waiting}
+    <p class="empty">
+      {#if app.engineState === "busy"}Calculating with Path of Building…{:else}Configuration needs Path of Building's engine, which isn't running.{#if app.engineError}<br /><small>{app.engineError}</small>{/if}{/if}
+    </p>
+  {:else if !sections.length}
+    <p class="empty">No options match.</p>
+  {:else}
+    <div class="cols">
+      {#each sections as sec (sec.name)}
+        <div class="sec">
+          <h3 class="label">{sec.name}</h3>
+          {#each sec.items as o (o.var)}
+            <div class="opt" class:changed={changed(o)} title={o.tooltip ?? undefined}>
+              {#if o.type === "check"}
+                <label class="check">
+                  <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
+                  <span>{o.label.replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>
+                </label>
+              {:else}
+                <span class="olabel">{o.label.replace(/:$/, "")}</span>
+                {#if o.type === "list"}
+                  <select value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
+                    {#each o.list ?? [] as it, i}<option value={i}>{it.label}</option>{/each}
+                  </select>
+                {:else}
+                  <input
+                    class="num"
+                    inputmode="decimal"
+                    value={o.value === undefined || o.value === null || o.value === o.default ? "" : String(o.value)}
+                    placeholder={o.placeholder !== undefined && o.placeholder !== null ? String(o.placeholder) : String(o.default ?? "")}
+                    onchange={(e) => setNumber(o, e.currentTarget.value)}
+                    onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  />
+                {/if}
+              {/if}
+              {#if changed(o)}
+                <button class="reset" onclick={() => set(o, null)} aria-label="Reset {o.label} to default" title="Back to default"><RotateCcw size={12} /></button>
+              {:else}<span></span>{/if}
+            </div>
+          {/each}
+        </div>
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<style>
+  .config { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 28px 32px; background: var(--panel); }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 18px; }
+  h2 { margin: 0 0 4px; font: 600 var(--t-xl) var(--serif); }
+  .lead { margin: 0; max-width: 62ch; font-size: var(--t-sm); color: var(--ink-3); line-height: 1.5; }
+  .tools { display: flex; align-items: center; gap: 14px; }
+  .search {
+    display: flex; align-items: center; gap: 8px; width: 260px; height: 32px; padding: 0 10px;
+    border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--ground); color: var(--ink-3);
+  }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--t-sm); outline: none; }
+  .only { display: flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; }
+  .only span { margin-left: 2px; padding: 0 6px; border-radius: 9px; background: var(--gold-dim); color: var(--ground); font-weight: 700; font-size: var(--t-xs); }
+  .empty { padding: 24px 0; color: var(--ink-3); }
+  .cols { columns: 360px; column-gap: 28px; }
+  .sec { break-inside: avoid; margin-bottom: 22px; }
+  .sec.own { max-width: 520px; }
+  .hint { margin: 4px 0 0 12px; font-size: var(--t-xs); color: var(--ink-3); }
+  h3 { margin: 0 0 8px; }
+  .opt {
+    display: grid; grid-template-columns: 1fr auto 22px; align-items: center; gap: 10px; min-height: 32px; padding: 3px 6px 3px 10px;
+    border-left: 2px solid transparent; border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+  .opt:hover { background: var(--panel-2); }
+  .opt.changed { border-left-color: var(--gold); }
+  .opt:has(.check) { grid-template-columns: 1fr 22px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
+  .olabel { font-size: var(--t-sm); color: var(--ink); }
+  .changed .olabel, .changed .check span { color: var(--gold); }
+  .num {
+    width: 84px; height: 26px; padding: 0 8px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm); text-align: right;
+  }
+  .num::placeholder { color: var(--ink-3); }
+  select {
+    max-width: 200px; height: 26px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
+  }
+  .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+  .reset:hover { color: var(--ink); background: var(--panel-3); }
+</style>

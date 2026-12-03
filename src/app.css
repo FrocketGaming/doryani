@@ -1,0 +1,143 @@
+/* Night Sky Atlas — tokens. Amber is reserved for "under the eye": hover, preview, traced sources.
+   Dark is the default; [data-theme="light"] lights the panels. The passive tree is a night sky in
+   either theme: its stage carries .night, which puts the dark colours back for everything in it. */
+:root, .night {
+  --ground: #05070d;
+  --panel: #0a0f1b;
+  --panel-2: #10172a;
+  --panel-3: #172036;
+  --rule: #1a2338;
+  --rule-strong: #29365a;
+
+  --ink: #e8edf5;
+  --ink-2: #b0bcd1;
+  --ink-3: #8b9bb8;
+
+  --gold: #d9b45a;          /* allocated stars: your constellation */
+  --gold-dim: #8f7740;
+  --amber: #ef7d43;         /* under the eye */
+  --amber-wash: rgba(239, 125, 67, 0.13);
+  --rose: #f0697c;          /* over budget / removal */
+  --rose-wash: rgba(240, 105, 124, 0.12);
+  --theirs: #74b9f0;        /* the other build in a comparison (tree compare, Compare builds) */
+  --set1: #b48cf2;          /* weapon set I passives */
+  --set2: #3fcab4;          /* weapon set II passives */
+  --theirs-set1: #ec8ee0;   /* the compared build's weapon set I passives */
+  --theirs-set2: #c4d86a;   /* the compared build's weapon set II passives */
+  --good: #6fd08c;          /* a change for the better (comparisons); worse is --rose */
+
+  /* Item rarity: game semantics, used only on item names and the rarity chip. */
+  --r-normal: #c9d0dc;
+  --r-magic: #93a8ff;
+  --r-rare: #ede08c;
+  --r-unique: #b98a62;
+
+  /* Gem colours (Str / Dex / Int / none): used for gem names and dots only. */
+  --g-1: #d68f84;
+  --g-2: #8fc48b;
+  --g-3: #8fabf0;
+  --g-0: #c9d0dc;
+
+  --shadow-float: 0 10px 30px -8px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.55);
+  --float-bg: rgba(10, 15, 27, 0.92);
+  --selection: rgba(128, 144, 174, 0.38);
+  color-scheme: dark;
+}
+
+/* Light: a lit desk around the dark star chart. Accents are deepened so they read on white. */
+:root[data-theme="light"] {
+  --ground: #e9ecf2;
+  --panel: #f7f8fb;
+  --panel-2: #eef1f6;
+  --panel-3: #e2e7f0;
+  --rule: #d8dee8;
+  --rule-strong: #bec8d7;
+
+  --ink: #131a29;
+  --ink-2: #3b4760;
+  --ink-3: #5b677e;
+
+  --gold: #8a6610;
+  --gold-dim: #b99b56;
+  --amber: #bf4f14;
+  --amber-wash: rgba(191, 79, 20, 0.11);
+  --rose: #bf2f4c;
+  --rose-wash: rgba(191, 47, 76, 0.09);
+  --theirs: #2768ad;
+  --set1: #7347c0;
+  --set2: #147f70;
+  --theirs-set1: #a63a95;
+  --theirs-set2: #61700c;
+  --good: #1f7a3b;
+
+  --r-normal: #4f5768;
+  --r-magic: #3550c4;
+  --r-rare: #806a00;
+  --r-unique: #8e5526;
+
+  --g-1: #ad4535;
+  --g-2: #377534;
+  --g-3: #3459bb;
+  --g-0: #4f5768;
+
+  --shadow-float: 0 10px 30px -8px rgba(19, 26, 41, 0.22), 0 2px 6px rgba(19, 26, 41, 0.1);
+  --float-bg: rgba(247, 248, 251, 0.94);
+  --selection: rgba(59, 71, 96, 0.2);
+  color-scheme: light;
+}
+
+/* Inside the tree (and other dark-by-nature art frames): dark text and scheme in either theme. */
+.night { color: var(--ink); color-scheme: dark; }
+
+:root {
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+
+  --t-xs: 11px;
+  --t-sm: 12.5px;
+  --t-md: 13.5px;
+  --t-lg: 16px;
+  --t-xl: 20px;
+
+  /* The widest a tab's working column gets, so rows stay readable on very wide windows. */
+  --col: 1240px;
+
+  --r-sm: 5px;
+  --r-md: 8px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--ground);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+
+::selection { background: var(--selection); color: var(--ink); }
+input { caret-color: var(--amber); }
+
+:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; border-radius: var(--r-sm); }
+
+* { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--rule-strong); border-radius: 10px; border: 3px solid var(--panel); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Small-caps style region labels, as on chart margins. */
+.label {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}

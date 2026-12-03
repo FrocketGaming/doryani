@@ -1,0 +1,20 @@
+[package]
+name = "doryani"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pob-bundle = { version = "0.1.0", path = "../crates/pob-bundle" }
+pob-core = { version = "0.1.0", path = "../crates/pob-core" }
+pob-data = { version = "0.1.0", path = "../crates/pob-data" }
+pob-engine = { version = "0.1.0", path = "../crates/pob-engine" }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha1 = "0.10"
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-opener = "2.7.3"
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }

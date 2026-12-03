@@ -1,0 +1,451 @@
+use pob_core::items::*;
+
+fn items() -> Items {
+    Items::from_json(pob_bundle::ITEMS_JSON).expect("items json")
+}
+
+/// A tier from the pool whose family contains `needle`, for an affix.
+fn tier(it: &Items, base: &ItemBase, affix: Affix, needle: &str) -> ModTier {
+    it.mod_pool(base)
+        .into_iter()
+        .filter(|f| f.affix == affix)
+        .find(|f| f.tiers[0].lines.iter().any(|l| l.contains(needle)) && f.tiers[0].lines.len() == 1)
+        .unwrap_or_else(|| panic!("no {affix:?} with '{needle}' on {}", base.name))
+        .tiers
+        .into_iter()
+        .nth(1)
+        .unwrap()
+}
+
+fn helmet(it: &Items) -> &ItemBase {
+    it.data
+        .bases
+        .iter()
+        .find(|b| b.item_type == "Helmet" && b.defences.get("Armour").is_some_and(|a| *a > 0.0) && b.defences.len() <= 2)
+        .expect("an armour helmet")
+}
+
+#[test]
+fn data_looks_complete() {
+    let it = items();
+    assert!(it.data.bases.len() > 1000);
+    assert!(it.data.mods.iter().any(|m| m.affix == Affix::Prefix));
+    assert!(it.data.mods.iter().any(|m| m.affix == Affix::Suffix));
+    assert!(it.data.uniques.len() > 100);
+    assert!(it.base("Golden Hoop").is_some_and(|b| !b.implicits.is_empty()));
+}
+
+#[test]
+fn ring_pool_respects_spawn_weights() {
+    let it = items();
+    let ring = it.base("Golden Hoop").unwrap();
+    let pool = it.mod_pool(ring);
+    let any = |s: &str| pool.iter().any(|f| f.tiers.iter().any(|t| t.lines.iter().any(|l| l.contains(s))));
+    assert!(any("maximum Life"), "rings roll life");
+    assert!(any("Fire Resistance"), "rings roll resistances");
+    assert!(!any("increased Armour"), "rings never roll local armour");
+    for f in &pool {
+        assert!(f.tiers.windows(2).all(|w| w[0].level >= w[1].level), "T1 is the highest level tier");
+    }
+}
+
+#[test]
+fn rolls_and_templates() {
+    assert_eq!(template("+(5-8) to Strength"), template("+7 to Strength"));
+    assert_eq!(roll_line("+(5-8) to Strength", 1.0), "+8 to Strength");
+    assert_eq!(roll_line("+(5-8) to Strength", 0.0), "+5 to Strength");
+    assert_eq!(ranges("Adds (3-5) to (7-9) Physical Damage"), vec![(3.0, 5.0), (7.0, 9.0)]);
+}
+
+#[test]
+fn paste_rare_identifies_affixes_and_tiers() {
+    let it = items();
+    let base = helmet(&it);
+    let life = tier(&it, base, Affix::Prefix, "maximum Life");
+    let res = tier(&it, base, Affix::Suffix, "Fire Resistance");
+    let text = format!(
+        "Item Class: Helmets\nRarity: Rare\nGrim Visage\n{}\n--------\nQuality: +20% (augmented)\nArmour: 300 (augmented)\n--------\nRequires: Level 16, 25 Str\n--------\nItem Level: 45\n--------\n{}\n{}\n",
+        base.name,
+        roll_line(&life.lines[0], 0.5),
+        roll_line(&res.lines[0], 1.0),
+    );
+    let item = parse_clipboard(&it, &text, 1).unwrap();
+    assert_eq!(item.rarity, Rarity::Rare);
+    assert_eq!(item.name, "Grim Visage");
+    assert_eq!(item.base, base.name);
+    assert_eq!(item.item_level, 45);
+    assert_eq!(item.quality, 20);
+    let kinds: Vec<_> = item.lines.iter().map(|l| (l.kind, l.mod_id.clone())).collect();
+    assert!(kinds.contains(&(LineKind::Prefix, Some(life.id.clone()))), "{kinds:?}");
+    assert!(kinds.contains(&(LineKind::Suffix, Some(res.id.clone()))), "{kinds:?}");
+    assert_eq!(it.tier_of(base, &life.id), Some(2));
+}
+
+#[test]
+fn paste_advanced_copy_uses_headers_and_strips_ranges() {
+    let it = items();
+    let base = helmet(&it);
+    let life = tier(&it, base, Affix::Prefix, "maximum Life");
+    let (lo, hi) = ranges(&life.lines[0])[0];
+    let v = ((lo + hi) / 2.0).round();
+    let line = life.lines[0].replace(&format!("({}-{})", lo, hi), &format!("{v}({lo}-{hi})"));
+    let text = format!(
+        "Item Class: Helmets\nRarity: Magic\n{} of Testing\n--------\nItem Level: 70\n--------\n{{ Prefix Modifier \"{}\" (Tier: 2) — Life }}\n{}\n",
+        base.name, life.name, line
+    );
+    let item = parse_clipboard(&it, &text, 1).unwrap();
+    assert_eq!(item.base, base.name);
+    let l = item.lines.iter().find(|l| l.kind == LineKind::Prefix).expect("prefix identified");
+    assert!(!l.text.contains('('), "range annotations removed: {}", l.text);
+}
+
+#[test]
+fn paste_rejects_non_items() {
+    let it = items();
+    assert!(parse_clipboard(&it, "hello world", 1).is_err());
+}
+
+#[test]
+fn time_lost_jewels_are_craftable_radius_jewels() {
+    let it = items();
+    for name in ["Time-Lost Ruby", "Time-Lost Emerald", "Time-Lost Sapphire", "Time-Lost Diamond"] {
+        let base = it.base(name).unwrap_or_else(|| panic!("{name} missing from the item data"));
+        let mut jewel = Item::new(1, base, Rarity::Rare);
+        assert_eq!(jewel.radius.as_deref(), Some("Small"), "{name}: radius jewels start Small, as in PoB");
+        // They have their own (radius) mod pool, and the radius reaches PoB.
+        let pool = it.mod_pool(base);
+        assert!(!pool.is_empty(), "{name}: nothing can roll");
+        jewel.add_mod(&it, &pool[0].tiers.last().unwrap().id, 1.0).unwrap();
+        assert!(pob_core::export::pob_item_text(&jewel).contains("Radius: Small"), "{name}");
+    }
+    // A plain jewel has no radius.
+    assert_eq!(Item::new(1, it.base("Sapphire").unwrap(), Rarity::Rare).radius, None);
+}
+
+#[test]
+fn changing_a_mods_tier_keeps_its_place_and_roll() {
+    let it = items();
+    let base = helmet(&it);
+    let pool = it.mod_pool(base);
+    let fams: Vec<&ModFamily> = pool.iter().filter(|f| f.affix == Affix::Prefix && f.tiers.len() >= 2).take(2).collect();
+    let mut rare = Item::new(1, base, Rarity::Rare);
+    rare.add_mod(&it, &fams[0].tiers[1].id, 0.0).unwrap(); // T2 at its lowest roll
+    rare.add_mod(&it, &fams[1].tiers[0].id, 1.0).unwrap();
+    let at = rare.lines.iter().position(|l| l.mod_id.as_deref() == Some(&fams[0].tiers[1].id)).unwrap();
+    let count = rare.lines.len();
+
+    // Up to T1, keeping the roll's place in its range (the bottom) and the line's position.
+    rare.set_mod_tier(&it, at, &fams[0].tiers[0].id, 0.0).unwrap();
+    assert_eq!(rare.lines.len(), count);
+    assert_eq!(rare.lines[at].mod_id.as_deref(), Some(fams[0].tiers[0].id.as_str()));
+    assert_eq!(rare.lines[at].kind, LineKind::Prefix);
+    assert_eq!(rare.count(LineKind::Prefix), 2);
+    let bottom = pob_core::items::roll_line(&fams[0].tiers[0].lines[0], 0.0);
+    assert_eq!(rare.lines[at].text, bottom);
+
+    // Only tiers of the same mod: another family is refused and nothing changes.
+    let texts = |i: &Item| i.lines.iter().map(|l| (l.text.clone(), l.mod_id.clone())).collect::<Vec<_>>();
+    let before = texts(&rare);
+    assert!(rare.set_mod_tier(&it, at, &fams[1].tiers[1].id, 1.0).is_err());
+    assert_eq!(texts(&rare), before);
+}
+
+#[test]
+fn crafting_enforces_affix_limits_and_families() {
+    let it = items();
+    let base = helmet(&it);
+    let pool = it.mod_pool(base);
+    let prefixes: Vec<&ModFamily> = pool.iter().filter(|f| f.affix == Affix::Prefix).collect();
+    assert!(prefixes.len() >= 4);
+
+    let mut magic = Item::new(1, base, Rarity::Magic);
+    magic.add_mod(&it, &prefixes[0].tiers[0].id, 1.0).unwrap();
+    assert_eq!(magic.add_mod(&it, &prefixes[1].tiers[0].id, 1.0), Err(ItemError::AffixesFull(Affix::Prefix)));
+
+    let mut rare = Item::new(2, base, Rarity::Rare);
+    rare.add_mod(&it, &prefixes[0].tiers[0].id, 1.0).unwrap();
+    assert!(matches!(rare.add_mod(&it, &prefixes[0].tiers[1].id, 1.0), Err(ItemError::FamilyTaken(_))));
+    rare.add_mod(&it, &prefixes[1].tiers[0].id, 1.0).unwrap();
+    rare.add_mod(&it, &prefixes[2].tiers[0].id, 1.0).unwrap();
+    assert_eq!(rare.add_mod(&it, &prefixes[3].tiers[0].id, 1.0), Err(ItemError::AffixesFull(Affix::Prefix)));
+    assert_eq!(rare.count(LineKind::Prefix), 3);
+
+    let idx = rare.lines.iter().position(|l| l.kind == LineKind::Prefix).unwrap();
+    rare.remove_line(idx);
+    assert_eq!(rare.count(LineKind::Prefix), 2);
+}
+
+#[test]
+fn local_armour_is_computed_and_kept_local() {
+    let it = items();
+    let base = helmet(&it);
+    let b = base.defences["Armour"];
+    let mut item = Item::new(1, base, Rarity::Rare);
+    item.lines.push(ModLine { text: "50% increased Armour".into(), kind: LineKind::Prefix, mod_id: None });
+    item.lines.push(ModLine { text: "+30 to maximum Life".into(), kind: LineKind::Prefix, mod_id: None });
+    item.quality = 20;
+    let ls = local_stats(&it, &item);
+    let armour = ls.properties.iter().find(|p| p.label == "Armour").unwrap();
+    // Quality multiplies separately, as in PoB (a 496 body with 60% and 20% quality is 952).
+    assert_eq!(armour.value, format!("{}", (b * 1.5 * 1.2).round() as i64));
+    assert!(armour.augmented);
+    let n = item.lines.len();
+    assert!(ls.local_lines.contains(&(n - 2)), "% armour is local");
+    assert!(!ls.local_lines.contains(&(n - 1)), "life is global");
+}
+
+#[test]
+fn uniques_resolve_to_real_bases() {
+    let it = items();
+    let missing: Vec<_> = it.data.uniques.iter().filter(|u| it.find_base_in(&u.base).is_none()).map(|u| &u.name).collect();
+    assert!(missing.len() * 20 < it.data.uniques.len(), "most unique bases resolve; missing: {missing:?}");
+    let u = it.data.uniques.iter().find(|u| !u.lines.is_empty()).unwrap();
+    assert!(u.lines.iter().all(|l| !l.starts_with('{')), "variant tags stripped");
+}
+
+#[test]
+fn rings_fill_both_slots() {
+    let it = items();
+    let ring = it.base("Golden Hoop").unwrap();
+    let mut gear = Gear::default();
+    let a = Item::new(gear.alloc_id(), ring, Rarity::Rare);
+    assert_eq!(gear.default_slot(&it, &a), Some(Slot::Ring1));
+    gear.slots.insert(Slot::Ring1, a.id);
+    gear.items.insert(a.id, a);
+    let b = Item::new(gear.alloc_id(), ring, Rarity::Rare);
+    assert_eq!(gear.default_slot(&it, &b), Some(Slot::Ring2));
+}
+
+#[test]
+fn equipped_items_feed_the_stat_index_but_local_lines_dont() {
+    use pob_core::{Build, Tree, summarize};
+    let it = items();
+    let t = Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let base = helmet(&it);
+    let mut item = Item::new(b.gear.alloc_id(), base, Rarity::Rare);
+    item.name = "Grim Visage".into();
+    item.lines.push(ModLine { text: "+30 to maximum Life".into(), kind: LineKind::Prefix, mod_id: None });
+    item.lines.push(ModLine { text: "50% increased Armour".into(), kind: LineKind::Prefix, mod_id: None });
+    b.gear.slots.insert(Slot::Helmet, item.id);
+    b.gear.items.insert(item.id, item);
+
+    let rows: Vec<_> = summarize(&t, Some(&it), &b).into_iter().flat_map(|g| g.lines).collect();
+    let life = rows.iter().find(|l| l.text == "+30 to maximum Life").expect("life reaches the index");
+    assert_eq!(life.sources[0].slot, Some(Slot::Helmet));
+    assert_eq!(life.sources[0].name, "Grim Visage");
+    assert!(!rows.iter().any(|l| l.text.contains("increased Armour")), "local armour stays on the item");
+}
+
+#[test]
+fn flasks_charms_and_weapon_sets() {
+    let it = items();
+    let life = it.data.bases.iter().find(|b| b.item_type == "Flask" && b.sub_type.as_deref() == Some("Life")).unwrap();
+    let mana = it.data.bases.iter().find(|b| b.item_type == "Flask" && b.sub_type.as_deref() == Some("Mana")).unwrap();
+    assert!(Slot::LifeFlask.accepts(life) && !Slot::LifeFlask.accepts(mana));
+    assert!(Slot::ManaFlask.accepts(mana));
+    let charm = it.data.bases.iter().find(|b| b.item_type == "Charm").unwrap();
+    assert!(Slot::Charm2.accepts(charm));
+
+    // Only the active weapon set counts.
+    let wand = it.data.bases.iter().find(|b| b.item_type == "Wand").unwrap();
+    let mut gear = Gear::default();
+    let a = Item::new(gear.alloc_id(), wand, Rarity::Rare);
+    let b = Item::new(gear.alloc_id(), wand, Rarity::Rare);
+    gear.slots.insert(Slot::Weapon, a.id);
+    gear.slots.insert(Slot::Weapon2, b.id);
+    gear.items.insert(a.id, a);
+    gear.items.insert(b.id, b);
+    assert_eq!(gear.equipped().map(|(s, _)| s).collect::<Vec<_>>(), vec![Slot::Weapon]);
+    gear.weapon_set = 1;
+    assert_eq!(gear.equipped().map(|(s, _)| s).collect::<Vec<_>>(), vec![Slot::Weapon2]);
+}
+
+#[test]
+fn two_handed_weapons_block_the_offhand() {
+    use pob_core::session::Session;
+    use serde_json::json;
+    let it = items();
+    let t = pob_core::Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();
+    let _ = (&t, &it);
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let it = data.items;
+    let mut s = Session::new(data, None);
+    let base = |ty: &str| {
+        it.data.bases.iter().find(|b| b.item_type == ty && !b.tags.iter().any(|x| x == "not_for_sale")).unwrap().name.clone()
+    };
+    let add = |s: &mut Session, ty: &str, slot: &str| s.call("new_item", &json!({"base": base(ty), "rarity": "Normal", "slot": slot}));
+
+    // Shield first, then a staff: the shield is moved out of the offhand.
+    add(&mut s, "Shield", "Offhand").unwrap();
+    add(&mut s, "Staff", "Weapon").unwrap();
+    assert!(s.build.gear.slots.contains_key(&Slot::Weapon));
+    assert!(!s.build.gear.slots.contains_key(&Slot::Offhand), "a staff takes both hands");
+
+    // With the staff equipped, a shield is refused with a clear reason.
+    let err = add(&mut s, "Shield", "Offhand").err().unwrap();
+    assert!(err.contains("two-handed"), "{err}");
+
+    // A bow pairs with a quiver, but not with a focus.
+    add(&mut s, "Bow", "Weapon").unwrap();
+    add(&mut s, "Quiver", "Offhand").unwrap();
+    assert!(s.build.gear.slots.contains_key(&Slot::Offhand));
+    assert!(add(&mut s, "Focus", "Offhand").is_err());
+
+    // Switching to a one-handed wand drops the quiver; a focus then fits, a quiver doesn't.
+    add(&mut s, "Wand", "Weapon").unwrap();
+    assert!(!s.build.gear.slots.contains_key(&Slot::Offhand), "the quiver left with the bow");
+    add(&mut s, "Focus", "Offhand").unwrap();
+    assert!(add(&mut s, "Quiver", "Offhand").is_err());
+}
+
+#[test]
+fn comparing_an_item_leaves_the_build_alone() {
+    use pob_core::session::Session;
+    use serde_json::{Value, json};
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = Session::new(data, None);
+    let call = |s: &mut Session, cmd: &str, args: Value| -> Value { serde_json::from_str(&s.call(cmd, &args).unwrap().json).unwrap() };
+
+    // Wear a ring, then draft another and a unique: drafts come back with a card view, not in the build.
+    s.call("new_item", &json!({ "base": "Ruby Ring", "rarity": "Rare", "slot": "Ring1" })).unwrap();
+    let before = s.save();
+    let ring = call(&mut s, "draft_item", json!({ "base": "Sapphire Ring", "rarity": "Magic", "itemLevel": 70 }));
+    assert_eq!(ring["item"]["itemLevel"], 70);
+    assert!(ring["view"]["name"].is_string());
+    let uniq = call(&mut s, "draft_unique", json!({ "name": "Undying Hate" }));
+    assert_eq!(uniq["item"]["rarity"], "Unique");
+
+    // A ring compares in either ring slot: PoB's slot name, the item as PoB text, and values.
+    for (slot, pob) in [("Ring1", "Ring 1"), ("Ring2", "Ring 2")] {
+        let c = call(&mut s, "compare_item", json!({ "item": ring["item"], "slot": slot }));
+        assert_eq!(c["pobSlot"], pob);
+        assert!(c["text"].as_str().unwrap().contains("Sapphire Ring"));
+        assert!(c["values"].is_object());
+    }
+    // …but not in a slot that can't take it.
+    assert!(s.call("compare_item", &json!({ "item": ring["item"], "slot": "Helmet" })).is_err());
+    assert_eq!(s.save(), before, "comparing changed the build");
+
+    // Taking it: a fresh id, equipped where asked, the worn ring moved to Not equipped.
+    let worn = s.build.gear.slots[&pob_core::items::Slot::Ring1];
+    let r = call(&mut s, "add_item", json!({ "item": ring["item"], "slot": "Ring1" }));
+    let id = r["item"].as_u64().unwrap() as u32;
+    assert!(id != 0 && id != worn);
+    assert_eq!(s.build.gear.slots[&pob_core::items::Slot::Ring1], id);
+    assert!(s.build.gear.items.contains_key(&worn));
+}
+
+#[test]
+fn item_art_index_is_not_lost_when_pictures_exist() {
+    // Regression guard: re-extracting without the game dump once dropped the art index.
+    let pics = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/items");
+    if pics.exists() && std::fs::read_dir(&pics).map(|mut d| d.next().is_some()).unwrap_or(false) {
+        let it = items();
+        let art = it.data.art.as_ref().expect("public/items has pictures but items.json has no art index; re-run `npm run extract`");
+        assert!(art.bases.len() > 1000);
+    }
+}
+
+#[test]
+fn jewels_socket_into_tree_and_items_and_export_with_their_radius() {
+    use pob_core::session::Session;
+    use serde_json::{Value, json};
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = Session::new(data, None);
+    let socket = s.tree.data.nodes.iter().find(|n| n.kind == pob_core::NodeKind::JewelSocket).unwrap().id;
+    let normal = s.tree.data.nodes.iter().find(|n| n.kind == pob_core::NodeKind::Normal).unwrap().id;
+    let created = |s: &mut Session, args: Value, cmd: &str| -> u32 {
+        let r: Value = serde_json::from_str(&s.call(cmd, &args).unwrap().json).unwrap();
+        r["item"].as_u64().unwrap() as u32
+    };
+
+    // A new unique jewel keeps its radius, and lands unequipped (no slot takes jewels).
+    let jewel = created(&mut s, json!({ "name": "Undying Hate", "slot": null }), "new_unique");
+    assert_eq!(s.build.gear.items[&jewel].radius.as_deref(), Some("Very Large"));
+    assert!(!s.build.gear.slots.values().any(|v| *v == jewel));
+
+    // Tree sockets take jewels only, and only on jewel sockets.
+    assert!(s.call("socket_jewel", &json!({ "node": normal, "item": jewel })).is_err());
+    // Crafting without a slot never equips, even with the ring slots free, and keeps the level asked for.
+    let ring = created(&mut s, json!({ "base": "Ruby Ring", "rarity": "Normal", "slot": null, "itemLevel": 64 }), "new_item");
+    assert!(!s.build.gear.slots.values().any(|v| *v == ring));
+    assert_eq!(s.build.gear.items[&ring].item_level, 64);
+    assert!(s.call("socket_jewel", &json!({ "node": socket, "item": ring })).is_err());
+    s.call("socket_jewel", &json!({ "node": socket, "item": jewel })).unwrap();
+    assert_eq!(s.build.gear.tree_sockets.get(&socket), Some(&jewel));
+
+    // Exported for PoB: the socket and the radius line.
+    let xml = s.engine_xml();
+    assert!(xml.contains(&format!("<Socket nodeId=\"{socket}\" itemId=\"{jewel}\"/>")), "{xml}");
+    assert!(xml.contains("Radius: Very Large"));
+
+    // Moving it to an item socket takes it out of the tree; removing frees it.
+    s.call("set_other_slot", &json!({ "name": "Gloves Jewel Socket 1", "item": jewel })).unwrap();
+    assert!(s.build.gear.tree_sockets.is_empty());
+    assert_eq!(s.build.gear.other_slots.get("Gloves Jewel Socket 1"), Some(&jewel));
+    s.call("set_other_slot", &json!({ "name": "Gloves Jewel Socket 1", "item": null })).unwrap();
+    assert!(s.build.gear.other_slots.is_empty());
+
+    // Deleting a socketed jewel clears its socket.
+    s.call("socket_jewel", &json!({ "node": socket, "item": jewel })).unwrap();
+    s.call("delete_item", &json!({ "item": jewel })).unwrap();
+    assert!(s.build.gear.tree_sockets.is_empty());
+}
+
+/// Rune lines computed from what's socketed match the lines PoB wrote for every socketed item
+/// in a real build (parity/builds/user-flicker.xml; skipped without it). Compared without
+/// numbers: an exported item carries the game's text, which can differ from upstream's data
+/// (this build's Soul Core of Ticaba reads 20% in game, 50% in ModRunes.lua), and PoB itself
+/// rebuilds rune lines from its data on load, as Doryani does.
+#[test]
+fn rune_lines_match_path_of_building() {
+    use pob_core::session::{Session, leak_game_data};
+    use serde_json::json;
+    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else { return };
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    s.call("import_build", &json!({ "code": xml })).unwrap();
+    let it = s.items;
+    let mut checked = 0;
+    for item in s.build.gear.items.values().filter(|i| i.sockets.iter().any(|r| !r.is_empty())) {
+        let shape = |l: &str| l.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
+        let theirs: Vec<String> = item.lines.iter().filter(|l| l.kind == LineKind::Rune).map(|l| shape(&l.text)).collect();
+        let ours: Vec<String> = rune_lines(it, item).unwrap_or_else(|| panic!("unknown socketable in {:?}", item.sockets)).iter().map(|l| shape(l)).collect();
+        assert_eq!(ours, theirs, "{} with {:?}", item.base, item.sockets);
+        checked += 1;
+    }
+    assert!(checked >= 3, "only {checked} socketed items");
+}
+
+#[test]
+fn sockets_take_runes_within_the_base_limit() {
+    use pob_core::session::{Session, leak_game_data};
+    use serde_json::{Value, json};
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    let it = s.items;
+    let base = it.data.bases.iter().find(|b| b.item_type == "Helmet" && b.socket_limit > 0).unwrap();
+    let r: Value = serde_json::from_str(&s.call("new_item", &json!({ "base": base.name, "rarity": "Rare", "slot": "Helmet" })).unwrap().json).unwrap();
+    let id = r["item"].as_u64().unwrap() as u32;
+
+    assert!(s.call("set_sockets", &json!({ "item": id, "count": base.socket_limit + 1 })).is_err(), "over the base's limit");
+    s.call("set_sockets", &json!({ "item": id, "count": 1 })).unwrap();
+    assert_eq!(s.build.gear.items[&id].sockets, vec![String::new()]);
+
+    // Only socketables that do something on a helmet are offered and accepted.
+    let options: Vec<Value> = serde_json::from_str(&s.call("runes_for", &json!({ "item": id })).unwrap().json).unwrap();
+    assert!(options.iter().any(|o| o["name"] == "Perfect Iron Rune"));
+    let weapon_only = it.data.runes.iter().find(|r| r.slots.keys().all(|k| k == "weapon")).map(|r| r.name.clone());
+    if let Some(w) = weapon_only {
+        assert!(s.call("set_rune", &json!({ "item": id, "index": 0, "rune": w })).is_err());
+    }
+
+    s.call("set_rune", &json!({ "item": id, "index": 0, "rune": "Perfect Iron Rune" })).unwrap();
+    let lines: Vec<String> = s.build.gear.items[&id].lines.iter().filter(|l| l.kind == LineKind::Rune).map(|l| l.text.clone()).collect();
+    assert_eq!(lines, vec!["20% increased Armour, Evasion and Energy Shield", "Bonded: +20 to maximum Life", "Bonded: +20 to maximum Mana"]);
+    let xml = s.engine_xml();
+    assert!(xml.contains("Sockets: S\n") && xml.contains("Rune: Perfect Iron Rune"), "{xml}");
+
+    // Emptying the socket removes its lines.
+    s.call("set_rune", &json!({ "item": id, "index": 0, "rune": null })).unwrap();
+    assert!(s.build.gear.items[&id].lines.iter().all(|l| l.kind != LineKind::Rune));
+}

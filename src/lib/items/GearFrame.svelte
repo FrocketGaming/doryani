@@ -1,0 +1,176 @@
+<script lang="ts">
+  // The in-game equipment frame for one set of gear: slots in their inventory places with item
+  // pictures, weapon set tabs, two-handed blocking, and sockets drawn over items. Used by the
+  // Items tab (your gear) and Compare builds (yours and theirs side by side).
+  import { app } from "../state.svelte";
+  import type { Gear, Item, Slot } from "../api";
+  import SlotGlyph from "./SlotGlyph.svelte";
+  import { FRAME_RATIO, SLOTS, itemArt, rarityColor, type SlotSpec } from "./util";
+
+  let {
+    gear,
+    names = {},
+    set = 0,
+    selected = null,
+    traced = [],
+    unmet = {},
+    sockets = false,
+    onset,
+    onpick,
+    onhover,
+  }: {
+    gear: Gear | undefined;
+    /** Display names by item id (for items without a picture). */
+    names?: Record<string, string | undefined>;
+    /** Weapon set shown (0 or 1). */
+    set?: number;
+    selected?: Slot | null;
+    traced?: Slot[];
+    /** Unmet requirements by item id: marks the item. */
+    unmet?: Record<string, string[]>;
+    /** Draw each item's sockets over it. */
+    sockets?: boolean;
+    /** Weapon set tab clicked; without it the tabs aren't shown. */
+    onset?: (set: number) => void;
+    onpick?: (slot: Slot) => void;
+    /** Hovering a filled slot (null when the pointer leaves). */
+    onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
+  } = $props();
+
+  const shown = $derived(SLOTS.filter((s) => s.set === undefined || s.set === set));
+  const itemIn = (s: Slot) => {
+    const id = gear?.slots[s];
+    return id !== undefined ? gear?.items[id] : undefined;
+  };
+
+  /** A two-handed weapon (other than a bow, which takes a quiver) blocks its offhand slot. */
+  function blockedBy(slot: Slot): Item | undefined {
+    const weaponSlot = slot === "Offhand" ? "Weapon" : slot === "Offhand2" ? "Weapon2" : null;
+    if (!weaponSlot) return undefined;
+    const w = itemIn(weaponSlot);
+    const base = w ? app.itemData?.bases.find((b) => b.name === w.base) : undefined;
+    return base && base.tags.includes("twohand") && base.itemType !== "Bow" ? w : undefined;
+  }
+</script>
+
+<div class="frame" style:aspect-ratio={FRAME_RATIO}>
+  {#if onset}
+    <!-- Weapon set tabs sit over both weapon columns, as in game. -->
+    {#each ["left", "right"] as side}
+      <div class="sets {side}" role="tablist" aria-label="Weapon set">
+        {#each [0, 1] as s}
+          <button role="tab" aria-selected={set === s} class:on={set === s} onclick={() => onset(s)}>{s === 0 ? "I" : "II"}</button>
+        {/each}
+      </div>
+    {/each}
+  {/if}
+
+  {#each shown as spec (spec.slot)}
+    {@const item = itemIn(spec.slot)}
+    {@const art = item ? itemArt(app.itemData, item) : null}
+    {@const blocker = item ? undefined : blockedBy(spec.slot)}
+    {#if blocker}
+      {@const bart = itemArt(app.itemData, blocker)}
+      <div class="slot blocked" style={spec.rect} title="Blocked: the weapon is two-handed" aria-label="{spec.label}: blocked by a two-handed weapon">
+        {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
+      </div>
+    {:else}
+      <button
+        class="slot"
+        data-slot={spec.slot}
+        style={spec.rect}
+        class:selected={selected === spec.slot}
+        class:traced={traced.includes(spec.slot)}
+        style:--rc={item ? rarityColor(item.rarity) : undefined}
+        onclick={() => onpick?.(spec.slot)}
+        onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
+        onmouseleave={() => onhover?.(null)}
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}"
+        aria-pressed={selected === spec.slot}
+      >
+        {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
+        {#if item && art}
+          <img src={art.url} alt="" draggable="false" />
+        {:else if item}
+          <span class="glyph filled-glyph"><SlotGlyph glyph={spec.glyph} /></span>
+          <span class="noart">{names[item.id]}</span>
+        {:else}
+          <span class="glyph"><SlotGlyph glyph={spec.glyph} /></span>
+        {/if}
+        {#if sockets && item && (item.sockets?.length || item.jewelSockets)}
+          <span class="sockets" class:one={(item.sockets?.length ?? 0) + (item.jewelSockets ?? 0) === 1} aria-hidden="true">
+            {#each item.sockets ?? [] as r}
+              {@const ref = r ? app.itemData?.art?.runes?.[r] : undefined}
+              <span class="sock" class:filled={!!r} title={r || "Empty socket"}>
+                {#if ref && app.itemData?.art}<img src="{app.itemData.art.base}/{ref.file}" alt="" draggable="false" />{/if}
+              </span>
+            {/each}
+            {#each Array(item.jewelSockets ?? 0) as _}
+              <span class="sock jewel" title="Jewel socket"></span>
+            {/each}
+          </span>
+        {/if}
+      </button>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  .frame { position: relative; width: 100%; margin-top: 14px; }
+
+  .sets { position: absolute; top: -14px; display: flex; gap: 2px; }
+  .sets.left { left: 0; }
+  .sets.right { right: 0; }
+  .sets button {
+    min-width: 26px; height: 22px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--ground); color: var(--ink-3); font: 600 var(--t-xs) var(--serif); cursor: pointer;
+  }
+  .sets button:hover { color: var(--ink); }
+  .sets button.on { color: var(--ink); background: var(--panel-3); border-color: var(--ink-3); }
+
+  .slot {
+    position: absolute; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: radial-gradient(ellipse at 50% 40%, #10172a, #05070d 75%);
+    box-shadow: inset 0 0 0 1px rgba(2, 5, 14, 0.6);
+    cursor: pointer; overflow: hidden;
+    transition: border-color 120ms var(--ease-out), background 120ms var(--ease-out);
+  }
+  .slot:hover { border-color: var(--ink-3); }
+  .slot.selected { border-color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ink-3); }
+  .slot.blocked { cursor: not-allowed; border-style: dashed; }
+  .slot.blocked img { opacity: 0.22; filter: grayscale(1); }
+  .slot.traced { border-color: var(--amber); background: radial-gradient(ellipse at 50% 40%, var(--amber-wash), var(--ground) 80%); }
+  .slot img {
+    position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+  }
+  .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.38; }
+  .filled-glyph { opacity: 0.7; color: var(--rc); }
+  .noart {
+    position: absolute; left: 4px; right: 4px; bottom: 4px; font: italic 600 var(--t-xs) / 1.2 var(--serif);
+    color: var(--rc); text-align: center; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .unmet {
+    position: absolute; top: 4px; right: 4px; z-index: 1; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--rose); box-shadow: 0 0 0 2px var(--ground);
+  }
+
+  /* Sockets over the item, as in game with Alt held: two columns filled row by row, so two
+     sit left/right, a third goes bottom-left, and six make three rows of two. */
+  .sockets {
+    position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: repeat(2, 28px);
+    grid-auto-rows: 28px; gap: 5px; align-content: center; justify-content: center; pointer-events: none;
+  }
+  .sockets.one { grid-template-columns: 28px; }
+  .sock {
+    display: grid; place-items: center; border-radius: 50%;
+    border: 1.5px solid rgba(169, 181, 203, 0.6); background: rgba(10, 16, 32, 0.82);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+  .sock.filled { border-color: var(--ink-2); }
+  .sock.jewel { border-color: var(--r-magic); border-style: dashed; }
+  /* Not the item picture rule above (.slot img fills the slot): rune pictures stay in their socket. */
+  .slot .sock img { position: static; inset: auto; width: 24px; height: 24px; object-fit: contain; filter: none; }
+</style>

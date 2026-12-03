@@ -1,0 +1,12 @@
+/target
+/node_modules
+/dist
+/src-tauri/gen
+.impeccable/
+PRODUCT.md
+/src/wasm/*.wasm
+/.cache
+data/UPDATE-REPORT.md
+parity/REPORT.md
+parity/roundtrip/
+/src-tauri/pob

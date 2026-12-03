@@ -1,0 +1,607 @@
+//! Skill gems: data, the build's skill groups, support compatibility (upstream's postfix
+//! skill-type expressions), gem attribute requirements, mana costs and spirit reservation.
+
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// One modifier call from upstream's stat maps: mod(name, type, value, flags, keywords, tags…),
+/// skill(name, value) or flag(name).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModSpec {
+    /// "mod", "skill" or "flag".
+    pub kind: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mod_type: Option<String>,
+    /// Fixed value; None means "use the stat's value".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    /// Conditional tags (Condition, Multiplier, ActorCondition…), kept as data.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<serde_json::Value>,
+}
+
+/// How a stat becomes modifiers: value × mult ÷ div feeds each spec.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatMapEntry {
+    pub mods: Vec<ModSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub div: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mult: Option<f64>,
+}
+
+/// A skill's first stat set: its stats per level, constants, flags and own stat map.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct StatSet {
+    /// Stat ids whose values appear per level, in order.
+    pub stats: Vec<String>,
+    /// Per gem level: values for the leading `stats` (boolean stats have none).
+    pub levels: Vec<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constant: Vec<(String, f64)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_flags: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stat_map: std::collections::BTreeMap<String, StatMapEntry>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GemLevel {
+    /// Character level needed for this gem level.
+    pub req: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mana: u32,
+    /// Mana per second while the skill is used, for skills that cost that way (channelled ones).
+    #[serde(default, skip_serializing_if = "is_zero_f")]
+    pub mana_per_sec: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spirit: u32,
+    /// Supports only: % added to the supported skill's spirit reservation / mana cost.
+    #[serde(default, skip_serializing_if = "is_zero_i")]
+    pub reservation_mult: i32,
+    #[serde(default, skip_serializing_if = "is_zero_i")]
+    pub mana_mult: i32,
+    /// Base critical hit chance (%), for spells.
+    #[serde(default, skip_serializing_if = "is_zero_f")]
+    pub crit: f64,
+    /// Attacks: multiplier on weapon damage (1.0 = 100%).
+    #[serde(default, skip_serializing_if = "is_zero_f")]
+    pub base_mult: f64,
+}
+
+fn is_zero_f(v: &f64) -> bool {
+    *v == 0.0
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
+}
+fn is_zero_i(v: &i32) -> bool {
+    *v == 0
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct GemDef {
+    /// Granted-effect id (stable key, e.g. "IceNovaPlayer").
+    pub id: String,
+    pub name: String,
+    pub support: bool,
+    /// "Spell", "Attack", "Buff", "Minion", "Support", …
+    pub gem_type: String,
+    /// Display tags ("AoE, Cold, Duration").
+    pub tags: Vec<String>,
+    /// 1 = Str (red), 2 = Dex (green), 3 = Int (blue), 0 = none.
+    pub color: u8,
+    /// Attribute weighting (% Str, Dex, Int) used by the requirement formula.
+    pub weights: [u32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_req: Option<String>,
+    pub max_level: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tier: u32,
+    /// Granted by an item or a passive rather than socketed as a gem (upstream's fromItem /
+    /// fromTree): Path of Building leaves these out of its gem list, and so do the pickers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub granted: bool,
+    /// Skill types of an active skill.
+    #[serde(default)]
+    pub types: Vec<String>,
+    /// Supports: types added to the supported skill, and postfix type expressions.
+    #[serde(default)]
+    pub add_types: Vec<String>,
+    #[serde(default)]
+    pub require_types: Vec<String>,
+    /// Meta gems (Cast on Critical, Cast on Dodge…): the support half the gem also grants
+    /// (upstream additionalGrantedEffectId, e.g. SupportMetaCastOnCritPlayer). It applies to the
+    /// spells socketed into the meta gem, and says which ones it takes (Spell AND Triggerable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inbuilt_support: Option<TypeRule>,
+    #[serde(default)]
+    pub exclude_types: Vec<String>,
+    pub levels: Vec<GemLevel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Seconds per cast (spells).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_time: Option<f64>,
+    #[serde(default)]
+    pub stat_set: StatSet,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillData {
+    pub version: String,
+    pub gems: Vec<GemDef>,
+    /// Upstream's global stat → modifier map (Data/SkillStatMap.lua).
+    #[serde(default)]
+    pub stat_map: std::collections::BTreeMap<String, StatMapEntry>,
+}
+
+pub struct Gems {
+    pub data: SkillData,
+    index: HashMap<String, usize>,
+}
+
+impl Gems {
+    pub fn new(data: SkillData) -> Self {
+        let index = data.gems.iter().enumerate().map(|(i, g)| (g.id.clone(), i)).collect();
+        Self { data, index }
+    }
+
+    pub fn from_json(json: &str) -> serde_json::Result<Self> {
+        Ok(Self::new(serde_json::from_str(json)?))
+    }
+
+    pub fn gem(&self, id: &str) -> Option<&GemDef> {
+        self.index.get(id).map(|&i| &self.data.gems[i])
+    }
+}
+
+/// Upstream's skill-type expressions: a postfix list where "AND", "OR" and "NOT" combine the
+/// truth of the preceding types; the expression matches if any value left on the stack is true.
+pub fn type_expression_matches(expr: &[String], types: &BTreeSet<String>) -> bool {
+    let mut stack: Vec<bool> = vec![];
+    for t in expr {
+        match t.as_str() {
+            "OR" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a = *a || b;
+                }
+            }
+            "AND" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a = *a && b;
+                }
+            }
+            "NOT" => {
+                if let Some(a) = stack.last_mut() {
+                    *a = !*a;
+                }
+            }
+            other => stack.push(types.contains(other)),
+        }
+    }
+    stack.into_iter().any(|b| b)
+}
+
+/// Whether `support` can support a skill with `types`.
+pub fn can_support(support: &GemDef, types: &BTreeSet<String>) -> bool {
+    rule_matches(&support.require_types, &support.exclude_types, types)
+}
+
+fn rule_matches(require: &[String], exclude: &[String], types: &BTreeSet<String>) -> bool {
+    if !exclude.is_empty() && type_expression_matches(exclude, types) {
+        return false;
+    }
+    require.is_empty() || type_expression_matches(require, types)
+}
+
+impl TypeRule {
+    pub fn supports(&self, types: &BTreeSet<String>) -> bool {
+        rule_matches(&self.require_types, &self.exclude_types, types)
+    }
+}
+
+/// Whether `gem` can be socketed into a group led by `meta`: `meta` grants a support half
+/// (a meta gem) and that half takes `gem` (Cast on Critical: a triggerable spell).
+pub fn can_socket(meta: &GemDef, gem: &GemDef) -> bool {
+    !gem.support && meta.inbuilt_support.as_ref().is_some_and(|r| r.supports(&gem.types.iter().cloned().collect()))
+}
+
+/// Upstream's gem attribute requirement (CalcTools.getGemStatRequirement).
+pub fn gem_requirement(level_req: u32, weight: u32, support: bool) -> u32 {
+    if weight == 0 || support {
+        return 0;
+    }
+    let r = ((5.0 + (level_req as f64 - 3.0) * 1.7) * (weight as f64 / 100.0).powf(0.9)).round() + 4.0;
+    if r < 8.0 { 0 } else { r as u32 }
+}
+
+/// A support's skill-type rule: which skills it takes and the types it adds to them.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeRule {
+    #[serde(default)]
+    pub add_types: Vec<String>,
+    #[serde(default)]
+    pub require_types: Vec<String>,
+    #[serde(default)]
+    pub exclude_types: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GemSlot {
+    /// Granted-effect id.
+    pub gem: String,
+    pub level: u32,
+    #[serde(default)]
+    pub quality: u32,
+    /// PoB attributes Doryani doesn't model (enabled, count, …), written back on export.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pob: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillGroup {
+    pub id: u32,
+    pub active: GemSlot,
+    /// More active skills in the group, in order: the spells socketed into a meta gem (Cast on
+    /// Critical's Thunderstorm), or any other active gem PoB keeps in the group. They take
+    /// support sockets, and the group's supports apply to them (upstream CalcSetup: one support
+    /// list per group, applied to every active skill in it).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub socketed: Vec<GemSlot>,
+    #[serde(default)]
+    pub supports: Vec<GemSlot>,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// PoB attributes Doryani doesn't model (slot/source of item-granted skills, label, …).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pob: BTreeMap<String, String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+pub const MAX_SUPPORTS: usize = 5;
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Skills {
+    pub groups: Vec<SkillGroup>,
+    #[serde(default)]
+    pub next_id: u32,
+}
+
+/// What the Skills tab shows for one group, computed from the data.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupView {
+    /// Active skill types after supports add theirs.
+    pub types: Vec<String>,
+    /// The same for each socketed skill.
+    pub socketed_types: Vec<Vec<String>>,
+    /// A meta gem: skills can be socketed into it.
+    pub can_socket: bool,
+    /// Per support slot: compatible with this skill?
+    pub support_ok: Vec<bool>,
+    /// Per support slot: the same support appears earlier in this skill. A support gem can be
+    /// used by several skills, but only once per skill (imported builds can break that).
+    pub support_dupe: Vec<bool>,
+    pub mana_cost: Option<u32>,
+    /// Mana per second, for a skill that costs while it is used rather than per use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mana_per_second: Option<f64>,
+    pub spirit: u32,
+    /// Attribute requirements of the active gem and each support ([str, dex, int]).
+    pub requirements: [u32; 3],
+    pub level_req: u32,
+    /// The weapon sets the skill is used with.
+    pub sets: SkillSets,
+}
+
+/// The weapon sets a skill is used with (at least one), as Path of Building settles them: a
+/// skill only one set's weapon can use goes to that set by itself.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillSets {
+    pub set1: bool,
+    pub set2: bool,
+    /// Granted by a weapon: it belongs to that weapon's set.
+    pub locked: bool,
+    /// Reserves in both sets whatever is chosen.
+    pub forced_both: bool,
+}
+
+impl Default for SkillSets {
+    fn default() -> Self {
+        Self { set1: true, set2: true, locked: false, forced_both: false }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillError {
+    UnknownGem(String),
+    NotActive(String),
+    NotSupport(String),
+    Incompatible { support: String, skill: String },
+    Full,
+    NoGroup(u32),
+    Duplicate(String),
+    NotMeta(String),
+    CantSocket { gem: String, meta: String },
+}
+
+impl std::fmt::Display for SkillError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownGem(g) => write!(f, "unknown gem '{g}'"),
+            Self::NotActive(g) => write!(f, "{g} is a support gem; pick an active skill first"),
+            Self::NotSupport(g) => write!(f, "{g} isn't a support gem"),
+            Self::Incompatible { support, skill } => write!(f, "{support} can't support {skill}"),
+            Self::Full => write!(f, "this skill's {MAX_SUPPORTS} support sockets are full"),
+            Self::NoGroup(id) => write!(f, "no skill group {id}"),
+            Self::Duplicate(g) => write!(f, "{g} is already supporting this skill"),
+            Self::NotMeta(g) => write!(f, "{g} isn't a meta gem; only meta gems take socketed skills"),
+            Self::CantSocket { gem, meta } => write!(f, "{meta} can't take {gem}"),
+        }
+    }
+}
+impl std::error::Error for SkillError {}
+
+impl Skills {
+    fn group_mut(&mut self, id: u32) -> Result<&mut SkillGroup, SkillError> {
+        self.groups.iter_mut().find(|g| g.id == id).ok_or(SkillError::NoGroup(id))
+    }
+
+    pub fn add_group(&mut self, gems: &Gems, gem: &str) -> Result<u32, SkillError> {
+        let g = gems.gem(gem).ok_or_else(|| SkillError::UnknownGem(gem.into()))?;
+        if g.support {
+            return Err(SkillError::NotActive(g.name.clone()));
+        }
+        self.next_id += 1;
+        let level = g.max_level.min(20).max(1);
+        self.groups.push(SkillGroup {
+            id: self.next_id,
+            active: GemSlot { gem: gem.into(), level, quality: 0, pob: BTreeMap::new() },
+            socketed: vec![],
+            supports: vec![],
+            enabled: true,
+            pob: BTreeMap::new(),
+        });
+        Ok(self.next_id)
+    }
+
+    pub fn add_support(&mut self, gems: &Gems, group: u32, gem: &str) -> Result<(), SkillError> {
+        let s = gems.gem(gem).ok_or_else(|| SkillError::UnknownGem(gem.into()))?;
+        if !s.support {
+            return Err(SkillError::NotSupport(s.name.clone()));
+        }
+        let types = self.types_of(gems, group)?;
+        let g = self.group_mut(group)?;
+        if g.sockets_used() >= MAX_SUPPORTS {
+            return Err(SkillError::Full);
+        }
+        if g.supports.iter().any(|x| x.gem == gem) {
+            return Err(SkillError::Duplicate(s.name.clone()));
+        }
+        if !types.iter().any(|t| can_support(s, t)) {
+            let skill = gems.gem(&g.active.gem).map(|a| a.name.clone()).unwrap_or_default();
+            return Err(SkillError::Incompatible { support: s.name.clone(), skill });
+        }
+        g.supports.push(GemSlot { gem: gem.into(), level: s.max_level.max(1), quality: 0, pob: BTreeMap::new() });
+        Ok(())
+    }
+
+    /// Socket an active skill into a meta gem's group (Thunderstorm into Cast on Critical).
+    pub fn add_socketed(&mut self, gems: &Gems, group: u32, gem: &str) -> Result<(), SkillError> {
+        let def = gems.gem(gem).ok_or_else(|| SkillError::UnknownGem(gem.into()))?;
+        let g = self.group_mut(group)?;
+        let meta = gems.gem(&g.active.gem).ok_or_else(|| SkillError::UnknownGem(g.active.gem.clone()))?;
+        if meta.inbuilt_support.is_none() {
+            return Err(SkillError::NotMeta(meta.name.clone()));
+        }
+        if !can_socket(meta, def) {
+            return Err(SkillError::CantSocket { gem: def.name.clone(), meta: meta.name.clone() });
+        }
+        if g.sockets_used() >= MAX_SUPPORTS {
+            return Err(SkillError::Full);
+        }
+        if g.socketed.iter().any(|x| x.gem == gem) {
+            return Err(SkillError::Duplicate(def.name.clone()));
+        }
+        g.socketed.push(GemSlot { gem: gem.into(), level: def.max_level.min(20).max(1), quality: 0, pob: BTreeMap::new() });
+        Ok(())
+    }
+
+    /// Each active skill's types (the group's own, then each socketed one) plus what the
+    /// group's supports that take it add (iterated to a fixed point).
+    pub fn types_of(&self, gems: &Gems, group: u32) -> Result<Vec<BTreeSet<String>>, SkillError> {
+        let g = self.groups.iter().find(|g| g.id == group).ok_or(SkillError::NoGroup(group))?;
+        Ok(effective_types(gems, g))
+    }
+}
+
+impl SkillGroup {
+    /// The group's active skills: its own, then the socketed ones.
+    pub fn actives(&self) -> impl Iterator<Item = &GemSlot> {
+        std::iter::once(&self.active).chain(&self.socketed)
+    }
+    /// Support sockets in use: supports and socketed skills share them.
+    pub fn sockets_used(&self) -> usize {
+        self.supports.len() + self.socketed.len()
+    }
+    /// The weapon sets the skill is tied to: (set I, set II), never neither. Kept as PoB keeps
+    /// them, in its `set1`/`set2` attributes; a skill for both sets has neither attribute.
+    pub fn sets(&self) -> (bool, bool) {
+        let on = |k: &str| self.pob.get(k).is_none_or(|v| v != "false");
+        match (on("set1"), on("set2")) {
+            (false, false) => (true, true),
+            both => both,
+        }
+    }
+    pub fn set_sets(&mut self, set1: bool, set2: bool) {
+        self.pob.remove("set1");
+        self.pob.remove("set2");
+        if set1 != set2 {
+            self.pob.insert("set1".into(), set1.to_string());
+            self.pob.insert("set2".into(), set2.to_string());
+        }
+    }
+    /// The one weapon set (0 = I, 1 = II) the skill is tied to, if it isn't used with both.
+    pub fn only_set(&self) -> Option<u8> {
+        match self.sets() {
+            (true, false) => Some(0),
+            (false, true) => Some(1),
+            _ => None,
+        }
+    }
+}
+
+/// Every support rule in a group: its support gems, and the support half of any meta gem in it.
+fn group_rules(gems: &Gems, g: &SkillGroup) -> Vec<TypeRule> {
+    let mut rules: Vec<TypeRule> = g
+        .supports
+        .iter()
+        .filter_map(|s| gems.gem(&s.gem))
+        .map(|s| TypeRule { add_types: s.add_types.clone(), require_types: s.require_types.clone(), exclude_types: s.exclude_types.clone() })
+        .collect();
+    rules.extend(g.actives().filter_map(|a| gems.gem(&a.gem)?.inbuilt_support.clone()));
+    rules
+}
+
+fn effective_types(gems: &Gems, g: &SkillGroup) -> Vec<BTreeSet<String>> {
+    let rules = group_rules(gems, g);
+    g.actives()
+        .map(|a| {
+            let mut types: BTreeSet<String> = gems.gem(&a.gem).map(|d| d.types.iter().cloned().collect()).unwrap_or_default();
+            loop {
+                let before = types.len();
+                for r in &rules {
+                    if r.supports(&types) {
+                        types.extend(r.add_types.iter().cloned());
+                    }
+                }
+                if types.len() == before {
+                    return types;
+                }
+            }
+        })
+        .collect()
+}
+
+fn level_of(g: &GemDef, level: u32) -> Option<&GemLevel> {
+    g.levels.get(level.saturating_sub(1) as usize).or(g.levels.last())
+}
+
+/// Views for every group.
+pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
+    skills
+        .groups
+        .iter()
+        .map(|g| {
+            let all_types = effective_types(gems, g);
+            let types = all_types.first().cloned().unwrap_or_default();
+            let active = gems.gem(&g.active.gem);
+            let lvl = active.and_then(|a| level_of(a, g.active.level));
+            let (mut mana_mult, mut res_mult) = (100.0_f64, 100.0_f64);
+            let mut support_ok = vec![];
+            let mut req_level = lvl.map(|l| l.req).unwrap_or(0);
+            let mut reqs = [0u32; 3];
+            if let (Some(a), Some(l)) = (active, lvl) {
+                for i in 0..3 {
+                    reqs[i] = gem_requirement(l.req, a.weights[i], false);
+                }
+            }
+            // Socketed skills: their requirements count too.
+            for s in &g.socketed {
+                if let Some((d, l)) = gems.gem(&s.gem).and_then(|d| Some((d, level_of(d, s.level)?))) {
+                    req_level = req_level.max(l.req);
+                    for i in 0..3 {
+                        reqs[i] = reqs[i].max(gem_requirement(l.req, d.weights[i], false));
+                    }
+                }
+            }
+            for s in &g.supports {
+                let def = gems.gem(&s.gem);
+                // A support works if it takes any of the group's skills (in a meta gem's group,
+                // usually the socketed spells rather than the meta gem).
+                let applies = def.is_some_and(|d| all_types.iter().any(|t| can_support(d, t)));
+                support_ok.push(applies);
+                if let Some(sl) = def.and_then(|d| level_of(d, s.level)) {
+                    // A support with no effect here adds no cost, as in Path of Building.
+                    if applies {
+                        mana_mult *= 1.0 + sl.mana_mult as f64 / 100.0;
+                        res_mult *= 1.0 + sl.reservation_mult as f64 / 100.0;
+                    }
+                    req_level = req_level.max(sl.req);
+                }
+            }
+            let (set1, set2) = g.sets();
+            GroupView {
+                sets: SkillSets { set1, set2, ..Default::default() },
+                socketed_types: all_types.iter().skip(1).map(|t| t.iter().cloned().collect()).collect(),
+                can_socket: active.is_some_and(|a| a.inbuilt_support.is_some()),
+                types: types.into_iter().collect(),
+                support_dupe: g.supports.iter().enumerate().map(|(i, s)| g.supports[..i].iter().any(|e| e.gem == s.gem)).collect(),
+                support_ok,
+                mana_cost: lvl.filter(|l| l.mana > 0).map(|l| (l.mana as f64 * mana_mult / 100.0).round() as u32),
+                mana_per_second: lvl.filter(|l| l.mana == 0 && l.mana_per_sec > 0.0).map(|l| l.mana_per_sec * mana_mult / 100.0),
+                spirit: lvl.map(|l| (l.spirit as f64 * res_mult / 100.0).round() as u32).unwrap_or(0),
+                requirements: reqs,
+                level_req: req_level,
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(xs: &[&str]) -> BTreeSet<String> {
+        xs.iter().map(|s| s.to_string()).collect()
+    }
+    fn v(xs: &[&str]) -> Vec<String> {
+        xs.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn postfix_expressions() {
+        let t = set(&["Spell", "Area"]);
+        assert!(type_expression_matches(&v(&["Spell"]), &t));
+        assert!(type_expression_matches(&v(&["Attack", "Spell"]), &t), "a bare list is any-of");
+        assert!(type_expression_matches(&v(&["Spell", "Area", "AND"]), &t));
+        assert!(!type_expression_matches(&v(&["Spell", "Projectile", "AND"]), &t));
+        assert!(type_expression_matches(&v(&["Attack", "Spell", "OR"]), &t));
+        assert!(!type_expression_matches(&v(&["Spell", "NOT"]), &t));
+    }
+
+    #[test]
+    fn requirement_formula_matches_upstream() {
+        // Level-90 requirement, pure Int gem: round((5 + 87*1.7) * 1) + 4 = 157.
+        assert_eq!(gem_requirement(90, 100, false), 157);
+        assert_eq!(gem_requirement(0, 100, false), 0, "below 8 rounds to no requirement");
+        assert_eq!(gem_requirement(90, 100, true), 0, "supports have none");
+    }
+}

@@ -1,0 +1,131 @@
+use pob_core::calc::calculate;
+use pob_core::items::{Item, ItemData, Items, LineKind, ModLine, Rarity, Slot};
+use pob_core::{Build, NodeKind, Tree};
+
+fn tree() -> Tree {
+    Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap()
+}
+fn items() -> Items {
+    Items::new(serde_json::from_str::<ItemData>(pob_bundle::ITEMS_JSON).unwrap())
+}
+
+#[test]
+fn fresh_witch_matches_hand_calculation() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 1;
+    let c = calculate(&t, None, &b);
+    assert_eq!((c.get("Str"), c.get("Dex"), c.get("Int")), (7.0, 7.0, 15.0));
+    assert_eq!(c.get("Life"), 12.0 + 16.0 + 2.0 * 7.0, "12/level + 16 + 2 per Str");
+    assert_eq!(c.get("Mana"), 4.0 + 30.0 + 2.0 * 15.0, "4/level + 30 + 2 per Int");
+    assert_eq!(c.get("Evasion"), 7.0);
+    assert_eq!(c.get("FireResist"), -60.0);
+    assert_eq!(c.get("ChaosResist"), 0.0);
+    assert_eq!(c.get("Spirit"), 100.0, "campaign quests grant 30 + 30 + 40");
+    b.quest_spirit = false;
+    assert_eq!(calculate(&t, None, &b).get("Spirit"), 0.0);
+    b.quest_spirit = true;
+    b.level = 100;
+    let c = calculate(&t, None, &b);
+    assert_eq!(c.get("Life"), 1200.0 + 16.0 + 14.0);
+}
+
+#[test]
+fn items_and_passives_stack_with_increases_and_caps() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Warrior").unwrap();
+    b.level = 50;
+    b.quest_spirit = false; // campaign rewards are tested separately
+    let helm = it.data.bases.iter().find(|x| x.item_type == "Helmet" && x.defences.get("Armour").is_some_and(|a| *a > 0.0) && x.defences.len() == 1).unwrap();
+    let mut item = Item::new(b.gear.alloc_id(), helm, Rarity::Rare);
+    for l in ["+50 to maximum Life", "20% increased maximum Life", "+60% to Fire Resistance", "+50% to Fire Resistance", "+20 to Strength", "50% increased Armour"] {
+        item.lines.push(ModLine { text: l.into(), kind: LineKind::Explicit, mod_id: None });
+    }
+    b.gear.slots.insert(Slot::Helmet, item.id);
+    b.gear.items.insert(item.id, item);
+    let c = calculate(&t, Some(&it), &b);
+
+    assert_eq!(c.get("Str"), 15.0 + 20.0);
+    let base_life = 12.0 * 50.0 + 16.0 + 2.0 * 35.0 + 50.0;
+    assert_eq!(c.get("Life"), (base_life * 1.2_f64).round());
+    let fire = &c.stats["FireResist"];
+    assert_eq!(fire.uncapped, Some(-60.0 + 110.0));
+    assert_eq!(fire.value, 50.0);
+    // Local armour (50% increased) is applied on the item, then counted once globally.
+    let local = helm.defences["Armour"] * 1.5;
+    assert_eq!(c.get("Armour"), local.round());
+    assert!(c.stats["Life"].parts.iter().any(|p| p.source.slot == Some(Slot::Helmet)));
+}
+
+#[test]
+fn resistance_cap_and_overcap() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.quest_spirit = false; // campaign rewards are tested separately
+    let ring = it.base("Golden Hoop").unwrap();
+    let mut item = Item::new(b.gear.alloc_id(), ring, Rarity::Rare);
+    item.lines = vec![
+        ModLine { text: "+100% to Cold Resistance".into(), kind: LineKind::Explicit, mod_id: None },
+        ModLine { text: "+3% to Maximum Cold Resistance".into(), kind: LineKind::Explicit, mod_id: None },
+    ];
+    b.gear.slots.insert(Slot::Ring1, item.id);
+    b.gear.items.insert(item.id, item);
+    let c = calculate(&t, Some(&it), &b);
+    let cold = &c.stats["ColdResist"];
+    assert_eq!(cold.cap, Some(78.0));
+    assert_eq!(cold.value, 40.0, "-60 + 100");
+}
+
+#[test]
+fn unmet_requirements_are_reported() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 10;
+    let heavy = it.data.bases.iter().filter(|x| x.req.str > 30).max_by_key(|x| x.req.str).unwrap();
+    let item = Item::new(b.gear.alloc_id(), heavy, Rarity::Normal);
+    let id = item.id;
+    b.gear.items.insert(id, item);
+    let c = calculate(&t, Some(&it), &b);
+    let unmet = &c.unmet[&id];
+    assert!(unmet.iter().any(|u| u.contains("Str (you have 7)")), "{unmet:?}");
+}
+
+#[test]
+fn tree_life_nodes_count() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let before = calculate(&t, None, &b).get("Life");
+    // Allocate the nearest node granting "% increased maximum Life".
+    let target = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.ascendancy.is_none() && n.kind != NodeKind::ClassStart)
+        .filter(|n| n.stats.iter().any(|s| s.contains("% increased maximum Life") && !s.contains(" while ") && !s.contains("Minions") && !s.contains("Companions")))
+        .filter_map(|n| b.path_to(&t, n.id).map(|p| (n.id, p.len())))
+        .min_by_key(|(_, l)| *l)
+        .unwrap()
+        .0;
+    b.toggle(&t, target).unwrap();
+    let after = calculate(&t, None, &b);
+    assert!(after.get("Life") > before, "{} -> {}", before, after.get("Life"));
+    assert!(after.stats["Life"].inc > 0.0);
+}
+
+#[test]
+fn campaign_rewards_match_path_of_building() {
+    // Upstream PoB counts the fixed quest rewards by default. A level 1 Witch there has
+    // 65 life ((28 + 14 + 20) × 1.05), 67 mana (64 × 1.05), −50% elemental resistances.
+    let (t, it) = (tree(), items());
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 1;
+    let c = calculate(&t, Some(&it), &b);
+    assert_eq!((c.get("Life"), c.get("Mana"), c.get("Spirit")), (65.0, 67.0, 100.0));
+    for el in ["Fire", "Cold", "Lightning"] {
+        assert_eq!(c.get(&format!("{el}Resist")), -50.0, "{el}");
+    }
+    assert!(c.stats["Life"].parts.iter().any(|p| p.source.name.contains("Ogham Manor")), "sources name the quest");
+}
