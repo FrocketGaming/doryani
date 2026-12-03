@@ -1,0 +1,77 @@
+# Development
+
+How to run Doryani from source, how the repository is laid out, and how releases, game data and the calculation engine work. For using the app, see the [user guide](guide/README.md).
+
+## Run from source
+
+Prerequisites: Rust (MSVC toolchain on Windows) with `rustup target add wasm32-unknown-unknown`, Node 20+, and the upstream repo cloned next to this one at `../PathOfBuilding-PoE2` (it's also the calculation engine; set `DORYANI_POB` to use a checkout elsewhere).
+
+```sh
+npm install
+npm run tauri dev        # desktop app
+npm run dev              # in a browser at http://localhost:1420: pob-core as WebAssembly, plus PoB's engine as a local process
+cargo test -p pob-core   # rules and calculation tests against the real game data
+npm run update-data      # pull upstream PoB, re-extract, test, and write data/UPDATE-REPORT.md
+npm run parity           # run real Path of Building on parity/builds and compare (parity/REPORT.md)
+npm run bundle-pob       # stage PoB's engine for the installer (src-tauri/pob; `-- --verify` checks it)
+npm run extract          # just re-extract data/ and public/tree/ from ../PathOfBuilding-PoE2/src
+npm run extract-art -- "E:/SteamLibrary/steamapps/common/Path of Exile 2"   # refresh item and gem pictures (public/items/) from a game install
+```
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `crates/pob-core` | Everything about builds, in pure Rust (also compiles to WebAssembly): passive tree (pathing, removal, ascendancies, point budget), items (clipboard parsing, mod pool, tiers, local stats), skills and supports, the fallback estimate used when PoB's engine isn't running (`calc.rs` defences, `damage.rs` hits), PoB import/export, and `session`: the command layer every frontend calls. |
+| `crates/pob-bundle` | Embeds the generated game data into the app. |
+| `crates/pob-wasm` | pob-core compiled to WebAssembly for the browser build. Tiny C ABI, no wasm-bindgen. |
+| `crates/pob-data` | Converts upstream PoB's Lua game data to JSON (LuaJIT via `mlua`) and decodes the tree art (DDS texture arrays) into WebP sheets. A library (the desktop app runs it when it syncs a newer PoB) and the `pob-data` command (`npm run extract`). |
+| `crates/pob-engine` | The calculation engine: upstream Path of Building run headless through LuaJIT. `calculate` (a build's numbers and the modifiers behind them) and `preview` (PoB's "what if" for nodes and items). `pob-engine-server` serves it over local HTTP for the browser build. |
+| `crates/pob-oracle` | Runs pob-engine on build XML files and records PoB's numbers (`parity/golden/`). |
+| `crates/pob-parity` | Compares Doryani with Path of Building: `seed`, `compare`, `roundtrip`, `explain`, and `samples` (writes `examples/`). |
+| `src-tauri/` | Tauri 2 desktop shell: a `call` command into pob-core's Session, autosave, downloading shared build links, PoB's engine on its own thread (`pob_calc`, `pob_preview`), and game data updates (`gamedata.rs`, `sync.rs`). The commands the frontend invokes are in `src/commands/`. The installer ships PoB from `src-tauri/pob/`. |
+| `src/` | Svelte 5 frontend: the passive tree and its planner (`lib/tree/`), Items (`lib/items/`) and Skills (`lib/skills/`) tabs, and the shared panels, state and API layer directly in `lib/`. |
+| `data/` | Generated JSON: `tree-<version>.json`, `items.json` (bases, mods, uniques, quest rewards, art index), `skills.json`. Don't hand-edit; regenerate. |
+| `public/tree/<version>/` | Generated tree art. `public/items/<version>/` holds item and gem pictures, extracted from a game install with `npm run extract-art`. Game art © Grinding Gear Games. |
+| `parity/` | Builds for the PoB comparison (`builds/`) and PoB's results for them (`golden/`). |
+| `examples/` | Example characters as PoB codes and XML. |
+| `scripts/` | `update-data.mjs`, `parity.mjs`, `bundle-pob.mjs`, `extract-item-art.mjs`. |
+
+## Making an installer
+
+To make a new installer, bump the version (`package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`), then push a tag: `git tag v0.2.0 && git push origin v0.2.0`. A newer installer upgrades an installed Doryani in place (same per-user install; your builds are kept), so keep the identifier and install mode unchanged. The **Release** workflow builds it on Windows and attaches it to a *draft* release to check and publish (Actions → Release → Run workflow builds one without a release). It bundles Path of Building at the commit in `data/pob-upstream.txt` (kept current by `npm run update-data`) and the item pictures in `public/items/`. Locally, `npm run tauri build -- --bundles nsis` → `target/release/bundle/nsis/`.
+
+## Game patches (e.g. 1.0)
+
+Run `npm run update-data` when upstream PoB ships the patch data. It pulls `../PathOfBuilding-PoE2`, re-extracts every tree version, items and gems, runs the tests, rebuilds the web build, and writes `data/UPDATE-REPORT.md`: new tree versions, notables/keystones added, removed or reworded, gems, bases, uniques and mods that changed. Extraction is deterministic, so the report only lists real changes. Add `--art` (with `POE2_DIR` set) after the game itself patches to refresh item pictures, or `--no-pull` to re-extract the checkout as it is. Then run `npm run parity` to see whether any numbers drifted.
+
+## Game data updates: internals
+
+What the in-app update does, from the user's side, is in the [user guide](guide/game-data.md).
+
+Synced sets live in the app's data folder (`%APPDATA%\dev.doryani.app\gamedata\`): `state.json`, and `sets/<commit>/` with PoB's engine files (`pob/`, with `VERSION` and `INDEX`), the extracted JSON (`data/`) and tree art only when it differs from the installer's. Deleting the folder returns to the installed data. Code: `src-tauri/src/gamedata.rs` (sets, loading, fallback), `src-tauri/src/sync.rs` (check, download, extract, on-device checks), `src/lib/GameData.svelte` (the panel). To test a sync without the network, set `DORYANI_POB_SOURCE` to a git checkout of PoB: it stands in for GitHub.
+
+Installers still ship a tested baseline: `npm run update-data` and the release workflow are unchanged.
+
+## The calculation engine
+
+Doryani doesn't reimplement Path of Building's maths: it runs PoB itself. After every change the app exports the build as PoB XML, PoB (headless, LuaJIT) calculates it, and the Character panel shows PoB's numbers with the modifiers behind each one. Hovering a star or editing an item asks PoB's misc calculator what the change would do (the same thing PoB's own tooltips use; ~10 ms).
+
+- **Desktop app:** the engine runs on its own thread. Installed, it uses the copy of PoB shipped with the app (`npm run tauri build` stages it with `npm run bundle-pob`: PoB's Lua and game data, ~50 MB, without images). From source, it uses `../PathOfBuilding-PoE2`. The title bar says which Doryani and which PoB are running, for example `Doryani 0.1.0 · Path of Building 0.23.1 (601768bd1, 2026-11-10)`: PoB's release number, then the commit and its date, because Doryani follows PoB's development branch, which is ahead of that release. The same PoB version is in the tooltip of the "Calculated by Path of Building" line in the character panel.
+- **Browser (`npm run dev`):** pob-core runs as WebAssembly, which can't host Lua, so the dev server starts `pob-engine-server` on 127.0.0.1:1427 and proxies `/pob` to it (restarting it if it exits).
+- **No engine** (it failed to start, or the page is served without one): the panel says "Rough estimate" and shows Doryani's own calculation, which only covers plain modifiers.
+
+Keeping PoB current is `npm run update-data`, as for the rest of the game data.
+
+## Checking calculations against Path of Building
+
+`npm run parity` runs Path of Building on every build in `parity/builds/` (`parity/golden/`: its numbers and every modifier's source), then checks two things:
+
+1. **Round trip** (`parity/roundtrip/`): each build is imported into Doryani and exported again, and PoB must calculate the export exactly as it did the original, every one of its ~700 outputs. This is what makes Doryani's numbers PoB's: anything Doryani's build model lost would show up here.
+2. **What the app shows** (`parity/REPORT.md`): the headline numbers as the Character panel displays them, against PoB's.
+
+Current state: all builds round-trip with no differences, and 98 of 98 headline numbers match, including a level 100 Flicker Strike Martial Artist (1,016,031 hit DPS, Chaos Inoculation, radius jewels, Kalandra's Touch, Mageblood). Add any PoB build XML to `parity/builds/` to include it; `npm run parity -- --seed` regenerates the built-in test builds.
+
+## Tracking changes
+
+Bugs and features are tracked as [GitHub issues](https://github.com/FrocketGaming/doryani/issues). Each user-visible bug or feature gets an issue, labelled `bug` or `enhancement`, and the commit that resolves it ends with `Fixes #<number>`, which closes the issue when it reaches `main`. Known work that isn't being done yet stays as an open issue. Chores such as wording changes need no issue.

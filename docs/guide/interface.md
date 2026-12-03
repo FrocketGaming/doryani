@@ -1,0 +1,11 @@
+# The interface
+
+## Themes
+
+The sun / moon button (top bar, right) switches between dark and light panels. The passive tree stays a night sky in both.
+
+## Interface size and wide windows
+
+The percentage beside the sun / moon button makes the whole interface larger or smaller (90% to 200%), passive tree included; Ctrl and + or - step through the sizes and Ctrl+0 returns to 100%. The size is remembered. It's part of the desktop app: in a browser, use the browser's own zoom.
+
+On very wide windows the passive tree, Config and Calcs use all the width. Items and Skills keep their working column to 1240 pixels, so a mod and its roll stay together, and use the rest for a second column once the tab is 2000 pixels wide: on Items an open item sits beside the base list, comparison or trade search instead of taking its place, and on Skills the support picker opens beside the skill and stays open while you add supports, until the sockets are full. Compare builds stays 1720 pixels wide in the middle.

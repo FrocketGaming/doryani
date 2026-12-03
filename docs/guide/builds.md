@@ -1,0 +1,31 @@
+# Builds
+
+Getting a character into Doryani is covered in the [README](../../README.md#getting-your-character-in). This page is about what you can do with a build once it's there.
+
+## Importing and exporting Path of Building builds
+
+**Import** (top bar) takes a build code or a pobb.in, poe.ninja, Maxroll or Pastebin link. Before anything changes you see the class, level, passives, items and skills that will come across, plus a plain list of what won't (passives that aren't in this tree version, unknown gems, items that don't fit a slot). Importing adds the build to your build list and opens it; the build that was open stays saved, and the message's **Undo** removes the import again. In a plain browser, sites may block downloading a link; paste the code instead (the desktop app downloads links itself).
+
+**Export** (top bar) offers two things. **Copy Path of Building code** copies the build as a PoB code, configuration included; in Path of Building, paste it under Import/Export Build. The export is the same one the parity check round-trips through real PoB.
+
+**Save for the game's Build Planner** writes a `.build` file that Path of Exile 2 itself can show: in game, open the passive tree (P) and pick the build from Build Planner. The file is made by Path of Building's own exporter (`Modules/BuildExportPoE2.lua`), so it is the file PoB would write, and it goes where the game looks: `Documents\My Games\Path of Exile 2\BuildPlanner`, named after the build and its tree version (`Imported Invoker [0.5].build`). Exporting again replaces that file; **Open folder** on the message shows it. One file holds one loadout (the current one, with the loadout's name added when a build has several): its ascendancy, passives with their weapon set, skills with their supports and gem levels, and each worn item written out as a note on its slot. The game's format has no place for jewels in tree sockets or for any numbers. Skills the character is granted (a weapon's own attack, an ascendancy skill) are listed too, as PoB lists them. In a browser the file is downloaded instead, to be moved to that folder by hand. It needs PoB's engine.
+
+## Loadouts
+
+A loadout is a passive tree, gear, skills and configuration you switch between as one, such as a leveling tree and an endgame one, or bossing and mapping. **Loadout** in the top bar switches between them; **New loadout** copies the current one, and changes then go to the copy. Under "… uses", each part can point at another loadout's set (shared: a change shows in both) or at its own copy. Items are one pool: a gear set only says what's equipped where. **Compare tree** offers your other loadouts, so two trees can be drawn together.
+
+Path of Building's loadouts come across on import (trees and sets matched by title or by PoB's `{n}` link tags, as PoB matches them), and export writes every loadout back so PoB lists the same ones.
+
+## Undo and redo
+
+Ctrl+Z takes back the last change to the open build and Ctrl+Y (or Ctrl+Shift+Z) puts it back; the two arrows in the top bar do the same and say what they will undo. Every change to a build counts: passives, items, skills, configuration, loadouts, name and level, even moving the build to another passive tree. Up to 100 steps are kept for each build, so switching to another build and back keeps both histories; they are forgotten when Doryani closes. In a text field, Ctrl+Z undoes your typing as usual. Deleting a build isn't a change to a build: the message that appears then still offers its own Undo.
+
+## Campaign rewards
+
+Like Path of Building, Doryani assumes the campaign is done: the fixed quest rewards (+10% to each elemental resistance, +20 life, 5% increased life and mana, +100 spirit) are counted. The rewards come from upstream's `Data/QuestRewards.lua`, so they update with `npm run update-data`. Untick the campaign-quests box by the spirit meter (Skills tab) to leave the rewards out.
+
+**Passive points and level.** The passive budget is one point per level after the first, plus 2 for each of the 12 campaign quests that give passive points, counted once the character's level reaches that quest's area (level 10 for the first, level 64 for the last; 24 in all). The same quests give the weapon set points. A new build's level is automatic (**Auto** beside the level, as in Path of Building): it is the lowest level with enough points for the tree, so you can plan freely and see what level the tree needs. Type a level to hold it; the tree is then limited to that level's points. Each loadout's passive tree keeps its own level, so a leveling loadout and an endgame one each have their own budget.
+
+## Compare builds
+
+The **Compare builds** tab puts someone else's build (a PoB code, or a pobb.in, poe.ninja, Maxroll or Pastebin link) next to yours. Both equipment frames sit side by side: hover a slot to see both items and what theirs would do in your build, click it to pin the two (with every change) at the top of the right column, and copy their item to yours. On the right, **Numbers** is Path of Building's sidebar for both builds with the difference; below the gear come skills and supports (on a shared main skill: which supports only they or only you use), the configuration settings that differ (often why DPS differs), and the keystones and notables only one of you has. Their build is only shown there: it isn't saved, and yours doesn't change unless you copy something over.
