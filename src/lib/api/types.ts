@@ -1,0 +1,447 @@
+// What pob-core's Session takes and returns: the passive tree, items, skills, builds and their views.
+
+export type NodeKind =
+  | "normal"
+  | "notable"
+  | "keystone"
+  | "jewelSocket"
+  | "attribute"
+  | "classStart"
+  | "ascendancyStart";
+
+export interface Edge { to: number; orbit: number }
+export interface AttrOption { name: string; stats: string[] }
+export interface Variant { ascendancy: string; name?: string; stats?: string[]; icon?: string }
+export interface ArtRect { image: string; x: number; y: number; width: number; height: number }
+
+export interface TreeNode {
+  id: number;
+  name: string;
+  kind: NodeKind;
+  /** A "choose one" ascendancy node (Implanted Gems…); its options are free, one at a time. */
+  choice?: boolean;
+  choiceOption?: boolean;
+  x: number;
+  y: number;
+  group: number;
+  orbit: number;
+  stats: string[];
+  icon?: string;
+  ascendancy?: string;
+  classStart?: string[];
+  options?: AttrOption[];
+  flavour?: string;
+  unlock?: { ascendancy?: string; nodes: number[] };
+  variants?: Variant[];
+  /** The distilled emotions that anoint this notable onto an amulet; absent when it can't be. */
+  recipe?: string[];
+  edges: Edge[];
+}
+
+export interface AscendancyInfo { id: string; name: string; startNode: number | null; background?: ArtRect }
+export interface ClassInfo { name: string; startNode: number; background?: ArtRect; ascendancies: AscendancyInfo[] }
+
+export interface ArtIndex {
+  base: string;
+  sheets: { file: string; dimFile: string; cell: number; cols: number }[];
+  icons: Record<string, [number, number]>;
+  backgrounds: Record<string, string>;
+}
+
+export interface TreeData {
+  version: string;
+  orbitRadii: number[];
+  groups: Record<string, [number, number]>;
+  classes: ClassInfo[];
+  nodes: TreeNode[];
+  art?: ArtIndex;
+}
+
+export type Slot =
+  | "Weapon" | "Offhand" | "Weapon2" | "Offhand2" | "Helmet" | "BodyArmour" | "Gloves"
+  | "Boots" | "Amulet" | "Ring1" | "Ring2" | "Belt"
+  | "LifeFlask" | "ManaFlask" | "Charm1" | "Charm2" | "Charm3";
+export type Rarity = "Normal" | "Magic" | "Rare" | "Unique";
+export type LineKind = "implicit" | "enchant" | "rune" | "prefix" | "suffix" | "explicit";
+export type Affix = "Prefix" | "Suffix";
+
+export interface ModLine { text: string; kind: LineKind; modId?: string }
+export interface Item {
+  id: number;
+  rarity: Rarity;
+  name: string;
+  base: string;
+  itemLevel: number;
+  quality: number;
+  corrupted: boolean;
+  lines: ModLine[];
+  /** Jewels: the area they affect ("Medium", "Very Large", "Variable", …). */
+  radius?: string;
+  /** Rune sockets in order: the socketable in each ("" when empty). */
+  sockets?: string[];
+  /** Jewel sockets on the item itself. */
+  jewelSockets?: number;
+}
+
+/** A socketable that does something on an item, and what it grants there. */
+export interface RuneOption { name: string; kind: string; levelReq: number; lines: string[] }
+export interface Property { label: string; value: string; augmented: boolean }
+export interface ItemView {
+  name: string;
+  itemType: string;
+  local: { properties: Property[]; localLines: number[] };
+  tiers: (number | null)[];
+  ranges: (string | null)[];
+  req: { level: number; str: number; dex: number; int: number };
+  openPrefixes: number;
+  openSuffixes: number;
+}
+export interface Gear {
+  items: Record<string, Item>;
+  slots: Partial<Record<Slot, number>>;
+  nextId: number;
+  weaponSet: number;
+  /** Jewels in passive tree sockets: socket node id → item id. */
+  treeSockets?: Record<string, number>;
+  /** Items in sockets Doryani has no slot for, by PoB slot name (e.g. "Gloves Jewel Socket 1"). */
+  otherSlots?: Record<string, number>;
+}
+
+/** Where a jewel goes: a passive tree socket, or a jewel socket on an item. */
+export type JewelTarget = { kind: "tree"; node: number } | { kind: "item"; name: string };
+
+/** A socketed jewel's area, from PoB (tree units around the socket). */
+export interface JewelRadius { socket: number; item: number; label?: string | null; inner: number; outer: number; nodes: number[] }
+
+export interface ItemBase {
+  name: string;
+  itemType: string;
+  subType?: string;
+  tags: string[];
+  implicits?: string[];
+  defences?: Record<string, number>;
+  weapon?: Record<string, number>;
+  req: { level: number; str: number; dex: number; int: number };
+  maxQuality: number;
+  /** Most rune sockets the base can have. */
+  socketLimit?: number;
+}
+export interface UniqueDef { name: string; base: string; implicits: string[]; lines: string[] }
+export interface ItemArtRef { file: string; w: number; h: number }
+export interface ItemData {
+  version: string;
+  bases: ItemBase[];
+  uniques: UniqueDef[];
+  art?: { base: string; cell: number; bases: Record<string, ItemArtRef>; uniques: Record<string, ItemArtRef>; gems?: Record<string, ItemArtRef>; runes?: Record<string, ItemArtRef> };
+}
+export interface ModTier { id: string; tier: number; name: string; level: number; lines: string[] }
+export interface ModFamily { affix: Affix; group: string; tags: string[]; tiers: ModTier[] }
+
+export interface GemLevel { req: number; mana?: number; manaPerSec?: number; spirit?: number; reservationMult?: number; manaMult?: number }
+export interface GemDef {
+  id: string;
+  name: string;
+  support: boolean;
+  gemType: string;
+  tags: string[];
+  color: number;
+  weights: [number, number, number];
+  weaponReq?: string;
+  maxLevel: number;
+  family?: string;
+  description: string;
+  /** The level of uncut gem that makes it; 0 for gems no uncut gem makes (Lineage supports, …). */
+  tier: number;
+  /** Granted by an item or a passive, not socketed as a gem: left out of the pickers. */
+  granted?: boolean;
+  types: string[];
+  levels: GemLevel[];
+  icon?: string;
+}
+export interface SkillData { version: string; gems: GemDef[] }
+export interface GemSlot { gem: string; level: number; quality: number }
+export interface SkillGroup {
+  id: number;
+  active: GemSlot;
+  /** Skills socketed into a meta gem (Cast on Critical's spells); they share the 5 sockets. */
+  socketed?: GemSlot[];
+  supports: GemSlot[];
+  enabled: boolean;
+  /** PoB attributes Doryani keeps as they are (mainActiveSkill: which skill of the group is main, 1-based). */
+  pob?: Record<string, string>;
+}
+export interface GroupView {
+  types: string[];
+  /** Types of each socketed skill, after the group's supports. */
+  socketedTypes: string[][];
+  /** A meta gem: skills can be socketed into it. */
+  canSocket: boolean;
+  supportOk: boolean[];
+  supportDupe: boolean[];
+  manaCost?: number;
+  /** Mana per second, for a skill that costs while it is used rather than per use. */
+  manaPerSecond?: number;
+  spirit: number;
+  requirements: [number, number, number];
+  levelReq: number;
+  /** The weapon sets the skill is used with (at least one), as Path of Building settled them. */
+  sets: SkillSets;
+}
+
+export interface SkillSets {
+  set1: boolean;
+  set2: boolean;
+  /** Granted by a weapon: it belongs to that weapon's set. */
+  locked: boolean;
+  /** Reserves in both sets whatever is chosen. */
+  forcedBoth: boolean;
+}
+
+export interface Build {
+  name: string;
+  level: number;
+  class: string;
+  ascendancy: string | null;
+  allocated: number[];
+  attributeChoices: Record<string, number>;
+  gear: Gear;
+  skills: { groups: SkillGroup[]; nextId: number };
+  questSpirit: boolean;
+  /** The level follows the passive tree (the lowest level that affords it) until one is typed in. */
+  levelAuto?: boolean;
+  /** The Martyr of the First Edict's extra passive point is claimed. */
+  martyrPoint?: boolean;
+  treeVersion: string;
+  mainGroup?: number;
+  /** Weapon-set passives: set I, set II (absent when there are none). */
+  weaponSetNodes?: [number[], number[]];
+}
+
+/** Someone else's build loaded to compare against (never saved or changed). */
+/** A build's passives, as tree compare draws them over yours. */
+export interface PeekedBuild {
+  name: string;
+  class: string;
+  /** Display name. */
+  ascendancy: string | null;
+  treeVersion: string;
+  allocated: number[];
+  /** Weapon-set passives: set I, set II. */
+  weaponSetNodes?: [number[], number[]];
+}
+
+export interface VersusView {
+  build: Build;
+  items: Record<string, ItemView>;
+  skills: GroupView[];
+  mainSkill: number | null;
+  points: { main: number; ascendancy: number };
+  /** The build as PoB XML, for PoB's engine. */
+  xml: string;
+}
+
+export interface StatSource { node?: number; slot?: Slot; name: string; text: string }
+export interface StatLine { category: string; template: string; text: string; sources: StatSource[] }
+export interface StatGroup { category: string; lines: StatLine[] }
+
+export interface Contribution { kind: "base" | "inc" | "more"; value: number; source: StatSource }
+export interface Computed {
+  value: number;
+  base: number;
+  inc: number;
+  more: number;
+  cap?: number;
+  uncapped?: number;
+  parts: Contribution[];
+}
+export interface CalcOutput {
+  stats: Record<string, Computed>;
+  applied: number;
+  conditional: number;
+  unmet: Record<string, string[]>;
+}
+
+export interface TypeDamage { damageType: string; baseMin: number; baseMax: number; inc: number; more: number; min: number; max: number }
+export interface DamageFactor { stat: string; kind: "base" | "inc" | "more"; value: number; source: StatSource }
+export interface DamageOutput {
+  group: number;
+  skill: string;
+  kind: "Spell" | "Attack" | "None";
+  types: TypeDamage[];
+  averageHit: number;
+  critChance: number;
+  critBonus: number;
+  effectiveHit: number;
+  speed: number;
+  /** Hit DPS: the player's own hits with this skill. */
+  dps: number;
+  factors: DamageFactor[];
+  conditional: number;
+  notes: string[];
+  /** The build's damage as Path of Building totals it (minions, damage over time and ailments
+   *  included); absent without PoB's results. */
+  headline?: DamageHeadline | null;
+  /** PoB's sidebar damage lines for this skill, then its minion's. */
+  lines: DamageLine[];
+}
+/** `kind`: the Full DPS roll-up, the minion alone, you and the minion, damage over time alone,
+ *  hits and more (ailments, damage over time), or hits. */
+export interface DamageHeadline { kind: "full" | "minion" | "both" | "dot" | "combined" | "hit"; label: string; value: number }
+export interface DamageLine { stat: string; label: string; value: number; minion: boolean }
+
+/** A loadout: a name and which passive tree, gear set, skill set and configuration it uses. */
+export interface Loadout { name: string; tree: number; items: number; skills: number; config: number }
+export type LoadoutPart = "tree" | "items" | "skills" | "config";
+export interface LoadoutsView {
+  /** Empty: the build has its one setup and no loadouts yet. */
+  list: Loadout[];
+  active: number;
+  /** Titles of every tree, gear set, skill set and configuration, by index. */
+  trees: string[];
+  items: string[];
+  skills: string[];
+  configs: string[];
+}
+
+export interface BuildView {
+  build: Build;
+  loadouts: LoadoutsView;
+  points: {
+    main: number;
+    ascendancy: number;
+    maxMain: number;
+    maxAscendancy: number;
+    /** Weapon-set passives in set I and set II, and how many a set can have. */
+    weaponSet: [number, number];
+    maxWeaponSet: number;
+  };
+  stats: StatGroup[];
+  items: Record<string, ItemView>;
+  calc: CalcOutput;
+  skills: GroupView[];
+  spiritReserved: number;
+  /** Spirit and what is reserved of it in weapon set I and in set II (with PoB's engine). */
+  spiritSets?: [{ total: number; reserved: number }, { total: number; reserved: number }];
+  /** How many skills may hold a copy of the same Lineage support (with PoB's engine). */
+  lineageLimit?: number;
+  damage: DamageOutput[];
+  mainSkill: number | null;
+  treeVersion: string;
+  latestTree: string;
+  treeVersions: string[];
+  loadNotice?: string;
+  /** "Path of Building <commit>" when calc and the main skill's damage are PoB's; absent for
+   *  Doryani's own (rough) estimate. */
+  engine?: string | null;
+  /** Set by the app, not Rust: PoB is recalculating and its figures here (calc, the main skill's
+   *  damage, spirit, costs) are still those of the build before the last change. */
+  held?: string;
+  /** Jewels in tree sockets and the passives in their radius (empty without PoB's results). */
+  jewels: JewelRadius[];
+  /** PoB's configuration options that matter to this build (empty without its results). */
+  configOptions: ConfigOption[];
+  /** The open build's id in the build list, and every saved build (most recently edited first). */
+  buildId: string;
+  builds: BuildEntry[];
+  /** Whether there is a change to this build to undo or redo, and what it was ("passive change"). */
+  canUndo: boolean;
+  canRedo: boolean;
+  undoWhat?: string;
+  redoWhat?: string;
+}
+
+/** A saved build as the build list shows it. */
+export interface BuildEntry {
+  id: string;
+  name: string;
+  class: string;
+  /** Display name. */
+  ascendancy: string | null;
+  level: number;
+}
+
+export type ConfigValue = boolean | number | string;
+export interface ConfigOption {
+  section: string;
+  var: string;
+  /** "check", "count", "countAllowZero", "integer", "float" or "list". */
+  type: string;
+  label: string;
+  tooltip?: string;
+  value?: ConfigValue;
+  placeholder?: ConfigValue;
+  default?: ConfigValue;
+  list?: { val: ConfigValue; label: string }[];
+}
+
+export interface Conversion { from: string; to: string; kept: number; dropped: [number, string][]; ascendancyDropped: boolean }
+
+export interface Preview {
+  add: number[];
+  remove: number[];
+  reachable: boolean;
+  /** Weapon-set passives on the path that would join the main tree. */
+  promote?: number[];
+  /** Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II. */
+  set?: number;
+  calc?: Record<string, number> | null;
+  /** `calc` is Path of Building's "what if" (otherwise Doryani's own estimate, with fewer numbers). */
+  pob?: boolean;
+  /** PoB's "what if" for the hovered passive on its own, when the click takes more than it
+   *  (a path to it, or the passives that depend on it). */
+  calcAlone?: Record<string, number> | null;
+}
+
+/** Where clicks allocate passives: 0 = main tree, 1 or 2 = weapon set I or II. */
+export type AllocMode = 0 | 1 | 2;
+
+/** A passive you could take that grants a stat line ("Get more" on the stat index). */
+export interface MoreCandidate {
+  node: number;
+  name: string;
+  kind: NodeKind;
+  /** An ascendancy passive: costs ascendancy points. */
+  ascendancy: boolean;
+  /** The passive's own line for the stat. */
+  text: string;
+  gain: number;
+  /** What taking it adds, counting passives on the way that grant the stat too. */
+  pathGain: number;
+  /** pathGain written like the stat line's number: "+15%". */
+  lead: string;
+  points: number;
+  /** Passives on the way that also grant the stat. */
+  along: number;
+  path: number[];
+}
+
+export interface ImportReport {
+  class: string;
+  ascendancy: string | null;
+  level: number;
+  treeVersion: string;
+  passives: number;
+  items: number;
+  equipped: number;
+  skills: number;
+  /** Names of the build's loadouts (empty: one setup). */
+  loadouts: string[];
+  warnings: string[];
+}
+
+/** What the power heat map scores: passives you could take (with their paths, nearest first)
+ *  and the passives you have (with what removing each would take away). */
+export interface PowerTargets {
+  add: { node: number; path: number[]; points: number; ascendancy: boolean }[];
+  remove: { node: number; nodes: number[] }[];
+}
+
+/** The same for the build as a plan would leave it (passives removed, then passives taken in
+ *  order): what the plan changes in the build, and the points it leaves. */
+export interface PlanTargets extends PowerTargets {
+  added: number[];
+  removed: number[];
+  left: { main: number; ascendancy: number };
+  /** The build's level with the plan taken (higher than now while the level follows the tree). */
+  level: number;
+}

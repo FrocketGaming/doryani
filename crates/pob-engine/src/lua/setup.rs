@@ -1,0 +1,137 @@
+//! Starting PoB headless, loading a build, and helpers the other chunks share.
+
+/// PoB loads `lua-utf8` (a C module). Headless calcs only need these; byte-wise is fine for them.
+pub(crate) const UTF8_SHIM: &str = r#"
+local M = {}
+M.find, M.gsub, M.match, M.sub, M.reverse, M.len = string.find, string.gsub, string.match, string.sub, string.reverse, string.len
+function M.next(s, i)
+  i = (i or 0) + 1
+  if i > #s then return nil end
+  return i, s:byte(i)
+end
+return M
+"#;
+
+/// File access relative to PoB's src folder (`__pob_base`), and PoB's "#@" first lines skipped.
+pub(crate) const LOADERS: &str = r##"
+local base = __pob_base
+local function resolve(path)
+  if type(path) ~= "string" or path:match("^/") or path:match("^%a:[/\\]") then return path end
+  return base .. "/" .. path
+end
+local raw_open, raw_lines = io.open, io.lines
+io.open = function(path, mode) return raw_open(resolve(path), mode) end
+io.lines = function(path, ...) if path == nil then return raw_lines() end return raw_lines(resolve(path), ...) end
+local function read(path)
+  local f = raw_open(resolve(path), "rb")
+  if not f then return nil end
+  local s = f:read("*a")
+  f:close()
+  if s:sub(1, 1) == "#" then s = "--" .. s end
+  return s
+end
+function loadfile(path)
+  local s = read(path)
+  if not s then return nil, "cannot open " .. tostring(path) end
+  return loadstring(s, "@" .. path)
+end
+function dofile(path)
+  local fn, err = loadfile(path)
+  if not fn then error(err, 2) end
+  return fn()
+end
+package.path = base .. "/../runtime/lua/?.lua;" .. base .. "/../runtime/lua/?/init.lua;" .. base .. "/?.lua;" .. package.path
+table.insert(package.loaders, 2, function(name)
+  local path = package.searchpath(name, package.path)
+  if not path then return nil end
+  local fn, err = loadfile(path)
+  if not fn then error(err, 2) end
+  return fn
+end)
+-- On a startup error PoB prints a message and waits for Enter; fail instead of hanging.
+arg = {}
+io.read = function() error("Path of Building stopped during startup (message printed above)") end
+"##;
+
+/// Loading a build, checked. PoB switches builds on its next frame and reports a failure there by
+/// putting a message on its screen, which nobody sees here: the engine would go on answering for
+/// the build it had before. So the switch is verified and a failure is an error.
+/// PoB runs from a checkout in developer mode, where closing a build saves it to disk first; the
+/// engine never saves builds, and a save that fails must not stop the next build from loading, so
+/// that is switched off. The message popups a load can open are dropped: there is no one to read them.
+pub(crate) const LOAD: &str = r#"
+main.disableDevAutoSave = true
+return function(xml, name)
+  launch.promptMsg = nil
+  loadBuildFromXML(xml, name)
+  local problem = launch.promptMsg
+  local pending = main.newMode ~= nil
+  launch.promptMsg = nil
+  for i = #main.popups, 1, -1 do main.popups[i] = nil end
+  if problem or pending then
+    main.newMode = nil
+    problem = tostring(problem or "it kept the build it had"):gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", ""):gsub("%sPress Enter/Escape.*", ""):gsub("%s+", " ")
+    error("the build didn't load: " .. problem, 0)
+  end
+end
+"#;
+
+/// Shared by the chunks below: the build's damage, and which of PoB's sidebar stats apply.
+pub(crate) const HELPERS: &str = r#"
+-- The build's damage and what it is made of, read the way PoB's own "Full DPS" power stat reads
+-- an output (data.powerStatList.GetFromOutput): the Full DPS roll-up when skills are included in
+-- it, else the main skill's combined DPS (hits, damage over time, ailments) plus its minion's.
+-- Kinds: "full", "minion" (the minion deals all of it), "both", "dot" (damage over time and no
+-- hits), "combined" (hits and more), "hit".
+function doryaniDamage(out, noFull)
+  local function n(v) return type(v) == "number" and v == v and v or 0 end
+  if not noFull and n(out.FullDPS) > 0 then return out.FullDPS, "full" end
+  local own = n(out.CombinedDPS)
+  local minion = type(out.Minion) == "table" and n(out.Minion.CombinedDPS) or 0
+  if minion > 0 then return own + minion, own > 0 and "both" or "minion" end
+  local hit = n(out.TotalDPS)
+  if own > 0 and hit <= 0 and n(out.TotalDotDPS) > 0 then return own, "dot" end
+  if own > 0 and math.abs(own - hit) > own * 1e-9 then return own, "combined" end
+  return own > 0 and own or hit, "hit"
+end
+
+-- PoB's display stats (Modules/BuildDisplayStats.lua) for an actor's main skill, the way
+-- buildMode:CompareStatList picks them: those for the skill's kind (flag), not child stats.
+function doryaniStatList(stats, actor)
+  local flags = {}
+  pcall(function() flags = actor.mainSkill.activeEffect.statSet.skillFlags or {} end)
+  local outl, seen = {}, {}
+  for _, s in ipairs(stats or {}) do
+    if s.stat and not s.childStat and s.stat ~= "SkillDPS" and (not s.flag or flags[s.flag]) and not seen[s.stat] then
+      seen[s.stat] = true
+      outl[#outl + 1] = s
+    end
+  end
+  return outl
+end
+
+-- The damage lines PoB's sidebar would show for this output (Hit DPS, DoT DPS, Ignite DPS, Total
+-- DPS inc. DoT, Full DPS…), then the minion's: { stat, label, value, minion }.
+function doryaniDamageLines(out, env)
+  local lines = {}
+  local function add(stats, o, isMinion)
+    for _, s in ipairs(stats) do
+      local v = o[s.stat]
+      if type(v) == "number" and v == v and v ~= 0 and (s.stat:find("DPS", 1, true) or s.stat == "TotalDot") and not s.stat:find("Pvp", 1, true) then
+        -- As the sidebar (buildMode:AddDisplayStatList): a stat with a condFunc shows when it passes.
+        local ok = true
+        if s.condFunc then
+          local fine, res = pcall(s.condFunc, v, o)
+          ok = fine and res and true or false
+        end
+        if ok then lines[#lines + 1] = { stat = s.stat, label = s.label, value = v, minion = isMinion } end
+      end
+    end
+  end
+  add(doryaniStatList(build.displayStats, env and env.player), out, false)
+  if type(out.Minion) == "table" and env and env.minion then
+    add(doryaniStatList(build.minionDisplayStats, env.minion), out.Minion, true)
+  end
+  return lines
+end
+"#;
