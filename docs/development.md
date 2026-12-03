@@ -39,6 +39,8 @@ npm run extract-art -- "E:/SteamLibrary/steamapps/common/Path of Exile 2"   # re
 
 ## Making an installer
 
+Before tagging a release, pull the latest game data from Path of Building: run `npm run update-data`, then `npm run parity`, and merge the result first (see [Game patches](#game-patches-eg-10)). The installer ships the data it was built with, so a release built on current data doesn't ask people to sync as soon as they install it. They only need the in-app sync when Path of Building changes after the release.
+
 To make a new installer, bump the version (`package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`), then push a tag: `git tag v0.2.0 && git push origin v0.2.0`. A newer installer upgrades an installed Doryani in place (same per-user install; your builds are kept), so keep the identifier and install mode unchanged. The **Release** workflow builds it on Windows and attaches it to a *draft* release to check and publish (Actions → Release → Run workflow builds one without a release). It bundles Path of Building at the commit in `data/pob-upstream.txt` (kept current by `npm run update-data`) and the item pictures in `public/items/`. Locally, `npm run tauri build -- --bundles nsis` → `target/release/bundle/nsis/`.
 
 ## Game patches (e.g. 1.0)
