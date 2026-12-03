@@ -1,7 +1,7 @@
 //! The fallback estimate, part 2: hit damage for a skill group.
 //!
 //! This is Doryani's own rough estimate, shown only when Path of Building's engine isn't
-//! running (`pob-engine` is what normally calculates; see "The calculation engine" in the README).
+//! running (`pob-engine` is what normally calculates; see "The calculation engine" in docs/development.md).
 //!
 //! Base damage comes from the gem (spells: per-level stat values) or the equipped weapon ×
 //! the gem's damage multiplier (attacks). Modifiers come from three places, each traced:

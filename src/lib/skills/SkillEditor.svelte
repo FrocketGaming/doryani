@@ -6,6 +6,7 @@
   import SupportPicker from "./SupportPicker.svelte";
   import GemCard from "./GemCard.svelte";
   import { gemText, showGemTip, hideGemTip } from "./gemtext.svelte";
+  import { statements } from "./gemlines";
 
   /** `picking`: which picker is open. `beside`: the picker is shown by the tab, in a column
    *  of its own (very wide windows), so the skill stays here. */
@@ -181,7 +182,7 @@
             <span class="sname" style:color="var(--g-{sg?.color ?? 0})">{sg?.name ?? s.gem}</span>
             <span class="sdesc">{brief(sg?.description ?? "")}</span>
             {#each gemText.get(s.gem, s.level)?.sets ?? [] as set}
-              {#each set.lines as line}<span class="sline">{line}</span>{/each}
+              {#each set.lines.flatMap(statements) as line}<span class="sline">{line}</span>{/each}
             {/each}
             {#if !view.supportOk[i]}<span class="swarn">Can't support {gem?.name}{#if socketed.length} or the skills socketed in it{/if}: it has no effect here.</span>{/if}
             {#if view.supportDupe[i]}<span class="swarn">Already supporting this skill above. A skill can use each support only once.</span>{/if}

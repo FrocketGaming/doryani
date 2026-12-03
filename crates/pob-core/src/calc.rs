@@ -1,7 +1,7 @@
 //! The fallback estimate, part 1: attributes and defences.
 //!
 //! This is Doryani's own rough estimate, shown only when Path of Building's engine isn't
-//! running (`pob-engine` is what normally calculates; see "The calculation engine" in the README).
+//! running (`pob-engine` is what normally calculates; see "The calculation engine" in docs/development.md).
 //!
 //! Follows upstream PoB2's order and constants (CalcSetup.lua / CalcPerform.lua):
 //!   attributes = class base + flat, × (1 + increased)
