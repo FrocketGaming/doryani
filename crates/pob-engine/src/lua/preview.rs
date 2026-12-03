@@ -1,5 +1,8 @@
 //! PoB's "what if" for a change to the loaded build.
 
+/// "What if" for the loaded build, the way PoB's own node and item tooltips work: its misc
+/// calculator with addNodes/removeNodes or repSlotName/repItem overrides, without reloading.
+/// Returns the headline numbers Doryani shows, under Doryani's keys.
 pub(crate) const PREVIEW: &str = r#"
 return function(req)
   local calcFunc = build.calcsTab:GetMiscCalculator()

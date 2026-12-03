@@ -1,5 +1,5 @@
-//! Core model for Doryani: passive tree, build state, and (for now) text-level stat summaries.
-//! The full calc engine will land here later; see README for the roadmap.
+//! Core model for Doryani: the passive tree, build state, items, skills, and text-level stat summaries.
+//! Numbers come from Path of Building (`pob-engine`); `calc` and `damage` are the fallback estimate.
 
 pub mod build;
 pub mod calc;

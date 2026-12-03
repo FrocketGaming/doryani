@@ -1,8 +1,5 @@
 //! Scoring many changes at once: passives and anoints (the heat map), and supports.
 
-/// "What if" for the loaded build, the way PoB's own node and item tooltips work: its misc
-/// calculator with addNodes/removeNodes or repSlotName/repItem overrides, without reloading.
-/// Returns the headline numbers Doryani shows, under Doryani's keys.
 /// The power heat map: one stat for many changes at once (PoB's CalcsTab:PowerBuilder does the
 /// same with its misc calculator). `req = { stat, entries = { { add = {id…} } | { remove = {id…} } … } }`
 /// → `{ base, values = { … } }`, `values[i]` the stat with entry i applied.
