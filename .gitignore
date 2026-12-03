@@ -4,6 +4,7 @@
 /src-tauri/gen
 .impeccable/
 PRODUCT.md
+DESIGN.md
 /src/wasm/*.wasm
 /.cache
 data/UPDATE-REPORT.md
