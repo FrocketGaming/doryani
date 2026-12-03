@@ -83,13 +83,24 @@ fn main() -> Result<()> {
     let skill_data = extract_skills(&src, &latest)?;
     let gem_names: Vec<String> = skill_data.gems.iter().map(|g| g.name.clone()).collect();
     // Item art from a game dump made by scripts/extract-item-art.mjs (your own PoE2 install).
-    // Defaults to .cache/poe2-dump so a plain `npm run extract` never drops the art.
+    // Defaults to .cache/poe2-dump. Without a dump, the index already in items.json is kept (the
+    // pictures it points at are committed in public/items), so a plain `npm run extract` never
+    // drops the art; new bases get pictures at the next `npm run extract-art`.
+    let ipath = out.join("items.json");
     let dump = dump.map(PathBuf::from).or_else(|| Some(PathBuf::from(".cache/poe2-dump")).filter(|p| p.join("tables").exists()));
     match &dump {
         Some(d) => add_item_art(&mut item_data, &gem_names, d, &web_root)?,
-        None => println!("  note: no game dump (.cache/poe2-dump); items will have no pictures. Run `npm run extract-art`."),
+        None => {
+            let kept = std::fs::read_to_string(&ipath).ok().and_then(|t| serde_json::from_str::<pob_core::items::ItemData>(&t).ok()).and_then(|i| i.art);
+            match kept {
+                Some(art) => {
+                    println!("  note: no game dump (.cache/poe2-dump); kept the item pictures already indexed. Run `npm run extract-art` to refresh them.");
+                    item_data.art = Some(art);
+                }
+                None => println!("  note: no game dump (.cache/poe2-dump); items will have no pictures. Run `npm run extract-art`."),
+            }
+        }
     }
-    let ipath = out.join("items.json");
     std::fs::write(&ipath, serde_json::to_string(&item_data)?)?;
     println!("wrote {} — {} bases, {} mods, {} uniques", ipath.display(), item_data.bases.len(), item_data.mods.len(), item_data.uniques.len());
 
