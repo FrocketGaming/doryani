@@ -5,6 +5,7 @@
   // without the engine the card shows what the gem data alone has.
   import GemIcon from "./GemIcon.svelte";
   import { gemText } from "./gemtext.svelte";
+  import { statements } from "./gemlines";
   import type { GemDef } from "../api";
 
   let { gem, level, quality = 0 }: { gem: GemDef; level: number; quality?: number } = $props();
@@ -39,8 +40,6 @@
     return [...parts, gem.weaponReq ?? ""].filter(Boolean);
   });
 
-  /** Path of Building breaks long lines for its own tooltip width; the card wraps them itself. */
-  const flat = (line: string) => line.split(/\s*\n\s*/).join(" ");
   const has = (label: string) => !!text?.base.some((r) => r.label.startsWith(label));
   /** Sections with something to show. A lone section named after the gem needs no title. */
   const sets = $derived((text?.sets ?? []).filter((s) => s.lines.length || s.critChance || s.attackDamage));
@@ -65,13 +64,13 @@
         {#if titled && s.label}<h4>{s.label}</h4>{/if}
         {#if s.critChance && (i > 0 || !has("Critical Hit Chance"))}<p class="fig"><span>Critical Hit Chance:</span> {s.critChance.toFixed(2)}%</p>{/if}
         {#if s.attackDamage && (i > 0 || !has("Attack Damage"))}<p class="fig"><span>Attack Damage:</span> {Math.round(s.attackDamage)}%</p>{/if}
-        {#each s.lines as line}<p class="line">{flat(line)}</p>{/each}
+        {#each s.lines.flatMap(statements) as line}<p class="line">{line}</p>{/each}
       </section>
     {/each}
     {#if text.quality.length}
       <section class="quality">
         <h4>Additional Effects From Quality</h4>
-        {#each text.quality as line}<p class="line">{flat(line)}</p>{/each}
+        {#each text.quality.flatMap(statements) as line}<p class="line">{line}</p>{/each}
         <p class="at">at +20% quality</p>
       </section>
     {/if}

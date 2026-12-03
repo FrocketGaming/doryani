@@ -4,6 +4,7 @@
   import { app } from "../state.svelte";
   import { api, engineSupportPower, type SkillGroup } from "../api";
   import { gemText } from "./gemtext.svelte";
+  import { statements } from "./gemlines";
 
   /** `socket`: pick a skill to socket into this meta gem instead of a support. */
   /** `beside`: shown in a column of its own next to the skill, where it stays open after a gem
@@ -158,7 +159,7 @@
           </span>
           <span class="desc">{g.description}</span>
           {#each gemText.get(g.id, 1)?.sets ?? [] as s}
-            {#each s.lines as line}<span class="line">{line}</span>{/each}
+            {#each s.lines.flatMap(statements) as line}<span class="line">{line}</span>{/each}
           {/each}
         </button>
       </li>
