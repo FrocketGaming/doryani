@@ -1100,8 +1100,38 @@
     ],
     "value": 1127.9784225156782
   },
+  "groupSets": [
+    {
+      "forcedBoth": false,
+      "group": 1,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "LightningArrowPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 2,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "MetaMirageDeadeyePlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 3,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "skill": "MeleeBowPlayer"
+    }
+  ],
   "jewels": {},
   "level": 80,
+  "lineage": {
+    "limit": 1,
+    "over": {}
+  },
   "mainSkill": "Lightning Arrow",
   "output": {
     "AbsorptionCharges": 0,
@@ -2384,6 +2414,16 @@
       ]
     }
   },
+  "spiritSets": [
+    {
+      "left": 100,
+      "total": 100
+    },
+    {
+      "left": 100,
+      "total": 100
+    }
+  ],
   "upstreamCommit": "601768b",
   "upstreamVersion": "0.23.1 (601768b, 2026-11-10)"
 }

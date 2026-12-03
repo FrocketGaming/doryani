@@ -1035,8 +1035,38 @@
     ],
     "value": 278.88086000000004
   },
+  "groupSets": [
+    {
+      "forcedBoth": false,
+      "group": 1,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "MetaCastOnCritPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 2,
+      "locked": false,
+      "set1": true,
+      "set2": true,
+      "skill": "ElementalStormPlayer"
+    },
+    {
+      "forcedBoth": false,
+      "group": 3,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "skill": "MeleeQuarterstaffPlayer"
+    }
+  ],
   "jewels": {},
   "level": 85,
+  "lineage": {
+    "limit": 1,
+    "over": {}
+  },
   "mainSkill": "Thunderstorm",
   "output": {
     "AbsorptionCharges": 0,
@@ -2405,6 +2435,16 @@
       ]
     }
   },
+  "spiritSets": [
+    {
+      "left": 0,
+      "total": 100
+    },
+    {
+      "left": 0,
+      "total": 100
+    }
+  ],
   "upstreamCommit": "601768b",
   "upstreamVersion": "0.23.1 (601768b, 2026-11-10)"
 }

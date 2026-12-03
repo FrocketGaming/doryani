@@ -977,8 +977,13 @@
     ],
     "value": 0.18890746875000003
   },
+  "groupSets": {},
   "jewels": {},
   "level": 1,
+  "lineage": {
+    "limit": 1,
+    "over": {}
+  },
   "mainSkill": "Punch",
   "output": {
     "AbsorptionCharges": 0,
@@ -1791,6 +1796,16 @@
       ]
     }
   },
+  "spiritSets": [
+    {
+      "left": 100,
+      "total": 100
+    },
+    {
+      "left": 100,
+      "total": 100
+    }
+  ],
   "upstreamCommit": "601768b",
   "upstreamVersion": "0.23.1 (601768b, 2026-11-10)"
 }
