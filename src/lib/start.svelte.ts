@@ -30,6 +30,8 @@ const ATTR_NAMES = ["Strength", "Dexterity", "Intelligence"];
 /** The weapon a class starts with, for skills any martial weapon can use. */
 const CLASS_WEAPON: Record<string, string> = { Warrior: "Two Hand Mace", Ranger: "Bow", Huntress: "Spear", Mercenary: "Crossbow", Monk: "Quarterstaff", Druid: "Talisman" };
 const STOPPED = Symbol("stopped");
+/** The most passive points taken beyond the plan to meet attribute requirements. */
+const EXTRA_POINTS = 5;
 
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`;
 
@@ -244,9 +246,14 @@ class Starter {
         await equip(needs.weapon, "Weapon", level);
         if (needs.shield) await equip("Shield", "Offhand", level);
       }
-      await settle();
-      const v = app.view;
-      if (v) {
+      const main = gem.color >= 1 && gem.color <= 3 ? gem.color - 1 : 2;
+      const given = [0, 0, 0];
+      /** Point every attribute passive that has no choice yet at what the build is furthest short
+       *  of (once nothing is short, at the skill's own attribute). Returns what the build has and
+       *  requires afterwards. */
+      const assign = async (): Promise<{ have: number[]; need: number[] }> => {
+        await settle();
+        const v = app.view as BuildView;
         const have = ATTRS.map((a) => v.calc.stats[a]?.value ?? 0);
         const need = [0, 1, 2].map((i) =>
           Math.max(
@@ -258,8 +265,6 @@ class Starter {
             }),
           ),
         );
-        const main = gem.color >= 1 && gem.color <= 3 ? gem.color - 1 : need.indexOf(Math.max(...need));
-        const given = [0, 0, 0];
         const open = v.build.allocated.filter((id) => (app.byId.get(id)?.options?.length ?? 0) > 0 && !(String(id) in v.build.attributeChoices));
         for (const id of open) {
           const gap = need.map((n, i) => n - have[i]);
@@ -273,14 +278,38 @@ class Starter {
           have[pick] += amount;
           given[pick] += amount;
         }
-        const gave = given.flatMap((n, i) => (n ? [`+${n} ${ATTR_NAMES[i]}`] : []));
-        const short = need.flatMap((n, i) => (n > have[i] ? [`${n} ${ATTR_NAMES[i]} needed, ${have[i]} so far`] : []));
-        add({
-          kind: "fit",
-          title: `${gem.name} set to gem level ${gemLevel}, the highest a level ${level} character can use`,
-          detail: [gave.length ? `Attribute passives on the way give ${gave.join(", ")}.` : "", short.length ? `Still short: ${short.join("; ")}. Gear usually covers this; the check-up lists it.` : ""].filter(Boolean).join(" ") || undefined,
-        });
+        return { have, need };
+      };
+      let now = await assign();
+      const isShort = () => now.need.some((n, i) => n > now.have[i]);
+      // Still short of something the skill, its supports or the weapon requires: take the nearest
+      // attribute passives for it, a few points beyond the plan at most.
+      let extra = 0;
+      while (isShort() && extra < EXTRA_POINTS) {
+        const targets = await api.planTargets([], []);
+        check();
+        const next = targets.add
+          .filter((c) => !c.ascendancy && c.points >= 1 && c.points <= EXTRA_POINTS - extra && (app.byId.get(c.node)?.options?.length ?? 0) > 0)
+          .sort((x, y) => x.points - y.points)[0];
+        if (!next || !(await app.applyPlan([], [next.node]))) break;
+        check();
+        extra += next.points;
+        now = await assign();
       }
+      const gave = given.flatMap((n, i) => (n ? [`+${n} ${ATTR_NAMES[i]}`] : []));
+      const short = now.need.flatMap((n, i) => (n > now.have[i] ? [`${n} ${ATTR_NAMES[i]} needed, ${now.have[i]} so far`] : []));
+      add({
+        kind: "fit",
+        title: `${gem.name} set to gem level ${gemLevel}, the highest a level ${level} character can use`,
+        detail:
+          [
+            extra ? `Took ${extra} more passive point${extra === 1 ? "" : "s"} than planned, on attribute passives, to meet what the skill, its supports and the weapon require.` : "",
+            gave.length ? `Attribute passives give ${gave.join(", ")}.` : "",
+            short.length ? `Still short: ${short.join("; ")}. Gear usually covers this; the check-up lists it.` : "",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined,
+      });
       await settle();
       this.ended = this.stopping ? "stopped" : "done";
     } catch (e) {
