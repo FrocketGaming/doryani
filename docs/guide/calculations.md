@@ -14,6 +14,7 @@ The **Calcs** tab is Path of Building's own Calcs tab for your main skill: hit d
 - **Unused:** free support sockets on your enabled skills, 30 or more spirit not reserved (enough for a persistent skill), empty gear slots, empty rune sockets, and allocated jewel sockets with no jewel. An empty off hand, flasks and charms aren't listed.
 - **Upgrades** need Path of Building's engine, and are scored while the list is open:
   - While your main skill has a free socket, the support that adds the most damage, with **Add**.
+  - Lineage and rune supports (the ones no uncut gem makes) are only suggested when another of your skills already uses one, since they are rare finds; the support picker still lists them all.
   - When its sockets are full, the best swap: Path of Building finds the support the skill loses least without, then tries every compatible support in its place. **Swap** makes the change as one step to undo.
   - The worn item that carries the least: each of your helmet, body armour, gloves, boots, amulet, rings and belt is taken off in turn, and the one costing the least damage and Effective Hit Pool (counted at half weight, as the trade search's Balanced does) is named, with **Find upgrades** opening the trade search for that slot. It says where there is the most room, not how much an upgrade would add. Weapons are left out: without one the skill doesn't work at all.
 

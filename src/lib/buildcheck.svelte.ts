@@ -169,9 +169,13 @@ class Checkup {
     if (!v || !group?.enabled) return null;
     const skill = gemName(group.active.gem);
     const mine = new Set(group.supports.map((s) => s.gem));
+    // Supports no uncut gem makes (Lineage and rune supports) are rare finds: only ones the
+    // build already uses elsewhere are suggested, since those the player evidently has.
+    const owned = new Set(groups.flatMap((g) => g.supports.map((s) => s.gem)));
     const candidates = (await api.compatibleSupports(group.id)).filter((id) => {
       const use = app.lineageUse.get(id);
-      return !mine.has(id) && !app.gemById.get(id)?.granted && !(use && use.skills.length >= use.limit);
+      const gem = app.gemById.get(id);
+      return !mine.has(id) && gem && !gem.granted && (gem.tier > 0 || owned.has(id)) && !(use && use.skills.length >= use.limit);
     });
     if (stale() || !candidates.length) return null;
     const req = { group: index + 1, stat: "Damage", candidates };
