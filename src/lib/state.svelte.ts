@@ -976,6 +976,16 @@ class AppState {
     }
   }
 
+  /** Start a new, empty build of a class (the open one stays in the build list). Returns how
+   *  to take it away again. */
+  async startBuild(cls: string) {
+    const before = this.view?.buildId;
+    const view = await api.newBuild();
+    await api.setClass(cls, null);
+    await this.reopen();
+    return this.undoAdd(view.buildId, before);
+  }
+
   // ---- Loadouts ------------------------------------------------------------------------
   async switchLoadout(i: number) {
     const from = this.view?.loadouts.active;

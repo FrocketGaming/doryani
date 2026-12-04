@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Sun, Moon, Undo2, Redo2, ClipboardCopy, Gamepad2 } from "@lucide/svelte";
+  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Sun, Moon, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, engineBuildPlanner, openBuildPlannerFolder } from "./api";
   import ImportDialog from "./ImportDialog.svelte";
+  import StartGuide from "./StartGuide.svelte";
+  import { starter } from "./start.svelte";
   import LoadoutMenu from "./LoadoutMenu.svelte";
   import { SCALES, canScale } from "./scale";
 
@@ -130,6 +132,7 @@
           </div>
           <div class="actions">
             <button role="menuitem" onclick={() => pick(() => app.newBuild())}><FilePlus size={14} strokeWidth={1.8} />New build</button>
+            <button role="menuitem" onclick={() => pick(() => starter.show())}><Sparkles size={14} strokeWidth={1.8} />Start from a skill</button>
             <button role="menuitem" onclick={() => pick(() => app.duplicateBuild())}><Copy size={14} strokeWidth={1.8} />Duplicate this build</button>
           </div>
         </div>
@@ -178,6 +181,10 @@
     <button class="reset" onclick={() => app.newBuild()} title="Start a new, empty build (your current one stays in the build list)">
       <FilePlus size={14} strokeWidth={1.8} />
       <span class="txt">New</span>
+    </button>
+    <button class="reset" onclick={() => starter.show()} title="Start a new build around one skill: Path of Building picks its supports and first passives, with the reason for each">
+      <Sparkles size={14} strokeWidth={1.8} />
+      <span class="txt">Start</span>
     </button>
     <button class="reset" onclick={() => (importing = true)} title="Import a build code or link from Path of Building">
       <Import size={14} strokeWidth={1.8} />
@@ -235,6 +242,9 @@
 
 <svelte:window onpointerdown={closeList} onkeydown={(e) => e.key === "Escape" && ((listOpen = false), (exportOpen = false))} />
 
+{#if starter.open}
+  <StartGuide />
+{/if}
 {#if importing}
   <ImportDialog onclose={() => (importing = false)} />
 {/if}
