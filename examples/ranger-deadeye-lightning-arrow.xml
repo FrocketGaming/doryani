@@ -7,7 +7,7 @@
 			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
 			<Sockets/>
 			<Overrides>
-				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+				<AttributeOverride strNodes="" dexNodes="12253,13411,14658,16460,21746,24825,26598,29479,32183,32701,34136,35696,50469" intNodes=""/>
 			</Overrides>
 		</Spec>
 	</Tree>
