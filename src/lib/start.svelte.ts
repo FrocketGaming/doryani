@@ -7,13 +7,16 @@ import { api, engineSupportPower, type BuildView, type GemDef, type ItemBase, ty
 import { app } from "./state.svelte";
 import { planner } from "./tree/plan.svelte";
 import { scopeOf, filterOf } from "./tree/heatscope";
+import { reasonFor } from "./reasons";
 
 export interface StartStep {
   kind: "weapon" | "skill" | "support" | "passive" | "fit";
   title: string;
   /** "+18% damage". */
   gain?: string;
-  /** Why, or what it does: the support's description, the passive's own text. */
+  /** Why it helps this skill, in a sentence (see reasons.ts). */
+  why?: string;
+  /** What it does: the support's description, the passive's own text. */
   detail?: string;
 }
 export interface StartOptions {
@@ -202,7 +205,7 @@ class Starter {
         if (gain < 0.005) break;
         const d = app.gemById.get(candidates[best]) as GemDef;
         await op(api.addSupport(group, d.id));
-        add({ kind: "support", title: d.name, gain: `${pct(gain)} damage`, detail: d.description || undefined });
+        add({ kind: "support", title: d.name, gain: `${pct(gain)} damage`, why: reasonFor(gem, [d.description], "support") ?? undefined, detail: d.description || undefined });
       }
 
       // Passives: the planner's own picks, damage first and then (if asked) staying alive.
@@ -226,6 +229,7 @@ class Starter {
               kind: "passive",
               title: `${node?.name ?? "Passive"}${s.points > 1 ? ` (${s.points} points to reach)` : ""}`,
               gain: from > 0 ? `${pct(s.gain / from)} ${label}` : undefined,
+              why: stat === "Damage" ? (reasonFor(gem, s.path.flatMap((id) => app.byId.get(id)?.stats ?? [])) ?? undefined) : "Picked for staying alive: it raises how much damage you can take.",
               detail: node?.stats.join(" · ") || undefined,
             });
           }
