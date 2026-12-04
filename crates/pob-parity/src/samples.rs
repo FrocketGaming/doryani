@@ -161,7 +161,7 @@ const SAMPLES: &[Sample] = &[
             (Slot::Ring2, "Amethyst Ring", "Rare", "Item Level: 80\nImplicits: 0\n+50 to maximum Life\n+18% to Chaos Resistance\n+28% to Fire Resistance"),
             (Slot::Belt, "Fine Belt", "Rare", "Item Level: 80\nImplicits: 0\n+75 to maximum Life\n+30% to Cold Resistance\n+20 to Strength"),
         ],
-        skills: &[("Essence Drain", 4, 20), ("Contagion", 3, 19), ("Raise Zombie", 1, 16), ("Grim Feast", 0, 16)],
+        skills: &[("Essence Drain", 4, 19), ("Contagion", 3, 19), ("Raise Zombie", 1, 16), ("Grim Feast", 0, 16)],
     },
     Sample {
         name: "monk-invoker-tempest-flurry",
@@ -195,6 +195,8 @@ pub fn samples() -> Result<bool, String> {
     for sm in SAMPLES {
         let mut b = Build::new(tree, sm.class).map_err(|e| format!("{e:?}"))?;
         b.set_class(tree, sm.class, Some(sm.ascendancy)).map_err(|e| format!("{}: {e:?}", sm.name))?;
+        // The example is the level it says, not the lowest level its passives would allow.
+        b.level_auto = false;
         b.level = sm.level;
         b.name = sm.title.into();
         allocate(&mut b, tree, 1.0);
