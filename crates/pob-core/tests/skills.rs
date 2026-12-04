@@ -98,3 +98,25 @@ fn gems_without_a_tier_can_still_be_picked() {
     }
     assert!(d.gems.data.gems.iter().all(|g| !(g.support && g.granted)), "no support is granted by an item");
 }
+
+#[test]
+fn replacing_a_support_is_one_change() {
+    let d = data();
+    let mut s = session(&d);
+    let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    let fit: Vec<String> = serde_json::from_str(&s.call("compatible_supports", &json!({ "group": group })).unwrap().json).unwrap();
+    s.call("add_support", &json!({ "group": group, "gem": fit[0] })).unwrap();
+    s.call("add_support", &json!({ "group": group, "gem": fit[1] })).unwrap();
+
+    s.call("replace_support", &json!({ "group": group, "index": 0, "gem": fit[2] })).unwrap();
+    let gems = |s: &Session| s.build.skills.groups[0].supports.iter().map(|g| g.gem.clone()).collect::<Vec<_>>();
+    assert_eq!(gems(&s), vec![fit[1].clone(), fit[2].clone()]);
+    s.call("undo", &json!({})).unwrap();
+    assert_eq!(gems(&s), vec![fit[0].clone(), fit[1].clone()], "one undo puts the old support back");
+
+    // One that can't go in (already there) leaves the skill as it was.
+    assert!(s.call("replace_support", &json!({ "group": group, "index": 0, "gem": fit[1] })).is_err());
+    assert_eq!(gems(&s), vec![fit[0].clone(), fit[1].clone()]);
+    assert!(s.call("replace_support", &json!({ "group": group, "index": 9, "gem": fit[2] })).is_err());
+}

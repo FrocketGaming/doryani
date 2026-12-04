@@ -6,6 +6,19 @@ Numbers come from Path of Building's own engine, run headless inside Doryani, so
 
 The **Calcs** tab is Path of Building's own Calcs tab for your main skill: hit damage by type, speed, crits, accuracy, ailments, attributes, life, mana, spirit, energy shield, resistances, armour, evasion, avoidance, charges, damage taken… with the rows PoB shows for that skill, each value formatted by PoB. Underlined values have a breakdown (PoB's calculation lines, tables, or every modifier with its source): hover to see it, click to keep it open, and click a passive or item in it to go there.
 
+## Check-up
+
+**Check-up**, at the top of the Character panel on every tab, is one list of what to look at in the open build. Folded, it shows the counts ("2 problems · 1 unused · 2 upgrades"); click it to open the list, and click a row to go to the fix. Whether it is open is remembered.
+
+- **Problems:** skills and items whose level or attribute requirements you don't meet, more spirit reserved than you have, a support that can't support its skill, is in it twice, or is a Lineage support in more skills than allowed, and fire, cold or lightning resistance under its cap (that row opens the heat map on the first one). Chaos resistance is left out, since many builds leave it low on purpose.
+- **Unused:** free support sockets on your enabled skills, 30 or more spirit not reserved (enough for a persistent skill), empty gear slots, empty rune sockets, and allocated jewel sockets with no jewel. An empty off hand, flasks and charms aren't listed.
+- **Upgrades** need Path of Building's engine, and are scored while the list is open:
+  - While your main skill has a free socket, the support that adds the most damage, with **Add**.
+  - When its sockets are full, the best swap: Path of Building finds the support the skill loses least without, then tries every compatible support in its place. **Swap** makes the change as one step to undo.
+  - The worn item that carries the least: each of your helmet, body armour, gloves, boots, amulet, rings and belt is taken off in turn, and the one costing the least damage and Effective Hit Pool (counted at half weight, as the trade search's Balanced does) is named, with **Find upgrades** opening the trade search for that slot. It says where there is the most room, not how much an upgrade would add. Weapons are left out: without one the skill doesn't work at all.
+
+Supports are scored for the main skill only, at the candidate's first level, and with your Config as it is: a support that needs a condition you haven't ticked scores nothing. Scoring waits while the heat map or the planner is running, so they don't slow each other down. Unspent passive points aren't listed: use **Plan** on the Tree tab.
+
 ## Configuration
 
 The **Config** tab is Path of Building's configuration: charges, buffs, conditions ("crit recently", enemy ignited…), enemy level and resistances, quest choices. Like PoB, it lists only the options that matter to the current build, straight from PoB's engine; changed options are marked and reset with one click, and imported builds keep the configuration they were made with.

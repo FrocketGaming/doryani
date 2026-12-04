@@ -51,8 +51,9 @@ export async function engineCalcs(xml: string): Promise<CalcsData> {
 
 /** What a change would do (nodes added/removed, or an item replaced), from PoB's engine:
  *  headline numbers keyed like CalcOutput stats, plus DPS. */
-/** `meta`: also return PoB's display stat list (labels, formats) as `meta`. */
-export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean } | { slot: string; item: string; itemId: number };
+/** `meta`: also return PoB's display stat list (labels, formats) as `meta`.
+ *  `empty`: the slot (PoB's name) with nothing in it, for what the item worn there carries. */
+export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean } | { slot: string; item: string; itemId: number } | { slot: string; empty: true };
 /** One of Path of Building's display stats (Modules/BuildDisplayStats.lua), as its tooltips compare them. */
 export interface StatMeta {
   stat: string;
@@ -111,9 +112,12 @@ export async function enginePower(xml: string, req: PowerReq): Promise<{ base: n
 /** Support suggestions: what each candidate support would do for one skill group, with that
  *  group's skill calculated as the main skill. `group` is the 1-based position in the build's
  *  skill list; `values[i]` and `costs[i]` (mana) belong to `candidates[i]`. */
-export interface SupportPowerReq { group: number; stat: string; candidates: string[] }
-export async function engineSupportPower(xml: string, req: SupportPowerReq): Promise<{ base: number; baseCost: number; values: number[]; costs: number[] }> {
-  let body: { base?: number; baseCost?: number; values?: unknown; costs?: unknown; error?: string };
+/** `replace`: the gem id of a support in the group; each candidate is scored in its place (a swap),
+ *  and `without` / `withoutCost` are the group with that support taken out and nothing put in. */
+export interface SupportPowerReq { group: number; stat: string; candidates: string[]; replace?: string }
+export interface SupportPower { base: number; baseCost: number; values: number[]; costs: number[]; without?: number; withoutCost?: number }
+export async function engineSupportPower(xml: string, req: SupportPowerReq): Promise<SupportPower> {
+  let body: { base?: number; baseCost?: number; values?: unknown; costs?: unknown; without?: number; withoutCost?: number; error?: string };
   if (inTauri) {
     const { invoke } = await import("@tauri-apps/api/core");
     body = await invoke("pob_support_power", { xml, req });
@@ -123,7 +127,7 @@ export async function engineSupportPower(xml: string, req: SupportPowerReq): Pro
     if (!res.ok) throw new Error(body.error ?? `engine answered ${res.status}`);
   }
   const list = (v: unknown): number[] => (Array.isArray(v) ? v : []);
-  return { base: body.base ?? 0, baseCost: body.baseCost ?? 0, values: list(body.values), costs: list(body.costs) };
+  return { base: body.base ?? 0, baseCost: body.baseCost ?? 0, values: list(body.values), costs: list(body.costs), without: body.without, withoutCost: body.withoutCost };
 }
 
 /** Path of Building's tooltip text for a gem at a level: its stat lines (one set per skill part,

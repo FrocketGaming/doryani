@@ -96,6 +96,23 @@ impl<'a> Session<'a> {
                 self.build.skills.add_support(self.gems, id, &gem).map_err(err)?;
                 changed(self)
             }
+            // One support for another, as one change (one step to undo). Nothing changes when the
+            // new one can't go in.
+            "replace_support" => {
+                let (id, i, gem): (u32, usize, String) = (arg(args, "group")?, arg(args, "index")?, arg(args, "gem")?);
+                let g = self.build.skills.groups.iter_mut().find(|g| g.id == id).ok_or_else(|| format!("no skill {id}"))?;
+                if i >= g.supports.len() {
+                    return Err(format!("no support {i}"));
+                }
+                let old = g.supports.remove(i);
+                if let Err(e) = self.build.skills.add_support(self.gems, id, &gem) {
+                    if let Some(g) = self.build.skills.groups.iter_mut().find(|g| g.id == id) {
+                        g.supports.insert(i, old);
+                    }
+                    return Err(err(e));
+                }
+                changed(self)
+            }
             "remove_support" => {
                 let (id, i): (u32, usize) = (arg(args, "group")?, arg(args, "index")?);
                 let g = self.build.skills.groups.iter_mut().find(|g| g.id == id).ok_or_else(|| format!("no skill {id}"))?;

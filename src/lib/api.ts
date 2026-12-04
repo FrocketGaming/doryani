@@ -105,6 +105,8 @@ export const api = {
   socketableSkills: (group: number) => call<string[]>("socketable_skills", { group }),
   addSupport: (group: number, gem: string) => call<BuildView>("add_support", { group, gem }),
   removeSupport: (group: number, index: number) => call<BuildView>("remove_support", { group, index }),
+  /** Swap the support at `index` for `gem`, as one change. */
+  replaceSupport: (group: number, index: number, gem: string) => call<BuildView>("replace_support", { group, index, gem }),
   compatibleSupports: (group: number) => call<string[]>("compatible_supports", { group }),
   convertPreview: (to?: string) => call<Conversion>("convert_preview", { to: to ?? null }),
   convertTree: (to?: string) => call<BuildView>("convert_tree", { to: to ?? null }),

@@ -192,3 +192,44 @@ fn calcs_tab_sections_and_breakdowns() {
     assert!(cells.iter().any(|c| c["breakdown"].as_array().is_some_and(|b| b.iter().any(|p| p["kind"] == "mods" && p["mods"].as_array().is_some_and(|m| m.iter().any(|x| x["source"].as_str().unwrap_or("").starts_with("Tree:")))))));
     assert!(cells.iter().any(|c| c["breakdown"].as_array().is_some_and(|b| b.iter().any(|p| p["kind"] == "text"))));
 }
+
+/// An emptied slot (the check-up's "what is this item carrying") equals the build with the
+/// item taken off, and leaves the loaded build alone.
+#[test]
+fn an_emptied_slot_matches_the_build_without_the_item() {
+    let Ok(code) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
+        eprintln!("skipped: no parity/builds/sorceress-ice-nova.xml");
+        return;
+    };
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        eprintln!("skipped: no upstream checkout");
+        return;
+    }
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("import_build", &json!({ "code": code })).unwrap();
+    let xml = s.engine_xml();
+    let engine = Engine::start(&up).expect("PoB starts");
+    let base = engine.preview(&xml, &json!({})).unwrap();
+    let mut checked = 0;
+    for (slot, pob) in [("Helmet", "Helmet"), ("Gloves", "Gloves"), ("Boots", "Boots"), ("BodyArmour", "Body Armour")] {
+        let before = s.build.clone();
+        if s.call("unequip", &json!({ "slot": slot })).is_err() || s.engine_xml() == xml {
+            s.build = before;
+            continue;
+        }
+        let off_xml = s.engine_xml();
+        s.build = before;
+        let pv = engine.preview(&xml, &json!({ "slot": pob, "empty": true })).unwrap();
+        let real = engine.calculate(&off_xml).unwrap();
+        engine.calculate(&xml).unwrap();
+        eprintln!("{slot} emptied: life {} → {}, EHP {:.0} → {:.0}", num(&base, "Life"), num(&pv, "Life"), num(&base, "EHP"), num(&pv, "EHP"));
+        for k in ["Life", "EnergyShield", "Evasion", "Armour", "Mana", "FireResist", "ColdResist", "LightningResist"] {
+            assert_eq!(num(&pv, k), num(&real["output"], k), "{slot}: {k}");
+        }
+        checked += 1;
+    }
+    assert!(checked > 0, "the build wears something to take off");
+    assert_eq!(engine.preview(&xml, &json!({})).unwrap(), base, "the build is as it was");
+}

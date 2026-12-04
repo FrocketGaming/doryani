@@ -23,6 +23,9 @@ return function(req)
     item.id = req.itemId
     override.repSlotName = req.slot
     override.repItem = item
+  elseif req.slot and req.empty then
+    -- The slot with nothing in it: what the item worn there is carrying.
+    override.repSlotName = req.slot
   end
   local out = calcFunc(override, false)
   local r = {}

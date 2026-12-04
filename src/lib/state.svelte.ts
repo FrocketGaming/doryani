@@ -274,6 +274,22 @@ class AppState {
       localStorage.setItem("doryani.indexCollapsed", this.indexCollapsed ? "1" : "0");
     } catch {}
   }
+  /** The Character panel's check-up list is open. Remembered. */
+  checkupOpen = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.checkup") === "1");
+  toggleCheckup() {
+    this.checkupOpen = !this.checkupOpen;
+    try {
+      localStorage.setItem("doryani.checkup", this.checkupOpen ? "1" : "0");
+    } catch {}
+  }
+  /** A gear slot or jewel socket for the Items tab to pick when it next shows (an empty one
+   *  has no item to select), with the trade search open on it when `trade` is set. */
+  itemTarget = $state.raw<{ slot?: Slot; jewel?: JewelTarget; trade?: boolean } | null>(null);
+  /** Go to the Items tab with that slot or socket picked. */
+  goItemTarget(target: { slot?: Slot; jewel?: JewelTarget; trade?: boolean }) {
+    this.itemTarget = target;
+    this.tab = "items";
+  }
   error = $state<string | null>(null);
   /** Increment to ask the chart to fly to `focusTarget`. */
   focusTarget = $state<number | null>(null);
