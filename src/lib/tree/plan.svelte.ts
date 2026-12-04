@@ -182,8 +182,10 @@ class Planner {
       let ended: PlanState["ended"] = "spent";
       if (options.mode === "spend") {
         doing = "Scoring passives";
-        const r = await spend([], steps, options.points - steps.reduce((n, s) => n + s.points, 0), 0, steps.length ? steps[steps.length - 1].value : null);
-        steps = [...steps, ...r.picks];
+        // `spend` puts each pick on screen as it goes (in `steps`), so add them to what was kept.
+        const kept = steps;
+        const r = await spend([], kept, options.points - kept.reduce((n, s) => n + s.points, 0), 0, kept.length ? kept[kept.length - 1].value : null);
+        steps = [...kept, ...r.picks];
         if (!r.spent) ended = "nothing";
       } else {
         // The points free now stay free: a swap moves points, it doesn't spend more.
