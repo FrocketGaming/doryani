@@ -7,6 +7,7 @@
   import { planner } from "./tree/plan.svelte";
   import GemPicker from "./skills/GemPicker.svelte";
   import GemIcon from "./skills/GemIcon.svelte";
+  import Explained from "./Explained.svelte";
 
   let dialog: HTMLDialogElement;
   $effect(() => {
@@ -131,7 +132,7 @@
               <span class="mark"><Icon size={14} strokeWidth={1.8} /></span>
               <div class="body">
                 <p class="title"><span>{s.title}</span>{#if s.gain}<b class="gain">{s.gain}</b>{/if}</p>
-                {#if s.detail}<p class="detail">{s.detail}</p>{/if}
+                {#if s.detail}<p class="detail"><Explained text={s.detail} /></p>{/if}
               </div>
             </li>
           {/each}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from "./state.svelte";
+  import { glossary, termById } from "./glossary.svelte";
   import type { Computed, Contribution, StatSource } from "./api";
   import PowerList from "./tree/PowerList.svelte";
   import Planner from "./tree/Planner.svelte";
@@ -50,6 +51,9 @@
   /** A formula is shown only when it reproduces the number (PoB has overrides, e.g. Chaos Inoculation). */
   const formulaHolds = (c: Computed) => Math.abs(Math.round(c.base * (1 + c.inc / 100) * c.more) - c.value) <= 1;
   const isRes = (k: string) => k.endsWith("Resist");
+  /** A figure in plain words, for its breakdown (see glossary.svelte.ts). */
+  const TERM_OF: Record<string, string> = { EnergyShield: "energyShield", Spirit: "spirit", Armour: "armour", Evasion: "evasion", Str: "attributes", Dex: "attributes", Int: "attributes" };
+  const about = (k: string) => (glossary.on ? (termById(isRes(k) ? "resistance" : (TERM_OF[k] ?? ""))?.short ?? null) : null);
   const fmt = (v: number) => Math.round(v).toLocaleString("en-US");
 
   function delta(k: string): number {
@@ -249,6 +253,7 @@
     {#if open && calc.stats[open]}
       {@const c = calc.stats[open]}
       <div class="breakdown">
+        {#if about(open)}<p class="about">{about(open)}</p>{/if}
         <p class="formula">
           {#if isRes(open)}
             {fmt(c.uncapped ?? c.value)}% total{#if (c.uncapped ?? 0) > (c.cap ?? 75)}, capped at {fmt(c.cap ?? 75)}%{/if}
@@ -282,6 +287,7 @@
 {/if}
 
 <style>
+  .about { margin: 0 0 6px; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
   .character { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); }
   .heat { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .heat-label { font-weight: 600; font-size: var(--t-sm); color: var(--ink); }

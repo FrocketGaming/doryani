@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { glossary, termsIn } from "../glossary.svelte";
   import { nodeView, type NodeKind } from "../api";
   import { compare, pobChanges } from "../items/compare.svelte";
 
@@ -133,6 +134,9 @@
         {#each s.split("\n") as line}<li>{line}</li>{/each}
       {/each}
     </ul>
+    {#if glossary.on}
+      {#each termsIn(v.stats.join("\n")).slice(0, 2) as t}<p class="term"><b>{t.title}:</b> {t.short}</p>{/each}
+    {/if}
   {/if}
 
   {#if n.kind === "jewelSocket"}
@@ -254,6 +258,8 @@
 </div>
 
 <style>
+  .term { margin: 6px 0 0; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
+  .term b { font-weight: 600; color: var(--ink-2); }
   .tip {
     position: absolute; z-index: 4; width: max-content; max-width: 340px; pointer-events: none;
     padding: 12px 14px; background: var(--panel-2);

@@ -13,6 +13,7 @@
   import VersusTab from "./lib/VersusTab.svelte";
   import TreeUpdate from "./lib/tree/TreeUpdate.svelte";
   import GemTooltip from "./lib/skills/GemTooltip.svelte";
+  import TermTooltip from "./lib/TermTooltip.svelte";
   import GameData from "./lib/GameData.svelte";
   import { gameData } from "./lib/updates.svelte";
 
@@ -136,6 +137,7 @@
   {#if gameData.open}<GameData onclose={() => (gameData.open = false)} />{/if}
   <TreeUpdate />
   <GemTooltip />
+  <TermTooltip />
 
   <main>
     {#if app.tree && app.view}
