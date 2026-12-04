@@ -36,6 +36,10 @@ Importing straight from your Path of Exile account isn't possible yet. It needs 
 
 ## What you can do with it
 
+### Get a check-up
+
+Open **Check-up** at the top of the Character panel for one list of what to look at: requirements you don't meet, resistances under the cap, empty sockets and slots, the support that would add the most to your main skill (or the best swap once its sockets are full), and the piece of gear carrying the least. Click a row to go to the fix.
+
 ### See what a passive does before you take it
 
 Hover any passive. The tooltip lists every number that would move for your main skill: damage, Effective Hit Pool, life, resistances, attributes. When the click takes more than one passive, you get the passive on its own and the whole path to it. The Character panel shows the same change beside each number.

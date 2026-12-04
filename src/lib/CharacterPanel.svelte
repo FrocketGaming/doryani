@@ -3,6 +3,7 @@
   import type { Computed, Contribution, StatSource } from "./api";
   import PowerList from "./tree/PowerList.svelte";
   import Planner from "./tree/Planner.svelte";
+  import Checkup from "./Checkup.svelte";
 
   const GROUPS: { title: string; stats: [string, string][] }[] = [
     { title: "Pools", stats: [["Life", "Life"], ["Mana", "Mana"], ["EnergyShield", "Energy Shield"], ["Spirit", "Spirit"]] },
@@ -116,6 +117,8 @@
       <div class="heat-panel"><Planner /></div>
     {/if}
     {/if}
+
+    <Checkup />
 
     <div class="head">
       <h3 class="label">Character</h3>

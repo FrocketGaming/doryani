@@ -7,6 +7,7 @@
   import GemCard from "./GemCard.svelte";
   import { gemText, showGemTip, hideGemTip } from "./gemtext.svelte";
   import { statements } from "./gemlines";
+  import { skillUnmet } from "./requirements";
 
   /** `picking`: which picker is open. `beside`: the picker is shown by the tab, in a column
    *  of its own (very wide windows), so the skill stays here. */
@@ -46,10 +47,7 @@
   const attrs = $derived([app.view?.calc.stats.Str?.value ?? 0, app.view?.calc.stats.Dex?.value ?? 0, app.view?.calc.stats.Int?.value ?? 0]);
   const charLevel = $derived(app.view?.build.level ?? 1);
   const NAMES = ["Str", "Dex", "Int"];
-  const unmet = $derived([
-    ...(view.levelReq > charLevel ? [`Level ${view.levelReq} (you are ${charLevel})`] : []),
-    ...view.requirements.flatMap((r, i) => (r > attrs[i] ? [`${r} ${NAMES[i]} (you have ${attrs[i]})`] : [])),
-  ]);
+  const unmet = $derived(skillUnmet(view, attrs, charLevel));
 
   function num(e: Event, lo: number, hi: number) {
     const v = Math.round(Number((e.target as HTMLInputElement).value));

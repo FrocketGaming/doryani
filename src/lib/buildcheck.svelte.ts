@@ -1,0 +1,248 @@
+// The build check-up (Character panel): what is broken, what is unused, and the cheapest
+// upgrades, each with a way to the fix. Problems and unused things come straight from the view;
+// upgrades are scored by Path of Building on its main engine, never the heat map's pool, so the
+// two don't take each other's work.
+
+import { app } from "./state.svelte";
+import { api, enginePreview, engineSupportPower, type Slot } from "./api";
+import { slotLabel } from "./items/util";
+import { skillUnmet } from "./skills/requirements";
+
+export interface Finding {
+  id: string;
+  group: "problem" | "unused" | "upgrade";
+  title: string;
+  detail?: string;
+  /** Where the fix is. */
+  go?: () => void;
+  /** A fix that can be made from here. */
+  act?: { label: string; title: string; run: () => void | Promise<unknown> };
+}
+
+/** Slots a character is expected to fill. An off hand can rightly be empty (two-handers), and
+ *  flasks and charms don't change the numbers shown. */
+const WORN: Slot[] = ["Helmet", "BodyArmour", "Gloves", "Boots", "Amulet", "Ring1", "Ring2", "Belt"];
+const RESISTS: [string, string][] = [["FireResist", "Fire"], ["ColdResist", "Cold"], ["LightningResist", "Lightning"]];
+/** The least a persistent skill reserves: less spirit than this has nothing to spend it on. */
+const SPIRIT_WORTH = 30;
+/** Gains smaller than this (a fraction) aren't worth a row. */
+const WORTH = 0.005;
+
+const pct = (v: number) => `${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`;
+/** A share of a total: "12%", or "none" when it rounds to nothing. */
+const share = (v: number) => (v < 0.0005 ? "none" : pct(v));
+const gemName = (id: string) => app.gemById.get(id)?.name ?? id;
+
+function goSkill(id: number) {
+  app.selectedSkill = id;
+  app.tab = "skills";
+}
+
+/** Everything the view alone shows: no engine needed. */
+export function findings(): Finding[] {
+  const v = app.view;
+  if (!v) return [];
+  const out: Finding[] = [];
+  const stats = v.calc.stats;
+  const groups = v.build.skills.groups;
+  const gear = v.build.gear;
+  const weapon: Slot = gear.weaponSet === 1 ? "Weapon2" : "Weapon";
+
+  // Problems: things that don't work as they are.
+  const attrs = [stats.Str?.value ?? 0, stats.Dex?.value ?? 0, stats.Int?.value ?? 0];
+  // One shortfall (too little intelligence, say) often fails many skills and items at once, so
+  // each kind is one row, leading to the first.
+  const short = (id: string, what: string, list: { name: string; unmet: string[]; go: () => void }[]) => {
+    if (list.length === 1) out.push({ id, group: "problem", title: `${list[0].name}: requirements not met`, detail: list[0].unmet.join(", "), go: list[0].go });
+    else if (list.length) out.push({ id, group: "problem", title: `${list.length} ${what} with requirements not met`, detail: list.map((x) => `${x.name}: ${x.unmet.join(", ")}`).join(" · "), go: list[0].go });
+  };
+  const shortSkills: Parameters<typeof short>[2] = [];
+  const shortItems: Parameters<typeof short>[2] = [];
+  groups.forEach((g, i) => {
+    const gv = v.skills[i];
+    if (!g.enabled || !gv) return;
+    const skill = gemName(g.active.gem);
+    const unmet = skillUnmet(gv, attrs, v.build.level);
+    if (unmet.length) shortSkills.push({ name: skill, unmet, go: () => goSkill(g.id) });
+    g.supports.forEach((s, j) => {
+      const over = app.lineageOver(s.gem);
+      const why = gv.supportOk[j] === false ? `can't support ${skill}` : gv.supportDupe[j] ? `is in ${skill} twice` : over ? `is in more skills than allowed (${over.skills.join(", ")})` : "";
+      if (why) out.push({ id: `sup:${g.id}:${j}`, group: "problem", title: `${gemName(s.gem)} ${why}`, go: () => goSkill(g.id) });
+    });
+  });
+  for (const slot of [weapon, gear.weaponSet === 1 ? "Offhand2" : "Offhand", ...WORN] as Slot[]) {
+    const id = gear.slots[slot];
+    const unmet = id === undefined ? undefined : v.calc.unmet[id];
+    if (id === undefined || !unmet?.length) continue;
+    shortItems.push({ name: slotLabel(slot), unmet, go: () => { app.selectedItem = id; app.tab = "items"; } });
+  }
+  short("req-skills", "skills", shortSkills);
+  short("req-items", "items", shortItems);
+  const sets = v.spiritSets;
+  const spirit = sets ? sets[gear.weaponSet === 1 ? 1 : 0] : { total: stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
+  const over = sets ? sets.find((s) => s.reserved > s.total) : spirit.reserved > spirit.total ? spirit : undefined;
+  if (over) out.push({ id: "spirit-over", group: "problem", title: "More spirit reserved than you have", detail: `${Math.round(over.reserved)} of ${Math.round(over.total)}`, go: () => (app.tab = "skills") });
+  const low = RESISTS.flatMap(([k, name]) => {
+    const c = stats[k];
+    return c && c.value < (c.cap ?? 75) ? [`${name} ${Math.round(c.value)}%`] : [];
+  });
+  if (low.length) {
+    const cap = stats.FireResist?.cap ?? 75;
+    out.push({
+      id: "resists", group: "problem", title: `Resistance${low.length > 1 ? "s" : ""} under the ${cap}% cap`, detail: low.join(", "),
+      // The heat map ranks the passives that raise the first one.
+      go: v.engine ? () => { app.tab = "tree"; app.setHeatStat(RESISTS.find(([, n]) => low[0].startsWith(n))![0]); app.setHeatmap(true); } : undefined,
+    });
+  }
+
+  // Unused: room the build has and isn't using.
+  const free = groups.flatMap((g) => {
+    const n = 5 - g.supports.length - (g.socketed?.length ?? 0);
+    return g.enabled && n > 0 ? [{ g, text: `${gemName(g.active.gem)} (${n})` }] : [];
+  });
+  if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: free.map((f) => f.text).join(", "), go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
+  const spare = spirit.total - spirit.reserved;
+  if (!over && spare >= SPIRIT_WORTH) out.push({ id: "spirit", group: "unused", title: `${Math.round(spare)} spirit not reserved`, detail: "Enough for a persistent skill", go: () => (app.tab = "skills") });
+  const empty = [weapon, ...WORN].filter((s) => gear.slots[s] === undefined);
+  if (empty.length) out.push({ id: "slots", group: "unused", title: `Empty gear slot${empty.length > 1 ? "s" : ""}`, detail: empty.map(slotLabel).join(", "), go: () => app.goItemTarget({ slot: empty[0] }) });
+  const runes = [weapon, ...WORN].flatMap((s) => {
+    const id = gear.slots[s];
+    const n = id === undefined ? 0 : (gear.items[id]?.sockets ?? []).filter((r) => r === "").length;
+    return n ? [{ id: id!, text: `${slotLabel(s)} (${n})` }] : [];
+  });
+  if (runes.length) out.push({ id: "runes", group: "unused", title: "Empty rune sockets", detail: runes.map((r) => r.text).join(", "), go: () => { app.selectedItem = runes[0].id; app.tab = "items"; } });
+  const jewels = app.jewelSockets.filter((s) => s.allocated && s.item === null);
+  if (jewels.length) out.push({ id: "jewels", group: "unused", title: `${jewels.length} jewel socket${jewels.length > 1 ? "s" : ""} with no jewel`, detail: jewels.map((s) => s.label).join(", "), go: () => app.goItemTarget({ jewel: jewels[0].target }) });
+  return out;
+}
+
+class Checkup {
+  /** Scored upgrades for the build Path of Building last calculated, best first. */
+  upgrades = $state.raw<Finding[]>([]);
+  scoring = $state(false);
+  private run = 0;
+  /** The build the scores (or the run in hand) are for. */
+  private scored: string | null = null;
+
+  /** Forget the scores (the build changed, or nobody is looking). */
+  clear() {
+    this.run++;
+    this.scored = null;
+    this.upgrades = [];
+    this.scoring = false;
+  }
+
+  /** Score the upgrades for the build as `xml` (what PoB has loaded). A newer call, or the
+   *  build changing meanwhile, drops this one's answer. */
+  async score(xml: string) {
+    if (xml === this.scored) return;
+    this.scored = xml;
+    const run = ++this.run;
+    const stale = () => run !== this.run || app.currentEngineXml !== xml;
+    this.scoring = true;
+    const out: { gain: number; f: Finding }[] = [];
+    try {
+      const support = await this.support(xml, stale);
+      if (stale()) return;
+      if (support) out.push(support);
+      const slot = await this.gear(xml, stale);
+      if (stale()) return;
+      if (slot) out.push(slot);
+      this.upgrades = out.sort((a, b) => b.gain - a.gain).map((o) => o.f);
+    } catch {
+      // No scores: the list keeps what the view alone shows.
+      if (!stale()) this.upgrades = [];
+    } finally {
+      if (run === this.run) this.scoring = false;
+    }
+  }
+
+  /** The main skill's best support: one to add while a socket is free, else the best swap for
+   *  the support that carries least. */
+  private async support(xml: string, stale: () => boolean) {
+    const v = app.view;
+    const groups = v?.build.skills.groups ?? [];
+    const index = groups.findIndex((g) => g.id === v?.mainSkill);
+    const group = groups[index];
+    if (!v || !group?.enabled) return null;
+    const skill = gemName(group.active.gem);
+    const mine = new Set(group.supports.map((s) => s.gem));
+    const candidates = (await api.compatibleSupports(group.id)).filter((id) => {
+      const use = app.lineageUse.get(id);
+      return !mine.has(id) && !app.gemById.get(id)?.granted && !(use && use.skills.length >= use.limit);
+    });
+    if (stale() || !candidates.length) return null;
+    const req = { group: index + 1, stat: "Damage", candidates };
+    const best = (r: { base: number; values: number[] }) => {
+      let at = -1;
+      r.values.forEach((x, i) => { if (at < 0 || x > r.values[at]) at = i; });
+      return at < 0 || r.base <= 0 ? null : { gem: candidates[at], gain: r.values[at] / r.base - 1 };
+    };
+
+    if (group.supports.length + (group.socketed?.length ?? 0) < 5) {
+      const top = best(await engineSupportPower(xml, req));
+      if (!top || top.gain < WORTH) return null;
+      return {
+        gain: top.gain,
+        f: {
+          id: "support-add", group: "upgrade" as const, title: `Add ${gemName(top.gem)} to ${skill}`, detail: `+${pct(top.gain)} damage`,
+          go: () => goSkill(group.id),
+          act: { label: "Add", title: `Socket ${gemName(top.gem)} in ${skill}`, run: () => app.skillOp(api.addSupport(group.id, top.gem)) },
+        },
+      };
+    }
+
+    // Full: which support does the skill lose least without?
+    let weakest = -1, least = Infinity;
+    for (let j = 0; j < group.supports.length; j++) {
+      const r = await engineSupportPower(xml, { ...req, candidates: [], replace: group.supports[j].gem });
+      if (stale()) return null;
+      const loss = r.base > 0 && r.without !== undefined ? 1 - r.without / r.base : Infinity;
+      if (loss < least) { least = loss; weakest = j; }
+    }
+    if (weakest < 0) return null;
+    const old = group.supports[weakest].gem;
+    const top = best(await engineSupportPower(xml, { ...req, replace: old }));
+    if (!top || top.gain < WORTH) return null;
+    return {
+      gain: top.gain,
+      f: {
+        id: "support-swap", group: "upgrade" as const, title: `Swap ${gemName(old)} for ${gemName(top.gem)} in ${skill}`, detail: `+${pct(top.gain)} damage`,
+        go: () => goSkill(group.id),
+        act: { label: "Swap", title: `Take out ${gemName(old)} and socket ${gemName(top.gem)}`, run: () => app.skillOp(api.replaceSupport(group.id, weakest, top.gem)) },
+      },
+    };
+  }
+
+  /** The worn item the build loses least without: where an upgrade has the most room. Weapons
+   *  are left out (without one the skill doesn't work, which measures nothing). */
+  private async gear(xml: string, stale: () => boolean) {
+    const slots = app.view?.build.gear.slots ?? {};
+    const worn = WORN.filter((s) => slots[s] !== undefined);
+    if (worn.length < 3) return null;
+    const base = await enginePreview(xml, {});
+    let least: { slot: Slot; dmg: number; ehp: number; score: number } | null = null;
+    for (const slot of worn) {
+      const p = await enginePreview(xml, { slot: await api.tradeSlot(slot), empty: true });
+      if (stale()) return null;
+      const lost = (k: string) => (base[k] > 0 && Number.isFinite(p[k]) ? Math.max(0, 1 - p[k] / base[k]) : 0);
+      // Damage, and survivability at half weight: the trade search's balance.
+      const c = { slot, dmg: lost("DPS"), ehp: lost("EHP"), score: lost("DPS") + 0.5 * lost("EHP") };
+      if (!least || c.score < least.score) least = c;
+    }
+    if (!least) return null;
+    const slot = least.slot;
+    return {
+      // Below the support rows: how much an upgrade would add isn't known, only that there is room.
+      gain: 0,
+      f: {
+        id: "gear", group: "upgrade" as const, title: `${slotLabel(slot)} carries the least of your gear`,
+        detail: `${share(least.dmg)} of your damage, ${share(least.ehp)} of your Effective Hit Pool`,
+        go: () => { app.selectedItem = slots[slot] ?? null; app.tab = "items"; },
+        act: { label: "Find upgrades", title: `Search the trade site for a better ${slotLabel(slot).toLowerCase()}`, run: () => app.goItemTarget({ slot, trade: true }) },
+      },
+    };
+  }
+}
+
+export const checkup = new Checkup();

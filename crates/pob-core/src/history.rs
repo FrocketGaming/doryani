@@ -56,7 +56,7 @@ pub fn what(cmd: &str) -> &'static str {
         "set_class" => "class change",
         "set_meta" | "set_level_auto" => "name or level change",
         "set_config" | "set_martyr_point" | "set_quest_spirit" => "configuration change",
-        "add_skill" | "remove_skill" | "restore_skill" | "set_main_group" | "set_skill_sets" | "toggle_skill" | "set_gem" | "add_support" | "remove_support" | "add_socketed" | "remove_socketed" => "skill change",
+        "add_skill" | "remove_skill" | "restore_skill" | "set_main_group" | "set_skill_sets" | "toggle_skill" | "set_gem" | "add_support" | "remove_support" | "replace_support" | "add_socketed" | "remove_socketed" => "skill change",
         "switch_loadout" | "new_loadout" | "rename_loadout" | "delete_loadout" | "set_loadout_part" => "loadout change",
         "import_build" | "load_build" => "import",
         "equip" | "unequip" | "set_other_slot" | "set_weapon_set" => "equipment change",

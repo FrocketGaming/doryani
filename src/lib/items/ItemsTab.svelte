@@ -54,6 +54,16 @@
   $effect(() => {
     if (showingCard && item && main && !wide) main.scrollTop = 0;
   });
+  // Sent here from elsewhere (the check-up) to a slot or socket, which may be empty.
+  $effect(() => {
+    const t = app.itemTarget;
+    if (!t) return;
+    app.itemTarget = null;
+    targetSlot = t.slot ?? null;
+    targetJewel = t.jewel ?? null;
+    show(t.trade ? "trade" : "new");
+    app.selectedItem = null;
+  });
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
 
   // One paste = one item: ignore the same text arriving again within a moment

@@ -69,11 +69,22 @@ end
 /// own skill calculated as the main skill. `req = { group = <1-based socket group>, stat,
 /// candidates = { skillId… } }` → `{ base, baseCost, values = { … }, costs = { … } }`. Each candidate
 /// is added to the group's gem list, PoB recalculates, and it is taken out again.
+/// With `req.replace = <skillId of a support in the group>`, each candidate takes that support's
+/// place instead (a swap), and `without` / `withoutCost` are the group with it taken out and
+/// nothing put in.
 pub(crate) const SUPPORT_POWER: &str = r#"
 return function(req)
   local calcFunc = build.calcsTab:GetMiscCalculator()
   local group = build.skillsTab.socketGroupList[req.group]
   if not group then error("no skill group " .. tostring(req.group)) end
+  local at
+  if req.replace then
+    for i, g in ipairs(group.gemList) do
+      if g.skillId == req.replace then at = i break end
+    end
+    if not at then error("no support " .. tostring(req.replace) .. " in skill group " .. tostring(req.group)) end
+  end
+  local held = at and group.gemList[at]
   local stat = req.stat
   local function value(out)
     -- "Damage": this skill's own damage and its minion's (never the Full DPS roll-up).
@@ -90,18 +101,28 @@ return function(req)
   local viewMode = build.viewMode
   build.viewMode = "CALCS"
   local base = calcFunc(override, false)
-  local values, costs = {}, {}
-  for i, id in ipairs(req.candidates or {}) do
-    local inst = { skillId = id, level = 1, quality = 0, enabled = true, count = 1, enableGlobal1 = true, enableGlobal2 = true }
-    table.insert(group.gemList, inst)
+  -- The group with `id` added, or in the held support's place; no `id`: the held support taken out.
+  local function try(id)
+    local inst = id and { skillId = id, level = 1, quality = 0, enabled = true, count = 1, enableGlobal1 = true, enableGlobal2 = true }
+    if not at then table.insert(group.gemList, inst)
+    elseif inst then group.gemList[at] = inst
+    else table.remove(group.gemList, at) end
     build.skillsTab:ProcessSocketGroup(group)
     local ok, out = pcall(calcFunc, override, false)
-    table.remove(group.gemList)
-    values[i] = ok and value(out) or value(base)
-    costs[i] = ok and cost(out) or cost(base)
+    if not at then table.remove(group.gemList)
+    elseif inst then group.gemList[at] = held
+    else table.insert(group.gemList, at, held) end
+    if not ok then out = base end
+    return value(out), cost(out)
   end
+  local values, costs = {}, {}
+  for i, id in ipairs(req.candidates or {}) do
+    values[i], costs[i] = try(id)
+  end
+  local without, withoutCost
+  if at then without, withoutCost = try(nil) end
   build.skillsTab:ProcessSocketGroup(group)
   build.viewMode = viewMode
-  return { base = value(base), baseCost = cost(base), values = values, costs = costs }
+  return { base = value(base), baseCost = cost(base), values = values, costs = costs, without = without, withoutCost = withoutCost }
 end
 "#;
