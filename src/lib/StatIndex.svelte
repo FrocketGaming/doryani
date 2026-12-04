@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ChevronRight, Info, Search, X } from "@lucide/svelte";
+  import { tick } from "svelte";
+  import { ChevronRight, Info, PanelRightClose, PanelRightOpen, Search, X } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, type MoreCandidate, type StatLine, type StatSource } from "./api";
   import KeystoneMark from "./tree/KeystoneMark.svelte";
@@ -8,6 +9,15 @@
   let filter = $state("");
   let open = $state(new Set<string>());
   let explain = $state(false);
+
+  // Fold the index to a strip and back; focus follows to the button that undoes it.
+  let railEl = $state<HTMLButtonElement>();
+  let foldEl = $state<HTMLButtonElement>();
+  async function fold() {
+    app.toggleIndex();
+    await tick();
+    (app.indexCollapsed ? railEl : foldEl)?.focus();
+  }
 
   // Click preview ghosted into the index: deltas on existing rows, plus lines the build lacks.
   const known = $derived(new Set((app.view?.stats ?? []).flatMap((g) => g.lines.map((l) => l.template))));
@@ -95,11 +105,20 @@
   };
 </script>
 
-<aside class="index" aria-label="Stat index">
+<aside class="index" class:collapsed={app.indexCollapsed} aria-label="Stat index">
+  {#if app.indexCollapsed}
+    <button class="rail" bind:this={railEl} onclick={fold} aria-expanded="false" aria-label="Show the stat index" title="Show the stat index">
+      <PanelRightOpen size={16} strokeWidth={1.8} />
+      <span>Stat index</span>
+    </button>
+  {/if}
+  <!-- Folded, the index is hidden rather than unmounted, so a running plan carries on. -->
+  <div style:display={app.indexCollapsed ? "none" : "contents"}>
   <header>
     <div class="title">
       <h2>Stat index</h2>
       <span class="count">{total} lines</span>
+      <button class="info" bind:this={foldEl} onclick={fold} aria-expanded="true" aria-label="Hide the stat index" title="Hide the stat index"><PanelRightClose size={15} strokeWidth={1.8} /></button>
     </div>
     <div class="meta">
       <span>Character values calculated · lines below summed from text</span>
@@ -228,6 +247,7 @@
       </section>
     {/each}
   </div>
+  </div>
 </aside>
 
 <style>
@@ -235,9 +255,17 @@
     width: 372px; flex: none; display: flex; flex-direction: column; min-height: 0;
     background: var(--panel); border-left: 1px solid var(--rule);
   }
+  .index.collapsed { width: 36px; }
+  .rail {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0;
+    border: 0; background: none; color: var(--ink-3); cursor: pointer;
+  }
+  .rail:hover, .rail:focus-visible { background: var(--panel-2); color: var(--ink); }
+  .rail span { writing-mode: vertical-rl; font-size: var(--t-sm); font-weight: 600; }
   header { padding: 16px 16px 12px; border-bottom: 1px solid var(--rule); }
-  .title { display: flex; align-items: baseline; justify-content: space-between; }
-  h2 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
+  .title { display: flex; align-items: baseline; gap: 8px; }
+  .title .info { align-self: center; margin-right: -4px; }
+  h2 { margin: 0 auto 0 0; font-size: var(--t-lg); font-weight: 600; }
   .count { color: var(--ink-3); font-size: var(--t-sm); }
   .meta { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 10px; color: var(--ink-3); font-size: var(--t-sm); }
   .info { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
