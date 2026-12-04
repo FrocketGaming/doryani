@@ -143,13 +143,13 @@
           </p>
           <footer>
             <span class="quiet">Every score is a full Path of Building calculation, so the passives take a minute or two.</span>
-            <button class="ghost" onclick={() => starter.stop()}>Stop here</button>
+            <button class="ghost" disabled={starter.stopping} onclick={() => starter.stop()} title="Keep what has been picked so far and finish the build with it">Stop here</button>
           </footer>
         {:else}
           {#if starter.error}
             <p class="error">{starter.error}</p>
           {:else if starter.ended === "stopped"}
-            <p class="note">Stopped. The new build has everything listed above.</p>
+            <p class="note">Stopped early. The new build has everything listed above, with the gem's level fitted to it.</p>
           {:else}
             <p class="done"><Check size={14} strokeWidth={2.2} />Done. The check-up in the Character panel lists what is left: empty gear slots, resistances and any requirement not met yet.</p>
           {/if}
@@ -232,5 +232,5 @@
   .ghost { border: 1px solid var(--rule-strong); background: transparent; color: var(--ink-2); }
   .ghost:hover { background: var(--panel-2); color: var(--ink); }
   .primary { border: 1px solid var(--gold); background: var(--gold); color: var(--ground); font-weight: 600; }
-  .primary:disabled { opacity: 0.4; cursor: default; }
+  .primary:disabled, .ghost:disabled { opacity: 0.4; cursor: default; }
 </style>

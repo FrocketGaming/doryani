@@ -11,7 +11,7 @@ Getting a character into Doryani is covered in the [README](../../README.md#gett
 - **Passives.** The [planner](tree.md) spends the points on damage, best gain per point first. With **Spend a third of the points on staying alive** ticked, the last third goes to Effective Hit Pool instead.
 - **Fitting.** The character's level follows the points spent, so the skill gem is set to the highest level that character can use, and attribute passives on the way are pointed at whatever the build still requires.
 
-Every step is listed with what it added ("+37% damage") and the support's or passive's own text. **Stop here** keeps what was done so far; **Discard this build** deletes the new build and reopens the one you had. A skill Path of Building finds no damage for (a herald, a buff) can't be planned around, and the guide says so. Afterwards the [check-up](calculations.md) lists what is left: empty gear slots, resistances, and any requirement not met yet.
+Every step is listed with what it added ("+37% damage") and the support's or passive's own text. **Stop here** picks nothing more and finishes the build with what was picked so far; **Discard this build** deletes the new build and reopens the one you had. A skill Path of Building finds no damage for (a herald, a buff) can't be planned around, and the guide says so. Afterwards the [check-up](calculations.md) lists what is left: empty gear slots, resistances, and any requirement not met yet.
 
 ## Importing and exporting Path of Building builds
 
