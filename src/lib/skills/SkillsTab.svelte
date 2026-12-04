@@ -7,6 +7,7 @@
   import SkillEditor from "./SkillEditor.svelte";
   import GemPicker from "./GemPicker.svelte";
   import SupportPicker from "./SupportPicker.svelte";
+  import { supportUnmet } from "./requirements";
 
   /** The tab's width from which a skill and its support picker fit side by side. */
   const WIDE = 2000;
@@ -41,6 +42,8 @@
     return s && (s[0].total !== s[1].total || s[0].reserved !== s[1].reserved) ? s : null;
   });
   const overSpirit = $derived(spiritSets ? spiritSets.some((s) => s.reserved > s.total) : reserved > spirit);
+  /** Attributes the support gems need together and the character lacks. */
+  const supportShort = $derived(app.view ? supportUnmet(app.view) : []);
   const setOnly = (v: GroupView | undefined) => (v?.sets && v.sets.set1 !== v.sets.set2 ? (v.sets.set1 ? "Set I" : "Set II") : "");
   /** Sidebar order: the main skill first, then alphabetical by gem name. Each row keeps its
    *  index into `groups`, since `views` is parallel to it. */
@@ -93,6 +96,7 @@
         <div class="bar" aria-hidden="true"><i style:transform="scaleX({spirit ? Math.min(1, reserved / spirit) : reserved ? 1 : 0})"></i></div>
         {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your spirit won't stay active.</p>{/if}
       {/if}
+      {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its colour's attribute.</p>{/each}
       <label class="quest">
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
         Include campaign quest spirit (+100)

@@ -70,3 +70,27 @@ fn swapping_a_support_matches_the_build_with_the_swap_made() {
     let removed = engine.calculate(&s.engine_xml()).unwrap()["output"]["TotalDPS"].as_f64().unwrap();
     assert!((without - removed).abs() <= 1e-6 * removed.max(1.0), "removal scored {without}, build without it {removed}");
 }
+
+/// Doryani's support gem requirement (5 per support of a colour) is Path of Building's: on the
+/// Stormweaver example nothing else needs strength, so PoB's strength requirement is that total.
+#[test]
+fn support_gem_requirements_match_path_of_building() {
+    let Ok(code) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/sorceress-stormweaver-spark.xml")) else {
+        eprintln!("skipped: no examples/sorceress-stormweaver-spark.xml");
+        return;
+    };
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        eprintln!("skipped: no upstream checkout");
+        return;
+    }
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("import_build", &json!({ "code": code })).unwrap();
+    let ours = s.build.skills.support_requirements(s.gems);
+    let engine = Engine::start(&up).expect("PoB starts");
+    let out = engine.calculate(&s.engine_xml()).unwrap();
+    eprintln!("support gems need {ours:?}; PoB requires Str {}", out["output"]["ReqStr"]);
+    assert!(ours[0] > 0, "the example has red supports");
+    assert_eq!(out["output"]["ReqStr"].as_f64(), Some(ours[0] as f64));
+}

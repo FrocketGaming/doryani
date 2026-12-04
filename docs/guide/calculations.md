@@ -10,7 +10,7 @@ The **Calcs** tab is Path of Building's own Calcs tab for your main skill: hit d
 
 **Check-up**, at the top of the Character panel on every tab, is one list of what to look at in the open build. Folded, it shows the counts ("2 problems · 1 unused · 2 upgrades"); click it to open the list, and click a row to go to the fix. Whether it is open is remembered.
 
-- **Problems:** skills and items whose level or attribute requirements you don't meet, more spirit reserved than you have, a support that can't support its skill, is in it twice, or is a Lineage support in more skills than allowed, and fire, cold or lightning resistance under its cap (that row opens the heat map on the first one). Chaos resistance is left out, since many builds leave it low on purpose.
+- **Problems:** skills and items whose level or attribute requirements you don't meet, support gems that together need more of an attribute than you have (5 for each support of that colour), more spirit reserved than you have, a support that can't support its skill, is in it twice, or is a Lineage support in more skills than allowed, and fire, cold or lightning resistance under its cap (that row opens the heat map on the first one). Chaos resistance is left out, since many builds leave it low on purpose.
 - **Unused:** free support sockets on your enabled skills, 30 or more spirit not reserved (enough for a persistent skill), empty gear slots, empty rune sockets, and allocated jewel sockets with no jewel. An empty off hand, flasks and charms aren't listed.
 - **Upgrades** need Path of Building's engine, and are scored while the list is open:
   - While your main skill has a free socket, the support that adds the most damage, with **Add**.

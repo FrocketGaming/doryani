@@ -64,6 +64,9 @@ pub struct BuildView {
     pub calc: CalcOutput,
     /// One entry per skill group, in build order.
     pub skills: Vec<GroupView>,
+    /// Strength, dexterity and intelligence the build's support gems need together: 5 for each
+    /// support of that colour in an enabled skill (PoB's "Support Gems" requirement).
+    pub support_req: [u32; 3],
     /// Spirit reserved by enabled persistent skills, against the character's spirit.
     pub spirit_reserved: u32,
     /// Spirit and what is reserved of it in weapon set I and in set II, from PoB: the sets'
@@ -228,6 +231,7 @@ impl<'a> Session<'a> {
             items: self.build.gear.items.iter().map(|(id, it)| (*id, self.item_view(it))).collect(),
             calc,
             skills,
+            support_req: self.build.skills.support_requirements(self.gems),
             spirit_reserved,
             spirit_sets,
             lineage_limit,
