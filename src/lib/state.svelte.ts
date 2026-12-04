@@ -266,6 +266,14 @@ class AppState {
       localStorage.setItem("doryani.showSockets", this.showSockets ? "1" : "0");
     } catch {}
   }
+  /** Stat index folded to a strip at the window's edge, leaving its width to the tab. Remembered. */
+  indexCollapsed = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.indexCollapsed") === "1");
+  toggleIndex() {
+    this.indexCollapsed = !this.indexCollapsed;
+    try {
+      localStorage.setItem("doryani.indexCollapsed", this.indexCollapsed ? "1" : "0");
+    } catch {}
+  }
   error = $state<string | null>(null);
   /** Increment to ask the chart to fly to `focusTarget`. */
   focusTarget = $state<number | null>(null);
