@@ -132,6 +132,7 @@
               <span class="mark"><Icon size={14} strokeWidth={1.8} /></span>
               <div class="body">
                 <p class="title"><span>{s.title}</span>{#if s.gain}<b class="gain">{s.gain}</b>{/if}</p>
+                {#if s.why}<p class="why">{s.why}</p>{/if}
                 {#if s.detail}<p class="detail"><Explained text={s.detail} /></p>{/if}
               </div>
             </li>
@@ -219,6 +220,7 @@
   .body { min-width: 0; flex: 1; }
   .title { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--t-sm); font-weight: 600; }
   .gain { flex: none; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .why { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-2); line-height: 1.45; }
   .detail { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-3); line-height: 1.45; }
 
   .doing { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
