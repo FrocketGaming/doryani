@@ -2,6 +2,17 @@
 
 Getting a character into Doryani is covered in the [README](../../README.md#getting-your-character-in). This page is about what you can do with a build once it's there.
 
+## Starting from a skill
+
+**Start** (top bar, or **Start from a skill** in the build list) makes a new build around one skill. Pick a class, the skill, and how many passive points to plan; the build you have open stays in the build list. It needs Path of Building's engine, because every choice is a full calculation:
+
+- **A weapon, when the skill needs one.** An attack has no damage to rank by without a weapon, so the build gets a plain one of the right type for its level (a bow for Lightning Arrow, a mace and shield for Shield Charge). Swap in your own on the Items tab.
+- **Supports.** Each socket takes the support that adds the most damage with the earlier ones already in place. Supports that no uncut gem makes (Lineage and rune supports) are left out.
+- **Passives.** The [planner](tree.md) spends the points on damage, best gain per point first. With **Spend a third of the points on staying alive** ticked, the last third goes to Effective Hit Pool instead.
+- **Fitting.** The character's level follows the points spent, so the skill gem is set to the highest level that character can use, and attribute passives on the way are pointed at whatever the build still requires.
+
+Every step is listed with what it added ("+37% damage") and the support's or passive's own text. **Stop here** keeps what was done so far; **Discard this build** deletes the new build and reopens the one you had. A skill Path of Building finds no damage for (a herald, a buff) can't be planned around, and the guide says so. Afterwards the [check-up](calculations.md) lists what is left: empty gear slots, resistances, and any requirement not met yet.
+
 ## Importing and exporting Path of Building builds
 
 **Import** (top bar) takes a build code or a pobb.in, poe.ninja, Maxroll or Pastebin link. Before anything changes you see the class, level, passives, items and skills that will come across, plus a plain list of what won't (passives that aren't in this tree version, unknown gems, items that don't fit a slot). Importing adds the build to your build list and opens it; the build that was open stays saved, and the message's **Undo** removes the import again. In a plain browser, sites may block downloading a link; paste the code instead (the desktop app downloads links itself).

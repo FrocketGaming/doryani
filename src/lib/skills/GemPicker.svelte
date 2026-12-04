@@ -4,7 +4,7 @@
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
 
-  let { onpick, oncancel }: { onpick: (id: string) => void; oncancel?: () => void } = $props();
+  let { onpick, oncancel, title = "Add a skill" }: { onpick: (id: string) => void; oncancel?: () => void; title?: string } = $props();
 
   const KINDS: [string, (g: GemDef) => boolean][] = [
     ["All", () => true],
@@ -47,7 +47,7 @@
 <section class="picker">
   <header>
     <div class="titlebar">
-      <h2>Add a skill</h2>
+      <h2>{title}</h2>
       {#if oncancel}<button class="close" onclick={oncancel} aria-label="Cancel"><X size={16} /></button>{/if}
     </div>
     <label class="search">
