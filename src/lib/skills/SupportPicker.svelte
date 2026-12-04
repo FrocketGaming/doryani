@@ -34,11 +34,35 @@
     void gemText.load(ids.map((id) => ({ id, level: 1 })));
   });
 
-  /** Path of Building's damage with each candidate added to this skill: fraction gained over now
-   *  (0.12 = +12%). Null while scoring, or when PoB can't rank (no engine, or a skill that deals
-   *  no damage). */
-  let gains = $state.raw<Map<string, number> | null>(null);
+  /** Path of Building's damage and mana cost with each candidate added to this skill, as fractions
+   *  over now (0.12 = +12%). `damage` / `cost` say whether the skill has one to compare against.
+   *  Null while scoring, or when PoB can't rank (no engine, or a skill with neither). */
+  interface Score { dmg: number; cost: number }
+  let scores = $state.raw<{ damage: boolean; cost: boolean; by: Map<string, Score> } | null>(null);
   let scoring = $state(false);
+
+  // What the list is ranked by; remembered between visits. A skill that lacks the number asked
+  // for (no damage, or no mana cost) is ranked by the one it has.
+  type Rank = "damage" | "perMana" | "cost";
+  const RANK_KEY = "doryani.supportRank";
+  const RANKS: [Rank, string][] = [["damage", "Damage"], ["perMana", "Damage per mana"], ["cost", "Lowest cost"]];
+  const savedRank = localStorage.getItem(RANK_KEY);
+  let rank = $state<Rank>(RANKS.some(([r]) => r === savedRank) ? (savedRank as Rank) : "damage");
+  $effect(() => localStorage.setItem(RANK_KEY, rank));
+  const can = (r: Rank) => !!scores && (r === "damage" ? scores.damage : r === "cost" ? scores.cost : scores.damage && scores.cost);
+  const ranking = $derived<Rank | null>(can(rank) ? rank : can("damage") ? "damage" : can("cost") ? "cost" : null);
+
+  const NONE: Score = { dmg: 0, cost: 0 };
+  const scoreOf = (id: string) => scores?.by.get(id) ?? NONE;
+  /** Damage for the mana, against now: +25% damage at +25% cost is no change. */
+  const perMana = (s: Score) => (1 + s.cost > 0 ? (1 + s.dmg) / (1 + s.cost) - 1 : Infinity);
+  /** Higher sorts first. */
+  const rankKey = (id: string) => {
+    const s = scoreOf(id);
+    return ranking === "cost" ? -s.cost : ranking === "perMana" ? perMana(s) : s.dmg;
+  };
+  /** "+12%", "+3.5%", "−20%"; empty for rounding noise. */
+  const pct = (v: number) => (Math.abs(v) < 0.005 || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
 
   $effect(() => {
     if (socket || !ids || !app.view?.engine) return;
@@ -52,9 +76,12 @@
         const xml = await api.engineXml();
         const r = await engineSupportPower(xml, { group: position, stat: "Damage", candidates });
         if (!live) return;
-        gains = r.base > 0 ? new Map(candidates.map((id, i) => [id, r.values[i] / r.base - 1])) : null;
+        const damage = r.base > 0, cost = r.baseCost > 0;
+        scores = damage || cost
+          ? { damage, cost, by: new Map(candidates.map((id, i) => [id, { dmg: damage ? r.values[i] / r.base - 1 : 0, cost: cost ? r.costs[i] / r.baseCost - 1 : 0 }])) }
+          : null;
       } catch {
-        if (live) gains = null;
+        if (live) scores = null;
       } finally {
         if (live) scoring = false;
       }
@@ -84,13 +111,13 @@
       .filter((g) => color === null || g.color === color)
       .filter((g) => socket || !maxTier || g.tier <= maxTier)
       .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.description.toLowerCase().includes(needle))
-      .sort((a, b) => (gains ? (gains.get(b.id) ?? 0) - (gains.get(a.id) ?? 0) : 0) || a.name.localeCompare(b.name));
+      .sort((a, b) => {
+        if (!ranking) return a.name.localeCompare(b.name);
+        const ka = rankKey(a.id), kb = rankKey(b.id);
+        // Equal keys (two infinities included): the bigger damage gain, then the name.
+        return (ka === kb ? 0 : kb - ka) || scoreOf(b.id).dmg - scoreOf(a.id).dmg || a.name.localeCompare(b.name);
+      });
   });
-  /** Smaller than this is rounding noise, not a gain worth showing. */
-  const gainOf = (id: string) => {
-    const g = gains?.get(id) ?? 0;
-    return g >= 0.005 ? g : 0;
-  };
 
   async function add(id: string) {
     if (await app.skillOp(socket ? api.addSocketed(group.id, id) : api.addSupport(group.id, id)) && !beside) onclose();
@@ -109,6 +136,7 @@
     q;
     color;
     maxTier;
+    ranking;
     cursor = 0;
   });
 </script>
@@ -136,8 +164,16 @@
         </select>
       </label>
     {/if}
-    {#if !socket && scoring}<span class="hint">Ranking by damage with Path of Building…</span>
-    {:else if !socket && gains}<span class="hint">Best damage gain first, as Path of Building calculates it for this skill.</span>{/if}
+    {#if !socket && ranking}
+      <label class="tier on" title="What the list is ordered by. A skill with no damage or no mana cost is ranked by the number it has.">
+        <span>Rank by</span>
+        <select value={ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+          {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
+    {:else if !socket && ranking}<span class="hint">{ranking === "cost" ? "Lowest mana cost first" : ranking === "perMana" ? "Most damage for the mana first" : "Best damage gain first"}, as Path of Building calculates it for this skill.</span>{/if}
     <span class="hint">{socket ? `Only skills ${metaName} can trigger are listed.` : "Only supports that work with this skill (or a skill socketed in it) are listed."}</span>
   </div>
 
@@ -147,12 +183,15 @@
       {@const elsewhere = usedElsewhere.get(g.id)}
       {@const lineage = socket ? undefined : app.lineageUse.get(g.id)}
       {@const full = lineage && !group.supports.some((s) => s.gem === g.id) && lineage.skills.length >= lineage.limit}
+      {@const sc = scoreOf(g.id)}
       <li>
         <button class="row" class:cur={i === cursor} data-sup={g.id} onclick={() => add(g.id)}>
           <span class="dot"><GemIcon gem={g} size={22} /></span>
           <span class="name" style:color="var(--g-{g.color})">{g.name}</span>
           <span class="tags">
-            {#if gainOf(g.id)}<span class="gain" title="Damage gained by adding this support, from Path of Building">+{(gainOf(g.id) * 100).toFixed(gainOf(g.id) < 0.1 ? 1 : 0)}% damage</span>{/if}
+            {#if ranking === "perMana" && pct(perMana(sc))}<span class="gain" class:loss={perMana(sc) < 0} title="Damage for each point of mana the skill costs, against now">{pct(perMana(sc))} per mana</span>{/if}
+            {#if pct(sc.dmg)}<span class="gain" class:loss={sc.dmg < 0} class:second={ranking !== "damage"} title="Damage {sc.dmg < 0 ? 'lost' : 'gained'} by adding this support, from Path of Building">{pct(sc.dmg)} damage</span>{/if}
+            {#if pct(sc.cost)}<span class="gain second" class:lead={ranking === "cost"} title="What adding this support does to the skill's mana cost, from Path of Building">{sc.cost <= -0.995 ? "no mana cost" : `${pct(sc.cost)} cost`}</span>{/if}
             {#if !socket && g.tier > 0}<span class="used">Tier {g.tier}</span>{:else if !socket && g.tags.includes("Lineage")}<span class="used">Lineage</span>{/if}
             {#if full && lineage}<span class="used over" title="A build can hold {lineage.limit === 1 ? 'one copy' : `${lineage.limit} copies`} of each Lineage support. Path of Building would still count this one, with a warning.">On {lineage.skills.join(", ")}: one more is over the limit</span>
             {:else if elsewhere && !socket}<span class="used">Also on {elsewhere}</span>{/if}
@@ -211,7 +250,11 @@
   .dot { width: 22px; height: 22px; display: grid; place-items: center; align-self: center; grid-row: span 2; }
   .name { font: italic 600 15px var(--serif); }
   .tags { justify-self: end; display: inline-flex; gap: 12px; align-items: baseline; }
-  .gain { font-size: var(--t-xs); font-weight: 600; color: var(--gold); }
+  .gain { font-size: var(--t-xs); font-weight: 600; color: var(--gold); white-space: nowrap; }
+  /* The figure the list is ranked by leads in gold; the others sit back. */
+  .gain.second { color: var(--ink-2); }
+  .gain.second.lead { color: var(--ink); }
+  .gain.loss { color: var(--rose); }
   .used { font-size: var(--t-xs); color: var(--ink-3); }
   .used.over { color: var(--rose); }
   .desc { grid-column: 2 / -1; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
