@@ -79,15 +79,22 @@ class Starter {
     this.doing = "";
     this.discard = null;
   }
+  /** Asked to stop: no more supports or passives are picked, and what has been picked is kept
+   *  and fitted (gem level, weapon, attributes) as a finished run would be. */
+  stopping = $state(false);
   stop() {
+    if (!this.running || this.stopping) return;
+    this.stopping = true;
+    planner.stop();
+  }
+  /** Give up at once, leaving the build as it is. */
+  private abort() {
     this.run++;
     planner.stop();
     planner.clear();
-    if (this.running) {
-      this.running = false;
-      this.ended = "stopped";
-      this.doing = "";
-    }
+    this.running = false;
+    this.stopping = false;
+    this.doing = "";
   }
 
   async start(o: StartOptions) {
@@ -112,6 +119,7 @@ class Starter {
     };
 
     this.reset();
+    this.stopping = false;
     this.running = true;
     try {
       await Promise.all([app.loadSkillData(), app.loadItemData()]);
@@ -122,7 +130,7 @@ class Starter {
       this.doing = "Starting a new build";
       const undo = await app.startBuild(o.cls);
       this.discard = async () => {
-        this.stop();
+        this.abort();
         await undo.run();
       };
       check();
@@ -164,7 +172,7 @@ class Starter {
       add({ kind: "skill", title: `Added ${gem.name} as the main skill`, detail: gem.description || undefined });
 
       // Supports, the best first, each scored with the ones before it in place.
-      for (let n = 0; n < 5; n++) {
+      for (let n = 0; n < 5 && !this.stopping; n++) {
         this.doing = `Ranking supports for ${gem.name} (${n + 1} of 5)`;
         const xml = await settle();
         const groups = app.view?.build.skills.groups ?? [];
@@ -179,6 +187,7 @@ class Starter {
         if (!candidates.length) break;
         const r = await engineSupportPower(xml, { group: position, stat: "Damage", candidates });
         check();
+        if (this.stopping) break;
         if (!(r.base > 0)) {
           if (n === 0) throw new Error(`Path of Building finds no damage for ${gem.name} to rank by, so there is nothing to plan around. The new build has the skill; pick supports and passives by hand, or start again from an attack, spell or minion skill.`);
           break;
@@ -196,7 +205,7 @@ class Starter {
 
       // Passives: the planner's own picks, damage first and then (if asked) staying alive.
       const spend = async (stat: string, label: string, count: number) => {
-        if (count < 1) return;
+        if (count < 1 || this.stopping) return;
         this.doing = `Planning ${count} passive${count === 1 ? "" : "s"} for ${label}`;
         await settle();
         const mix = app.view?.damage.find((d) => d.group === app.view?.mainSkill);
@@ -228,7 +237,7 @@ class Starter {
 
       // The character's level follows the tree: fit the gem and the weapon to it, then point the
       // attribute passives on the way at what the build still requires.
-      this.doing = "Fitting the gem and attributes to the character";
+      this.doing = this.stopping ? "Stopping: fitting the gem and attributes to what was picked" : "Fitting the gem and attributes to the character";
       const level = app.view?.build.level ?? 1;
       const gemLevel = await fitGem(level);
       if (needs) {
@@ -273,13 +282,14 @@ class Starter {
         });
       }
       await settle();
-      this.ended = "done";
+      this.ended = this.stopping ? "stopped" : "done";
     } catch (e) {
       if (e === STOPPED) return;
       this.error = e instanceof Error ? e.message : String(e);
       planner.clear();
     } finally {
       if (run === this.run) {
+        this.stopping = false;
         this.running = false;
         this.doing = "";
       }
