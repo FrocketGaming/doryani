@@ -3,7 +3,7 @@
 //!   cargo run -p pob-parity -- samples
 
 use crate::{add_skills, allocate, session};
-use pob_core::Build;
+use pob_core::{Build, NodeId, Tree};
 use pob_core::export::{encode_code, export_xml};
 use pob_core::import::parse_pob_item;
 use pob_core::items::Slot;
@@ -23,6 +23,62 @@ struct Sample {
     skills: &'static [(&'static str, usize, u32)],
 }
 
+const ATTRIBUTES: [(&str, &str, &str); 3] = [("Str", "str", "Strength"), ("Dex", "dex", "Dexterity"), ("Int", "int", "Intelligence")];
+
+/// Strength, dexterity and intelligence: what the build has, and the most its enabled skills,
+/// its support gems together and its worn items require.
+fn attributes(b: &Build) -> Result<([f64; 3], [f64; 3]), String> {
+    let mut s = session();
+    s.build = b.clone();
+    let v: Value = serde_json::from_str(&s.call("get_build", &json!({}))?.json).map_err(|e| e.to_string())?;
+    let mut have = [0.0; 3];
+    let mut need = [0.0f64; 3];
+    for (i, (stat, req, _)) in ATTRIBUTES.iter().enumerate() {
+        have[i] = v["calc"]["stats"][*stat]["value"].as_f64().unwrap_or(0.0);
+        for (g, view) in v["build"]["skills"]["groups"].as_array().into_iter().flatten().zip(v["skills"].as_array().into_iter().flatten()) {
+            if g["enabled"].as_bool().unwrap_or(true) {
+                need[i] = need[i].max(view["requirements"][i].as_f64().unwrap_or(0.0));
+            }
+        }
+        for id in v["build"]["gear"]["slots"].as_object().into_iter().flat_map(|m| m.values()) {
+            need[i] = need[i].max(v["items"][id.to_string()]["req"][*req].as_f64().unwrap_or(0.0));
+        }
+    }
+    // Each support gem needs 5 of its colour's attribute, added up over the build's enabled skills
+    // (Path of Building's "Strength Support Gems" requirement).
+    let mut supports = [0.0f64; 3];
+    for g in b.skills.groups.iter().filter(|g| g.enabled) {
+        for sup in &g.supports {
+            if let Some(i) = s.gems.gem(&sup.gem).and_then(|d| (d.color as usize).checked_sub(1)).filter(|i| *i < 3) {
+                supports[i] += 5.0;
+            }
+        }
+    }
+    for i in 0..3 {
+        need[i] = need[i].max(supports[i]);
+    }
+    Ok((have, need))
+}
+
+/// Give each allocated attribute passive the attribute the build is furthest short of, so an
+/// example meets the requirements of its own skills and gear. Once they are met, the rest go
+/// to the attribute the build requires most of. Fails if the passives can't cover the gap.
+fn choose_attributes(b: &mut Build, tree: &Tree) -> Result<(), String> {
+    let nodes: Vec<NodeId> = b.allocated.iter().copied().filter(|id| tree.node(*id).is_some_and(|n| !n.options.is_empty())).collect();
+    for id in nodes {
+        let (have, need) = attributes(b)?;
+        let gap = |i: usize| need[i] - have[i];
+        let short = (0..3).max_by(|a, c| gap(*a).total_cmp(&gap(*c))).unwrap_or(2);
+        let pick = if gap(short) > 0.0 { short } else { (0..3).max_by(|a, c| need[*a].total_cmp(&need[*c])).unwrap_or(2) };
+        let options = &tree.node(id).ok_or("an allocated passive isn't on the tree")?.options;
+        let choice = options.iter().position(|o| o.stats.iter().any(|s| s.contains(ATTRIBUTES[pick].2))).ok_or_else(|| format!("passive {id} doesn't offer {}", ATTRIBUTES[pick].2))?;
+        b.choose_attribute(tree, id, choice).map_err(|e| format!("{e:?}"))?;
+    }
+    let (have, need) = attributes(b)?;
+    let short: Vec<String> = (0..3).filter(|i| have[*i] < need[*i]).map(|i| format!("{} {} of {}", ATTRIBUTES[i].2, have[i], need[i])).collect();
+    if short.is_empty() { Ok(()) } else { Err(format!("attribute passives can't meet the requirements: {}", short.join(", "))) }
+}
+
 const FLASKS: [(Slot, &str, &str, &str); 2] = [
     (Slot::LifeFlask, "Ultimate Life Flask", "Normal", "Item Level: 80\nImplicits: 0"),
     (Slot::ManaFlask, "Ultimate Mana Flask", "Normal", "Item Level: 80\nImplicits: 0"),
@@ -39,12 +95,12 @@ const SAMPLES: &[Sample] = &[
             (Slot::Weapon, "Permafrost Staff", "Rare", "Item Level: 82\nImplicits: 0\n94% increased Spell Damage\n68% increased Lightning Damage\n24% increased Cast Speed"),
             (Slot::Helmet, "Ancestral Tiara", "Rare", "Item Level: 82\nQuality: 20\nImplicits: 0\n+88 to maximum Energy Shield\n+62 to maximum Mana\n+38% to Fire Resistance"),
             (Slot::BodyArmour, "Feathered Raiment", "Rare", "Item Level: 82\nQuality: 20\nImplicits: 0\n+120 to maximum Energy Shield\n84% increased Energy Shield\n+71 to maximum Life\n+36% to Cold Resistance"),
-            (Slot::Gloves, "Sirenscale Gloves", "Rare", "Item Level: 80\nImplicits: 0\n+44 to maximum Energy Shield\n+55 to maximum Life\n+34% to Lightning Resistance"),
+            (Slot::Gloves, "Sirenscale Gloves", "Rare", "Item Level: 80\nImplicits: 0\n+44 to maximum Energy Shield\n+55 to maximum Life\n+34% to Lightning Resistance\n+22 to Intelligence"),
             (Slot::Boots, "Sekhema Sandals", "Rare", "Item Level: 80\nImplicits: 0\n+40 to maximum Energy Shield\n30% increased Movement Speed\n+31% to Fire Resistance"),
             (Slot::Amulet, "Absent Amulet", "Rare", "Item Level: 80\nImplicits: 0\n+35 to Intelligence\n+65 to maximum Energy Shield\n38% increased Critical Hit Chance for Spells"),
             (Slot::Ring1, "Gold Ring", "Rare", "Item Level: 80\nImplicits: 0\n+60 to maximum Life\n+40% to Cold Resistance\n+30 to Intelligence"),
             (Slot::Ring2, "Prismatic Ring", "Rare", "Item Level: 80\nImplicits: 0\n+55 to maximum Life\n+35% to Lightning Resistance\n+12% to Chaos Resistance"),
-            (Slot::Belt, "Fine Belt", "Rare", "Item Level: 80\nImplicits: 0\n+80 to maximum Life\n+38% to Fire Resistance"),
+            (Slot::Belt, "Fine Belt", "Rare", "Item Level: 80\nImplicits: 0\n+80 to maximum Life\n+38% to Fire Resistance\n+20 to Strength"),
         ],
         skills: &[("Spark", 4, 20), ("Arc", 3, 19), ("Orb of Storms", 2, 18), ("Archmage", 0, 18)],
     },
@@ -98,12 +154,12 @@ const SAMPLES: &[Sample] = &[
             (Slot::Offhand, "Tasalian Focus", "Rare", "Item Level: 80\nImplicits: 0\n+70 to maximum Energy Shield\n+45 to maximum Mana\n+35% to Cold Resistance"),
             (Slot::Helmet, "Ancestral Tiara", "Rare", "Item Level: 82\nQuality: 20\nImplicits: 0\n+80 to maximum Energy Shield\n+60 to maximum Life\n+38% to Fire Resistance"),
             (Slot::BodyArmour, "Feathered Raiment", "Rare", "Item Level: 82\nQuality: 20\nImplicits: 0\n+110 to maximum Energy Shield\n+80 to maximum Life\n+36% to Lightning Resistance"),
-            (Slot::Gloves, "Sirenscale Gloves", "Rare", "Item Level: 80\nImplicits: 0\n+40 to maximum Energy Shield\n+55 to maximum Life\n+33% to Fire Resistance"),
+            (Slot::Gloves, "Sirenscale Gloves", "Rare", "Item Level: 80\nImplicits: 0\n+40 to maximum Energy Shield\n+55 to maximum Life\n+33% to Fire Resistance\n+24 to Intelligence"),
             (Slot::Boots, "Sekhema Sandals", "Rare", "Item Level: 80\nImplicits: 0\n+38 to maximum Energy Shield\n30% increased Movement Speed\n+34% to Cold Resistance"),
             (Slot::Amulet, "Absent Amulet", "Rare", "Item Level: 80\nImplicits: 0\n+35 to Intelligence\n+60 to maximum Energy Shield\n+20% to Chaos Resistance"),
             (Slot::Ring1, "Gold Ring", "Rare", "Item Level: 80\nImplicits: 0\n+55 to maximum Life\n+35% to Lightning Resistance\n+25 to Intelligence"),
             (Slot::Ring2, "Amethyst Ring", "Rare", "Item Level: 80\nImplicits: 0\n+50 to maximum Life\n+18% to Chaos Resistance\n+28% to Fire Resistance"),
-            (Slot::Belt, "Fine Belt", "Rare", "Item Level: 80\nImplicits: 0\n+75 to maximum Life\n+30% to Cold Resistance"),
+            (Slot::Belt, "Fine Belt", "Rare", "Item Level: 80\nImplicits: 0\n+75 to maximum Life\n+30% to Cold Resistance\n+20 to Strength"),
         ],
         skills: &[("Essence Drain", 4, 20), ("Contagion", 3, 19), ("Raise Zombie", 1, 16), ("Grim Feast", 0, 16)],
     },
@@ -134,7 +190,7 @@ pub fn samples() -> Result<bool, String> {
     let s = session();
     let (tree, items, gems) = (s.tree, s.items, s.gems);
     let mut readme = String::from(
-        "# Example builds\n\nExample characters for trying Doryani. Each `.txt` file holds a Path of Building code: open it, copy the code, click **Import** in Doryani (or Path of Building) and paste. The `.xml` files are the same builds as PoB XML.\n\nThey're generated, not real ladder characters: passives go to the nearest notables, gear has plausible rolls, and supports are the first compatible ones. Regenerate with `cargo run -p pob-parity -- samples`.\n\n| Build | Level | Life | Energy shield | Fire / Cold / Lightning / Chaos res | Main skill (Doryani hit DPS) |\n|---|---:|---:|---:|---|---|\n",
+        "# Example builds\n\nExample characters for trying Doryani. Each `.txt` file holds a Path of Building code: open it, copy the code, click **Import** in Doryani (or Path of Building) and paste. The `.xml` files are the same builds as PoB XML.\n\nThey're generated, not real ladder characters: passives go to the nearest notables, attribute passives go to whatever the skills and gear still require, gear has plausible rolls, and supports are the first compatible ones. Regenerate with `cargo run -p pob-parity -- samples`.\n\n| Build | Level | Life | Energy shield | Fire / Cold / Lightning / Chaos res | Main skill (Doryani hit DPS) |\n|---|---:|---:|---:|---|---|\n",
     );
     for sm in SAMPLES {
         let mut b = Build::new(tree, sm.class).map_err(|e| format!("{e:?}"))?;
@@ -156,6 +212,7 @@ pub fn samples() -> Result<bool, String> {
             b.gear.slots.insert(*slot, id);
         }
         add_skills(&mut b, gems, sm.skills)?;
+        choose_attributes(&mut b, tree).map_err(|e| format!("{}: {e}", sm.name))?;
         let xml = export_xml(&b, tree, b.skills.groups.first().map(|g| g.id));
         let code = encode_code(&xml);
 

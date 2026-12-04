@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PathOfBuilding2>
-	<Build level="88" targetVersion="0_1" className="Witch" ascendClassName="Lich" mainSocketGroup="1" characterLevelAutoMode="false">
+	<Build level="85" targetVersion="0_1" className="Witch" ascendClassName="Lich" mainSocketGroup="1" characterLevelAutoMode="false">
 	</Build>
 	<Tree activeSpec="1">
 		<Spec title="Essence Drain Lich" treeVersion="0_5" classId="5" ascendClassId="3" classInternalId="1" ascendancyInternalId="Witch3" secondaryAscendClassId="nil" nodes="59,94,116,517,703,2254,2516,2732,2995,3215,3443,3688,3823,4748,5257,5501,5703,6715,8569,8611,9642,10552,11672,11722,12661,13542,13769,14548,14666,15358,15443,16367,16790,17394,17788,17973,18895,21540,21779,22219,22290,22314,22821,23352,23710,23738,24035,25557,25620,25827,26804,27658,28573,29502,29695,30346,31517,31928,33922,34367,34520,36302,37593,38338,38614,39037,40760,40783,41029,41033,41372,41654,41905,43736,44255,44563,44871,44917,45522,45530,46034,46124,47177,47307,47614,48030,48774,48821,49088,50574,51184,51335,51968,52241,54447,54805,55180,55241,55405,55507,57204,58090,58115,58751,59053,59541,59636,59651,60692,60741,61027,62431,62436,62797,63009,63739,64046,65393" masteryEffects="">
 			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
 			<Sockets/>
 			<Overrides>
-				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+				<AttributeOverride strNodes="" dexNodes="" intNodes="8569,11672,25557,39037,40783,41029,46034,47177"/>
 			</Overrides>
 		</Spec>
 	</Tree>
@@ -63,6 +63,7 @@ Implicits: 0
 {prefix}+40 to maximum Energy Shield
 {prefix}+55 to maximum Life
 {suffix}+33% to Fire Resistance
+{suffix}+24 to Intelligence
 		</Item>
 		<Item id="6">
 Rarity: RARE
@@ -112,6 +113,7 @@ Item Level: 80
 Implicits: 0
 {prefix}+75 to maximum Life
 {suffix}+30% to Cold Resistance
+{suffix}+20 to Strength
 		</Item>
 		<Item id="11">
 Rarity: NORMAL
