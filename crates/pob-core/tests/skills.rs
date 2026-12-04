@@ -120,3 +120,22 @@ fn replacing_a_support_is_one_change() {
     assert_eq!(gems(&s), vec![fit[0].clone(), fit[1].clone()]);
     assert!(s.call("replace_support", &json!({ "group": group, "index": 9, "gem": fit[2] })).is_err());
 }
+
+#[test]
+fn support_gems_need_five_of_their_colour_each() {
+    let d = data();
+    let mut s = session(&d);
+    let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    assert_eq!(view(&mut s)["supportReq"], json!([0, 0, 0]));
+    let fit: Vec<String> = serde_json::from_str(&s.call("compatible_supports", &json!({ "group": group })).unwrap().json).unwrap();
+    let mut want = [0u64; 3];
+    for gem in fit.iter().take(4) {
+        s.call("add_support", &json!({ "group": group, "gem": gem })).unwrap();
+        want[d.gems.gem(gem).unwrap().color as usize - 1] += 5;
+    }
+    assert_eq!(view(&mut s)["supportReq"], json!(want));
+    // A skill switched off doesn't count.
+    s.call("toggle_skill", &json!({ "group": group })).unwrap();
+    assert_eq!(view(&mut s)["supportReq"], json!([0, 0, 0]));
+}

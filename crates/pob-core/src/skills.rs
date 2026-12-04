@@ -392,6 +392,21 @@ impl Skills {
         Ok(self.next_id)
     }
 
+    /// Strength, dexterity and intelligence the support gems need together: each support in an
+    /// enabled skill needs 5 of its colour's attribute, added up over the build (as PoB does in
+    /// CalcSetup: `slotSupportGemSocketsCount`).
+    pub fn support_requirements(&self, gems: &Gems) -> [u32; 3] {
+        let mut need = [0; 3];
+        for g in self.groups.iter().filter(|g| g.enabled) {
+            for s in &g.supports {
+                if let Some(i) = gems.gem(&s.gem).filter(|d| d.support).and_then(|d| (d.color as usize).checked_sub(1)).filter(|i| *i < 3) {
+                    need[i] += 5;
+                }
+            }
+        }
+        need
+    }
+
     pub fn add_support(&mut self, gems: &Gems, group: u32, gem: &str) -> Result<(), SkillError> {
         let s = gems.gem(gem).ok_or_else(|| SkillError::UnknownGem(gem.into()))?;
         if !s.support {

@@ -6,7 +6,7 @@
 import { app } from "./state.svelte";
 import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
-import { skillUnmet } from "./skills/requirements";
+import { skillUnmet, supportUnmet } from "./skills/requirements";
 
 export interface Finding {
   id: string;
@@ -76,6 +76,8 @@ export function findings(): Finding[] {
     if (id === undefined || !unmet?.length) continue;
     shortItems.push({ name: slotLabel(slot), unmet, go: () => { app.selectedItem = id; app.tab = "items"; } });
   }
+  const supports = supportUnmet(v);
+  if (supports.length) out.push({ id: "req-supports", group: "problem", title: "Support gems need more than you have", detail: supports.join(", "), go: () => (app.tab = "skills") });
   short("req-skills", "skills", shortSkills);
   short("req-items", "items", shortItems);
   const sets = v.spiritSets;
