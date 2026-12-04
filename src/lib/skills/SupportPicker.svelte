@@ -5,6 +5,7 @@
   import { api, engineSupportPower, type SkillGroup } from "../api";
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
+  import Explained from "../Explained.svelte";
 
   /** `socket`: pick a skill to socket into this meta gem instead of a support. */
   /** `beside`: shown in a column of its own next to the skill, where it stays open after a gem
@@ -196,7 +197,7 @@
             {#if full && lineage}<span class="used over" title="A build can hold {lineage.limit === 1 ? 'one copy' : `${lineage.limit} copies`} of each Lineage support. Path of Building would still count this one, with a warning.">On {lineage.skills.join(", ")}: one more is over the limit</span>
             {:else if elsewhere && !socket}<span class="used">Also on {elsewhere}</span>{/if}
           </span>
-          <span class="desc">{g.description}</span>
+          <span class="desc"><Explained text={g.description} /></span>
           {#each gemText.get(g.id, 1)?.sets ?? [] as s}
             {#each s.lines.flatMap(statements) as line}<span class="line">{line}</span>{/each}
           {/each}

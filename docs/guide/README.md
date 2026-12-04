@@ -8,4 +8,4 @@ The reference for each part of the app. For what Doryani is and how to install i
 - [Builds](builds.md): starting from a skill, importing and exporting, loadouts, undo and redo, campaign rewards and level, comparing with someone else's build.
 - [Calculations and configuration](calculations.md): the Calcs and Config tabs, and the check-up.
 - [Game data updates](game-data.md): bringing the installed app up to date with Path of Building.
-- [The interface](interface.md): themes, interface size and wide windows.
+- [The interface](interface.md): game terms explained, themes, interface size and wide windows.

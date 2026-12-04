@@ -40,6 +40,10 @@ Importing straight from your Path of Exile account isn't possible yet. It needs 
 
 New to the game, or just curious what a skill looks like on another class? Click **Start**, pick a class and a skill, and say how many passive points to plan. Path of Building tries every support and passive for that skill and keeps the ones that add the most, so you get a working first build with the gain beside each choice. Your open build stays in the build list.
 
+### Learn the terms as you go
+
+Game terms are underlined wherever the game's own text appears. Hover one for what it means in plain words, with your build's own number where there is one. The question-mark button in the top bar switches it off.
+
 ### Get a check-up
 
 Open **Check-up** at the top of the Character panel for one list of what to look at: requirements you don't meet, resistances under the cap, empty sockets and slots, the support that would add the most to your main skill (or the best swap once its sockets are full), and the piece of gear carrying the least. Click a row to go to the fix.

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Sun, Moon, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
+  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Sun, Moon, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles, CircleHelp } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, engineBuildPlanner, openBuildPlannerFolder } from "./api";
   import ImportDialog from "./ImportDialog.svelte";
   import StartGuide from "./StartGuide.svelte";
   import { starter } from "./start.svelte";
+  import { glossary } from "./glossary.svelte";
   import LoadoutMenu from "./LoadoutMenu.svelte";
   import { SCALES, canScale } from "./scale";
 
@@ -230,6 +231,16 @@
       {#each SCALES as s (s)}<option value={s}>{Math.round(s * 100)}%</option>{/each}
     </select>
   {/if}
+  <button
+    class="reset theme"
+    class:off={!glossary.on}
+    onclick={() => glossary.toggle()}
+    aria-pressed={glossary.on}
+    title={glossary.on ? "Game terms are explained: hover an underlined word. Click to switch this off." : "Explain game terms (increased, more, spirit...) where they come up"}
+    aria-label="Explain game terms"
+  >
+    <CircleHelp size={14} strokeWidth={1.8} />
+  </button>
   <button
     class="reset theme"
     onclick={() => app.toggleTheme()}

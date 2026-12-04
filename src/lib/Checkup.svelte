@@ -3,6 +3,7 @@
   import { onMount, untrack } from "svelte";
   import { ChevronRight } from "@lucide/svelte";
   import { app } from "./state.svelte";
+  import Explained from "./Explained.svelte";
   import { checkup, findings, type Finding } from "./buildcheck.svelte";
 
   // Gem names, wherever the panel is first shown.
@@ -48,8 +49,8 @@
           {#each rows as f (f.id)}
             <div class="row {g}">
               <button class="what" disabled={!f.go} onclick={f.go} title={f.go ? "Show me" : ""}>
-                <span class="title">{f.title}</span>
-                {#if f.detail}<span class="detail">{f.detail}</span>{/if}
+                <span class="title"><Explained text={f.title} /></span>
+                {#if f.detail}<span class="detail"><Explained text={f.detail} /></span>{/if}
               </button>
               {#if f.act}<button class="act" onclick={f.act.run} title={f.act.title}>{f.act.label}</button>{/if}
             </div>

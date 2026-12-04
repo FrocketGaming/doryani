@@ -6,6 +6,7 @@
   import GemIcon from "./GemIcon.svelte";
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
+  import Explained from "../Explained.svelte";
   import type { GemDef } from "../api";
 
   let { gem, level, quality = 0 }: { gem: GemDef; level: number; quality?: number } = $props();
@@ -57,20 +58,20 @@
     {#each rows as r}<div><dt>{r.label}:</dt><dd>{r.value}</dd></div>{/each}
     {#if requires.length}<div><dt>Requires:</dt><dd>{requires.join(", ")}</dd></div>{/if}
   </dl>
-  {#if gem.description}<p class="desc">{gem.description}</p>{/if}
+  {#if gem.description}<p class="desc"><Explained text={gem.description} /></p>{/if}
   {#if text}
     {#each sets as s, i}
       <section>
         {#if titled && s.label}<h4>{s.label}</h4>{/if}
         {#if s.critChance && (i > 0 || !has("Critical Hit Chance"))}<p class="fig"><span>Critical Hit Chance:</span> {s.critChance.toFixed(2)}%</p>{/if}
         {#if s.attackDamage && (i > 0 || !has("Attack Damage"))}<p class="fig"><span>Attack Damage:</span> {Math.round(s.attackDamage)}%</p>{/if}
-        {#each s.lines.flatMap(statements) as line}<p class="line">{line}</p>{/each}
+        {#each s.lines.flatMap(statements) as line}<p class="line"><Explained text={line} /></p>{/each}
       </section>
     {/each}
     {#if text.quality.length}
       <section class="quality">
         <h4>Additional Effects From Quality</h4>
-        {#each text.quality.flatMap(statements) as line}<p class="line">{line}</p>{/each}
+        {#each text.quality.flatMap(statements) as line}<p class="line"><Explained text={line} /></p>{/each}
         <p class="at">at +20% quality</p>
       </section>
     {/if}
