@@ -406,6 +406,14 @@
             ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
             ctx.fill();
           }
+        } else if (n.kind === "attribute" && r >= 1.8) {
+          // Attributes are open circles, so the passives among them stand out (too small to
+          // show a hole, they stay dots).
+          ctx.strokeStyle = traced || on || onlyTheirs ? fill : C.ink2;
+          ctx.lineWidth = Math.max(1, r * 0.3);
+          ctx.beginPath();
+          ctx.arc(x, y, r - ctx.lineWidth / 2, 0, Math.PI * 2);
+          ctx.stroke();
         } else {
           ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : C.ink;
           ctx.beginPath();
@@ -812,8 +820,10 @@
             <circle r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><circle r="3.2" fill="currentColor" />
           {:else if k === "jewelSocket"}
             <circle r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
+          {:else if k === "attribute"}
+            <circle r="2.7" fill="none" stroke="currentColor" stroke-width="1.3" />
           {:else}
-            <circle r={k === "notable" ? 4.6 : k === "attribute" ? 2.8 : 2.2} fill="currentColor" />
+            <circle r={k === "notable" ? 4.6 : 2.2} fill="currentColor" />
           {/if}
         </svg>{label}
       </span>
