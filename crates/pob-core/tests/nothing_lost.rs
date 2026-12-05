@@ -228,3 +228,21 @@ fn the_check_sees_a_loss() {
     assert!(starts_with("Skills/SkillSet[1]/Skill[a+b]/Gem[a]@nameSpec=Spark", "Skills/*/Gem[*]@nameSpec="));
     assert!(!starts_with("Skills/SkillSet[1]/Skill[a+b]/Gem[a]@level=3", "Skills/*/Gem[*]@nameSpec="));
 }
+
+/// A build written by hand to hold everything Doryani keeps without showing it, in two loadouts:
+/// notes, party buffs, custom modifiers, a chosen stat set, runes on the character, gems and
+/// groups it has no data for, slot and passive notes, and Path of Building's own preferences.
+#[test]
+fn a_build_that_uses_everything_doryani_only_keeps_comes_back_whole() {
+    let xml = include_str!("fixtures/kept-everything.xml");
+    let out = round_trip(xml);
+    let gone = lost(xml, &out);
+    assert!(gone.is_empty(), "the export lacks what the original had:\n  {}", gone.join("\n  "));
+    // Through Doryani a second time, the export comes back as it went in: nothing kept is
+    // written twice, and nothing written is escaped twice.
+    let again = round_trip(&out);
+    let gone = lost(&out, &again);
+    assert!(gone.is_empty(), "a second trip loses:\n  {}", gone.join("\n  "));
+    let grown = lost(&again, &out);
+    assert!(grown.is_empty(), "a second trip adds:\n  {}", grown.join("\n  "));
+}

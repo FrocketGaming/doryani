@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="90" targetVersion="0_1" viewMode="ITEMS" className="Warrior" ascendClassName="None" mainSocketGroup="2" characterLevelAutoMode="false">
+		<PlayerStat stat="Life" value="2134"/>
+		<TimelessData devotionVariant1="2" devotionVariant2="1" searchList="fire" searchListFallback=""/>
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="Mapping {1}" treeVersion="0_5" classId="2" ascendClassId="0" classInternalId="6" ascendancyInternalId="" secondaryAscendClassId="nil" nodes="47175" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+			<Notes>
+				<Note nodeId="47175">Start here &amp; go left</Note>
+			</Notes>
+		</Spec>
+		<Spec title="Bossing {2}" treeVersion="0_5" classId="2" ascendClassId="0" classInternalId="6" ascendancyInternalId="" secondaryAscendClassId="nil" nodes="47175" masteryEffects="">
+			<URL>https://www.pathofexile.com/passive-skill-tree/</URL>
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="" dexNodes="" intNodes=""/>
+			</Overrides>
+			<Notes>
+				<Note nodeId="47175">Respec this for the boss</Note>
+			</Notes>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false" showStatDifferences="true">
+		<Item id="1">
+Rarity: RARE
+Stone Bane
+Giant Maul
+Item Level: 80
+Implicits: 0
+</Item>
+		<Item id="2">
+Rarity: RARE
+Dusk Song
+Stoic Sceptre
+Item Level: 80
+Implicits: 0
+</Item>
+		<ItemSet id="1" title="Mapping {1}" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1" itemPbURL="https://example.invalid/trade?x=1&amp;y=2" note="upgrade soon"/>
+			<Slot name="Weapon 2" itemId="0" itemPbURL=""/>
+			<Slot name="Belt" itemId="0" itemPbURL="" note="buy a belt"/>
+			<SocketIdURL name="Jewel 61834" nodeId="61834" itemPbURL="https://example.invalid/jewel"/>
+			<RuneSlot slotName="Rune Socket 1" runeName="Greater Iron Rune"/>
+			<RuneSlot slotName="Rune Socket 2" runeName="None"/>
+		</ItemSet>
+		<ItemSet id="2" title="Bossing {2}" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="2" itemPbURL="" note="swap for the boss"/>
+			<RuneSlot slotName="Rune Socket 1" runeName="None"/>
+			<RuneSlot slotName="Rune Socket 2" runeName="Lesser Desert Rune"/>
+		</ItemSet>
+		<TradeSearchWeights>
+			<Stat label="Total Life" stat="Life" weightMult="1.00"/>
+			<Stat label="Full DPS" stat="FullDPS" weightMult="0.50"/>
+		</TradeSearchWeights>
+	</Items>
+	<Skills activeSkillSet="1" defaultGemLevel="normalMaximum" defaultGemQuality="0" sortGemsByDPS="true" showSupportGemTypes="ALL" sortGemsByDPSField="CombinedDPS" showLegacyGems="false">
+		<SkillSet id="1" title="Mapping {1}">
+			<Skill enabled="true" label="New &amp; odd" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem nameSpec="Brand New Skill" skillId="BrandNewSkillPlayer" level="20" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" label="Main" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="true">
+				<Gem nameSpec="Thunderstorm" skillId="ThunderstormPlayer" level="18" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1">
+					<StatSetIndex grantedEffect="ThunderstormPlayer" index="2"/>
+					<StatSetCalcsIndex grantedEffect="ThunderstormPlayer" index="1"/>
+					<MinionSkillIndexLookup grantedEffect="ThunderstormPlayer">
+						<MinionSkillIndexMap skillIndex="1" statSetIndex="2"/>
+					</MinionSkillIndexLookup>
+				</Gem>
+				<Gem nameSpec="Brand New Support" skillId="SupportBrandNewPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem nameSpec="Shock" skillId="SupportShockPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem nameSpec="Efficiency II" skillId="SupportEfficiencyPlayerTwo" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+				<Gem nameSpec="Zenith II" skillId="SupportZenithPlayerTwo" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem nameSpec="Shock" skillId="SupportShockPlayer" level="3" quality="0" enabled="false" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+		</SkillSet>
+		<SkillSet id="2" title="Bossing {2}">
+			<Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem nameSpec="Spark" skillId="SparkPlayer" level="5" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1">
+					<StatSetIndex grantedEffect="SparkPlayer" index="1"/>
+				</Gem>
+			</Skill>
+			<Skill enabled="false" label="Later" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="false">
+				<Gem nameSpec="Another New Skill" skillId="AnotherNewSkillPlayer" level="1" quality="20" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config activeConfigSet="1">
+		<ConfigSet id="1" title="Mapping {1}">
+			<Input name="enemyIsBoss" string="None"/>
+			<CustomModifierBlock title="Default" enabled="true">+500 to maximum Life
+10% increased Attack Speed</CustomModifierBlock>
+			<CustomModifierBlock title="Idea" enabled="false">+1 to Level of all Skills</CustomModifierBlock>
+		</ConfigSet>
+		<ConfigSet id="2" title="Bossing {2}">
+			<Input name="enemyIsBoss" string="Pinnacle"/>
+			<Placeholder name="enemyLevel" number="82"/>
+			<CustomModifierBlock title="Boss" enabled="true">20% more Damage</CustomModifierBlock>
+		</ConfigSet>
+	</Config>
+	<Notes>
+^xE05030Boss swap:
+take &lt;the other tree&gt; and the second gear set
+	</Notes>
+	<Party destination="All" ShowAdvanceTools="false" append="false">
+		<ImportedBuffs name="Aura">Anger
+20|Aura
+</ImportedBuffs>
+		<ImportedBuffs name="EnemyMods">
+</ImportedBuffs>
+		<ExportedBuffs name="Aura"/>
+	</Party>
+	<Calcs>
+		<Input name="misc_buffMode" string="EFFECTIVE"/>
+		<Section collapsed="true" id="Dot" subsection="Dot"/>
+	</Calcs>
+	<Import exportParty="false" lastAccountHash="0000000000000000000000000000000000000000" lastRealm="PC" lastCharacterHash="0000000000000000000000000000000000000000" importLink="https://example.invalid/build"/>
+	<TreeView searchStr="" zoomY="-120.5" zoomLevel="3" showStatDifferences="true" zoomX="250.25"/>
+	<SomethingPathOfBuildingAddsLater kind="two words">
+		<Entry n="1">text</Entry>
+	</SomethingPathOfBuildingAddsLater>
+</PathOfBuilding2>
