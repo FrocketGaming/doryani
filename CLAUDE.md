@@ -18,8 +18,8 @@ These apply to everyone who commits here, people and coding agents alike.
 
 ## Review
 
-After every fix or feature, two agents look at the work before it is called done and before its
-pull request is opened. Give each the issue number, the branch, what was changed and how the
+After every fix or feature, the agents below look at the work, in this order, before it is called
+done and before its pull request is opened. Give each the issue number, the branch, what was changed and how the
 change shows in the app.
 
 1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code with the code-review skill,
@@ -32,14 +32,27 @@ change shows in the app.
    refactor, a test, a script) it walks through the part of the app the change touches, to show
    that nothing broke. Only a change that touches no part of the app (documentation, an agent
    definition) has nothing to walk through; say that plainly.
+3. The `designer` agent (`.claude/agents/designer.md`) runs after the playtester on any change
+   that alters what is on screen. It looks at the changed screens in the built desktop app and
+   gives UX and UI feedback: how clear, easy and good-looking they are, and whether they keep the
+   app's own character. It answers "Good as it is", "Good, with things to improve" or "Needs
+   work", with defects, ranked suggestions and quality-of-life ideas. Give it the playtester's
+   report as well.
 
-- A problem either agent finds is fixed, and both run again on the fix.
+- A problem the reviewer or the playtester finds is fixed, and both run again on the fix.
+- A defect the designer lists (contrast below standard, clipped text, a control with no visible
+  focus) makes its verdict "Needs work". What it names is fixed, the reviewer and the playtester
+  run again on the fix, and then the designer looks again.
+- The designer's suggestions and ideas are passed on to the owner as written, like the
+  playtester's dislikes. They are the owner's to choose from: they are not built in the same
+  change unless the owner asks.
 - Work is reported as done only on "Done and working" and "It worked" ("Done and working" alone
-  where there was nothing to walk through). Anything else is reported as exactly what the agents
+  where there was nothing to walk through), and, for a change to what is on screen, when the
+  designer has run and answered "Good as it is" or "Good, with things to improve". Anything else is reported as exactly what the agents
   said, with what could not be checked.
 - What the playtester liked and disliked is passed on to the owner as written. A dislike is the
   owner's to act on: it is not fixed in the same change unless the owner asks.
-- Neither agent fixes, commits, pushes or comments. Whoever made the change does those.
+- None of the agents fixes, commits, pushes or comments. Whoever made the change does those.
 - Their reports are where the pull request's "what was tested" and "what was not tested" come
   from.
 
@@ -55,7 +68,9 @@ alone. The report to the owner, and the pull request, carry all three of these:
    picture a step, in the order a player would do it. Give each picture's path, and show the
    pictures themselves wherever they can be shown.
 
-If one of the three is missing, the work is reported as unproven, with what is missing and why.
+A change to what is on screen carries a fourth: the designer's verdict and its lists.
+
+If any of these is missing, the work is reported as unproven, with what is missing and why.
 The one exception is a change that touches no part of the app (documentation, an agent
 definition): it has nothing to walk through, so its proof is the reviewer's verdict alone, and the
 report says that there are no pictures and why.

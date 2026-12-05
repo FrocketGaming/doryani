@@ -213,7 +213,7 @@ Not features a player sees, but what keeps the features true. Details in [docs/d
 | `npm run parity` | Runs real PoB on the builds in `parity/builds/` and checks that Doryani's import and export change none of its outputs, and that the headline numbers match. | `scripts/parity.mjs`, `crates/pob-oracle/`, `crates/pob-parity/` |
 | `npm run bundle-pob` | Stages PoB's engine for the installer. | `scripts/bundle-pob.mjs` |
 | `npm run extract-art` | Refreshes item and gem pictures from a game install. | `scripts/extract-item-art.mjs` |
-| `node scripts/drive-app.mjs` | Starts the built desktop app with the player's builds copied aside, sends it real mouse and keyboard input, reads its screen and takes pictures, then closes it and puts the builds back. What the `reviewer` and `playtester` agents test the app with. | `scripts/drive-app.mjs` |
+| `node scripts/drive-app.mjs` | Starts the built desktop app with the player's builds copied aside, sends it real mouse and keyboard input, reads its screen and takes pictures, then closes it and puts the builds back. What the `reviewer`, `playtester` and `designer` agents test the app with. | `scripts/drive-app.mjs` |
 | CI | On every push to `main` and every pull request: the Rust tests, the WebAssembly core, the frontend's types and build. It leaves out the desktop shell's crate, so `shell/gamedata_tests.rs` and `shell/sync_tests.rs` only run locally (`cargo test --release -p doryani`). | `.github/workflows/ci.yml` |
 | Release | Builds the Windows installer from a `v*` tag and attaches it to a draft release. | `.github/workflows/release.yml` |
 

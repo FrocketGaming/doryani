@@ -78,7 +78,7 @@ A third check reads the builds themselves, not their numbers, so it also sees a 
 
 ## Testing in the built app
 
-A change is tried in the built desktop app, since that is what players run. `scripts/drive-app.mjs` does it from the command line, for people and for the `reviewer` and `playtester` agents (`.claude/agents/`):
+A change is tried in the built desktop app, since that is what players run. `scripts/drive-app.mjs` does it from the command line, for people and for the `reviewer`, `playtester` and `designer` agents (`.claude/agents/`):
 
 ```sh
 npx tauri build --no-bundle            # the app as it is checked out, without an installer
