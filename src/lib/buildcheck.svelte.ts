@@ -140,8 +140,10 @@ class Checkup {
   /** Score the upgrades for the build as `xml` (what PoB has loaded). A newer call, or the
    *  build changing meanwhile, drops this one's answer. */
   async score(xml: string) {
-    if (xml === this.scored) return;
-    this.scored = xml;
+    // Whether Lineage supports may be suggested is part of what was asked.
+    const key = `${app.allowLineage ? "lineage " : ""}${xml}`;
+    if (key === this.scored) return;
+    this.scored = key;
     const run = ++this.run;
     const stale = () => run !== this.run || app.currentEngineXml !== xml;
     this.scoring = true;
@@ -173,14 +175,17 @@ class Checkup {
     const skill = gemName(group.active.gem);
     const mine = new Set(group.supports.map((s) => s.gem));
     // Supports no uncut gem makes (Lineage and rune supports) are rare finds: only ones the
-    // build already uses elsewhere are suggested, since those the player evidently has.
+    // build already uses elsewhere are suggested, since those the player evidently has. Lineage
+    // supports are suggested too once the player has asked for them.
     const owned = new Set(groups.flatMap((g) => g.supports.map((s) => s.gem)));
+    const lineage = app.allowLineage;
     const candidates = (await api.compatibleSupports(group.id)).filter((id) => {
       const use = app.lineageUse.get(id);
       const gem = app.gemById.get(id);
       // Nor supports from uncut gems that don't drop yet at the character's level.
       const findable = gem ? gem.tier > 0 && gem.tier <= supportTierAt(v.build.level) : false;
-      return !mine.has(id) && gem && !gem.granted && (findable || owned.has(id)) && !(use && use.skills.length >= use.limit);
+      const asked = lineage && !!gem?.tags.includes("Lineage");
+      return !mine.has(id) && gem && !gem.granted && (findable || owned.has(id) || asked) && !(use && use.skills.length >= use.limit);
     });
     if (stale() || !candidates.length) return null;
     const req = { group: index + 1, stat: "Damage", candidates };

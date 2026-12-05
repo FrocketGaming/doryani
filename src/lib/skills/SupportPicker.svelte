@@ -1,6 +1,6 @@
 <script lang="ts">
   import GemIcon from "./GemIcon.svelte";
-  import { ArrowLeft, Search, X } from "@lucide/svelte";
+  import { ArrowLeft, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, engineSupportPower, type SkillGroup } from "../api";
   import { gemText } from "./gemtext.svelte";
@@ -49,6 +49,9 @@
   interface Score { dmg: number; cost: number }
   let scores = $state.raw<{ damage: boolean; cost: boolean; by: Map<string, Score> } | null>(null);
   let scoring = $state(false);
+  /** PoB answered, and the skill has neither damage nor a mana cost as the build stands (an
+   *  attack with no weapon it can use, say): the list is left in alphabetical order, and says so. */
+  let unranked = $state(false);
 
   // What the list is ranked by; remembered between visits. A skill that lacks the number asked
   // for (no damage, or no mana cost) is ranked by the one it has.
@@ -80,6 +83,7 @@
     const candidates = ids.filter((id) => !mine.has(id) && !app.gemById.get(id)?.granted);
     let live = true;
     scoring = true;
+    unranked = false;
     (async () => {
       try {
         const xml = await api.engineXml();
@@ -89,6 +93,7 @@
         scores = damage || cost
           ? { damage, cost, by: new Map(candidates.map((id, i) => [id, { dmg: damage ? r.values[i] / r.base - 1 : 0, cost: cost ? r.costs[i] / r.baseCost - 1 : 0 }])) }
           : null;
+        unranked = !scores;
       } catch {
         if (live) scores = null;
       } finally {
@@ -121,14 +126,20 @@
       .filter((g) => color === null || g.color === color)
       .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.description.toLowerCase().includes(needle));
   });
-  // Lineage supports have no tier (no uncut gem makes them): they are endgame finds, so following
+  // Lineage supports are rare drops: late-game refinements, and a list ranked by damage would
+  // put them first. They are left out until the player allows them (a setting, also in the
+  // settings menu), whatever the tier filter says.
+  const isLineage = (g: { tags: string[] }) => g.tags.includes("Lineage");
+  const lineageOut = (g: { tags: string[] }) => !socket && !app.allowLineage && isLineage(g);
+  const hiddenLineage = $derived(matching.filter(lineageOut).length);
+  // The other supports with no tier (no uncut gem makes them) are endgame finds too: following
   // the character's level leaves them out until it has reached the top tier.
-  const inTier = (g: { tier: number }) =>
-    socket || !maxTier || (g.tier > 0 ? g.tier <= maxTier : tierChoice !== "auto" || maxTier >= TIERS.length);
-  const hidden = $derived(matching.filter((g) => !inTier(g)).length);
+  const inTier = (g: { tier: number; tags: string[] }) =>
+    socket || !maxTier || (g.tier > 0 ? g.tier <= maxTier : isLineage(g) || tierChoice !== "auto" || maxTier >= TIERS.length);
+  const hidden = $derived(matching.filter((g) => !lineageOut(g) && !inTier(g)).length);
   const list = $derived.by(() => {
     return matching
-      .filter(inTier)
+      .filter((g) => !lineageOut(g) && inTier(g))
       .sort((a, b) => {
         if (!ranking) return a.name.localeCompare(b.name);
         const ka = rankKey(a.id), kb = rankKey(b.id);
@@ -141,10 +152,14 @@
     if (await app.skillOp(socket ? api.addSocketed(group.id, id) : api.addSupport(group.id, id)) && !beside) onclose();
   }
 
+  /** The keyboard is choosing (arrows, or a search typed): its row is marked, since Enter adds
+   *  it. Until then no row is marked, so nothing looks picked before anything is. */
+  let keyed = $state(false);
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape") onclose();
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      keyed = true;
       cursor = Math.max(0, Math.min(list.length - 1, cursor + (e.key === "ArrowDown" ? 1 : -1)));
       document.querySelector(`[data-sup="${CSS.escape(list[cursor]?.id ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
     }
@@ -155,25 +170,27 @@
     color;
     maxTier;
     ranking;
+    app.allowLineage;
     cursor = 0;
   });
+  const skill = $derived(app.gemById.get(group.active.gem));
 </script>
 
 <div class="picker">
   <div class="bar">
     <button class="back" onclick={onclose}>{#if beside}<X size={15} strokeWidth={1.8} />Close{:else}<ArrowLeft size={15} strokeWidth={1.8} />Back to skill{/if}</button>
-    <h3>{socket ? `Socket a skill into ${metaName}` : "Add support"}<span>{used} of 5 sockets used · {ids ? list.length : "…"} fit</span></h3>
+    <h3>{#if socket}Socket a skill into {metaName}{:else}Add support to <em style:color="var(--g-{skill?.color ?? 0})">{skill?.name ?? "this skill"}</em>{/if}</h3>
+    <span class="count" title={socket ? `Only skills ${metaName} can trigger are listed.` : "Only supports that work with this skill (or a skill socketed in it) are listed."}>{used} of 5 sockets used · {ids ? list.length : "…"} fit</span>
   </div>
+  <div class="chips">
   <label class="search">
     <Search size={14} strokeWidth={1.8} />
-    <input bind:this={searchEl} bind:value={q} onkeydown={onKey} placeholder="{socket ? 'Search skills' : 'Search supports'}  ·  ↑↓ to move, Enter to add" />
+    <input bind:this={searchEl} bind:value={q} onkeydown={onKey} oninput={() => (keyed = q.trim() !== "")} placeholder="{socket ? 'Search skills' : 'Search supports'}  ·  ↑↓ to move, Enter to add" />
   </label>
-  <div class="chips">
     {#each [[1, "Str"], [2, "Dex"], [3, "Int"]] as [c, label]}
       <button class:on={color === c} onclick={() => (color = color === c ? null : (c as number))}><i style:background="var(--g-{c})"></i>{label}</button>
     {/each}
     {#if !socket}
-      <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
         <span>Uncut gem level</span>
         <select bind:value={tierChoice}>
@@ -182,9 +199,10 @@
           {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
         </select>
       </label>
+      <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
     {#if !socket && ranking}
-      <label class="tier on" title="What the list is ordered by. A skill with no damage or no mana cost is ranked by the number it has.">
+      <label class="tier on" title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
         <select value={ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
@@ -192,8 +210,7 @@
       </label>
     {/if}
     {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
-    {:else if !socket && ranking}<span class="hint">{ranking === "cost" ? "Lowest mana cost first" : ranking === "perMana" ? "Most damage for the mana first" : "Best damage gain first"}, as Path of Building calculates it for this skill.</span>{/if}
-    <span class="hint">{socket ? `Only skills ${metaName} can trigger are listed.` : "Only supports that work with this skill (or a skill socketed in it) are listed."}</span>
+    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
 
   <ul>
@@ -204,7 +221,7 @@
       {@const full = lineage && !group.supports.some((s) => s.gem === g.id) && lineage.skills.length >= lineage.limit}
       {@const sc = scoreOf(g.id)}
       <li>
-        <button class="row" class:cur={i === cursor} data-sup={g.id} onclick={() => add(g.id)}>
+        <div class="row" class:cur={keyed && i === cursor} data-sup={g.id}>
           <span class="dot"><GemIcon gem={g} size={22} /></span>
           <span class="name" style:color="var(--g-{g.color})">{g.name}</span>
           <span class="tags">
@@ -215,15 +232,22 @@
             {#if full && lineage}<span class="used over" title="A build can hold {lineage.limit === 1 ? 'one copy' : `${lineage.limit} copies`} of each Lineage support. Path of Building would still count this one, with a warning.">On {lineage.skills.join(", ")}: one more is over the limit</span>
             {:else if elsewhere && !socket}<span class="used">Also on {elsewhere}</span>{/if}
           </span>
+          <button class="go" onclick={() => add(g.id)} aria-label="{socket ? 'Socket' : 'Add'} {g.name}"><Plus size={13} strokeWidth={2} />{socket ? "Socket" : "Add"}</button>
           <span class="desc"><Explained text={g.description} /></span>
           {#each gemText.get(g.id, 1)?.sets ?? [] as s}
             {#each s.lines.flatMap(statements) as line}<span class="line">{line}</span>{/each}
           {/each}
-        </button>
+        </div>
       </li>
     {:else}
       {#if ids}<li class="empty">{socket ? "No skill it can take matches." : "No compatible supports match."}</li>{/if}
     {/each}
+    {#if hiddenLineage}
+      <li class="hidden">
+        <span>{hiddenLineage} Lineage support{hiddenLineage === 1 ? "" : "s"} left out: rare drops, for late in a build.</span>
+        <button onclick={() => app.toggleLineage()}>Allow Lineage supports</button>
+      </li>
+    {/if}
     {#if hidden}
       <li class="hidden">
         <span>{#if tierChoice === "auto"}{hidden} more that a level {level} character can't have found yet.{:else}{hidden} more above tier {maxTier}.{/if}</span>
@@ -235,31 +259,33 @@
 
 <style>
   .picker { padding: 14px 18px 24px; }
-  .bar { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .bar { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .bar .back { align-self: center; }
+  h3 em { font: italic 600 19px/1.2 var(--serif); }
+  .count { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); white-space: nowrap; }
   .back {
     display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
     border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); cursor: pointer;
   }
   .back:hover { color: var(--ink); background: var(--panel-2); }
-  h3 { margin: 0; font-size: var(--t-lg); font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
-  h3 span { font-size: var(--t-sm); font-weight: 400; color: var(--ink-3); }
+  h3 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
   .search {
-    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+    flex: 1 1 340px; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
     background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
   }
   .search:focus-within { border-color: var(--ink-3); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; }
   .search input::placeholder { color: var(--ink-3); }
-  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 6px; }
+  /* Search and the filters share one row, wrapping when the column is narrow. */
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
   .chips button {
-    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
   .chips button.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .chips i { width: 8px; height: 8px; border-radius: 50%; }
-  .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
   .tier {
-    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
   }
   .hidden { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; color: var(--ink-3); font-size: var(--t-sm); }
@@ -272,12 +298,14 @@
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .hint { margin-left: 6px; font-size: var(--t-xs); color: var(--ink-3); }
+  /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
+  .hint.why { flex-basis: 100%; margin-left: 0; font-size: var(--t-sm); color: var(--ink-2); }
   ul { list-style: none; margin: 0; padding: 0; }
   .row {
-    display: grid; grid-template-columns: 22px auto 1fr; column-gap: 10px; row-gap: 2px; align-items: baseline;
-    width: 100%; padding: 8px 6px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; cursor: pointer;
+    display: grid; grid-template-columns: 22px auto 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
+    padding: 8px 6px; border-radius: var(--r-sm);
   }
-  .row:hover, .row.cur { background: var(--panel-2); }
+  .row.cur { background: var(--panel-2); }
   .dot { width: 22px; height: 22px; display: grid; place-items: center; align-self: center; grid-row: span 2; }
   .name { font: italic 600 15px var(--serif); }
   .tags { justify-self: end; display: inline-flex; gap: 12px; align-items: baseline; }
@@ -288,7 +316,15 @@
   .gain.loss { color: var(--rose); }
   .used { font-size: var(--t-xs); color: var(--ink-3); }
   .used.over { color: var(--rose); }
-  .desc { grid-column: 2 / -1; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
-  .line { grid-column: 2 / -1; font-size: var(--t-sm); line-height: 1.45; color: var(--r-magic); }
+  /* The one thing in a row that adds the support. */
+  .go {
+    align-self: center; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 8px; margin-left: 4px;
+    border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent; color: var(--ink);
+    font: inherit; font-size: var(--t-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  .go:hover, .go:focus-visible, .row.cur .go { border-color: var(--amber); color: var(--amber); }
+  .go:hover { background: var(--amber-wash); }
+  .desc { grid-column: 2 / 4; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
+  .line { grid-column: 2 / 4; font-size: var(--t-sm); line-height: 1.45; color: var(--r-magic); }
   .empty { padding: 14px 6px; color: var(--ink-2); }
 </style>

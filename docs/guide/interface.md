@@ -16,7 +16,7 @@ The button at the panel's top right folds it to a strip at the window's edge; cl
 
 ## Settings
 
-The gear at the top right opens the settings: light or dark panels, the interface size, whether game terms are explained, switches for the two side panels (gear and skills, and the stat index), and Game data in the desktop app. Each is remembered.
+The gear at the top right opens the settings: light or dark panels, the interface size, whether game terms are explained, whether Lineage supports may be recommended, switches for the two side panels (gear and skills, and the stat index), and Game data in the desktop app. Each is remembered.
 
 ## Themes
 

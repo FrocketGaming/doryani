@@ -17,6 +17,8 @@
   // Score upgrades for the build Path of Building has, while the list is open.
   $effect(() => {
     const xml = app.checkupOpen && !paused && app.view?.engine ? app.currentEngineXml : null;
+    // Allowing Lineage supports changes which upgrades there are: score again.
+    app.allowLineage;
     untrack(() => (xml ? void checkup.score(xml) : checkup.clear()));
   });
 

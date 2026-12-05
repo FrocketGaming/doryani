@@ -269,6 +269,16 @@ class AppState {
       localStorage.setItem("doryani.showSockets", this.showSockets ? "1" : "0");
     } catch {}
   }
+  /** Whether support suggestions (the support picker's list and the check-up) may include Lineage
+   *  supports. They are rare drops that no uncut gem makes, late-game refinements for most
+   *  builds, so they are left out until asked for. Remembered. */
+  allowLineage = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.allowLineage") === "1");
+  toggleLineage() {
+    this.allowLineage = !this.allowLineage;
+    try {
+      localStorage.setItem("doryani.allowLineage", this.allowLineage ? "1" : "0");
+    } catch {}
+  }
   /** Stat index folded to a strip at the window's edge, leaving its width to the tab. Remembered. */
   indexCollapsed = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.indexCollapsed") === "1");
   toggleIndex() {

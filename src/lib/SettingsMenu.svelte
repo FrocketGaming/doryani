@@ -53,6 +53,9 @@
       <div class="label">Help</div>
       {@render toggle("Explain game terms", "Underline terms like increased, more and spirit; hover one for what it means", glossary.on, () => glossary.toggle())}
 
+      <div class="label">Suggestions</div>
+      {@render toggle("Allow Lineage recommendations", "Lineage supports are rare late-game finds: off, the support list and the check-up leave them out", app.allowLineage, () => app.toggleLineage())}
+
       <div class="label">Panels</div>
       {@render toggle("Gear and skills", "Beside the tree on the Build tab", !app.benchCollapsed, () => app.toggleBench())}
       {@render toggle("Stat index", "Your character's numbers, at the right", !app.indexCollapsed, () => app.toggleIndex())}
