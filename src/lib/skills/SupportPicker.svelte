@@ -6,6 +6,7 @@
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
   import Explained from "../Explained.svelte";
+  import { supportTierAt } from "./tiers";
 
   /** `socket`: pick a skill to socket into this meta gem instead of a support. */
   /** `beside`: shown in a column of its own next to the skill, where it stays open after a gem
@@ -16,11 +17,16 @@
   let q = $state("");
   let color = $state<number | null>(null);
   // A support's tier is the level of Uncut Support Gem it takes to make it. The filter keeps
-  // supports an uncut gem of that level or lower can make; remembered between visits.
-  const TIER_KEY = "doryani.supportTier";
+  // supports an uncut gem of that level or lower can make. Unless told otherwise it follows the
+  // character's level ("auto"): the tiers a character of that level can have found. "0" is every
+  // tier. The choice is remembered between visits.
+  const TIER_KEY = "doryani.supportTierCap";
   const TIERS = [1, 2, 3, 4, 5];
-  let maxTier = $state(Number(localStorage.getItem(TIER_KEY)) || 0);
-  $effect(() => localStorage.setItem(TIER_KEY, String(maxTier)));
+  let tierChoice = $state(localStorage.getItem(TIER_KEY) ?? "auto");
+  $effect(() => localStorage.setItem(TIER_KEY, tierChoice));
+  const level = $derived(app.view?.build.level ?? 100);
+  const levelTier = $derived(supportTierAt(level));
+  const maxTier = $derived(tierChoice === "auto" ? levelTier : Number(tierChoice) || 0);
   let cursor = $state(0);
   let searchEl = $state<HTMLInputElement>();
 
@@ -104,14 +110,23 @@
   const used = $derived(group.supports.length + (group.socketed?.length ?? 0));
   const metaName = $derived(app.gemById.get(group.active.gem)?.name ?? "this skill");
 
-  const list = $derived.by(() => {
+  // Everything the other filters leave, before the tier filter: what it hides is counted below.
+  const matching = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     return (ids ?? [])
       .map((id) => app.gemById.get(id)!)
       .filter((g) => g && !mine.has(g.id) && (socket || !g.granted))
       .filter((g) => color === null || g.color === color)
-      .filter((g) => socket || !maxTier || g.tier <= maxTier)
-      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.description.toLowerCase().includes(needle))
+      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.description.toLowerCase().includes(needle));
+  });
+  // Lineage supports have no tier (no uncut gem makes them): they are endgame finds, so following
+  // the character's level leaves them out until it has reached the top tier.
+  const inTier = (g: { tier: number }) =>
+    socket || !maxTier || (g.tier > 0 ? g.tier <= maxTier : tierChoice !== "auto" || maxTier >= TIERS.length);
+  const hidden = $derived(matching.filter((g) => !inTier(g)).length);
+  const list = $derived.by(() => {
+    return matching
+      .filter(inTier)
       .sort((a, b) => {
         if (!ranking) return a.name.localeCompare(b.name);
         const ka = rankKey(a.id), kb = rankKey(b.id);
@@ -157,11 +172,12 @@
     {/each}
     {#if !socket}
       <span class="sep"></span>
-      <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it">
+      <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
         <span>Uncut gem level</span>
-        <select bind:value={maxTier}>
-          <option value={0}>Any</option>
-          {#each TIERS as t}<option value={t}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
+        <select bind:value={tierChoice}>
+          <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : ""})</option>
+          <option value="0">Any</option>
+          {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
         </select>
       </label>
     {/if}
@@ -204,8 +220,14 @@
         </button>
       </li>
     {:else}
-      {#if ids}<li class="empty">{socket ? "No skill it can take matches." : `No compatible supports match.${maxTier ? ` Supports above tier ${maxTier} are hidden.` : ""}`}</li>{/if}
+      {#if ids}<li class="empty">{socket ? "No skill it can take matches." : "No compatible supports match."}</li>{/if}
     {/each}
+    {#if hidden}
+      <li class="hidden">
+        <span>{#if tierChoice === "auto"}{hidden} more that a level {level} character can't have found yet.{:else}{hidden} more above tier {maxTier}.{/if}</span>
+        <button onclick={() => (tierChoice = "0")}>Show every tier</button>
+      </li>
+    {/if}
   </ul>
 </div>
 
@@ -238,6 +260,12 @@
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
   }
+  .hidden { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; color: var(--ink-3); font-size: var(--t-sm); }
+  .hidden button {
+    flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
+  }
+  .hidden button:hover { border-color: var(--ink-3); }
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }

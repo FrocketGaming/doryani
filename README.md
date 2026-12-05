@@ -100,7 +100,7 @@ The Skills tab shows each skill with its damage, cost, requirements and supports
 
 ![The support picker, listing supports by damage gained](docs/images/support-picker.png)
 
-**Add support** lists only the supports that work with the skill, with the one that adds the most damage first.
+**Add support** lists only the supports that work with the skill, with the one that adds the most damage first. It starts with the supports a character of your level can have found; one click shows the rest.
 
 ### Compare your build with someone else's
 
