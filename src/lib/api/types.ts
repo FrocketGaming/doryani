@@ -126,7 +126,8 @@ export interface ItemBase {
   /** Most rune sockets the base can have. */
   socketLimit?: number;
 }
-export interface UniqueDef { name: string; base: string; implicits: string[]; lines: string[] }
+/** `level`: the unique's own level requirement, where it states one (its base's can be lower). */
+export interface UniqueDef { name: string; base: string; implicits: string[]; lines: string[]; level?: number }
 export interface ItemArtRef { file: string; w: number; h: number }
 export interface ItemData {
   version: string;

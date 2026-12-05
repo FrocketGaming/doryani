@@ -130,7 +130,12 @@ fn unique(block: &str) -> Option<UniqueDef> {
     let mut implicits_left = 0usize;
     let (mut implicits, mut explicit) = (vec![], vec![]);
     let mut radius = None;
+    let mut level = None;
     for raw in &lines[2..] {
+        // "Requires Level 64", or "Requires Level 64, 120 Int"; "LevelReq: 64" in older blocks.
+        if let Some(r) = raw.strip_prefix("Requires Level").or_else(|| raw.strip_prefix("LevelReq:")) {
+            level = r.trim().split(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse::<u32>().ok()).or(level);
+        }
         if let Some(r) = raw.strip_prefix("Radius:") {
             radius = Some(r.trim().to_owned());
         }
@@ -162,7 +167,7 @@ fn unique(block: &str) -> Option<UniqueDef> {
             target.push(rest.to_owned());
         }
     }
-    Some(UniqueDef { name, base, implicits, lines: explicit, radius })
+    Some(UniqueDef { name, base, implicits, lines: explicit, radius, level })
 }
 
 fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
