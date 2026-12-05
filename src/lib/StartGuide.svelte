@@ -1,13 +1,15 @@
 <script lang="ts">
   // Start from a skill: pick a class and a skill, and Path of Building builds the first version
   // around it (see start.svelte.ts). The steps stay on screen with what each one added.
-  import { X, Check, Swords, Gem, Sparkles, Star, Ruler } from "@lucide/svelte";
+  import { X, Check, Swords, Gem, Sparkles, Star, Ruler, Shirt } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { starter, weaponFor } from "./start.svelte";
+  import type { Slot } from "./api";
   import { planner } from "./tree/plan.svelte";
   import GemPicker from "./skills/GemPicker.svelte";
   import GemIcon from "./skills/GemIcon.svelte";
   import Explained from "./Explained.svelte";
+  import { skillUnlock, supportSocketsAt } from "./skills/tiers";
 
   let dialog: HTMLDialogElement;
   $effect(() => {
@@ -28,32 +30,52 @@
   let picking = $state(false);
   let points = $state(30);
   let defence = $state(true);
+  /** Support sockets to fill; 0: what a character of that level usually has. */
+  let sockets = $state(0);
   const gem = $derived(gemId ? (app.gemById.get(gemId) ?? null) : null);
   const weapon = $derived(gem ? weaponFor(gem.weaponReq, cls) : null);
   const engineOff = $derived(app.engineState === "off");
   const count = $derived(Math.max(1, Math.min(100, Math.floor(points) || 1)));
+  /** The level the chosen skill is available from. */
+  const unlock = $derived(gem ? skillUnlock(gem) : null);
+  /** The sockets a character with these points usually has (the same low-side level guess the run uses). */
+  const usual = $derived(supportSocketsAt(Math.max(1, Math.floor(count * 0.8))));
 
   const stage = $derived(starter.running ? "running" : starter.ended || starter.error || starter.steps.length ? "result" : "form");
   const plan = $derived(planner.plan);
-  const ICONS = { weapon: Swords, skill: Sparkles, support: Gem, passive: Star, fit: Ruler };
+  const ICONS = { weapon: Swords, skill: Sparkles, support: Gem, passive: Star, fit: Ruler, gear: Shirt };
+  /** Where the gear rows begin, for their heading. */
+  const firstGear = $derived(starter.steps.findIndex((s) => s.kind === "gear"));
+  const gain = (v: number) => `+${v >= 10 ? Math.round(v) : v.toFixed(1)}%`;
 
   function go() {
     if (!gemId) return;
     localStorage.setItem(CLASS_KEY, cls);
-    void starter.start({ cls, gem: gemId, points: count, defence });
+    void starter.start({ cls, gem: gemId, points: count, sockets, defence });
   }
   function close() {
     // Closing while it works leaves it working; the Start button brings this back.
     starter.open = false;
   }
   async function discard() {
+    // Back to the form, for another try.
     await starter.discard?.();
     starter.reset();
   }
-  function finish(tab: "tree" | "skills") {
+  /** After an error: throw the half-made build away and run the same start again. With the
+   *  choices gone (the dialog was closed in between), it is back to the form. */
+  async function retry() {
+    await discard();
+    go();
+  }
+  /** Look at the build with the plan still open to keep or discard (see StartReview). */
+  function look(tab: "tree" | "skills") {
     app.tab = tab;
     if (!app.checkupOpen) app.toggleCheckup();
-    starter.reset();
+    close();
+  }
+  function trade(slot: Slot) {
+    app.goItemTarget({ slot, trade: true });
     close();
   }
 
@@ -106,13 +128,23 @@
           <label class="field">
             <span class="label">Passive points to plan</span>
             <input type="number" min="1" max="100" bind:value={points} />
-            <span class="hint">The character's level follows the points spent, so 30 points is a character in the high twenties.</span>
           </label>
+          <label class="field">
+            <span class="label">Support sockets</span>
+            <select bind:value={sockets}>
+              <option value={0}>For that level ({usual})</option>
+              {#each [2, 3, 4, 5] as n}<option value={n}>{n}</option>{/each}
+            </select>
+          </label>
+          <p class="hint wide">The character's level follows the points spent, so 30 points is a character in the high twenties. Supports are kept to the ones a character of that level can have found. A skill starts with 2 support sockets; Jeweller's Orbs add a third from about level 20, a fourth from about 45 and a fifth from about 65.</p>
           <label class="check">
             <input type="checkbox" bind:checked={defence} />
             <span>Spend a third of the points on staying alive <span class="hint">(Effective Hit Pool: how much damage you can take)</span></span>
           </label>
         </div>
+        {#if gem && unlock && unlock.level > count + 1}
+          <p class="note warn">{gem.name} comes from a level {unlock.gemLevel} uncut skill gem, which needs character level {unlock.level}. With {count} passive points the character is lower than that, so the skill's requirement won't be met: plan about {unlock.level} points or more to use it.</p>
+        {/if}
         {#if weapon && gem}
           <p class="note">{gem.name} needs a weapon ({gem.weaponReq}), so the build starts with a plain {weapon.weapon === "Quarterstaff" ? "quarterstaff" : weapon.weapon.toLowerCase()}{weapon.shield ? " and shield" : ""}. Without one an attack has no damage to rank by.</p>
         {/if}
@@ -126,14 +158,36 @@
         </footer>
       {:else}
         <ol class="steps" bind:this={list} aria-live="polite">
-          {#each starter.steps as s}
+          {#each starter.steps as s, i}
             {@const Icon = ICONS[s.kind]}
+            {#if i === firstGear}
+              <li class="heading">
+                <p class="title"><span>Suggested gear</span></p>
+                <p class="detail">Each slot gets a stand-in for what to look for, equipped so the build's numbers include it and shown in <span class="sug">this colour</span> on the Items tab: it is a suggestion, not gear you own. It is a rare of the plain base that does most at this character's level, with the mods that add the most to {defence ? "damage, with survivability counted at half" : "damage"} at a middle roll of the best tier this level can have. Uniques listed would do more than it, at middle rolls, and this level can wear them.</p>
+              </li>
+            {/if}
             <li class={s.kind}>
               <span class="mark"><Icon size={14} strokeWidth={1.8} /></span>
               <div class="body">
-                <p class="title"><span>{s.title}</span>{#if s.gain}<b class="gain">{s.gain}</b>{/if}</p>
+                <p class="title"><span>{s.title}</span>{#if s.gain}<b class="gain">{s.gain}</b>{/if}{#if s.slot && !starter.running}{@const slot = s.slot}<button class="link" onclick={() => trade(slot)} title="Open the trade search for this slot, on the Items tab">Find on trade</button>{/if}</p>
                 {#if s.why}<p class="why">{s.why}</p>{/if}
                 {#if s.detail}<p class="detail"><Explained text={s.detail} /></p>{/if}
+                {#if s.base}
+                  <p class="sub">Base</p>
+                  <ul class="mods"><li><span>{s.base.name}{s.base.needs ? ` (needs ${s.base.needs})` : ""}</span><b>{gain(s.base.gain)}</b></li></ul>
+                {/if}
+                {#if s.mods?.length}
+                  <p class="sub">Mods</p>
+                  <ul class="mods">
+                    {#each s.mods as m}<li><span>{m.text}</span><b>{gain(m.gain)}</b></li>{/each}
+                  </ul>
+                {/if}
+                {#if s.uniques?.length}
+                  <p class="sub">Uniques that would do more</p>
+                  <ul class="mods">
+                    {#each s.uniques as u}<li><span>{u.name}</span><b>{gain(u.gain)}</b></li>{/each}
+                  </ul>
+                {/if}
               </div>
             </li>
           {/each}
@@ -153,12 +207,18 @@
           {:else if starter.ended === "stopped"}
             <p class="note">Stopped early. The new build has everything listed above, with the gem's level fitted to it.</p>
           {:else}
-            <p class="done"><Check size={14} strokeWidth={2.2} />Done. The check-up in the Character panel lists what is left: empty gear slots, resistances and any requirement not met yet.</p>
+            <p class="done"><Check size={14} strokeWidth={2.2} />Done. Look at the tree and the skill, then keep the build or discard it. The check-up in the Character panel lists what is left: empty gear slots, resistances and any requirement not met yet.</p>
           {/if}
           <footer>
             {#if starter.discard}<button class="ghost left" onclick={discard} title="Delete the new build and go back to the one you had open">Discard this build</button>{/if}
-            <button class="ghost" onclick={() => finish("skills")}>See the skill</button>
-            <button class="primary" onclick={() => finish("tree")}>See the tree</button>
+            <button class="ghost" onclick={() => look("skills")} title="Look at the skill and its supports; this plan stays open to keep or discard">See the skill</button>
+            <button class="ghost" onclick={() => look("tree")} title="Look at the passives; this plan stays open to keep or discard">See the tree</button>
+            {#if starter.error}
+              <button class="ghost" onclick={() => starter.keep()} title="Keep the build as far as it got">Keep this build</button>
+              <button class="primary" disabled={engineOff} onclick={retry} title={engineOff ? "Path of Building's engine isn't running" : "Discard this build and run the same start again"}>Try again</button>
+            {:else}
+              <button class="primary" onclick={() => starter.keep()}>Keep this build</button>
+            {/if}
           </footer>
         {/if}
       {/if}
@@ -187,7 +247,8 @@
 
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .field:nth-child(3), .check { grid-column: 1 / -1; }
+  .check, .wide { grid-column: 1 / -1; }
+  .wide { margin: -4px 0 0; line-height: 1.45; }
   .label { font-size: var(--t-xs); color: var(--ink-3); }
   .hint { font-size: var(--t-xs); color: var(--ink-3); }
   select, input[type="number"] {
@@ -196,25 +257,34 @@
   }
   input[type="number"] { width: 96px; font-variant-numeric: tabular-nums; }
   select:focus-visible, input:focus-visible, .skill:focus-visible { outline: 0; border-color: var(--gold-dim); }
-  .skill {
+  button.skill {
     display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
     font-weight: 600; cursor: pointer; text-align: left; min-width: 0;
   }
-  .skill:hover { background: var(--panel-2); }
-  .skill.empty { color: var(--ink-2); font-weight: 400; }
+  button.skill:hover { background: var(--panel-2); }
+  button.skill.empty { color: var(--ink-2); font-weight: 400; }
   .change { margin-left: auto; font-size: var(--t-xs); font-weight: 400; color: var(--ink-3); }
   .check { display: flex; align-items: baseline; gap: 8px; font-size: var(--t-sm); cursor: pointer; }
   .check input { accent-color: var(--gold); translate: 0 2px; }
 
   .note { margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
+  .note.warn { background: var(--amber-wash); }
   .error { margin: 0; color: var(--rose); font-size: var(--t-sm); line-height: 1.45; }
   .done { margin: 0; display: flex; gap: 8px; align-items: baseline; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
   .done :global(svg) { flex: none; color: var(--gold); translate: 0 2px; }
 
   .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 60px; }
-  .steps li { display: flex; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--rule); }
+  .steps li { flex: none; display: flex; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--rule); }
   .steps li:last-child { border-bottom: 0; }
+  .steps li.heading { display: block; padding-top: 14px; }
+  .mods { list-style: none; margin: 1px 0 0; padding: 0; }
+  .sug { color: var(--r-suggested); }
+  .sub { margin: 6px 0 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  .steps .mods li { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; border: 0; font-size: var(--t-xs); color: var(--ink-2); line-height: 1.45; }
+  .mods b { flex: none; color: var(--gold-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .link { flex: none; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--t-xs); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .link:hover { color: var(--ink); }
   .mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--ink-3); }
   .support .mark, .passive .mark { color: var(--gold-dim); }
   .body { min-width: 0; flex: 1; }

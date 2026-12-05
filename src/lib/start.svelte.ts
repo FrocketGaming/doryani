@@ -3,14 +3,16 @@
 // time, plans the first passives with the tree planner, and fits the gem's level and the
 // attribute passives to the character that comes out. Every choice is PoB's own calculation; the
 // steps are kept with their gains so the result explains itself.
-import { api, engineSupportPower, type BuildView, type GemDef, type ItemBase, type Slot } from "./api";
+import { api, enginePreview, engineSupportPower, engineTradeQuery, type BuildView, type GemDef, type ItemBase, type Slot } from "./api";
 import { app } from "./state.svelte";
 import { planner } from "./tree/plan.svelte";
 import { scopeOf, filterOf } from "./tree/heatscope";
 import { reasonFor } from "./reasons";
+import { SUGGESTED } from "./items/util";
+import { skillUnlock, supportSocketsAt, supportTierAt } from "./skills/tiers";
 
 export interface StartStep {
-  kind: "weapon" | "skill" | "support" | "passive" | "fit";
+  kind: "weapon" | "skill" | "support" | "passive" | "fit" | "gear";
   title: string;
   /** "+18% damage". */
   gain?: string;
@@ -18,12 +20,21 @@ export interface StartStep {
   why?: string;
   /** What it does: the support's description, the passive's own text. */
   detail?: string;
+  /** Gear: the slot, and the mods that add the most there ("#" is the roll; gain in percent). */
+  slot?: Slot;
+  mods?: { text: string; gain: number }[];
+  /** Gear: the plain base that does most in the slot at this level, and what it still requires. */
+  base?: { name: string; gain: number; needs?: string };
+  /** Gear: the uniques that do most in the slot, at middle rolls. */
+  uniques?: { name: string; gain: number }[];
 }
 export interface StartOptions {
   cls: string;
   gem: string;
   /** Passive points to plan. */
   points: number;
+  /** Support sockets to fill (2 to 5), or 0 for what a character of that level usually has. */
+  sockets: number;
   /** Spend a third of the points on Effective Hit Pool instead of damage. */
   defence: boolean;
 }
@@ -35,6 +46,53 @@ const CLASS_WEAPON: Record<string, string> = { Warrior: "Two Hand Mace", Ranger:
 const STOPPED = Symbol("stopped");
 /** The most passive points taken beyond the plan to meet attribute requirements. */
 const EXTRA_POINTS = 5;
+/** The gear slots the plan names mods for (one ring stands for both), and how many mods each. */
+const GEAR: { slot: Slot; label: string; type?: string }[] = [
+  { slot: "Weapon", label: "Weapon" },
+  { slot: "Helmet", label: "Helmet", type: "Helmet" },
+  { slot: "BodyArmour", label: "Body armour", type: "Body Armour" },
+  { slot: "Gloves", label: "Gloves", type: "Gloves" },
+  { slot: "Boots", label: "Boots", type: "Boots" },
+  { slot: "Amulet", label: "Amulet", type: "Amulet" },
+  { slot: "Ring1", label: "Rings", type: "Ring" },
+  { slot: "Belt", label: "Belt", type: "Belt" },
+];
+const GEAR_MODS = 4;
+const GEAR_UNIQUES = 2;
+/** A mod line without its numbers, to match the trade site's wording ("# to maximum Life") with
+ *  a mod tier's ("+(10-19) to maximum Life"). */
+const modShape = (line: string) =>
+  line
+    .replace(/\s*\(Local\)$/i, "")
+    .replace(/\(?[+-]?\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?\)?/g, "#")
+    .replace(/[+-]#/g, "#")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+/** Gear mods weighed whatever the skill: they help in ways their own text doesn't say (an
+ *  attribute a requirement needs, a skill level, spirit for another minion), or they are what
+ *  gear is for (life, resistances). The rest have to name the skill's kind of damage, or a
+ *  defence when staying alive counts: weighing a mod is a full calculation. */
+const GEAR_ALWAYS = ["life", "resistance", "strength", "dexterity", "intelligence", "attributes", "level of", "spirit", "allies"];
+/** A base or unique has to add this much (percent) to be named. */
+const GEAR_WORTH = 0.5;
+
+/** A base a levelling character finds as an ordinary drop. Not the Runeforged and Runemastered
+ *  versions (made at the Runeforge from a base, with Runic Ward in place of some defence), nor
+ *  the bases that never drop (the Golden race rewards, the blades a skill conjures). */
+const SPECIAL_BASE = ["runeforged", "demigods", "not_for_sale"];
+const findable = (b: ItemBase) => !b.tags.some((t) => SPECIAL_BASE.includes(t)) && !b.name.startsWith("Runeforged ") && !b.name.startsWith("Runemastered ");
+
+/** The plain bases of a type worth trying at a level: for armour, the highest of each defence
+ *  kind (armour, evasion, energy shield and their mixes); for jewellery, each one, since they
+ *  differ by implicit. */
+function basesToTry(type: string, level: number, bases: ItemBase[]): ItemBase[] {
+  const fits = bases.filter((b) => b.itemType === type && b.req.level <= level);
+  if (!fits.some((b) => b.subType)) return fits;
+  const top = new Map<string, number>();
+  for (const b of fits) top.set(b.subType ?? "", Math.max(top.get(b.subType ?? "") ?? 0, b.req.level));
+  return fits.filter((b) => b.req.level === top.get(b.subType ?? ""));
+}
 
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`;
 
@@ -53,7 +111,7 @@ export function weaponFor(req: string | undefined, cls: string): { weapon: strin
 /** The best plain base of a type the character's level allows. */
 function baseFor(type: string, level: number, bases: ItemBase[]): ItemBase | null {
   const fits = bases.filter((b) =>
-    type === "Quarterstaff" ? b.itemType === "Staff" && b.subType === "Warstaff" : type === "Shield" ? b.itemType === "Shield" && b.subType === "Armour" : b.itemType === type,
+    type === "Quarterstaff" ? b.itemType === "Staff" && b.subType === "Warstaff" : type === "Staff" ? b.itemType === "Staff" && b.subType !== "Warstaff" : type === "Shield" ? b.itemType === "Shield" && b.subType === "Armour" : b.itemType === type,
   );
   const ok = fits.filter((b) => b.req.level <= level);
   const pool = ok.length ? ok : fits.slice().sort((a, b) => a.req.level - b.req.level).slice(0, 1);
@@ -71,10 +129,18 @@ class Starter {
   ended = $state<"done" | "stopped" | null>(null);
   /** Takes the new build away again and reopens the one that was open. */
   discard = $state.raw<(() => Promise<void>) | null>(null);
+  /** The build the run made, and the skill it was made around. */
+  build = $state<string | null>(null);
+  skill = $state("");
   private run = 0;
 
+  /** The run is over and its build hasn't been kept or discarded yet. Looking at the tree or
+   *  the skill leaves it so; see StartReview. */
+  get pending(): boolean {
+    return !this.running && this.discard !== null && (this.ended !== null || this.error !== null);
+  }
   show() {
-    if (!this.running) this.reset();
+    if (!this.running && !this.pending) this.reset();
     this.open = true;
   }
   reset() {
@@ -83,6 +149,19 @@ class Starter {
     this.ended = null;
     this.doing = "";
     this.discard = null;
+    this.build = null;
+    this.skill = "";
+  }
+  /** Accept the build as it is: the plan is done with. */
+  keep() {
+    this.reset();
+    this.open = false;
+  }
+  /** Delete the new build and reopen the one that was open before. */
+  async throwAway() {
+    await this.discard?.();
+    this.reset();
+    this.open = false;
   }
   /** Asked to stop: no more supports or passives are picked, and what has been picked is kept
    *  and fitted (gem level, weapon, attributes) as a finished run would be. */
@@ -130,7 +209,15 @@ class Starter {
       await Promise.all([app.loadSkillData(), app.loadItemData()]);
       const gem = app.gemById.get(o.gem);
       if (!gem) throw new Error("That skill isn't in the game data.");
+      /** The bases the plan equips and suggests. */
+      const plain = (app.itemData?.bases ?? []).filter(findable);
       const points = Math.max(1, Math.floor(o.points));
+      // The level follows the points spent and isn't known until they are: campaign rewards give
+      // some points without a level, so this is on the low side on purpose. A support the
+      // character couldn't have yet is worse than one it could have had a little earlier.
+      const levelGuess = Math.max(1, Math.floor(points * 0.8));
+      const maxTier = supportTierAt(levelGuess);
+      const sockets = Math.min(5, Math.max(1, Math.floor(o.sockets) || supportSocketsAt(levelGuess)));
 
       this.doing = "Starting a new build";
       const undo = await app.startBuild(o.cls);
@@ -138,11 +225,13 @@ class Starter {
         this.abort();
         await undo.run();
       };
+      this.build = app.view?.buildId ?? null;
+      this.skill = gem.name;
       check();
 
       // A plain weapon first: PoB gives an attack no damage without one.
       const equip = async (type: string, slot: Slot, level: number): Promise<string | null> => {
-        const base = baseFor(type, level, app.itemData?.bases ?? []);
+        const base = baseFor(type, level, plain);
         if (!base) return null;
         const old = app.view?.build.gear.slots[slot];
         if (old !== undefined && app.view?.build.gear.items[String(old)]?.base === base.name) return base.name;
@@ -165,9 +254,10 @@ class Starter {
       await op(api.setMainGroup(group));
       /** The highest gem level the character's level allows. */
       const fitGem = async (level: number) => {
-        let l = 1;
+        // Never below the level the gem comes at (the uncut gem that makes it).
+        let l = skillUnlock(gem).gemLevel;
         gem.levels.slice(0, 20).forEach((g, i) => {
-          if (g.req <= level) l = i + 1;
+          if (g.req <= level && i + 1 > l) l = i + 1;
         });
         const now = app.view?.build.skills.groups.find((g) => g.id === group)?.active;
         if (now && now.level !== l) await op(api.setGem(group, null, l, now.quality));
@@ -177,16 +267,17 @@ class Starter {
       add({ kind: "skill", title: `Added ${gem.name} as the main skill`, detail: gem.description || undefined });
 
       // Supports, the best first, each scored with the ones before it in place.
-      for (let n = 0; n < 5 && !this.stopping; n++) {
-        this.doing = `Ranking supports for ${gem.name} (${n + 1} of 5)`;
+      for (let n = 0; n < sockets && !this.stopping; n++) {
+        this.doing = `Ranking supports for ${gem.name} (${n + 1} of ${sockets})`;
         const xml = await settle();
         const groups = app.view?.build.skills.groups ?? [];
         const position = groups.findIndex((g) => g.id === group) + 1;
         const mine = new Set(groups[position - 1]?.supports.map((s) => s.gem));
         const candidates = (await api.compatibleSupports(group)).filter((id) => {
           const d = app.gemById.get(id);
-          // Lineage and rune supports (no uncut gem makes them) aren't where a build starts.
-          return d && !d.granted && d.tier > 0 && !mine.has(id);
+          // Lineage and rune supports (no uncut gem makes them) aren't where a build starts, and
+          // nor are supports from uncut gems that don't drop yet at this level.
+          return d && !d.granted && d.tier > 0 && d.tier <= maxTier && !mine.has(id);
         });
         check();
         if (!candidates.length) break;
@@ -209,13 +300,15 @@ class Starter {
       }
 
       // Passives: the planner's own picks, damage first and then (if asked) staying alive.
-      const spend = async (stat: string, label: string, count: number) => {
-        if (count < 1 || this.stopping) return;
+      /** Plans and takes up to `count` points for a stat, and says how many it spent. `any`: from
+       *  every passive in reach, not only the ones that name the skill's kind of damage or defence. */
+      const spend = async (stat: string, label: string, count: number, any = false): Promise<number> => {
+        if (count < 1 || this.stopping) return 0;
         this.doing = `Planning ${count} passive${count === 1 ? "" : "s"} for ${label}`;
         await settle();
         const mix = app.view?.damage.find((d) => d.group === app.view?.mainSkill);
         planner.excluded = [];
-        await planner.start({ mode: "spend", stat, label, points: count, reach: 8, filter: filterOf(scopeOf(stat, mix).words) });
+        await planner.start({ mode: "spend", stat, label, points: count, reach: 8, filter: any ? "" : filterOf(scopeOf(stat, mix).words) });
         check();
         const p = planner.plan;
         if (p?.error) throw new Error(p.error);
@@ -236,10 +329,16 @@ class Starter {
         }
         planner.clear();
         check();
+        return taken.reduce((n, t) => n + t.points, 0);
       };
       const defence = o.defence ? Math.floor(points / 3) : 0;
-      await spend("Damage", "damage", points - defence);
-      await spend("TotalEHP", "Effective Hit Pool", defence);
+      let spent = await spend("Damage", "damage", points - defence);
+      spent += await spend("TotalEHP", "Effective Hit Pool", defence);
+      // A pass can end short: the passives left in reach cost more than the points left, or none
+      // of the ones for this kind of damage adds anything. Spend the rest on whatever does.
+      if (spent < points) spent += await spend("Damage", "damage", points - spent, true);
+      if (spent < points) spent += await spend("TotalEHP", "Effective Hit Pool", points - spent, true);
+      const unspent = this.stopping ? 0 : points - spent;
 
       // The character's level follows the tree: fit the gem and the weapon to it, then point the
       // attribute passives on the way at what the build still requires.
@@ -304,9 +403,13 @@ class Starter {
       const short = now.need.flatMap((n, i) => (n > now.have[i] ? [`${n} ${ATTR_NAMES[i]} needed, ${now.have[i]} so far`] : []));
       add({
         kind: "fit",
-        title: `${gem.name} set to gem level ${gemLevel}, the highest a level ${level} character can use`,
+        title:
+          (gem.levels[gemLevel - 1]?.req ?? 0) > level
+            ? `${gem.name} is gem level ${gemLevel}, the lowest it comes at: it needs level ${gem.levels[gemLevel - 1]?.req}, and this character is level ${level}`
+            : `${gem.name} set to gem level ${gemLevel}, the highest a level ${level} character can use`,
         detail:
           [
+            unspent > 0 ? `${unspent} of the ${points} points ${unspent === 1 ? "is" : "are"} left to spend: no passive within reach added damage or Effective Hit Pool for ${unspent === 1 ? "it" : "them"}.` : "",
             extra ? `Took ${extra} more passive point${extra === 1 ? "" : "s"} than planned, on attribute passives, to meet what the skill, its supports and the weapon require.` : "",
             gave.length ? `Attribute passives give ${gave.join(", ")}.` : "",
             short.length ? `Still short: ${short.join("; ")}. Gear usually covers this; the check-up lists it.` : "",
@@ -314,7 +417,169 @@ class Starter {
             .filter(Boolean)
             .join(" ") || undefined,
       });
-      await settle();
+      // Gear: the build has none yet, so name the mods worth looking for in each slot, by the
+      // ranking the trade search uses (a middle roll of the mod alone on a blank item), kept to
+      // the mod tiers an item of the character's level can roll.
+      let xml = await settle();
+      const statWeights = o.defence ? [{ stat: "FullDPS", weightMult: 1 }, { stat: "TotalEHP", weightMult: 0.5 }] : [{ stat: "FullDPS", weightMult: 1 }];
+      // Bases and uniques are tried in the slot one at a time, as PoB's item comparison does,
+      // and scored the same way as the mods, against the build as it stands.
+      const bases = plain;
+      const baseByName = new Map(bases.map((b) => [b.name, b]));
+      let before = await enginePreview(xml, {});
+      check();
+      /** What an item in a slot adds, in percent; null when PoB can't try it. Survivability
+       *  always counts for a base: defence is what a plain base is for. */
+      const tryItem = async (pobSlot: string, text: string, forBase: boolean): Promise<number | null> => {
+        const v = await enginePreview(xml, { slot: pobSlot, item: text, itemId: 99990 }).catch(() => null);
+        check();
+        if (!v) return null;
+        const damage = before.DPS > 0 ? v.DPS / before.DPS - 1 : 0;
+        const pool = before.EHP > 0 ? v.EHP / before.EHP - 1 : 0;
+        return (damage + (o.defence || forBase ? pool * 0.5 : 0)) * 100;
+      };
+      const have = ATTRS.map((a) => app.view?.calc.stats[a]?.value ?? 0);
+      /** The mods worth most in a slot, best first, each once (a mod can be listed as explicit
+       *  and implicit: at its better gain). Empty when PoB can't rank the slot. */
+      const mix = app.view?.damage.find((d) => d.group === app.view?.mainSkill);
+      const modWords = [...new Set([...GEAR_ALWAYS, ...scopeOf("Damage", mix).words, ...(o.defence ? scopeOf("TotalEHP").words : [])])];
+      const rank = async (slot: Slot): Promise<{ text: string; gain: number }[]> => {
+        let weights: { text: string; gain: number }[] = [];
+        try {
+          const q = await engineTradeQuery(xml, { slot: await api.tradeSlot(slot), statWeights, modLevel: level, modWords, includeCorrupted: false, includeRunes: false, includeMirrored: false, status: "securable" });
+          weights = q.weights;
+        } catch {
+          // One slot the generator can't rank doesn't spoil the rest.
+        }
+        check();
+        const best = new Map<string, number>();
+        for (const w of weights) if (w.gain > 0 && w.gain > (best.get(w.text) ?? 0)) best.set(w.text, w.gain);
+        return [...best].map(([text, gain]) => ({ text, gain })).sort((x, y) => y.gain - x.gain);
+      };
+      // A skill that needs no weapon (a spell, a minion) still wants one, and which kind matters:
+      // each kind rolls its own mods (spell damage on a staff or wand, minion mods on a sceptre).
+      // Try each in the slot and keep the kind whose best mods add the most.
+      if (!needs && app.view?.build.gear.slots.Weapon === undefined) {
+        const dropOffhand = async () => {
+          const off = app.view?.build.gear.slots.Offhand;
+          if (off !== undefined) await op(api.deleteItem(off));
+        };
+        const worth = async (slot: Slot) => {
+          xml = await settle();
+          return (await rank(slot)).slice(0, GEAR_MODS).reduce((n, m) => n + m.gain, 0);
+        };
+        const tried: { type: string; score: number }[] = [];
+        for (const type of ["Staff", "Sceptre", "Wand"]) {
+          this.doing = `Choosing a weapon: trying a ${type.toLowerCase()}`;
+          if (!(await equip(type, "Weapon", level))) continue;
+          let score = await worth("Weapon");
+          // A wand leaves a hand free for a focus, which counts with it.
+          if (type === "Wand" && (await equip("Focus", "Offhand", level))) score += await worth("Offhand");
+          tried.push({ type, score });
+        }
+        const pick = tried.slice().sort((x, y) => y.score - x.score)[0];
+        if (pick) {
+          if (pick.type !== "Wand") {
+            await dropOffhand();
+            await equip(pick.type, "Weapon", level);
+          }
+          const others = tried.filter((t) => t !== pick).map((t) => `a ${t.type.toLowerCase()}${t.type === "Wand" ? " with a focus" : ""}`);
+          add({
+            kind: "weapon",
+            title: `Chose a ${pick.type.toLowerCase()}${pick.type === "Wand" ? " and a focus" : ""}`,
+            detail: `${gem.name} needs no particular weapon, but each kind of weapon rolls its own mods. The mods a ${pick.type.toLowerCase()}${pick.type === "Wand" ? " and focus" : ""} can roll at this level add the most for it${others.length ? `, more than ${others.join(" or ")}` : ""}.`,
+          });
+        } else {
+          const w = app.view?.build.gear.slots.Weapon;
+          if (w !== undefined) await op(api.deleteItem(w));
+          await dropOffhand();
+        }
+        xml = await settle();
+        before = await enginePreview(xml, {});
+        check();
+      }
+      // The off hand too, when the plan put something there (a shield, a focus).
+      const offhand = app.view?.build.gear.slots.Offhand;
+      const offType = offhand !== undefined ? baseByName.get(app.view?.build.gear.items[String(offhand)]?.base ?? "")?.itemType : undefined;
+      const gear = offType ? [GEAR[0], { slot: "Offhand" as Slot, label: offType }, ...GEAR.slice(1)] : GEAR;
+      for (const [i, g] of gear.entries()) {
+        this.doing = `Ranking gear: ${g.label.toLowerCase()} (${i + 1} of ${gear.length})`;
+        if (g.slot === "Weapon" && app.view?.build.gear.slots.Weapon === undefined) {
+          // With the slot empty PoB ranks mods for a generic one-handed weapon, which says
+          // nothing true about a staff, wand or sceptre.
+          add({ kind: "gear", title: g.label, detail: `Not ranked: ${gem.name} needs no particular weapon, and which mods matter depends on the type you use (a staff, a wand, a sceptre). Equip a plain one of that type on the Items tab, then use Find upgrades there.` });
+          continue;
+        }
+        const ranked = await rank(g.slot);
+        let mods = ranked.slice(0, GEAR_MODS);
+        const pobSlot = await api.tradeSlot(g.slot);
+        const worn = app.view?.build.gear.slots[g.slot];
+        const type = g.type ?? baseByName.get((worn !== undefined && app.view?.build.gear.items[String(worn)]?.base) || "")?.itemType;
+        // The best plain base (not for the weapon: the plan equipped one already).
+        let base: StartStep["base"];
+        if (g.type) {
+          let best: { b: ItemBase; gain: number; met: boolean } | null = null;
+          for (const b of basesToTry(g.type, level, bases)) {
+            const implicits = b.implicits ?? [];
+            const gain = await tryItem(pobSlot, [`Rarity: NORMAL`, b.name, `Implicits: ${implicits.length}`, ...implicits].join("\n"), true);
+            if (gain === null) continue;
+            const met = b.req.str <= have[0] && b.req.dex <= have[1] && b.req.int <= have[2];
+            // One the character can wear as it is comes before a better one it can't.
+            if (!best || (met && !best.met) || (met === best.met && gain > best.gain)) best = { b, gain, met };
+          }
+          if (best) {
+            const req = [best.b.req.str, best.b.req.dex, best.b.req.int];
+            const needs = req.flatMap((n, k) => (n > have[k] ? [`${n} ${ATTR_NAMES[k]}`] : [])).join(", ");
+            base = { name: best.b.name, gain: best.gain, needs: needs || undefined };
+          }
+        }
+        // Equip it: a rare of that base (the weapon: of the base the plan chose) with the best
+        // mods it can carry, each at a middle roll of the highest tier this level can have. It is
+        // named as a suggestion, and shown in its own colour, so it isn't taken for owned gear.
+        const wornBase = worn !== undefined ? app.view?.build.gear.items[String(worn)]?.base : undefined;
+        const wear = base?.name ?? (g.type ? undefined : wornBase);
+        if (wear) {
+          // Chosen first and made in one change: every change to the build is a recalculation.
+          const pool = await api.basePool(wear);
+          check();
+          const put: { text: string; gain: number }[] = [];
+          const tiers: string[] = [];
+          const count = { Prefix: 0, Suffix: 0 };
+          const groups = new Set<string>();
+          for (const m of ranked) {
+            if (put.length >= GEAR_MODS) break;
+            const family = pool.find((f) => !groups.has(f.group) && f.tiers.some((t) => t.lines.length === 1 && modShape(t.lines[0]) === modShape(m.text)));
+            const tier = family?.tiers.filter((t) => t.level <= level && t.lines.length === 1).sort((x, y) => y.level - x.level)[0];
+            if (!family || !tier || count[family.affix] >= 3) continue;
+            count[family.affix]++;
+            groups.add(family.group);
+            put.push(m);
+            tiers.push(tier.id);
+          }
+          const made = { name: `${SUGGESTED}${g.label.toLowerCase().replace(/s$/, "")}`, mods: tiers, roll: 0.5 };
+          if (worn !== undefined) await op(api.deleteItem(worn));
+          await op(api.newItem(wear, "Rare", Math.max(level, 1), g.slot, made).then((r) => r.view));
+          // The other ring: the same again.
+          if (g.slot === "Ring1" && app.view?.build.gear.slots.Ring2 === undefined) await op(api.newItem(wear, "Rare", Math.max(level, 1), "Ring2", made).then((r) => r.view));
+          if (put.length) mods = put;
+          // The next slot, and this slot's uniques, are measured with it on.
+          xml = await settle();
+          before = await enginePreview(xml, {});
+          check();
+        }
+        // Uniques of that kind the character's level allows, at middle rolls: the ones that
+        // would do more than what was just equipped.
+        const uniques: { name: string; gain: number }[] = [];
+        for (const u of type ? (app.itemData?.uniques ?? []) : []) {
+          const b = baseByName.get(u.base);
+          if (!b || b.itemType !== type || Math.max(b.req.level, u.level ?? 0) > level) continue;
+          const text = [`Rarity: UNIQUE`, u.name, u.base, `Implicits: ${u.implicits.length}`, ...u.implicits, ...u.lines].join("\n");
+          const gain = await tryItem(pobSlot, text, false);
+          if (gain !== null && gain >= GEAR_WORTH) uniques.push({ name: u.name, gain });
+        }
+        uniques.sort((x, y) => y.gain - x.gain);
+        if (mods.length || base || uniques.length) add({ kind: "gear", title: g.label, slot: g.slot, mods, base, uniques: uniques.slice(0, GEAR_UNIQUES) });
+      }
       this.ended = this.stopping ? "stopped" : "done";
     } catch (e) {
       if (e === STOPPED) return;
