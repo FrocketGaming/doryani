@@ -423,36 +423,57 @@ pub fn import_xml(
 
     // Every part, each read by a run of the import with that set picked.
     let version = Some(b.tree_version.clone());
-    let run = |pick: Pick| import_with(xml, trees, latest, items, gems, &Pick { version: version.clone(), ..pick }).map(|(b, _)| b);
+    let run = |pick: Pick| import_with(xml, trees, latest, items, gems, &Pick { version: version.clone(), ..pick });
+    // What a run says that the open loadout's didn't is about the set it picked: the rest of
+    // each run reads PoB's active sets again. Said under that set's name.
+    let (mut more_warnings, mut more_kept): (Vec<String>, Vec<String>) = (vec![], vec![]);
+    let mut note = |kind: &str, title: &str, r: ImportReport| {
+        for (lines, known, more) in [(r.warnings, &report.warnings, &mut more_warnings), (r.kept, &report.kept, &mut more_kept)] {
+            for line in lines.into_iter().filter(|l| !known.contains(l)) {
+                let line = format!("{kind} \"{title}\": {line}");
+                if !more.contains(&line) {
+                    more.push(line);
+                }
+            }
+        }
+    };
     let title = |n: roxmltree::Node<'_, '_>| split_title(attr(n, "title").unwrap_or(""));
     let mut lo = Loadouts::default();
     let (mut tree_links, mut item_links, mut skill_links, mut config_links) = (vec![], vec![], vec![], vec![]);
     for (i, s) in specs.iter().enumerate() {
-        let mut part = run(Pick { spec: Some(i), ..Default::default() })?.tree_part();
+        let (set, said) = run(Pick { spec: Some(i), ..Default::default() })?;
+        let mut part = set.tree_part();
         let (name, links) = title(*s);
         part.title = if name.is_empty() { "Default".into() } else { name };
+        note("Tree", &part.title, said);
         lo.trees.push(part);
         tree_links.push(links);
     }
     let set_id = |n: roxmltree::Node<'_, '_>, i: usize| attr(n, "id").map(str::to_owned).unwrap_or_else(|| (i + 1).to_string());
     for (i, s) in item_sets.iter().enumerate() {
-        let mut part = run(Pick { item_set: Some(set_id(*s, i)), ..Default::default() })?.item_part();
+        let (set, said) = run(Pick { item_set: Some(set_id(*s, i)), ..Default::default() })?;
+        let mut part = set.item_part();
         let (name, links) = title(*s);
         part.title = if name.is_empty() { "Default".into() } else { name };
+        note("Gear set", &part.title, said);
         lo.items.push(part);
         item_links.push(links);
     }
     for (i, s) in skill_sets.iter().enumerate() {
-        let mut part = run(Pick { skill_set: Some(set_id(*s, i)), ..Default::default() })?.skill_part();
+        let (set, said) = run(Pick { skill_set: Some(set_id(*s, i)), ..Default::default() })?;
+        let mut part = set.skill_part();
         let (name, links) = title(*s);
         part.title = if name.is_empty() { "Default".into() } else { name };
+        note("Skill set", &part.title, said);
         lo.skills.push(part);
         skill_links.push(links);
     }
     for (i, s) in config_sets.iter().enumerate() {
-        let mut part = run(Pick { config_set: Some(set_id(*s, i)), ..Default::default() })?.config_part();
+        let (set, said) = run(Pick { config_set: Some(set_id(*s, i)), ..Default::default() })?;
+        let mut part = set.config_part();
         let (name, links) = title(*s);
         part.title = if name.is_empty() { "Default".into() } else { name };
+        note("Configuration", &part.title, said);
         lo.configs.push(part);
         config_links.push(links);
     }
@@ -532,6 +553,8 @@ pub fn import_xml(
     }
     let name = b.name.clone();
     let mut report = report;
+    report.warnings.extend(more_warnings);
+    report.kept.extend(more_kept);
     report.loadouts = lo.list.iter().map(|l| l.name.clone()).collect();
     b.loadouts = lo;
     let a = b.loadouts.active;
@@ -600,6 +623,22 @@ fn import_with(
     if let Some(a) = asc.as_deref() {
         if b.set_class(tree, class, Some(a)).is_err() {
             report.warnings.push(format!("Ascendancy '{a}' isn't available for {class}; imported without it."));
+        }
+    }
+
+    // Another loadout's tree may be of another tree version or class than the build's. A build
+    // here has one of each, so that tree is moved to the build's, and it is said.
+    if let (Some(spec), Some(open)) = (spec.filter(|_| active != pob_active), specs.get(pob_active.saturating_sub(1)).or(specs.first())) {
+        if let Some(own) = attr(spec, "treeVersion").filter(|v| *v != version) {
+            report.warnings.push(format!(
+                "It was made on passive tree {}. A build here has one tree version, so it was moved to {}.",
+                own.replace('_', "."),
+                version.replace('_', ".")
+            ));
+        }
+        let class_of = |s: roxmltree::Node<'_, '_>| attr(s, "classInternalId").or(attr(s, "classId")).map(str::to_owned);
+        if class_of(spec).is_some() && class_of(spec) != class_of(*open) {
+            report.warnings.push(format!("It belongs to another class. A build here has one class, so its passives were put on the {class} tree, where they may not connect to the start."));
         }
     }
 
