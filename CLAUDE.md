@@ -28,18 +28,37 @@ change shows in the app.
 2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
    work. It uses the change in the built desktop app (`scripts/drive-app.mjs`) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
-   it liked and disliked. Give it the reviewer's report as well. A change no player can see (a
-   refactor, a test, a script, documentation) skips this step; say that it was skipped.
+   it liked and disliked. Give it the reviewer's report as well. For a change no player can see (a
+   refactor, a test, a script) it walks through the part of the app the change touches, to show
+   that nothing broke. Only a change that touches no part of the app (documentation, an agent
+   definition) has nothing to walk through; say that plainly.
 
 - A problem either agent finds is fixed, and both run again on the fix.
 - Work is reported as done only on "Done and working" and "It worked" ("Done and working" alone
-  where the playtester's step was skipped). Anything else is reported as exactly what the agents
+  where there was nothing to walk through). Anything else is reported as exactly what the agents
   said, with what could not be checked.
 - What the playtester liked and disliked is passed on to the owner as written. A dislike is the
   owner's to act on: it is not fixed in the same change unless the owner asks.
 - Neither agent fixes, commits, pushes or comments. Whoever made the change does those.
 - Their reports are where the pull request's "what was tested" and "what was not tested" come
   from.
+
+## Proof of done
+
+A fix, feature or enhancement is not reported as done on someone's word, and not on passing tests
+alone. The report to the owner, and the pull request, carry all three of these:
+
+1. The reviewer's verdict on the code and the documentation, with its findings.
+2. The playtester's verdict on the change itself, from using it in the built desktop app.
+3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behaviour
+   before it, where that can still be shown); for a feature or enhancement, a walk-through, one
+   picture a step, in the order a player would do it. Give each picture's path, and show the
+   pictures themselves wherever they can be shown.
+
+If one of the three is missing, the work is reported as unproven, with what is missing and why.
+The one exception is a change that touches no part of the app (documentation, an agent
+definition): it has nothing to walk through, so its proof is the reviewer's verdict alone, and the
+report says that there are no pictures and why.
 
 ## Feature map
 

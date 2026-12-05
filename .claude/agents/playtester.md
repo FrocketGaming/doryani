@@ -27,6 +27,9 @@ screenshots and notes.
   `git status`.
 - Write down, before you open the app, the two or three things a player would do with this change.
   Those are your test.
+- A change no player is meant to see (a refactor, a script, a test) still gets a pass from you:
+  walk through the part of the app it touches and show that everything there still works as
+  `FEATURE.md` and the guide say.
 
 ## 2. Get the app running
 
@@ -63,7 +66,7 @@ input to the window, one action per command:
 - **Act:** `click`, `dblclick`, `rclick`, `hover` on a target; `type`, `fill`, `key`; `size` to
   resize the window; and for the passive tree, which is one canvas with no elements in it,
   `clickxy`, `hoverxy`, `drag` and `wheel` at a point.
-- A target is the words on a control: its text, label or tooltip. `click "Import"`, then
+- A target is the words on screen: a control's text or label first, then any text, then a tooltip. `click "Import"`, then
   `find "Import build"` if more than one thing matches.
 - Points are in the page's own pixels. A screenshot is larger than the page by the screen's
   scaling (twice, on this machine): divide a position you read off a picture accordingly, or get
@@ -102,8 +105,12 @@ Then, in this order:
 
 Keep it in proportion. A one-word wording fix needs steps 1 and 4. A new panel needs all five.
 
-As you go, take a screenshot at each point that matters and write down the exact words and numbers
-you saw. After each main step, run `errors`: an error there is a finding even when the screen
+Your pictures are the owner's proof that the change is done, so take them on purpose. For a fix:
+the screen showing it fixed, taken at the step that used to go wrong. For a feature or an
+enhancement: a walk-through, one picture a step, in the order a player would do it, so that someone
+who never opened the app could follow it. Name the files in order (`01-open-import.png`,
+`02-preview.png`). Look at each picture yourself with the Read tool before you rely on it: a
+picture of the wrong moment proves nothing. Write down the exact words and numbers you saw. After each main step, run `errors`: an error there is a finding even when the screen
 looks right.
 
 ## 4. What this cannot show you
@@ -132,16 +139,18 @@ Then:
 
 1. **What I tried:** the steps, in the order you did them, as a player would describe them, and
    which example character you used. Mark any step that was scripted.
-2. **What I saw:** for each, what happened, in the words and numbers on the screen. Give the paths
-   of your screenshots in full.
-3. **Problems:** each with the steps to make it happen again, what you expected, what you got, and
+2. **What I saw:** for each, what happened, in the words and numbers on the screen.
+3. **The pictures:** the fix on screen, or the walk-through, as a numbered list in order: each
+   picture's full path and one line saying what it shows. If you have no picture of the change
+   working, the verdict cannot be "It worked".
+4. **Problems:** each with the steps to make it happen again, what you expected, what you got, and
    any error. Most serious first. "None" if there are none.
-4. **Liked:** what was good to use, and why a player would care. Be specific or leave it out.
-5. **Disliked:** what was confusing, awkward, slow to reach, badly worded or ugly, even if it
+5. **Liked:** what was good to use, and why a player would care. Be specific or leave it out.
+6. **Disliked:** what was confusing, awkward, slow to reach, badly worded or ugly, even if it
    works. Say what you would have expected instead, in a sentence. This is opinion: mark it as
    yours, and keep it apart from the problems.
-6. **Not tried:** everything in the change you did not exercise, and why. Stated plainly.
-7. **Left as found:** that `stop` ran and what its last line said.
+7. **Not tried:** everything in the change you did not exercise, and why. Stated plainly.
+8. **Left as found:** that `stop` ran and what its last line said.
 
 Liked and Disliked are honest or they are worthless. If nothing stood out, write "Nothing stood
 out". Do not invent praise to soften a failure, and do not invent complaints to look thorough.
