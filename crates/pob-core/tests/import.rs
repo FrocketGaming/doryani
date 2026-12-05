@@ -186,7 +186,9 @@ fn a_pob_code_imports_tree_items_and_skills() {
 
     // Report.
     assert_eq!((report.items, report.equipped, report.skills), (2, 2, 2));
-    assert!(report.warnings.iter().any(|w| w.contains("Imaginary Gem")), "{:?}", report.warnings);
+    // A gem Doryani has no data for isn't shown, but it is kept and goes back out.
+    assert!(report.kept.iter().any(|w| w.contains("Imaginary Gem")), "{:?}", report.kept);
+    assert!(pob_core::export::export_xml(&b, &t, b.main_group).contains("Imaginary Gem"));
 }
 
 #[test]
@@ -347,7 +349,8 @@ fn a_skipped_gem_with_a_blank_name_is_listed_by_its_skill_id() {
 			</Skill>"#;
     let xml = wand_and_sceptre_build(&it, 1, &format!("{SPARK_GROUP}\n{nameless}"));
     let (_, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).expect("imports");
-    assert_eq!(report.warnings, vec!["Unknown gems skipped: NoSuchSkill.".to_string()]);
+    assert!(report.warnings.is_empty(), "it is kept, not skipped: {:?}", report.warnings);
+    assert_eq!(report.kept, vec!["Gems Doryani doesn't know aren't shown: NoSuchSkill. They are kept, and Path of Building still counts them.".to_string()]);
 }
 
 #[test]

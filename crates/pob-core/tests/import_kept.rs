@@ -190,6 +190,68 @@ fn runes_socketed_on_the_character_are_kept_with_their_gear_set() {
 }
 
 #[test]
+fn gems_and_groups_doryani_cannot_show_are_kept() {
+    let (t, it, g) = (tree(), items(), gems());
+    let support = |id: &str| format!("<Gem skillId=\"{id}\" level=\"1\" quality=\"0\"/>");
+    // Seven supports Doryani knows: five are shown, two are past its sockets.
+    let known: Vec<String> = g.data.gems.iter().filter(|x| x.support).map(|x| x.id.clone()).take(7).collect();
+    assert_eq!(known.len(), 7);
+    let unknown = "<Gem nameSpec=\"Brand New Support\" skillId=\"SupportBrandNewPlayer\" level=\"1\" quality=\"0\" enabled=\"true\"><StatSetIndex grantedEffect=\"SupportBrandNewPlayer\" index=\"1\"/></Gem>";
+    let main = format!(
+        "<Skill enabled=\"true\" label=\"Main\"><Gem skillId=\"ThunderstormPlayer\" level=\"18\" quality=\"0\"/>{unknown}{}</Skill>",
+        known.iter().map(|id| support(id)).collect::<String>()
+    );
+    // A group whose only skill Doryani has no data for, and one of supports alone.
+    let stranger = "<Skill enabled=\"true\" label=\"New &amp; odd\" mainActiveSkill=\"1\"><Gem nameSpec=\"Brand New Skill\" skillId=\"BrandNewSkillPlayer\" level=\"20\" quality=\"0\"/></Skill>";
+    let loose = format!("<Skill enabled=\"true\">{}</Skill>", support(&known[0]));
+    let other = "<Skill enabled=\"true\"><Gem skillId=\"SparkPlayer\" level=\"5\" quality=\"0\"/></Skill>";
+    let xml = with_skills(&build_xml("", "", "", ""), &format!("{stranger}{main}{loose}{other}")).replace("mainSocketGroup=\"1\"", "mainSocketGroup=\"2\"");
+    let (b, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+
+    // Two groups are shown, in PoB's order, and PoB's main skill is still the main one.
+    assert_eq!(b.skills.groups.iter().map(|x| x.active.gem.as_str()).collect::<Vec<_>>(), ["ThunderstormPlayer", "SparkPlayer"]);
+    assert_eq!(b.main_group, Some(b.skills.groups[0].id));
+    assert_eq!(b.skills.groups[0].supports.len(), 5);
+    assert_eq!(b.skills.groups[0].kept_gems.len(), 3, "the gem it doesn't know and two supports past the fifth");
+    assert_eq!(b.skills.kept_groups, [stranger.to_owned(), loose.clone()]);
+    assert!(report.warnings.is_empty(), "nothing was lost: {:?}", report.warnings);
+    assert_eq!(report.kept.len(), 2, "{:?}", report.kept);
+    assert!(report.kept[0].starts_with("Thunderstorm has more supports than the 5 Doryani shows."), "{:?}", report.kept);
+    assert!(report.kept[1].contains("Brand New Skill, Brand New Support"), "{:?}", report.kept);
+
+    // Every gem PoB had goes back out, each in its group, with the shown groups first.
+    let out = export_xml(&b, &t, b.main_group);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let groups: Vec<Vec<&str>> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("Skill"))
+        .map(|s| s.children().filter(|c| c.has_tag_name("Gem")).map(|c| c.attribute("skillId").unwrap()).collect())
+        .collect();
+    let mut main_gems = vec!["ThunderstormPlayer"];
+    main_gems.extend(known[..5].iter().map(String::as_str));
+    main_gems.push("SupportBrandNewPlayer");
+    main_gems.extend(known[5..].iter().map(String::as_str));
+    assert_eq!(groups, [main_gems, vec!["SparkPlayer"], vec!["BrandNewSkillPlayer"], vec![known[0].as_str()]]);
+    assert!(out.contains("mainSocketGroup=\"1\""), "the main skill is the first group written");
+    assert!(out.contains(unknown) && out.contains(stranger), "as PoB wrote them:\n{out}");
+
+    // When PoB's main skill is one Doryani can't show, it says so.
+    let (b, report) = import_xml(&xml.replace("mainSocketGroup=\"2\"", "mainSocketGroup=\"1\""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    assert!(report.warnings[0].starts_with("The main skill in Path of Building was Brand New Skill, which Doryani can't show"), "{:?}", report.warnings);
+    assert_eq!(b.main_group, None);
+
+    // Each skill set keeps its own.
+    let two = xml.replace("</SkillSet>", &format!("</SkillSet><SkillSet id=\"2\" title=\"Bossing\">{other}{loose}</SkillSet>"));
+    let (b, _) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.loadouts.skills.iter().map(|p| (p.groups.len(), p.kept_groups.len())).collect::<Vec<_>>(), [(2, 2), (1, 1)]);
+    let out = export_xml(&b, &t, b.main_group);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let per_set: Vec<usize> = doc.descendants().filter(|n| n.has_tag_name("SkillSet")).map(|s| s.children().filter(|c| c.has_tag_name("Skill")).count()).collect();
+    assert_eq!(per_set, [4, 2]);
+}
+
+#[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());
     let giants_blood = t.data.nodes.iter().find(|n| n.name == "Giant's Blood").expect("Giant's Blood").id;

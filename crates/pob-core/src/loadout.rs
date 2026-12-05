@@ -70,6 +70,9 @@ pub struct SkillPart {
     pub groups: Vec<SkillGroup>,
     #[serde(default)]
     pub main_group: Option<u32>,
+    /// The set's groups Doryani can't show, as PoB wrote them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_groups: Vec<String>,
 }
 
 /// A configuration (PoB ConfigSet).
@@ -273,10 +276,12 @@ impl Build {
             title: self.loadouts.list.get(self.loadouts.active).map(|l| self.loadouts.title(Part::Skills, l.skills).to_owned()).unwrap_or_default(),
             groups: self.skills.groups.clone(),
             main_group: self.main_group,
+            kept_groups: self.skills.kept_groups.clone(),
         }
     }
     fn put_skill_part(&mut self, p: &SkillPart) {
         self.skills.groups = p.groups.clone();
+        self.skills.kept_groups = p.kept_groups.clone();
         self.skills.next_id = self.skills.next_id.max(p.groups.iter().map(|g| g.id).max().unwrap_or(0));
         self.main_group = p.main_group;
     }

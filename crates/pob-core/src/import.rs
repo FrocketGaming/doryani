@@ -745,6 +745,10 @@ fn import_with(
             let mut active = None;
             let mut socketed = vec![];
             let mut supports = vec![];
+            // Gems of this group Doryani can't show, as PoB wrote them, and their names.
+            let mut kept_gems = vec![];
+            let mut extra_supports = vec![];
+            let mut unknown_here = vec![];
             for e in &gem_els {
                 match find(*e) {
                     Some(def) if !def.support && active.is_none() => {
@@ -753,25 +757,42 @@ fn import_with(
                     Some(def) if def.support => {
                         if supports.len() < MAX_SUPPORTS {
                             supports.push(GemSlot { gem: def.id.clone(), level: level(*e).max(1), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
+                        } else {
+                            // More supports than Doryani has sockets for. PoB counts them all.
+                            extra_supports.push(def.name.clone());
+                            kept_gems.push(raw(xml, *e));
                         }
                     }
                     // More active skills in the group: a meta gem's socketed spells (or any other
                     // active gem PoB keeps there). PoB applies the group's supports to all of them.
                     Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) }),
                     // PoB writes some gems with a blank name (skills that have no gem item): the
-                    // skill id then says which one it was, so the warning never lists nothing.
+                    // skill id then says which one it was, so the note never lists nothing.
                     None => {
                         let named = |key: &str| attr(*e, key).map(str::trim).filter(|v| !v.is_empty());
-                        unknown_gems.push(named("nameSpec").or(named("skillId")).unwrap_or("a gem with no name").to_owned());
+                        unknown_here.push(named("nameSpec").or(named("skillId")).unwrap_or("a gem with no name").to_owned());
+                        kept_gems.push(raw(xml, *e));
                     }
                 }
             }
+            unknown_gems.extend(unknown_here.iter().cloned());
             let Some(active) = active else {
-                if attr(*g, "slot").is_some() && !gem_els.is_empty() {
-                    report.warnings.push("Supports on an item-granted skill were skipped (item skills aren't supported yet).".into());
+                // No skill Doryani can show (supports alone, or a skill it has no data for): the
+                // group is kept whole, as PoB wrote it, and goes back out after the shown ones.
+                b.skills.kept_groups.push(raw(xml, *g));
+                if gi + 1 == main && !gem_els.is_empty() {
+                    let what = if unknown_here.is_empty() { "a group with no skill gem".to_owned() } else { unknown_here.join(", ") };
+                    report.warnings.push(format!("The main skill in Path of Building was {what}, which Doryani can't show; another skill is shown as the main one."));
                 }
                 continue;
             };
+            if !extra_supports.is_empty() {
+                let skill = gems.gem(&active.gem).map_or(active.gem.as_str(), |d| d.name.as_str());
+                report.kept.push(format!(
+                    "{skill} has more supports than the {MAX_SUPPORTS} Doryani shows. The others are kept, and Path of Building still counts them: {}.",
+                    extra_supports.join(", ")
+                ));
+            }
             b.skills.next_id += 1;
             let group = SkillGroup {
                 id: b.skills.next_id,
@@ -780,6 +801,7 @@ fn import_with(
                 supports,
                 enabled: attr(*g, "enabled") != Some("false"),
                 pob: extra_attrs(*g, &["enabled"], crate::export::GROUP_DEFAULTS),
+                kept_gems,
             };
             if gi + 1 == main {
                 b.main_group = Some(group.id);
@@ -787,8 +809,9 @@ fn import_with(
             b.skills.groups.push(group);
         }
         if !unknown_gems.is_empty() {
+            unknown_gems.sort();
             unknown_gems.dedup();
-            report.warnings.push(format!("Unknown gems skipped: {}.", unknown_gems.join(", ")));
+            report.kept.push(format!("Gems Doryani doesn't know aren't shown: {}. They are kept, and Path of Building still counts them.", unknown_gems.join(", ")));
         }
         report.skills = b.skills.groups.len();
     }

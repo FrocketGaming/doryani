@@ -156,6 +156,7 @@ fn add_skills(b: &mut Build, gems: &pob_core::skills::Gems, skills: &[(&str, usi
             supports: sup.iter().take(*supports).map(|g| GemSlot { gem: g.id.clone(), level: 1, quality: 0, pob: Default::default(), children: vec![] }).collect(),
             enabled: true,
             pob: Default::default(),
+            kept_gems: vec![],
         });
     }
     Ok(())
