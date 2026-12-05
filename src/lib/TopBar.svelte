@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Sun, Moon, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles, CircleHelp } from "@lucide/svelte";
+  import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, engineBuildPlanner, openBuildPlannerFolder } from "./api";
   import ImportDialog from "./ImportDialog.svelte";
   import StartGuide from "./StartGuide.svelte";
   import StartReview from "./StartReview.svelte";
   import { starter } from "./start.svelte";
-  import { glossary } from "./glossary.svelte";
   import LoadoutMenu from "./LoadoutMenu.svelte";
-  import { SCALES, canScale } from "./scale";
+  import SettingsMenu from "./SettingsMenu.svelte";
 
   let importing = $state(false);
 
@@ -221,35 +220,7 @@
       <span class="txt" class:keep={armed}>{armed ? "Click again to reset" : "Reset tree"}</span>
     </button>
   {/if}
-  {#if canScale}
-    <select
-      class="reset size"
-      value={app.scale}
-      onchange={(e) => app.setScale(Number(e.currentTarget.value))}
-      title="Interface size (Ctrl and + or -, Ctrl+0 for 100%)"
-      aria-label="Interface size"
-    >
-      {#each SCALES as s (s)}<option value={s}>{Math.round(s * 100)}%</option>{/each}
-    </select>
-  {/if}
-  <button
-    class="reset theme"
-    class:lit={glossary.on}
-    onclick={() => glossary.toggle()}
-    aria-pressed={glossary.on}
-    title={glossary.on ? "Game terms are explained: hover an underlined word. Click to switch this off." : "Explain game terms (increased, more, spirit...) where they come up"}
-    aria-label="Explain game terms"
-  >
-    <CircleHelp size={14} strokeWidth={1.8} />
-  </button>
-  <button
-    class="reset theme"
-    onclick={() => app.toggleTheme()}
-    title={app.theme === "light" ? "Dark panels" : "Light panels (the passive tree stays dark)"}
-    aria-label={app.theme === "light" ? "Switch to dark panels" : "Switch to light panels"}
-  >
-    {#if app.theme === "light"}<Moon size={14} strokeWidth={1.8} />{:else}<Sun size={14} strokeWidth={1.8} />{/if}
-  </button>
+  <SettingsMenu />
 </header>
 
 <svelte:window onpointerdown={closeList} onkeydown={(e) => e.key === "Escape" && ((listOpen = false), (exportOpen = false))} />
@@ -285,7 +256,6 @@
   .list .label { padding: 4px 8px 6px; }
   .export { position: relative; display: flex; }
   .reset.on { background: var(--panel-2); color: var(--ink); }
-  .reset.lit, .reset.lit:hover:not(:disabled) { color: var(--gold); border-color: var(--gold-dim); }
   .list.right { left: auto; right: 0; width: 340px; }
   .actions-only button {
     display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: var(--r-sm);
@@ -366,8 +336,5 @@
   .reset:hover:not(:disabled) { background: var(--panel-2); color: var(--ink); }
   .reset:disabled { opacity: 0.4; cursor: default; }
   .reset.icon { padding: 0 8px; }
-  .reset.theme { padding: 0; width: 32px; justify-content: center; }
-  .reset.size { padding: 0 4px 0 8px; font-family: inherit; }
-  .reset.size option { background: var(--panel); color: var(--ink); }
   .reset.armed { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
 </style>

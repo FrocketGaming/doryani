@@ -46,7 +46,7 @@ On the Build tab, a panel at the left shows your gear, your jewels and every ski
 
 ### Learn the terms as you go
 
-Game terms are underlined wherever the game's own text appears. Hover one for what it means in plain words, with your build's own number where there is one. The question-mark button in the top bar switches it off.
+Game terms are underlined wherever the game's own text appears. Hover one for what it means in plain words, with your build's own number where there is one. **Settings** (the gear at the top right) switches it off.
 
 ### Get a check-up
 
@@ -118,7 +118,7 @@ Paste another player's code or link into **Compare builds**. Their gear, skills,
 - **Undo works everywhere.** Ctrl+Z and Ctrl+Y cover every change to a build: passives, items, skills, configuration, loadouts.
 - **Game data keeps up with patches.** When Path of Building has newer game data, the tab bar says so and you can sync it from inside Doryani, without waiting for a new installer.
 - **No account or sign-in.** The trade search travels in the link you open; the trade site itself asks you to sign in to your Path of Exile account in the browser.
-- **Light and dark themes**, and an interface size you can change with Ctrl and + or -.
+- **Light and dark themes**, and an interface size you can change with Ctrl and + or -. Both are under the gear at the top right, with the switches for the side panels.
 
 ## Learn more
 
