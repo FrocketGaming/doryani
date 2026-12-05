@@ -179,6 +179,9 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         for (name, id) in &part.other_slots {
             let _ = writeln!(x, "\t\t\t<Slot name=\"{}\" itemId=\"{id}\"/>", esc(name));
         }
+        for kept in &part.kept {
+            let _ = writeln!(x, "\t\t\t{kept}");
+        }
         x.push_str("\t\t</ItemSet>\n");
     }
     x.push_str("\t</Items>\n");

@@ -33,8 +33,6 @@ const LEFT: &[(&str, &str)] = &[
     ("Skills/*/Skill[source:Thorns", "PoB makes this group itself from the build's modifiers"),
     ("Skills/*/Skill[source:Explode", "PoB makes this group itself from the build's modifiers"),
     // ---- Not kept yet: each line goes when its issue is fixed. -------------------------------
-    ("Items/ItemSet[*]/RuneSlot", "#39"),
-    ("Items/ItemSet[*]/SocketIdURL", "#39"),
     ("Build@viewMode=", "#42"),
     ("Build/TimelessData", "#42"),
     ("Items@showStatDifferences=", "#42"),

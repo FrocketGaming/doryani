@@ -144,6 +144,10 @@ pub struct Gear {
     /// Flasks and charms switched on (PoB counts their effects only when active).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub active: BTreeSet<Slot>,
+    /// What the gear set holds besides its slots, as PoB wrote it: the runes socketed on the
+    /// character itself (`<RuneSlot>`, which PoB counts) and trade links for tree sockets.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub set_kept: Vec<String>,
 }
 
 impl Gear {
