@@ -16,5 +16,5 @@ pub(crate) use collect::COLLECT;
 pub(crate) use gem_text::GEM_TEXT;
 pub(crate) use power::{POWER, SUPPORT_POWER};
 pub(crate) use preview::PREVIEW;
-pub(crate) use setup::{HELPERS, LOAD, LOADERS, UTF8_SHIM};
+pub(crate) use setup::{COPY, HELPERS, LOAD, LOADERS, UTF8_SHIM};
 pub(crate) use trade_query::TRADE_QUERY;

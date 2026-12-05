@@ -53,6 +53,44 @@ arg = {}
 io.read = function() error("Path of Building stopped during startup (message printed above)") end
 "##;
 
+/// PoB's `copyTableSafe` (a deep copy that follows cycles and can keep metatables), with one
+/// change: a copy's fields are set raw. PoB sets them after giving the copy its metatable, and an
+/// object of a class with parents holds a proxy per parent that is its own metatable and sends
+/// writes to the object. So copying such an object wrote the proxy's fields into the object being
+/// copied, among them a reference to the copy. PoB copies a passive tree node this way for every
+/// attribute passive a build picks, each time the build loads, and those nodes belong to the tree
+/// every build shares: with the copy of the load before hanging off them, each load copied the one
+/// before and what the engine held doubled per load (2 GB after a dozen loads of a build with 33
+/// picks). Whether it did depended on the order Lua walked the object's fields in, which differs
+/// from one run to the next. A copied proxy is its own metatable here, as its original is.
+pub(crate) const COPY: &str = r#"
+do
+  local copied = { }
+  local function copy(tbl, noRecurse, preserveMeta, isSubTable)
+    local out = { }
+    if not noRecurse then
+      copied[tbl] = out
+    end
+    if preserveMeta then
+      local meta = getmetatable(tbl)
+      setmetatable(out, meta == tbl and out or meta)
+    end
+    for k, v in pairs(tbl) do
+      if not noRecurse and type(v) == "table" then
+        rawset(out, k, copied[v] or copy(v, false, preserveMeta, true))
+      else
+        rawset(out, k, v)
+      end
+    end
+    if not noRecurse and not isSubTable then
+      wipeTable(copied)
+    end
+    return out
+  end
+  copyTableSafe = copy
+end
+"#;
+
 /// Loading a build, checked. PoB switches builds on its next frame and reports a failure there by
 /// putting a message on its screen, which nobody sees here: the engine would go on answering for
 /// the build it had before. So the switch is verified and a failure is an error.
