@@ -16,6 +16,12 @@ These apply to everyone who commits here, people and coding agents alike.
 - Subject in the imperative, present tense ("Add feature", not "Added feature"), with a body
   that says what was wrong and what the change does about it.
 
+## Feature map
+
+- `FEATURE.md` lists every feature of the app: what it does, where its code is and what tests it.
+- A change that adds, changes or removes a feature updates `FEATURE.md` in the same pull request,
+  along with the README and the page under `docs/guide/` where they describe it.
+
 ## Pull requests
 
 - Nothing is pushed straight to `main`. Work goes on a branch (lowercase, hyphenated:
