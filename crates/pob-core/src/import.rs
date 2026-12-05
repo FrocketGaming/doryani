@@ -643,6 +643,8 @@ fn import_with(
     }
 
     if let Some(spec) = spec {
+        // What the tree holds besides what is read below: notes on single passives.
+        b.spec_kept = kept_children(xml, spec, &["URL", "Sockets", "Overrides", "WeaponSet1", "WeaponSet2"]);
         let wanted: Vec<u32> = attr(spec, "nodes").unwrap_or("").split(',').filter_map(|s| s.trim().parse().ok()).collect();
         let unknown = wanted.iter().filter(|id| tree.node(**id).is_none()).count();
         b.allocated.extend(wanted.iter().copied().filter(|id| tree.node(*id).is_some()));
@@ -674,6 +676,9 @@ fn import_with(
 
     // ---- Items ------------------------------------------------------------------------
     if let Some(items_el) = child(root, "Items") {
+        // An Items tab preference, and stat weights set for the trade search.
+        b.gear.pob = extra_attrs(items_el, &["activeItemSet", "useSecondWeaponSet"], &[]);
+        b.gear.kept = kept_children(xml, items_el, &["Item", "ItemSet", "Slot"]);
         let mut id_map = std::collections::HashMap::new();
         for it in items_el.children().filter(|c| c.has_tag_name("Item")) {
             let raw: String = it.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect();
@@ -706,6 +711,12 @@ fn import_with(
             }
             for slot_el in set.children().filter(|c| c.has_tag_name("Slot")) {
                 let (Some(name), Some(item_id)) = (attr(slot_el, "name"), attr(slot_el, "itemId")) else { continue };
+                // A note on the slot, a trade link: kept whether or not the slot holds an item.
+                let mut more = extra_attrs(slot_el, &["name", "itemId", "active"], &[]);
+                more.retain(|_, v| !v.is_empty());
+                if !more.is_empty() {
+                    b.gear.slot_attrs.insert(name.to_owned(), more);
+                }
                 if item_id == "0" {
                     continue;
                 }
@@ -751,6 +762,8 @@ fn import_with(
 
     // ---- Skills -----------------------------------------------------------------------
     if let Some(skills_el) = child(root, "Skills") {
+        // Skills tab preferences: the level new gems start at, how the gem list is sorted.
+        b.skills.pob = extra_attrs(skills_el, &["activeSkillSet"], &[]);
         let sets: Vec<_> = skills_el.children().filter(|c| c.has_tag_name("SkillSet")).collect();
         let active_set = pick.skill_set.as_deref().or(attr(skills_el, "activeSkillSet")).unwrap_or("1");
         let groups: Vec<_> = match sets.iter().find(|s| attr(**s, "id") == Some(active_set)).or(sets.first()) {
@@ -886,6 +899,10 @@ fn import_with(
         }
     }
 
+    // The tab PoB opens the build on, and a timeless jewel search. PoB works the stats and buff
+    // lists it also writes here out again by itself.
+    b.pob = extra_attrs(build_el, &["level", "targetVersion", "className", "ascendClassName", "mainSocketGroup", "characterLevelAutoMode"], &[]);
+    b.build_kept = kept_children(xml, build_el, &["PlayerStat", "MinionStat", "FullDPSSkill", "Buffs", "Spectre", "BeastCompanion"]);
     for (tag, kept) in [("Spectre", &mut b.spectres), ("BeastCompanion", &mut b.beasts)] {
         kept.extend(build_el.children().filter(|c| c.has_tag_name(tag)).filter_map(|c| attr(c, "id")).map(str::to_owned));
     }

@@ -148,6 +148,17 @@ pub struct Gear {
     /// character itself (`<RuneSlot>`, which PoB counts) and trade links for tree sockets.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub set_kept: Vec<String>,
+    /// What PoB writes on a gear slot besides its item: a note, a trade link. PoB slot name →
+    /// attributes. Per gear set, like the slots.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slot_attrs: BTreeMap<String, BTreeMap<String, String>>,
+    /// Attributes of PoB's <Items> element that Doryani doesn't model (an Items tab preference).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pob: BTreeMap<String, String>,
+    /// Children of PoB's <Items> element besides items and gear sets (stat weights for the
+    /// trade search), as PoB wrote them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 impl Gear {

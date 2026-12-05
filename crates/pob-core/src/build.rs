@@ -91,6 +91,17 @@ pub struct Build {
     /// groups (`<CustomModifierBlock>`), which PoB counts. Per configuration, like `config`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub config_kept: Vec<String>,
+    /// Attributes of PoB's <Build> element that Doryani doesn't model (the tab PoB opens on).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pob: BTreeMap<String, String>,
+    /// Children of PoB's <Build> element that Doryani doesn't model (a timeless jewel search),
+    /// as PoB wrote them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub build_kept: Vec<String>,
+    /// What the passive tree holds besides what Doryani models, as PoB wrote it: the notes
+    /// written on single passives. Per tree, like the passives.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spec_kept: Vec<String>,
     /// Loadouts: other passive trees, gear sets, skill sets and configurations (see `loadout`).
     /// The active loadout's parts are the fields above.
     #[serde(default, skip_serializing_if = "crate::loadout::Loadouts::is_empty")]
@@ -227,6 +238,9 @@ impl Build {
             beasts: vec![],
             kept_sections: vec![],
             config_kept: vec![],
+            pob: BTreeMap::new(),
+            build_kept: vec![],
+            spec_kept: vec![],
             loadouts: Default::default(),
         };
         b.set_class(tree, class, None)?;
