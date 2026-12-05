@@ -208,7 +208,7 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
     x.push_str("\t</Skills>\n");
 
     // Configuration.
-    if !multi && build.config.is_empty() {
+    if !multi && build.config.is_empty() && build.config_kept.is_empty() {
         x.push_str("\t<Config/>\n");
     } else {
         let _ = writeln!(x, "\t<Config activeConfigSet=\"{}\">", ac + 1);
@@ -218,6 +218,9 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
             for c in &part.config {
                 let tag = if c.placeholder { "Placeholder" } else { "Input" };
                 let _ = writeln!(x, "\t\t\t<{tag} name=\"{}\" {}=\"{}\"/>", esc(&c.name), c.kind, esc(&c.value));
+            }
+            for kept in &part.kept {
+                let _ = writeln!(x, "\t\t\t{kept}");
             }
             x.push_str("\t\t</ConfigSet>\n");
         }

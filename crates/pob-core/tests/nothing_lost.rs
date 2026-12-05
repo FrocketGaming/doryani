@@ -33,7 +33,6 @@ const LEFT: &[(&str, &str)] = &[
     ("Skills/*/Skill[source:Thorns", "PoB makes this group itself from the build's modifiers"),
     ("Skills/*/Skill[source:Explode", "PoB makes this group itself from the build's modifiers"),
     // ---- Not kept yet: each line goes when its issue is fixed. -------------------------------
-    ("Config/*/CustomModifierBlock", "#37"),
     ("Skills/*/Gem[*]/StatSet", "#38"),
     ("Skills/*/Gem[*]/MinionSkillIndexLookup", "#38"),
     ("Items/ItemSet[*]/RuneSlot", "#39"),

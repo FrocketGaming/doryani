@@ -94,6 +94,46 @@ fn the_sections_doryani_does_not_read_are_kept() {
 }
 
 #[test]
+fn custom_modifiers_are_kept_with_their_configuration() {
+    let (t, it, g) = (tree(), items(), gems());
+    let life = "<CustomModifierBlock title=\"Bossing\" enabled=\"true\">+500 to maximum Life\n10% increased Attack Speed</CustomModifierBlock>";
+    let off = "<CustomModifierBlock title=\"Idea\" enabled=\"false\">+1 to Level of all Skills</CustomModifierBlock>";
+    let empty = "<CustomModifierBlock title=\"Default\" enabled=\"true\"></CustomModifierBlock>";
+    let config = format!("<Input name=\"enemyIsBoss\" string=\"Pinnacle\"/>{life}{off}{empty}");
+    let (b, report) = import_xml(&build_xml("", "", "", &config), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.config.len(), 1);
+    assert_eq!(report.kept.len(), 1, "{:?}", report.kept);
+    assert!(report.kept[0].starts_with("A group of custom modifiers is counted"), "only the one that is on and has text: {:?}", report.kept);
+    let out = export_xml(&b, &t, None);
+    for block in [life, off, empty] {
+        assert!(out.contains(block), "the export has {block:?}:\n{out}");
+    }
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let set = doc.descendants().find(|n| n.has_tag_name("ConfigSet")).unwrap();
+    assert_eq!(set.children().filter(|c| c.has_tag_name("CustomModifierBlock")).count(), 3, "inside the set");
+
+    // With nothing else set, the configuration is still written for them.
+    let (b, _) = import_xml(&build_xml("", "", "", life), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(b.config.is_empty());
+    assert!(export_xml(&b, &t, None).contains(life));
+
+    // Each configuration keeps its own, and switching loadout brings the other's.
+    let two = build_xml("", "", "", "").replace(
+        "<ConfigSet id=\"1\"></ConfigSet>",
+        &format!("<ConfigSet id=\"1\" title=\"Mapping\">{off}</ConfigSet><ConfigSet id=\"2\" title=\"Bossing\">{life}</ConfigSet>"),
+    );
+    let (b, report) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(report.kept.is_empty(), "the open configuration's group is switched off: {:?}", report.kept);
+    assert_eq!(b.loadouts.configs.iter().map(|c| c.kept.clone()).collect::<Vec<_>>(), [vec![off.to_owned()], vec![life.to_owned()]]);
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let sets: Vec<_> = doc.descendants().filter(|n| n.has_tag_name("ConfigSet")).collect();
+    assert_eq!(sets.len(), 2);
+    assert_eq!(sets[0].children().find(|c| c.is_element()).and_then(|c| c.attribute("title")), Some("Idea"));
+    assert_eq!(sets[1].children().find(|c| c.is_element()).and_then(|c| c.attribute("title")), Some("Bossing"));
+}
+
+#[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());
     let giants_blood = t.data.nodes.iter().find(|n| n.name == "Giant's Blood").expect("Giant's Blood").id;

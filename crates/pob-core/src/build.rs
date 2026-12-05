@@ -87,6 +87,10 @@ pub struct Build {
     /// its build back whole, and the engine counts what PoB counted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_sections: Vec<String>,
+    /// What the configuration holds besides its inputs, as PoB wrote it: the custom modifier
+    /// groups (`<CustomModifierBlock>`), which PoB counts. Per configuration, like `config`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub config_kept: Vec<String>,
     /// Loadouts: other passive trees, gear sets, skill sets and configurations (see `loadout`).
     /// The active loadout's parts are the fields above.
     #[serde(default, skip_serializing_if = "crate::loadout::Loadouts::is_empty")]
@@ -222,6 +226,7 @@ impl Build {
             spectres: vec![],
             beasts: vec![],
             kept_sections: vec![],
+            config_kept: vec![],
             loadouts: Default::default(),
         };
         b.set_class(tree, class, None)?;
