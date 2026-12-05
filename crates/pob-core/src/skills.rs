@@ -327,6 +327,10 @@ pub struct SkillGroup {
     /// PoB attributes Doryani doesn't model (slot/source of item-granted skills, label, …).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pob: BTreeMap<String, String>,
+    /// Gems of the group Doryani can't show, as PoB wrote them: ones it has no data for, and
+    /// supports past the sockets it shows. PoB counts them; they go back out after the supports.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_gems: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -341,6 +345,11 @@ pub struct Skills {
     pub groups: Vec<SkillGroup>,
     #[serde(default)]
     pub next_id: u32,
+    /// Skill groups of a PoB build with no skill Doryani can show (supports alone, or a skill it
+    /// has no data for), each as PoB wrote it. They go back out after the shown groups, so the
+    /// shown ones keep their places, which is how PoB's results are matched to them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_groups: Vec<String>,
 }
 
 /// What the Skills tab shows for one group, computed from the data.
@@ -438,6 +447,7 @@ impl Skills {
             supports: vec![],
             enabled: true,
             pob: BTreeMap::new(),
+            kept_gems: vec![],
         });
         Ok(self.next_id)
     }

@@ -207,7 +207,15 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
                     x.push_str("\t\t\t\t</Gem>\n");
                 }
             }
+            // Gems of the group Doryani doesn't show, as PoB wrote them.
+            for kept in &g.kept_gems {
+                let _ = writeln!(x, "\t\t\t\t{kept}");
+            }
             x.push_str("\t\t\t</Skill>\n");
+        }
+        // Groups Doryani doesn't show, after the ones it does: those keep their places.
+        for kept in &part.kept_groups {
+            let _ = writeln!(x, "\t\t\t{kept}");
         }
         x.push_str("\t\t</SkillSet>\n");
     }
