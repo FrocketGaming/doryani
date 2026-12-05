@@ -75,6 +75,13 @@ pub struct Build {
     /// stores it. Kept so PoB calculates imported builds exactly as their authors set them up.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub config: Vec<ConfigInput>,
+    /// The monsters the build raises as spectres and tames as companions (PoB's `<Spectre>` and
+    /// `<BeastCompanion>` ids), kept as PoB has them: what such a skill does and reserves is
+    /// its monster's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spectres: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beasts: Vec<String>,
     /// Loadouts: other passive trees, gear sets, skill sets and configurations (see `loadout`).
     /// The active loadout's parts are the fields above.
     #[serde(default, skip_serializing_if = "crate::loadout::Loadouts::is_empty")]
@@ -207,6 +214,8 @@ impl Build {
             main_group: None,
             weapon_set_nodes: Default::default(),
             config: vec![],
+            spectres: vec![],
+            beasts: vec![],
             loadouts: Default::default(),
         };
         b.set_class(tree, class, None)?;

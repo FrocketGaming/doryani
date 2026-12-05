@@ -103,9 +103,16 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         .map_or(1, |i| i + 1);
     let class = tree.class(&build.class);
     let asc = build.ascendancy.as_deref().and_then(|a| class?.ascendancies.iter().find(|x| x.id == a || x.name == a));
+    let minions: String = build
+        .spectres
+        .iter()
+        .map(|id| ("Spectre", id))
+        .chain(build.beasts.iter().map(|id| ("BeastCompanion", id)))
+        .map(|(tag, id)| format!("\t\t<{tag} id=\"{}\"/>\n", esc(id)))
+        .collect();
     let _ = writeln!(
         x,
-        "\t<Build level=\"{}\" targetVersion=\"0_1\" className=\"{}\" ascendClassName=\"{}\" mainSocketGroup=\"{main_index}\" characterLevelAutoMode=\"false\">\n\t</Build>",
+        "\t<Build level=\"{}\" targetVersion=\"0_1\" className=\"{}\" ascendClassName=\"{}\" mainSocketGroup=\"{main_index}\" characterLevelAutoMode=\"false\">\n{minions}\t</Build>",
         build.level,
         esc(&build.class),
         esc(asc.map_or("None", |a| a.name.as_str())),
