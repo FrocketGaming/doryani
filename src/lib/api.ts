@@ -77,7 +77,7 @@ export const api = {
   /** `made`: its name and mods (tier ids, each at `roll`, 0 to 1) from the start, as one change. */
   newItem: (base: string, rarity: Rarity, itemLevel?: number, slot?: Slot, made?: { name?: string; mods?: string[]; roll?: number }) =>
     call<Created>("new_item", { base, rarity, itemLevel: itemLevel ?? null, slot: slot ?? null, ...made }),
-  newUnique: (name: string, slot?: Slot) => call<Created>("new_unique", { name, slot: slot ?? null }),
+  newUnique: (name: string, slot?: Slot, itemLevel?: number) => call<Created>("new_unique", { name, slot: slot ?? null, itemLevel: itemLevel ?? null }),
   updateItem: (item: Item) => call<BuildView>("update_item", { item }),
   addMod: (item: number, modId: string, roll: number) => call<BuildView>("add_mod", { item, modId, roll }),
   removeLine: (item: number, index: number) => call<BuildView>("remove_line", { item, index }),

@@ -393,8 +393,10 @@ fn jewels_socket_into_tree_and_items_and_export_with_their_radius() {
     };
 
     // A new unique jewel keeps its radius, and lands unequipped (no slot takes jewels).
-    let jewel = created(&mut s, json!({ "name": "Undying Hate", "slot": null }), "new_unique");
+    // It takes the item level it is given, as a new item from a base does.
+    let jewel = created(&mut s, json!({ "name": "Undying Hate", "slot": null, "itemLevel": 30 }), "new_unique");
     assert_eq!(s.build.gear.items[&jewel].radius.as_deref(), Some("Very Large"));
+    assert_eq!(s.build.gear.items[&jewel].item_level, 30);
     assert!(!s.build.gear.slots.values().any(|v| *v == jewel));
 
     // Tree sockets take jewels only, and only on jewel sockets.

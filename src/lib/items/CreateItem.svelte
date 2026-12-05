@@ -50,15 +50,19 @@
   let type = $state<string>("All");
   let sort = $state<{ key: string; dir: 1 | -1 }>({ key: "level", dir: -1 });
 
-  // Item level for new items (sets which mod tiers can roll); remembered between visits.
-  const LEVEL_KEY = "doryani.craftLevel";
-  let ilvl = $state(Number(typeof localStorage !== "undefined" && localStorage.getItem(LEVEL_KEY)) || 82);
+  // Item level for new items (sets which mod tiers can roll, and which bases it can be). It is
+  // the character's level, so a new item is one that character could find and wear, until
+  // another is typed; a typed level stays with the build it was typed for.
+  const charLevel = $derived(Math.min(100, Math.max(1, app.view?.build.level ?? 1)));
+  const typed = $derived(app.craftLevel && app.craftLevel.build === app.view?.buildId ? app.craftLevel.level : null);
+  const ilvl = $derived(typed ?? charLevel);
   function setLevel(e: Event) {
-    const v = Math.round(Number((e.target as HTMLInputElement).value));
-    ilvl = Number.isFinite(v) ? Math.min(100, Math.max(1, v)) : 82;
-    try {
-      localStorage.setItem(LEVEL_KEY, String(ilvl));
-    } catch {}
+    const raw = (e.target as HTMLInputElement).value.trim();
+    const v = Math.round(Number(raw));
+    // Cleared, or set back to the character's own level: follow the character again.
+    const level = raw !== "" && Number.isFinite(v) ? Math.min(100, Math.max(1, v)) : charLevel;
+    app.craftLevel = level === charLevel ? null : { build: app.view?.buildId, level };
+    (e.target as HTMLInputElement).value = String(level);
   }
 
   const data = $derived(app.itemData);
@@ -114,26 +118,46 @@
       .filter((b) => kind !== "armour" || attr === "All" || baseAttributes(b).join("/") === attr)
       .sort((a, b) => sort.dir * (val(a, sort.key) - val(b, sort.key)) || a.name.localeCompare(b.name));
   });
-  // A base can't drop below its own level, so an item level hides the bases above it.
-  const bases = $derived(searched.filter((b) => b.req.level <= ilvl));
-  const aboveLevel = $derived(searched.length - bases.length);
+  // What the character has to meet a requirement with.
+  const have = $derived.by(() => {
+    const s = app.view?.calc.stats;
+    return { level: charLevel, str: s?.Str?.value ?? 0, dex: s?.Dex?.value ?? 0, int: s?.Int?.value ?? 0 };
+  });
+  type Req = { level: number; str: number; dex: number; int: number };
+  const usable = (r: Req) => r.level <= have.level && r.str <= have.str && r.dex <= have.dex && r.int <= have.int;
+  /** A unique requires what its base does, and its own level where that is higher. */
+  const uniqueReq = (u: { base: string; level?: number }): Req => {
+    const b = baseByName.get(u.base) ?? (data?.bases ?? []).find((x) => u.base.includes(x.name));
+    return { level: Math.max(b?.req.level ?? 0, u.level ?? 0), str: b?.req.str ?? 0, dex: b?.req.dex ?? 0, int: b?.req.int ?? 0 };
+  };
+  const haveText = $derived(`level ${have.level}, ${have.str} Str, ${have.dex} Dex, ${have.int} Int`);
 
-  const uniques = $derived.by(() => {
+  // Listed by default: what the character can use as it stands, and (a base can't drop below its
+  // own level) what an item of this item level can be. Showing everything lifts both.
+  const bases = $derived(app.usableOnly ? searched.filter((b) => b.req.level <= ilvl && usable(b.req)) : searched);
+  const hiddenBases = $derived(searched.length - bases.length);
+  /** The item level a base is made at: the one set, or the base's own level if that is higher. */
+  const levelFor = (b: ItemBase) => Math.max(ilvl, b.req.level);
+
+  const allUniques = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     return (data?.uniques ?? [])
       .filter((u) => {
         const b = baseByName.get(u.base) ?? (data?.bases ?? []).find((x) => u.base.includes(x.name));
         return b ? fitsSlot(b) && fitsType(b) : !slot && activeType === "All";
       })
-      .filter((u) => !needle || u.name.toLowerCase().includes(needle) || u.base.toLowerCase().includes(needle) || u.lines.some((l) => l.toLowerCase().includes(needle)));
+      .filter((u) => !needle || u.name.toLowerCase().includes(needle) || u.base.toLowerCase().includes(needle) || u.lines.some((l) => l.toLowerCase().includes(needle)))
+      .map((u) => ({ u, req: uniqueReq(u) }));
   });
+  const uniques = $derived(app.usableOnly ? allUniques.filter((x) => usable(x.req)) : allUniques);
+  const hiddenUniques = $derived(allUniques.length - uniques.length);
 
   const COLS = $derived(
     kind === "armour"
-      ? [["armour", "Armour"], ["evasion", "Evasion"], ["es", "Energy Sh."], ["level", "Level"]]
+      ? [["armour", "Armour"], ["evasion", "Evasion"], ["es", "Energy Sh."], ["level", "Requires"]]
       : kind === "weapon"
-        ? [["damage", "Phys dmg"], ["aps", "APS"], ["crit", "Crit"], ["level", "Level"]]
-        : [["level", "Level"]],
+        ? [["damage", "Phys dmg"], ["aps", "APS"], ["crit", "Crit"], ["level", "Requires"]]
+        : [["level", "Requires"]],
   );
 
   function sortBy(key: string) {
@@ -148,6 +172,35 @@
     return String(+v.toFixed(2));
   }
 </script>
+
+<!-- What an item requires: its level, and under it the attributes. What the character is short
+     of is marked. -->
+{#snippet requires(r: Req)}
+  {#if r.level > 1 || r.str || r.dex || r.int}
+    <span class="lv" class:short={r.level > have.level} title={r.level > have.level ? `Your character is level ${have.level}` : undefined}>Level {Math.max(r.level, 1)}</span>
+    {#if r.str || r.dex || r.int}
+      <span class="reqs">
+        {#each [["Str", r.str, have.str], ["Dex", r.dex, have.dex], ["Int", r.int, have.int]] as const as [name, need, got]}
+          {#if need}<span class="need" class:short={need > got} title={need > got ? `You have ${got}` : undefined}>{need} {name}</span>{/if}
+        {/each}
+      </span>
+    {/if}
+  {:else}–{/if}
+{/snippet}
+
+{#snippet hiddenNote(n: number, what: string)}
+  {#if n}
+    <p class="hidden-note">
+      {n} {what}{n === 1 ? "" : "s"} your character can't use yet {n === 1 ? "is" : "are"} hidden (it has {haveText}{rarity !== "Unique" && typed !== null ? `; item level ${ilvl}` : ""}).
+      <button class="link" onclick={() => app.toggleUsableOnly()}>Show all</button>
+    </p>
+  {:else if !app.usableOnly}
+    <p class="hidden-note">
+      Showing every {what}; what your character is short of is marked.
+      <button class="link" onclick={() => app.toggleUsableOnly()}>Only what it can use</button>
+    </p>
+  {/if}
+{/snippet}
 
 <section class="create">
   <header>
@@ -174,11 +227,15 @@
         <input bind:value={q} placeholder={rarity === "Unique" ? "Search uniques by name or mod" : "Search bases or implicits"} />
       </label>
       {#if rarity !== "Unique"}
-        <label class="level" title="Item level of the new item: which mod tiers can roll, and which bases it can be">
+        <label class="level" title="Item level of the new item: which mod tiers can roll. It is your character's level until you type another; a base above it is made at the base's own level.">
           <span>Item level</span>
           <input type="number" min="1" max="100" value={ilvl} onchange={setLevel} />
         </label>
+        {#if typed !== null}
+          <button class="follow" onclick={() => (app.craftLevel = null)} title="Make new items at your character's level again">Use level {charLevel}</button>
+        {/if}
       {/if}
+      <button class="follow" class:on={app.usableOnly} aria-pressed={app.usableOnly} onclick={() => app.toggleUsableOnly()} title="List only what your character meets the requirements of: it has {haveText}. Off, everything is listed and what it is short of is marked.">Usable only</button>
     </div>
     {#if types.length > 1}
       <div class="attrs" role="radiogroup" aria-label="Item type">
@@ -204,22 +261,24 @@
     <p class="empty">Loading item data…</p>
   {:else if rarity === "Unique"}
     <table>
-      <thead><tr><th class="art"></th><th>Unique</th><th>Base</th><th>Notable mods</th><th></th></tr></thead>
+      <thead><tr><th class="art"></th><th>Unique</th><th>Base</th><th>Notable mods</th><th class="num">Requires</th><th></th></tr></thead>
       <tbody>
-        {#each uniques as u (u.name)}
+        {#each uniques as { u, req } (u.name)}
           {@const art = itemArt(data, { rarity: "Unique", name: u.name, base: u.base })}
           <tr>
             <td class="art">{#if art}<img src={art.url} alt="" loading="lazy" />{/if}</td>
-            <td><button class="pick uname" onclick={() => make(api.newUnique(u.name))}>{u.name}</button></td>
+            <td><button class="pick uname" onclick={() => make(api.newUnique(u.name, undefined, ilvl))}>{u.name}</button></td>
             <td class="dim">{u.base}</td>
             <td class="dim mods">{u.lines.slice(0, 2).join(" · ")}</td>
+            <td class="num">{@render requires(req)}</td>
             <td class="cmp-cell"><button class="cmp-btn" onclick={() => toCompare(api.draftUnique(u.name))}>Compare</button></td>
           </tr>
         {:else}
-          <tr><td colspan="5" class="empty">No uniques match.</td></tr>
+          <tr><td colspan="6" class="empty">No uniques match{hiddenUniques ? " that your character can use" : ""}.</td></tr>
         {/each}
       </tbody>
     </table>
+    {@render hiddenNote(hiddenUniques, "unique")}
   {:else}
     <table>
       <thead>
@@ -242,20 +301,18 @@
           <tr>
             <td class="art">{#if art}<img src={art.url} alt="" loading="lazy" />{/if}</td>
             <td>
-              <button class="pick" onclick={() => make(api.newItem(b.name, rarity, ilvl))}>{b.name}</button>
+              <button class="pick" onclick={() => make(api.newItem(b.name, rarity, levelFor(b)))}>{b.name}</button>
               {#if b.implicits?.length}<span class="impl">{b.implicits[0]}</span>{/if}
             </td>
-            {#each COLS as [key]}<td class="num">{cell(b, key)}</td>{/each}
-            <td class="cmp-cell"><button class="cmp-btn" onclick={() => toCompare(api.draftItem(b.name, rarity, ilvl))}>Compare</button></td>
+            {#each COLS as [key]}<td class="num">{#if key === "level"}{@render requires(b.req)}{:else}{cell(b, key)}{/if}</td>{/each}
+            <td class="cmp-cell"><button class="cmp-btn" onclick={() => toCompare(api.draftItem(b.name, rarity, levelFor(b)))}>Compare</button></td>
           </tr>
         {:else}
-          <tr><td colspan={COLS.length + 3} class="empty">No bases match{aboveLevel ? ` at item level ${ilvl}` : ""}.</td></tr>
+          <tr><td colspan={COLS.length + 3} class="empty">No bases match{hiddenBases ? " that your character can use" : ""}.</td></tr>
         {/each}
       </tbody>
     </table>
-    {#if aboveLevel}
-      <p class="hidden-note">{aboveLevel} base{aboveLevel === 1 ? "" : "s"} above item level {ilvl} hidden.</p>
-    {/if}
+    {@render hiddenNote(hiddenBases, "base")}
   {/if}
 </section>
 
@@ -295,6 +352,17 @@
   }
   .level:focus-within { border-color: var(--ink-3); }
   .level input { width: 52px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
+  .follow {
+    min-height: 36px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent;
+    color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  .follow:hover { color: var(--ink); border-color: var(--ink-3); }
+  .follow.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
+  .lv, .reqs { display: block; }
+  .reqs { font-size: var(--t-sm); color: var(--ink-2); }
+  .need + .need::before { content: " · "; color: var(--ink-3); }
+  .short { color: var(--rose); }
+  .hidden-note .link { margin-left: 6px; font-weight: 600; }
   .cmp-cell { width: 1%; text-align: right; }
   .cmp-btn {
     height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent;

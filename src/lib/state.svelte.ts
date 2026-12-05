@@ -279,6 +279,18 @@ class AppState {
       localStorage.setItem("doryani.allowLineage", this.allowLineage ? "1" : "0");
     } catch {}
   }
+  /** An item level typed for new items, and the build it was typed for. New items otherwise take
+   *  the character's level: what that character finds, and which bases it can wear. */
+  craftLevel = $state<{ build: unknown; level: number } | null>(null);
+  /** New item: list only the bases and uniques the character meets the requirements of (its
+   *  level, strength, dexterity and intelligence). On unless switched off. Remembered. */
+  usableOnly = $state(typeof localStorage === "undefined" || localStorage.getItem("doryani.usableOnly") !== "0");
+  toggleUsableOnly() {
+    this.usableOnly = !this.usableOnly;
+    try {
+      localStorage.setItem("doryani.usableOnly", this.usableOnly ? "1" : "0");
+    } catch {}
+  }
   /** Stat index folded to a strip at the window's edge, leaving its width to the tab. Remembered. */
   indexCollapsed = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.indexCollapsed") === "1");
   toggleIndex() {

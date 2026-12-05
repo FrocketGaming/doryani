@@ -12,7 +12,8 @@ impl<'a> Session<'a> {
         Ok(item)
     }
 
-    /// A new item from a base (`new_item`: base, rarity, itemLevel) or a unique (`new_unique`: name).
+    /// A new item from a base (`new_item`: base, rarity, itemLevel) or a unique (`new_unique`: name,
+    /// itemLevel).
     fn draft(&self, kind: &str, args: &Value) -> Result<Item, String> {
         if kind == "new_unique" {
             let name: String = arg(args, "name")?;
@@ -21,6 +22,9 @@ impl<'a> Session<'a> {
             let mut item = Item::new(0, base, Rarity::Unique);
             item.name = u.name.clone();
             item.radius = u.radius.clone();
+            if let Some(l) = arg::<Option<u32>>(args, "itemLevel")? {
+                item.item_level = l.clamp(1, 100);
+            }
             item.lines.retain(|l| l.kind != items::LineKind::Implicit);
             let line = |text: &String, kind| items::ModLine { text: roll_line(text, 1.0), kind, mod_id: None };
             item.lines.extend(u.implicits.iter().map(|l| line(l, items::LineKind::Implicit)));
