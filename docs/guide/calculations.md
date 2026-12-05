@@ -15,6 +15,8 @@ The **Calcs** tab is Path of Building's own Calcs tab for your main skill: hit d
 - **Upgrades** need Path of Building's engine, and are scored while the list is open:
   - While your main skill has a free socket, the support that adds the most damage, with **Add**.
   - Lineage and rune supports (the ones no uncut gem makes) are only suggested when another of your skills already uses one, since they are rare finds; the support picker still lists them all.
+  - Sockets are counted as a character of your level usually has them (2, then 3 from about level 20, 4 from about 45 and 5 from about 65): below that count the check-up suggests a support to add, at it the best swap, and the **Unused** row counts free sockets the same way. You can still socket five on the Skills tab.
+  - Supports of a tier your character is too low to have found (uncut support gems of level 2 to 5 start dropping in areas of level 16, 33, 45 and 55) aren't suggested either, unless another of your skills already uses one.
   - When its sockets are full, the best swap: Path of Building finds the support the skill loses least without, then tries every compatible support in its place. **Swap** makes the change as one step to undo.
   - The worn item that carries the least: each of your helmet, body armour, gloves, boots, amulet, rings and belt is taken off in turn, and the one costing the least damage and Effective Hit Pool (counted at half weight, as the trade search's Balanced does) is named, with **Find upgrades** opening the trade search for that slot. It says where there is the most room, not how much an upgrade would add. Weapons are left out: without one the skill doesn't work at all.
 
