@@ -326,6 +326,58 @@ fn split_title(title: &str) -> (String, Vec<String>) {
 /// Import a PoB build. With more than one tree, item set, skill set or configuration, every one
 /// comes across, grouped into loadouts the way PoB groups them (matching titles, or `{n}` link
 /// tags); the one PoB has active is active here too.
+/// `xml` with the line breaks and tabs inside attribute values written as character references.
+/// Path of Building writes them as they are (a quest reward of two lines is one string with a
+/// break in it, which it matches whole), and an XML parser turns each into a space.
+fn keep_attribute_breaks(xml: &str) -> std::borrow::Cow<'_, str> {
+    if !xml.contains(['\n', '\t']) {
+        return xml.into();
+    }
+    let mut out = String::with_capacity(xml.len() + 64);
+    let mut rest = xml;
+    // Outside a tag: copy up to the next one. Comments, CDATA and declarations are copied whole.
+    while let Some(at) = rest.find('<') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        if let Some((_, close)) = [("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>")].iter().find(|(open, _)| rest.starts_with(open)) {
+            let end = rest.find(close).map_or(rest.len(), |i| i + close.len());
+            out.push_str(&rest[..end]);
+            rest = &rest[end..];
+            continue;
+        }
+        // A tag: up to the '>' that isn't inside a quoted value.
+        let mut quote: Option<char> = None;
+        let mut end = rest.len();
+        for (i, c) in rest.char_indices() {
+            match quote {
+                Some(q) if c == q => {
+                    quote = None;
+                    out.push(c);
+                }
+                Some(_) => match c {
+                    '\n' => out.push_str("&#10;"),
+                    '\t' => out.push_str("&#9;"),
+                    // A line ends in a line feed alone, as the parser would have it.
+                    '\r' => {}
+                    _ => out.push(c),
+                },
+                None => {
+                    out.push(c);
+                    if c == '"' || c == '\'' {
+                        quote = Some(c);
+                    } else if c == '>' {
+                        end = i + 1;
+                        break;
+                    }
+                }
+            }
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out.into()
+}
+
 pub fn import_xml(
     xml: &str,
     trees: &[(&str, &Tree)],
@@ -335,6 +387,7 @@ pub fn import_xml(
 ) -> Result<(Build, ImportReport), String> {
     use crate::loadout::{Loadout, Loadouts};
     let (mut b, report) = import_with(xml, trees, latest, items, gems, &Pick::default())?;
+    let xml = &keep_attribute_breaks(xml);
     let doc = roxmltree::Document::parse(xml).map_err(|e| format!("The build's XML couldn't be read: {e}"))?;
     let root = doc.root_element();
     let kids = |section: &str, tag: &str| -> Vec<roxmltree::Node<'_, '_>> {
@@ -475,6 +528,7 @@ fn import_with(
     gems: &Gems,
     pick: &Pick,
 ) -> Result<(Build, ImportReport), String> {
+    let xml = &keep_attribute_breaks(xml);
     let doc = roxmltree::Document::parse(xml).map_err(|e| format!("The build's XML couldn't be read: {e}"))?;
     let root = doc.root_element();
     if root.tag_name().name() != "PathOfBuilding2" {

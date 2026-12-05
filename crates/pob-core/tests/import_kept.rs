@@ -1,6 +1,7 @@
 //! What an import must keep for Path of Building to calculate the build as its author had it.
 //! Each case was a character from a ladder whose numbers changed on the way through the app.
 
+use pob_core::export::export_xml;
 use pob_core::import::import_xml;
 use pob_core::items::{Items, Slot};
 use pob_core::skills::Gems;
@@ -67,4 +68,16 @@ fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (b, report) = import_xml(&build_xml("", "", MAUL_AND_SCEPTRE, ""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
     assert!(!b.gear.slots.contains_key(&Slot::Offhand));
     assert!(report.warnings.iter().any(|w| w.contains("two-handed")), "{:?}", report.warnings);
+}
+
+#[test]
+fn a_setting_of_two_lines_keeps_its_line_break() {
+    let (t, it, g) = (tree(), items(), gems());
+    // As Path of Building writes it: the break and the tab as they are, inside the attribute.
+    let reward = "30% increased Charm Charges Gained\n\t+1 Charm Slot";
+    let config = format!("<Input name=\"questAct 2Valley of the TitansMedallion\" string=\"{reward}\"/>");
+    let (b, _) = import_xml(&build_xml("", "", "", &config), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    let kept = b.config.iter().find(|c| c.name.ends_with("Medallion")).expect("the setting");
+    assert_eq!(kept.value, reward, "a space in place of the break makes it a reward Path of Building doesn't know");
+    assert!(export_xml(&b, &t, None).contains(&format!("string=\"{reward}\"")), "and it goes back as it came");
 }
