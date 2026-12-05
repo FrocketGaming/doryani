@@ -1,6 +1,6 @@
 //! The engine itself: Path of Building started in LuaJIT, and what can be asked of it.
 
-use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
+use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_COST_WARNINGS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
 use crate::version::PobVersion;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
 use serde_json::Value;
@@ -44,6 +44,7 @@ impl Engine {
         lua.load(TUNING).exec().map_err(e)?;
         lua.load(COPY).exec().map_err(e)?;
         lua.load(ONE_PASS).exec().map_err(e)?;
+        lua.load(NO_COST_WARNINGS).exec().map_err(e)?;
         lua.load(NO_DRAW).exec().map_err(e)?;
         lua.load(HELPERS).exec().map_err(e)?;
         let collect = lua.load(COLLECT).eval::<Function>().map_err(e)?;

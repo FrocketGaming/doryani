@@ -143,6 +143,58 @@ if CalcsTab and CalcsTab.BuildOutput then
 end
 "#;
 
+/// PoB ends its main calculation by working out every other skill of the build in full, one
+/// calculation each, for one purpose: its sidebar's warnings that a skill costs more than the
+/// character has ("not enough mana for ..."). On a build with seventeen skills that is sixteen
+/// calculations after the one asked for, more than half of a load, and again on every load after.
+/// Nothing here shows those warnings (Doryani has its own check-up, and what each skill costs
+/// comes from `COLLECT`), so the calculations are left out: while PoB's `CalcsTab:BuildOutput`
+/// runs, `calcs.buildActiveSkill` does nothing once the main pass has its Full DPS, which is the
+/// point where only that loop is left to call it. Before that point it is PoB's own: triggers
+/// and mirages work other skills out as they need them.
+/// What is lost is in PoB's output alone: `ManaCostWarning` and its like for the skills left
+/// uncalculated (a skill already worked out still gets its warning).
+/// `CalcsTab.doryaniCostWarnings = true` puts the calculations back, for checking that leaving
+/// them out changes no answer. If PoB renames any of this they are back as well.
+pub(crate) const NO_COST_WARNINGS: &str = r#"
+if not common.classes.CalcsTab then LoadModule("Classes/CalcsTab") end
+local CalcsTab = common.classes.CalcsTab
+if CalcsTab and CalcsTab.BuildOutput then
+  local inner = CalcsTab.BuildOutput
+  function CalcsTab:BuildOutput(...)
+    local calcs = self.calcs
+    local buildOutput, calcFullDPS, buildActiveSkill = calcs.buildOutput, calcs.calcFullDPS, calcs.buildActiveSkill
+    if CalcsTab.doryaniCostWarnings or type(buildOutput) ~= "function" or type(calcFullDPS) ~= "function" or type(buildActiveSkill) ~= "function" then
+      return inner(self, ...)
+    end
+    -- In the main pass, and past its Full DPS: only the warnings' loop is left.
+    local main, warnings = false, false
+    local function passed(...)
+      main, warnings = false, false
+      return ...
+    end
+    local function summed(...)
+      if main then warnings = true end
+      return ...
+    end
+    calcs.buildOutput = function(build, mode, ...)
+      main, warnings = mode == "MAIN", false
+      return passed(buildOutput(build, mode, ...))
+    end
+    calcs.calcFullDPS = function(...)
+      return summed(calcFullDPS(...))
+    end
+    calcs.buildActiveSkill = function(...)
+      if warnings then return end
+      return buildActiveSkill(...)
+    end
+    local ok, err = pcall(inner, self, ...)
+    calcs.buildOutput, calcs.calcFullDPS, calcs.buildActiveSkill = buildOutput, calcFullDPS, buildActiveSkill
+    if not ok then error(err, 0) end
+  end
+end
+"#;
+
 /// PoB switches builds on a frame, so every load runs one (`loadBuildFromXML` calls `OnFrame`), and
 /// a frame draws the view the build is on: the passive tree, unless the build's file names another.
 /// Nothing reaches a screen here (headless, the functions that draw do nothing), but PoB still
