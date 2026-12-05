@@ -20,7 +20,7 @@ The **Calcs** tab is Path of Building's own Calcs tab for your main skill: hit d
   - When its sockets are full, the best swap: Path of Building finds the support the skill loses least without, then tries every compatible support in its place. **Swap** makes the change as one step to undo.
   - The worn item that carries the least: each of your helmet, body armour, gloves, boots, amulet, rings and belt is taken off in turn, and the one costing the least damage and Effective Hit Pool (counted at half weight, as the trade search's Balanced does) is named, with **Find upgrades** opening the trade search for that slot. It says where there is the most room, not how much an upgrade would add. Weapons are left out: without one the skill doesn't work at all.
 
-Supports are scored for the main skill only, at the candidate's first level, and with your Config as it is: a support that needs a condition you haven't ticked scores nothing. Scoring waits while the heat map or the planner is running, so they don't slow each other down. Unspent passive points aren't listed: use **Plan** on the Tree tab.
+Supports are scored for the main skill only, at the candidate's first level, and with your Config as it is: a support that needs a condition you haven't ticked scores nothing. Scoring waits while the heat map or the planner is running, so they don't slow each other down. Unspent passive points aren't listed: use **Plan** on the Build tab.
 
 ## Configuration
 

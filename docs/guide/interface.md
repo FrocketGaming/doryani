@@ -6,6 +6,14 @@ Where the game's own wording is shown, the terms in it are marked with a dotted 
 
 The question-mark button in the top bar switches all of it off and on; the choice is remembered.
 
+## Gear and skills beside the tree
+
+On the Build tab, a panel at the left edge shows the rest of the build while you plan passives: your equipped gear in its in-game places (with the weapon set tabs), your jewels, and every skill as a row of its five sockets, as in the game's skill panel. Hover an item, a jewel, a skill or a socketed support for its card; a support that has no effect on its skill, or is duplicated, is ringed in rose. Click anything to open it where it is edited: a gear slot or jewel on the Items tab, a skill or one of its sockets on the Skills tab.
+
+Drag the panel's right edge to make it wider or narrower; the width is remembered. Dragged wide enough, the skills move beside the gear and fill as many columns as fit. Double-click the edge or the panel's title (or use the arrows button at its top right) to fill the tab with gear and skills in place of the tree, and again to bring the tree back. From the keyboard, focus the edge and use the left and right arrows to resize, Enter to fill the tab, and Home for the usual width.
+
+The button at the panel's top right folds it to a strip at the window's edge; click the strip to bring it back. The choice is remembered. On a window narrower than 1500 pixels it starts folded.
+
 ## Themes
 
 The sun / moon button (top bar, right) switches between dark and light panels. The passive tree stays a night sky in both.

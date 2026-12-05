@@ -44,6 +44,9 @@ function holdEngine(v: BuildView, old: BuildView | null): BuildView {
 }
 
 /** One reactive store for the shell. Rust owns build truth; this mirrors it plus UI-only state. */
+/** The usual width of the Build tab's gear and skills panel, in pixels. */
+export const BENCH_WIDTH = 380;
+
 class AppState {
   tree = $state.raw<TreeData | null>(null);
   byId = $state.raw(new Map<number, TreeNode>());
@@ -274,6 +277,35 @@ class AppState {
       localStorage.setItem("doryani.indexCollapsed", this.indexCollapsed ? "1" : "0");
     } catch {}
   }
+  /** Build tab: the gear and skills panel folded to a strip at the window's edge. Remembered;
+   *  starts folded on a window too narrow to give it room beside the tree. */
+  benchCollapsed = $state(
+    typeof localStorage !== "undefined" && localStorage.getItem("doryani.benchCollapsed") !== null
+      ? localStorage.getItem("doryani.benchCollapsed") === "1"
+      : typeof window !== "undefined" && window.innerWidth < 1500,
+  );
+  /** The panel's width in pixels, set by dragging its edge. Remembered. */
+  benchWidth = $state(
+    (typeof localStorage !== "undefined" && Number(localStorage.getItem("doryani.benchWidth"))) || BENCH_WIDTH,
+  );
+  /** Set the width, kept between a readable minimum and what leaves the tree some room. */
+  setBenchWidth(width: number, remember = true) {
+    const most = typeof window !== "undefined" ? Math.max(260, window.innerWidth - 480) : 900;
+    this.benchWidth = Math.round(Math.min(most, Math.max(260, width)));
+    if (!remember) return;
+    try {
+      localStorage.setItem("doryani.benchWidth", String(this.benchWidth));
+    } catch {}
+  }
+  /** The panel fills the Build tab in place of the tree, until restored. Not remembered. */
+  benchMax = $state(false);
+  toggleBench() {
+    this.benchMax = false;
+    this.benchCollapsed = !this.benchCollapsed;
+    try {
+      localStorage.setItem("doryani.benchCollapsed", this.benchCollapsed ? "1" : "0");
+    } catch {}
+  }
   /** The Character panel's check-up list is open. Remembered. */
   checkupOpen = $state(typeof localStorage !== "undefined" && localStorage.getItem("doryani.checkup") === "1");
   toggleCheckup() {
@@ -283,10 +315,11 @@ class AppState {
     } catch {}
   }
   /** A gear slot or jewel socket for the Items tab to pick when it next shows (an empty one
-   *  has no item to select), with the trade search open on it when `trade` is set. */
-  itemTarget = $state.raw<{ slot?: Slot; jewel?: JewelTarget; trade?: boolean } | null>(null);
+   *  has no item to select), with the trade search open on it when `trade` is set, or the item
+   *  in it open when `item` is. */
+  itemTarget = $state.raw<{ slot?: Slot; jewel?: JewelTarget; trade?: boolean; item?: number } | null>(null);
   /** Go to the Items tab with that slot or socket picked. */
-  goItemTarget(target: { slot?: Slot; jewel?: JewelTarget; trade?: boolean }) {
+  goItemTarget(target: { slot?: Slot; jewel?: JewelTarget; trade?: boolean; item?: number }) {
     this.itemTarget = target;
     this.tab = "items";
   }
@@ -535,7 +568,7 @@ class AppState {
     if (on) this.planning = false;
     else this.stopPower();
   }
-  /** The Plan switch (Character panel, Tree tab): the tree planner's panel (Planner.svelte). The
+  /** The Plan switch (Character panel, Build tab): the tree planner's panel (Planner.svelte). The
    *  planner and the heat map both keep PoB's engine busy, so one on switches the other off. */
   planning = $state(false);
   setPlanning(on: boolean) {
@@ -1083,6 +1116,7 @@ class AppState {
   setLevelAuto = (on: boolean) => this.apply(api.setLevelAuto(on));
 
   focus(id: number) {
+    this.benchMax = false; // the tree has to be in view to fly to a passive
     this.focusTarget = id;
     this.focusTick++;
   }

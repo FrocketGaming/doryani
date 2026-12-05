@@ -15,7 +15,7 @@ If you already plan builds in Path of Building, the numbers here are the same on
 - You don't need Path of Building installed. Doryani brings its own copy.
 - A newer installer upgrades Doryani in place and keeps your builds.
 
-This is an early release (0.1.2). The Tree, Skills, Items, Config, Calcs and Compare builds tabs work, but expect rough edges. If something looks wrong, please [report it](https://github.com/FrocketGaming/doryani/issues).
+This is an early release (0.1.2). The Build, Skills, Items, Config, Calcs and Compare builds tabs work, but expect rough edges. If something looks wrong, please [report it](https://github.com/FrocketGaming/doryani/issues).
 
 ## Getting your character in
 
@@ -39,6 +39,10 @@ Importing straight from your Path of Exile account isn't possible yet. It needs 
 ### Start from a skill
 
 New to the game, or just curious what a skill looks like on another class? Click **Start**, pick a class and a skill, and say how many passive points to plan. Path of Building tries every support and passive for that skill and keeps the ones that add the most, so you get a working first build with the gain beside each choice. Your open build stays in the build list.
+
+### See the whole build beside the tree
+
+On the Build tab, a panel at the left shows your gear, your jewels and every skill as a row of its sockets, the way the game lays them out. Hover an item or a gem for its card, or click it to open it on its own tab. Fold the panel away when you want the tree to have the room.
 
 ### Learn the terms as you go
 

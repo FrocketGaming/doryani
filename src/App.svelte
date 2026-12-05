@@ -6,6 +6,7 @@
   import BudgetMeters from "./lib/tree/BudgetMeters.svelte";
   import SkyChart from "./lib/tree/SkyChart.svelte";
   import StatIndex from "./lib/StatIndex.svelte";
+  import Workstation from "./lib/Workstation.svelte";
   import ItemsTab from "./lib/items/ItemsTab.svelte";
   import SkillsTab from "./lib/skills/SkillsTab.svelte";
   import ConfigTab from "./lib/ConfigTab.svelte";
@@ -18,7 +19,7 @@
   import { gameData } from "./lib/updates.svelte";
 
   const tabs = [
-    { id: "tree", label: "Tree", ready: true },
+    { id: "tree", label: "Build", ready: true },
     { id: "skills", label: "Skills", ready: true },
     { id: "items", label: "Items", ready: true },
     { id: "config", label: "Config", ready: true },
@@ -146,7 +147,8 @@
       {#if app.tab === "config"}<ConfigTab />{/if}
       {#if app.tab === "calcs"}<CalcsTab />{/if}
       {#if app.tab === "versus"}<VersusTab />{/if}
-      <div class="stage night" class:hidden={app.tab !== "tree"}>
+      {#if app.tab === "tree"}<Workstation />{/if}
+      <div class="stage night" class:hidden={app.tab !== "tree" || (app.benchMax && !app.benchCollapsed)}>
         <SkyChart />
         <div class="search" class:has={app.search.length > 1}>
           <Search size={15} strokeWidth={1.8} />

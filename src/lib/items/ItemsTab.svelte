@@ -62,7 +62,7 @@
     targetSlot = t.slot ?? null;
     targetJewel = t.jewel ?? null;
     show(t.trade ? "trade" : "new");
-    app.selectedItem = null;
+    app.selectedItem = t.item ?? null;
   });
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
 
