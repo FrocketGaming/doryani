@@ -7,6 +7,7 @@ import { app } from "./state.svelte";
 import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
 import { skillUnmet, supportUnmet } from "./skills/requirements";
+import { supportSocketsAt, supportTierAt } from "./skills/tiers";
 
 export interface Finding {
   id: string;
@@ -98,11 +99,13 @@ export function findings(): Finding[] {
   }
 
   // Unused: room the build has and isn't using.
+  const sockets = supportSocketsAt(v.build.level);
   const free = groups.flatMap((g) => {
-    const n = 5 - g.supports.length - (g.socketed?.length ?? 0);
+    const n = sockets - g.supports.length - (g.socketed?.length ?? 0);
     return g.enabled && n > 0 ? [{ g, text: `${gemName(g.active.gem)} (${n})` }] : [];
   });
-  if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: free.map((f) => f.text).join(", "), go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
+  // Below five, the count is what a character of this level usually has; the Skills tab still takes five.
+  if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: `${free.map((f) => f.text).join(", ")}${sockets < 5 ? `, counting ${sockets} sockets a skill at level ${v.build.level}` : ""}`, go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
   const spare = spirit.total - spirit.reserved;
   if (!over && spare >= SPIRIT_WORTH) out.push({ id: "spirit", group: "unused", title: `${Math.round(spare)} spirit not reserved`, detail: "Enough for a persistent skill", go: () => (app.tab = "skills") });
   const empty = [weapon, ...WORN].filter((s) => gear.slots[s] === undefined);
@@ -175,7 +178,9 @@ class Checkup {
     const candidates = (await api.compatibleSupports(group.id)).filter((id) => {
       const use = app.lineageUse.get(id);
       const gem = app.gemById.get(id);
-      return !mine.has(id) && gem && !gem.granted && (gem.tier > 0 || owned.has(id)) && !(use && use.skills.length >= use.limit);
+      // Nor supports from uncut gems that don't drop yet at the character's level.
+      const findable = gem ? gem.tier > 0 && gem.tier <= supportTierAt(v.build.level) : false;
+      return !mine.has(id) && gem && !gem.granted && (findable || owned.has(id)) && !(use && use.skills.length >= use.limit);
     });
     if (stale() || !candidates.length) return null;
     const req = { group: index + 1, stat: "Damage", candidates };
@@ -185,7 +190,7 @@ class Checkup {
       return at < 0 || r.base <= 0 ? null : { gem: candidates[at], gain: r.values[at] / r.base - 1 };
     };
 
-    if (group.supports.length + (group.socketed?.length ?? 0) < 5) {
+    if (group.supports.length + (group.socketed?.length ?? 0) < supportSocketsAt(v.build.level)) {
       const top = best(await engineSupportPower(xml, req));
       if (!top || top.gain < WORTH) return null;
       return {
