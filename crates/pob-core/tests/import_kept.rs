@@ -133,6 +133,35 @@ fn custom_modifiers_are_kept_with_their_configuration() {
     assert_eq!(sets[1].children().find(|c| c.is_element()).and_then(|c| c.attribute("title")), Some("Bossing"));
 }
 
+/// `xml` with `groups` as the skill groups of its one skill set.
+fn with_skills(xml: &str, groups: &str) -> String {
+    xml.replace("<SkillSet id=\"1\"/>", &format!("<SkillSet id=\"1\">{groups}</SkillSet>"))
+}
+
+#[test]
+fn the_stat_set_chosen_for_a_skill_is_kept() {
+    let (t, it, g) = (tree(), items(), gems());
+    let set = "<StatSetIndex grantedEffect=\"ThunderstormPlayer\" index=\"2\"/>";
+    let calcs = "<StatSetCalcsIndex grantedEffect=\"ThunderstormPlayer\" index=\"1\"/>";
+    let minion = "<MinionSkillIndexLookup grantedEffect=\"ThunderstormPlayer\"><MinionSkillIndexMap skillIndex=\"1\" statSetIndex=\"2\"/></MinionSkillIndexLookup>";
+    let groups = format!(
+        "<Skill enabled=\"true\"><Gem skillId=\"ThunderstormPlayer\" level=\"18\" quality=\"0\">{set}{calcs}{minion}</Gem><Gem skillId=\"SupportShockPlayer\" level=\"1\" quality=\"0\"/></Skill>"
+    );
+    let (b, report) = import_xml(&with_skills(&build_xml("", "", "", ""), &groups), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(report.warnings, Vec::<String>::new());
+    assert_eq!(b.skills.groups[0].active.children, [set, calcs, minion]);
+    assert!(b.skills.groups[0].supports[0].children.is_empty());
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let gem = doc.descendants().find(|n| n.attribute("skillId") == Some("ThunderstormPlayer")).unwrap();
+    let kids: Vec<_> = gem.children().filter(|c| c.is_element()).map(|c| (c.tag_name().name(), c.attribute("index"))).collect();
+    assert_eq!(kids, [("StatSetIndex", Some("2")), ("StatSetCalcsIndex", Some("1")), ("MinionSkillIndexLookup", None)]);
+    assert_eq!(gem.descendants().find(|n| n.has_tag_name("MinionSkillIndexMap")).and_then(|n| n.attribute("statSetIndex")), Some("2"));
+    // A gem with nothing inside is written as before.
+    let support = out.lines().find(|l| l.contains("SupportShockPlayer")).unwrap();
+    assert!(support.trim_end().ends_with("count=\"1\"/>"), "{support}");
+}
+
 #[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());

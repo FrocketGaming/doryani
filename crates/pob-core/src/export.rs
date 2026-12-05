@@ -192,14 +192,17 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
             let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &g.pob));
             // Active skills first, in order (PoB's mainActiveSkill counts them), then supports.
             for gem in g.actives().chain(&g.supports) {
-                let _ = writeln!(
-                    x,
-                    "\t\t\t\t<Gem skillId=\"{}\" level=\"{}\" quality=\"{}\"{}/>",
-                    esc(&gem.gem),
-                    gem.level,
-                    gem.quality,
-                    merged(GEM_DEFAULTS, &gem.pob)
-                );
+                let open = format!("\t\t\t\t<Gem skillId=\"{}\" level=\"{}\" quality=\"{}\"{}", esc(&gem.gem), gem.level, gem.quality, merged(GEM_DEFAULTS, &gem.pob));
+                if gem.children.is_empty() {
+                    let _ = writeln!(x, "{open}/>");
+                } else {
+                    // The stat set in use, as PoB wrote it.
+                    let _ = writeln!(x, "{open}>");
+                    for kept in &gem.children {
+                        let _ = writeln!(x, "\t\t\t\t\t{kept}");
+                    }
+                    x.push_str("\t\t\t\t</Gem>\n");
+                }
             }
             x.push_str("\t\t\t</Skill>\n");
         }
