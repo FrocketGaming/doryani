@@ -143,6 +143,29 @@ if CalcsTab and CalcsTab.BuildOutput then
 end
 "#;
 
+/// PoB switches builds on a frame, so every load runs one (`loadBuildFromXML` calls `OnFrame`), and
+/// a frame draws the view the build is on: the passive tree, unless the build's file names another.
+/// Nothing reaches a screen here (headless, the functions that draw do nothing), but PoB still
+/// works out where every node and connector of the tree would go. So the tree's `Draw` does
+/// nothing. What that leaves undone belongs to the tree's screen alone: where its controls sit,
+/// its list of the build's trees, the search's matches, the node under the cursor, the sizes of
+/// the tree's pictures. Nothing the engine answers reads any of it.
+/// The other views are left drawing. A build is seldom saved on one, they cost a fraction of the
+/// tree, and not all of them only draw: the Skills view's `Draw` settles which weapon sets the
+/// skill group it shows is used in, which the calculation reads. The sidebar is drawn too.
+/// PoB's own `Draw` stays reachable as `doryaniOwnDraw`, for checking that leaving it out changes
+/// nothing. If PoB renames any of this the tree is drawn again.
+/// Worth about 30 ms a load (PoB's `TreeTab:Draw` timed on its own, a level 90 build): too little
+/// to see in a load's whole time, which varies by more than that from one run to the next.
+pub(crate) const NO_DRAW: &str = r#"
+if not common.classes.TreeTab then LoadModule("Classes/TreeTab") end
+local TreeTab = common.classes.TreeTab
+if TreeTab and TreeTab.Draw then
+  TreeTab.doryaniOwnDraw = TreeTab.Draw
+  function TreeTab:Draw() end
+end
+"#;
+
 /// Loading a build, checked. PoB switches builds on its next frame and reports a failure there by
 /// putting a message on its screen, which nobody sees here: the engine would go on answering for
 /// the build it had before. So the switch is verified and a failure is an error.
