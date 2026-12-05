@@ -246,3 +246,38 @@ fn a_build_that_uses_everything_doryani_only_keeps_comes_back_whole() {
     let grown = lost(&again, &out);
     assert!(grown.is_empty(), "a second trip adds:\n  {}", grown.join("\n  "));
 }
+
+/// What is kept is part of the build like anything else: it stays through changes, through
+/// undoing them, through a switch of loadout and back, and through saving and opening.
+#[test]
+fn what_is_kept_stays_through_changes_undo_loadouts_and_saving() {
+    let xml = include_str!("fixtures/kept-everything.xml");
+    let data = leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = Session::new(data, None);
+    s.call("import_build", &json!({ "code": xml })).expect("the build imports");
+    let export = |s: &mut Session| -> String {
+        let out: Value = serde_json::from_str(&s.call("export_code", &json!({})).expect("the build exports").json).unwrap();
+        out["xml"].as_str().unwrap().to_owned()
+    };
+    let first = export(&mut s);
+
+    // A change, and undoing it.
+    let gem = s.gems.data.gems.iter().find(|g| !g.support).unwrap().id.clone();
+    s.call("add_skill", &json!({ "gem": gem })).expect("a skill is added");
+    let changed = export(&mut s);
+    assert_ne!(changed, first);
+    assert!(lost(xml, &changed).is_empty(), "a change loses:\n  {}", lost(xml, &changed).join("\n  "));
+    s.call("undo", &json!({})).expect("it is undone");
+    assert_eq!(export(&mut s), first);
+
+    // The other loadout and back: each has its own kept parts, and neither takes the other's.
+    s.call("switch_loadout", &json!({ "index": 1 })).expect("the other loadout opens");
+    assert!(lost(xml, &export(&mut s)).iter().all(|f| f.contains("@active") || f.starts_with("Build@mainSocketGroup")), "only which sets are active differs");
+    s.call("switch_loadout", &json!({ "index": 0 })).expect("and the first again");
+    assert_eq!(export(&mut s), first);
+
+    // Saved and opened again.
+    let saved = serde_json::to_string(&s.build).unwrap();
+    s.build = serde_json::from_str(&saved).expect("the saved build opens");
+    assert_eq!(export(&mut s), first);
+}
