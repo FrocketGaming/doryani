@@ -70,8 +70,9 @@ export const api = {
   itemData: () => call<ItemData>("get_items"),
   pasteItem: (text: string, slot?: Slot) => call<Created>("paste_item", { text, slot: slot ?? null }),
   /** Created unequipped unless `slot` is given. */
-  newItem: (base: string, rarity: Rarity, itemLevel?: number, slot?: Slot) =>
-    call<Created>("new_item", { base, rarity, itemLevel: itemLevel ?? null, slot: slot ?? null }),
+  /** `made`: its name and mods (tier ids, each at `roll`, 0 to 1) from the start, as one change. */
+  newItem: (base: string, rarity: Rarity, itemLevel?: number, slot?: Slot, made?: { name?: string; mods?: string[]; roll?: number }) =>
+    call<Created>("new_item", { base, rarity, itemLevel: itemLevel ?? null, slot: slot ?? null, ...made }),
   newUnique: (name: string, slot?: Slot) => call<Created>("new_unique", { name, slot: slot ?? null }),
   updateItem: (item: Item) => call<BuildView>("update_item", { item }),
   addMod: (item: number, modId: string, roll: number) => call<BuildView>("add_mod", { item, modId, roll }),
@@ -86,6 +87,8 @@ export const api = {
   unequip: (slot: Slot) => call<BuildView>("unequip", { slot }),
   deleteItem: (item: number) => call<BuildView>("delete_item", { item }),
   modPool: (item: number) => call<ModFamily[]>("mod_pool", { item }),
+  /** The mods any item of a base can roll. */
+  basePool: (base: string) => call<ModFamily[]>("mod_pool", { base }),
   skillData: () => call<SkillData>("get_skills"),
   setQuestSpirit: (on: boolean) => call<BuildView>("set_quest_spirit", { on }),
   setMartyrPoint: (on: boolean) => call<BuildView>("set_martyr_point", { on }),

@@ -449,3 +449,27 @@ fn sockets_take_runes_within_the_base_limit() {
     s.call("set_rune", &json!({ "item": id, "index": 0, "rune": null })).unwrap();
     assert!(s.build.gear.items[&id].lines.iter().all(|l| l.kind != LineKind::Rune));
 }
+
+/// An item can be made with its name and mods in one change, and a base's mods can be listed
+/// before any item of it exists.
+#[test]
+fn an_item_is_made_with_its_name_and_mods_in_one_change() {
+    use pob_core::session::Session;
+    use serde_json::{Value, json};
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = Session::new(data, None);
+    let pool: Value = serde_json::from_str(&s.call("mod_pool", &json!({ "base": "Ruby Ring" })).unwrap().json).unwrap();
+    let pool = pool.as_array().unwrap();
+    assert!(pool.len() > 10, "a ring rolls plenty of mods");
+    let first = |affix: &str| pool.iter().find(|f| f["affix"] == affix).unwrap()["tiers"][0]["id"].as_str().unwrap().to_owned();
+    let (pre, suf) = (first("Prefix"), first("Suffix"));
+    // The same mod twice: its family is taken, so the second is left off.
+    let r = s.call("new_item", &json!({ "base": "Ruby Ring", "rarity": "Rare", "slot": "Ring1", "name": "Suggested ring", "mods": [pre, suf, pre], "roll": 0.5 })).unwrap();
+    let id = serde_json::from_str::<Value>(&r.json).unwrap()["item"].as_u64().unwrap() as u32;
+    let item = &s.build.gear.items[&id];
+    assert_eq!(item.name, "Suggested ring");
+    assert_eq!(item.lines.iter().filter(|l| l.mod_id.as_deref() == Some(pre.as_str())).count() > 0, true);
+    assert_eq!(item.lines.iter().filter(|l| l.kind == LineKind::Prefix).filter_map(|l| l.mod_id.clone()).collect::<std::collections::BTreeSet<_>>().len(), 1);
+    assert!(item.lines.iter().any(|l| l.kind == LineKind::Suffix));
+    assert_eq!(s.build.gear.slots.get(&Slot::Ring1), Some(&id));
+}

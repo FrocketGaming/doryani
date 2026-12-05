@@ -37,6 +37,15 @@ impl<'a> Session<'a> {
         if let Some(l) = arg::<Option<u32>>(args, "itemLevel")? {
             item.item_level = l.clamp(1, 100);
         }
+        // Made whole in one go: its name, and mods (by tier id) at one roll. A mod the item can't
+        // take (its side is full, its family is on it already) is left off.
+        if let Some(name) = arg::<Option<String>>(args, "name")? {
+            item.name = name;
+        }
+        let roll = arg::<Option<f64>>(args, "roll")?.unwrap_or(0.5);
+        for id in arg::<Option<Vec<String>>>(args, "mods")?.unwrap_or_default() {
+            let _ = item.add_mod(self.items, &id, roll);
+        }
         Ok(item)
     }
 
@@ -313,10 +322,16 @@ impl<'a> Session<'a> {
                 self.build.gear.weapon_set = arg::<u8>(args, "set")?.min(1);
                 changed(self)
             }
+            // The mods an item in the build can roll, or (`base`) any item of a base.
             "mod_pool" => {
-                let id: u32 = arg(args, "item")?;
-                let item = self.build.gear.items.get(&id).ok_or_else(|| format!("no item {id}"))?;
-                let base = self.items.base(&item.base).ok_or_else(|| err(ItemError::UnknownBase(item.base.clone())))?;
+                let name = match arg::<Option<String>>(args, "base")? {
+                    Some(b) => b,
+                    None => {
+                        let id: u32 = arg(args, "item")?;
+                        self.build.gear.items.get(&id).ok_or_else(|| format!("no item {id}"))?.base.clone()
+                    }
+                };
+                let base = self.items.base(&name).ok_or_else(|| err(ItemError::UnknownBase(name.clone())))?;
                 let pool: Vec<ModFamily> = self.items.mod_pool(base);
                 read(serde_json::to_string(&pool).map_err(err)?)
             }
