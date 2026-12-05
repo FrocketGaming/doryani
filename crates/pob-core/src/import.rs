@@ -657,6 +657,14 @@ fn import_with(
         let active_set = pick.item_set.as_deref().or(attr(items_el, "activeItemSet")).unwrap_or("1");
         let set = sets.iter().find(|s| attr(**s, "id") == Some(active_set)).or(sets.first());
         if let Some(set) = set {
+            // Whatever else the set holds: runes socketed on the character, which PoB counts,
+            // and trade links for tree sockets.
+            b.gear.set_kept = kept_children(xml, *set, &["Slot"]);
+            let runes = set.children().filter(|c| c.has_tag_name("RuneSlot") && !matches!(attr(*c, "runeName"), None | Some("" | "None"))).count();
+            if runes > 0 {
+                let what = if runes == 1 { "A rune socketed on the character is".to_owned() } else { format!("{runes} runes socketed on the character are") };
+                report.kept.push(format!("{what} counted in the numbers. Doryani keeps them but can't show or change them."));
+            }
             for slot_el in set.children().filter(|c| c.has_tag_name("Slot")) {
                 let (Some(name), Some(item_id)) = (attr(slot_el, "name"), attr(slot_el, "itemId")) else { continue };
                 if item_id == "0" {

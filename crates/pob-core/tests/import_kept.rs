@@ -163,6 +163,33 @@ fn the_stat_set_chosen_for_a_skill_is_kept() {
 }
 
 #[test]
+fn runes_socketed_on_the_character_are_kept_with_their_gear_set() {
+    let (t, it, g) = (tree(), items(), gems());
+    let rune = "<RuneSlot slotName=\"Rune Socket 1\" runeName=\"Greater Iron Rune\"/>";
+    let none = "<RuneSlot slotName=\"Rune Socket 2\" runeName=\"None\"/>";
+    let link = "<SocketIdURL name=\"Jewel 61834\" nodeId=\"61834\" itemPbURL=\"https://example.invalid/trade?a=1&amp;b=2\"/>";
+    let one = MAUL_AND_SCEPTRE.replace("<Slot name=\"Weapon 2\" itemId=\"2\"/>", &format!("<Slot name=\"Weapon 2\" itemId=\"0\"/>{link}{rune}{none}"));
+    let (b, report) = import_xml(&build_xml("", "", &one, ""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.gear.set_kept, [link, rune, none]);
+    assert_eq!(report.kept.len(), 1, "{:?}", report.kept);
+    assert!(report.kept[0].starts_with("A rune socketed on the character is counted"), "an empty socket isn't one: {:?}", report.kept);
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let set = doc.descendants().find(|n| n.has_tag_name("ItemSet")).unwrap();
+    let kids: Vec<_> = set.children().filter(|c| c.is_element() && !c.has_tag_name("Slot")).map(|c| (c.tag_name().name(), c.attribute("runeName").or(c.attribute("itemPbURL")))).collect();
+    assert_eq!(kids, [("SocketIdURL", Some("https://example.invalid/trade?a=1&b=2")), ("RuneSlot", Some("Greater Iron Rune")), ("RuneSlot", Some("None"))]);
+
+    // Each gear set keeps its own.
+    let two = one.replace("</Items>", "<ItemSet id=\"2\" title=\"Bossing\" useSecondWeaponSet=\"nil\"><Slot name=\"Weapon 1\" itemId=\"2\"/><RuneSlot slotName=\"Rune Socket 1\" runeName=\"None\"/></ItemSet></Items>");
+    let (b, _) = import_xml(&build_xml("", "", &two, ""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.loadouts.items.iter().map(|p| p.kept.len()).collect::<Vec<_>>(), [3, 1]);
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let runes: Vec<usize> = doc.descendants().filter(|n| n.has_tag_name("ItemSet")).map(|s| s.children().filter(|c| c.has_tag_name("RuneSlot")).count()).collect();
+    assert_eq!(runes, [2, 1]);
+}
+
+#[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());
     let giants_blood = t.data.nodes.iter().find(|n| n.name == "Giant's Blood").expect("Giant's Blood").id;

@@ -55,6 +55,9 @@ pub struct ItemPart {
     pub active: BTreeSet<Slot>,
     #[serde(default)]
     pub weapon_set: u8,
+    /// The set's other children as PoB wrote them (runes socketed on the character).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 /// A skill set (PoB SkillSet) and its main skill.
@@ -255,9 +258,11 @@ impl Build {
             other_slots: self.gear.other_slots.clone(),
             active: self.gear.active.clone(),
             weapon_set: self.gear.weapon_set,
+            kept: self.gear.set_kept.clone(),
         }
     }
     fn put_item_part(&mut self, p: &ItemPart) {
+        self.gear.set_kept = p.kept.clone();
         self.gear.slots = p.slots.clone();
         self.gear.other_slots = p.other_slots.clone();
         self.gear.active = p.active.clone();
