@@ -449,14 +449,6 @@
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
-          if (n.kind === "notable" && r > 4 && !sprite) {
-            ctx.strokeStyle = fill;
-            ctx.lineWidth = 1;
-            ctx.globalAlpha *= 0.5;
-            ctx.beginPath();
-            ctx.arc(x, y, r + 3, 0, Math.PI * 2);
-            ctx.stroke();
-          }
         }
       }
 
@@ -469,13 +461,8 @@
         ctx.strokeStyle = rim;
         ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : on || add.has(n.id) || onlyTheirs ? Math.max(1.6, r * 0.12) : Math.max(1, r * 0.06);
         ctx.beginPath();
+        // One rim for every passive: a notable and a keystone are told by their size and name.
         ctx.arc(x, y, r + ctx.lineWidth / 2, 0, Math.PI * 2);
-        // A notable has a second ring; a keystone is told by its size alone.
-        if (n.kind === "notable") {
-          const outer = r + ctx.lineWidth + 2.5;
-          ctx.moveTo(x + outer, y);
-          ctx.arc(x, y, outer, 0, Math.PI * 2);
-        }
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
