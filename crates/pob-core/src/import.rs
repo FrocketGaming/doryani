@@ -783,6 +783,10 @@ fn import_with(
         }
     }
 
+    for (tag, kept) in [("Spectre", &mut b.spectres), ("BeastCompanion", &mut b.beasts)] {
+        kept.extend(build_el.children().filter(|c| c.has_tag_name(tag)).filter_map(|c| attr(c, "id")).map(str::to_owned));
+    }
+
     b.name = format!("Imported {}", b.ascendancy.as_deref().unwrap_or(&b.class));
     report.class = b.class.clone();
     report.ascendancy = b.ascendancy.clone();

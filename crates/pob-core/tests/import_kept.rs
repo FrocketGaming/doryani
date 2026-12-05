@@ -81,3 +81,17 @@ fn a_setting_of_two_lines_keeps_its_line_break() {
     assert_eq!(kept.value, reward, "a space in place of the break makes it a reward Path of Building doesn't know");
     assert!(export_xml(&b, &t, None).contains(&format!("string=\"{reward}\"")), "and it goes back as it came");
 }
+
+#[test]
+fn the_monsters_a_build_raises_are_kept() {
+    let (t, it, g) = (tree(), items(), gems());
+    let children = r#"<Spectre id="Metadata/Monsters/VaalMonsters/Zealots/VaalZealotSpearLightning"/>
+		<BeastCompanion id="Metadata/Monsters/Wolves/WolfPack"/>
+		<PlayerStat stat="Life" value="1000"/>"#;
+    let (b, _) = import_xml(&build_xml("", children, "", ""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.spectres, ["Metadata/Monsters/VaalMonsters/Zealots/VaalZealotSpearLightning"]);
+    assert_eq!(b.beasts, ["Metadata/Monsters/Wolves/WolfPack"]);
+    let out = export_xml(&b, &t, None);
+    assert!(out.contains(r#"<Spectre id="Metadata/Monsters/VaalMonsters/Zealots/VaalZealotSpearLightning"/>"#), "{}", &out[..out.len().min(600)]);
+    assert!(out.contains(r#"<BeastCompanion id="Metadata/Monsters/Wolves/WolfPack"/>"#));
+}
