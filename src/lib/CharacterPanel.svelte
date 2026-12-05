@@ -85,7 +85,7 @@
 
 {#if calc}
   <section class="character" aria-label="Character">
-    <!-- The heat map is about the passive tree, so its switch lives on the Tree tab only. Leaving the
+    <!-- The heat map is about the passive tree, so its switch lives on the Build tab only. Leaving the
          tab stops scoring; coming back with the switch on scores again. -->
     {#if app.tab === "tree"}
     <div class="heat" class:on={app.heatmap}>
@@ -243,7 +243,8 @@
               <span class="cap" class:over={app.view.spiritReserved > (c?.value ?? 0)}>{fmt(app.view.spiritReserved)} reserved</span>
             {/if}
             {#if isRes(k) && c?.cap !== undefined}
-              <span class="cap">{#if over}+{fmt((c.uncapped ?? 0) - c.cap)} over {/if}max {fmt(c.cap)}</span>
+              <!-- Capped, the figure above is the maximum, so only the excess needs saying. -->
+              <span class="cap" title={over ? `${fmt(c.uncapped ?? 0)}% before the maximum of ${fmt(c.cap)}%` : undefined}>{#if over}+{fmt((c.uncapped ?? 0) - c.cap)} over{:else}max {fmt(c.cap)}{/if}</span>
             {/if}
           </button>
         {/each}
@@ -322,7 +323,7 @@
   .fval { display: flex; align-items: baseline; gap: 6px; font-size: var(--t-lg); font-weight: 600; color: var(--ink); }
   .fval small { font-size: var(--t-sm); color: var(--ink-2); margin-left: -4px; }
   .fig.neg .fval { color: var(--rose); }
-  .cap { font-size: var(--t-xs); color: var(--ink-3); }
+  .cap { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
   .fig.capped .cap { color: var(--ink-2); }
   .cap.over { color: var(--rose); }
   .d { font-size: var(--t-sm); font-weight: 600; }
