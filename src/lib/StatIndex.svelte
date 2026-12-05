@@ -27,6 +27,17 @@
       localStorage.setItem(FOLDED, JSON.stringify([...next]));
     } catch {}
   }
+  // The lines (Keystones, Attributes and every heading after) stay shut until asked for: the
+  // character's numbers answer most questions, and the lines are for tracing one. Remembered.
+  const LINES = "doryani.indexLines";
+  let showLines = $state(localStorage.getItem(LINES) === "1");
+  function toggleLines() {
+    showLines = !showLines;
+    if (!showLines) app.unpin();
+    try {
+      localStorage.setItem(LINES, showLines ? "1" : "0");
+    } catch {}
+  }
   let explain = $state(false);
 
   // Fold the index to a strip and back; focus follows to the button that undoes it.
@@ -133,7 +144,7 @@
       <button class="info" bind:this={foldEl} onclick={fold} aria-expanded="true" aria-label="Hide the stat index" title="Hide the stat index"><PanelRightClose size={15} strokeWidth={1.8} /></button>
     </div>
     {#if explain}
-      <p class="note">The character values at the top are calculated: click one for its breakdown. The {total} lines under them each add up identical stat text across your passives and gear. Hover a line to light its sources on the tree and your gear, or click it to list them; its <b>Get more</b> tab lists the passives you could take for more of it, best value per point first. Click a heading to fold its lines away.</p>
+      <p class="note">The character values at the top are calculated: click one for its breakdown. Under them, <b>Stat lines</b> opens the {total} lines that each add up identical stat text across your passives and gear. Hover a line to light its sources on the tree and your gear, or click it to list them; its <b>Get more</b> tab lists the passives you could take for more of it, best value per point first. Click a heading to fold its lines away.</p>
     {/if}
   </header>
 
@@ -151,6 +162,15 @@
       </div>
     {/if}
 
+    {#if total}
+      <button class="lines-toggle" class:on={showLines} aria-expanded={showLines} onclick={toggleLines} title={showLines ? "Hide the stat lines" : "List every stat line from your passives and gear, with its sources"}>
+        <ChevronRight class="chev" size={14} strokeWidth={2} />
+        <span class="lt"><b>Stat lines</b><small>What your passives and gear add up to, traced to its sources</small></span>
+        <span class="count">{total}</span>
+      </button>
+    {/if}
+
+    {#if showLines}
     {#if fresh.length}
       <section class="fresh">
         <h3 class="label">{app.linePreview ? "New from this change" : "New from this path"}<span>{fresh.length}</span></h3>
@@ -250,6 +270,7 @@
         {/each}
       </section>
     {/each}
+    {/if}
   </div>
   </div>
 </aside>
@@ -279,6 +300,17 @@
   .row.static { cursor: default; }
   .row.static:hover { background: none; }
   .scroll { flex: 1; overflow-y: auto; padding: 4px 0 24px; }
+  .lines-toggle {
+    display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 14px 16px 10px; padding: 9px 12px 9px 9px;
+    border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink-2); text-align: left; cursor: pointer;
+  }
+  .lines-toggle:hover { border-color: var(--ink-3); color: var(--ink); }
+  .lines-toggle :global(.chev) { flex: none; transition: transform 160ms var(--ease-out); }
+  .lines-toggle.on :global(.chev) { transform: rotate(90deg); }
+  .lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .lt b { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
+  .lt small { font-size: var(--t-xs); line-height: 1.4; color: var(--ink-3); }
+  .count { flex: none; font-size: var(--t-xs); color: var(--ink-3); }
   section { padding: 0 0 6px; }
   section.shut { padding-bottom: 0; }
   section + section { border-top: 1px solid var(--rule); }
@@ -305,7 +337,7 @@
   .line.fed .row { background: var(--amber-wash); }
   .line.fed .val, .row:hover .val { color: var(--amber); }
   /* Pinned: its sources stay ringed on the tree until clicked again. */
-  .row.pinned { box-shadow: inset 2px 0 0 var(--amber); }
+  .row.pinned { background: color-mix(in srgb, var(--amber) 12%, transparent); }
   .row.pinned .val { color: var(--amber); }
   .val { text-align: right; font-weight: 600; color: var(--ink); white-space: nowrap; }
   .txt { color: var(--ink); line-height: 1.35; }

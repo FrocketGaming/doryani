@@ -60,9 +60,9 @@ Hover any passive. The tooltip lists every number that would move for your main 
 
 ![A stat line traced to the passives it comes from](docs/images/stat-trace.png)
 
-Hover a line in the stat index and the passives and items behind it light up. Click the line to list every source, then click a source to fly to it on the tree or open the item. **Get more** lists the passives you could take that would add to that line, best value per point first.
+Open **Stat lines** under the character's numbers in the stat index. Hover a line and the passives and items behind it light up. Click the line to list every source, then click a source to fly to it on the tree or open the item. **Get more** lists the passives you could take that would add to that line, best value per point first.
 
-The index groups its lines under headings (Attributes, Life & Mana, Defence and so on). Click a heading to fold that group away; the index remembers which ones you folded.
+The lines are grouped under headings (Attributes, Life & Mana, Defence and so on). Click a heading to fold that group away; the index remembers which ones you folded.
 
 ### Let the tree tell you what to take next
 
