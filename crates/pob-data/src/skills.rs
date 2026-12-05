@@ -96,6 +96,11 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
         // Lua hash-table order varies run to run; sort so the extracted data is reproducible.
         let mut types = types;
         types.sort();
+        let mut minion_types: Vec<String> = eff
+            .get::<Option<Table>>("minionSkillTypes")?
+            .map(|t| t.pairs::<String, bool>().flatten().filter(|(_, v)| *v).map(|(k, _)| k).collect())
+            .unwrap_or_default();
+        minion_types.sort();
         let mut levels = vec![];
         if let Some(lv) = eff.get::<Option<Table>>("levels")? {
             for l in lv.sequence_values::<Table>().flatten() {
@@ -124,6 +129,7 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
                     add_types: strings(e.get("addSkillTypes")?),
                     require_types: strings(e.get("requireSkillTypes")?),
                     exclude_types: strings(e.get("excludeSkillTypes")?),
+                    ignore_minion_types: e.get::<Option<bool>>("ignoreMinionTypes")?.unwrap_or(false),
                 });
                 break;
             }
@@ -148,6 +154,8 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
             tier: g.get::<Option<u32>>("Tier")?.unwrap_or(0),
             granted: eff.get::<Option<bool>>("fromItem")?.unwrap_or(false) || eff.get::<Option<bool>>("fromTree")?.unwrap_or(false),
             types,
+            minion_types,
+            ignore_minion_types: eff.get::<Option<bool>>("ignoreMinionTypes")?.unwrap_or(false),
             add_types: strings(eff.get("addSkillTypes")?),
             require_types: strings(eff.get("requireSkillTypes")?),
             exclude_types: strings(eff.get("excludeSkillTypes")?),
