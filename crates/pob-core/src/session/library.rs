@@ -108,9 +108,7 @@ impl<'a> Session<'a> {
         self.load_notice = notice;
         self.engine = None;
         // Bring older saves in line with current rules (e.g. a shield saved beside a staff).
-        for w in [Slot::Weapon, Slot::Weapon2] {
-            self.build.gear.resolve_hands(self.items, w);
-        }
+        self.settle_hands();
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
         let old = serde_json::from_str::<serde_json::Value>(saved).is_ok_and(|v| v.get("levelAuto").is_none());
@@ -135,7 +133,17 @@ impl<'a> Session<'a> {
     }
 
     /// The open build was edited: it's now the most recent, and it and the index need storing.
+    /// Moves an off-hand item that can't be held with its weapon to "not equipped": a save from
+    /// before a rule, or a passive given back that was what allowed it (Giant's Blood).
+    fn settle_hands(&mut self) {
+        for w in [Slot::Weapon, Slot::Weapon2] {
+            let hands = self.build.hands(self.tree, w.weapon_set().unwrap_or(0));
+            self.build.gear.resolve_hands(self.items, w, hands);
+        }
+    }
+
     pub(super) fn touch(&mut self) {
+        self.settle_hands();
         let t = self.index.tick();
         let e = self.entry_for(&self.index.active, &self.build, t);
         self.index.put(e);

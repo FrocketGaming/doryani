@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------------------
 
 use super::data::{ItemBase, Items};
-use super::model::Item;
+use super::model::{Item, Rarity};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,6 +97,34 @@ impl Slot {
     }
 }
 
+/// What a character's passives and worn items let its hands hold beyond the usual (upstream's
+/// GiantsBlood, InstrumentsOfPower and LordOfTheWilds flags).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hands {
+    /// Two-handed axes, maces and swords are held in one hand.
+    pub giants_blood: bool,
+    /// A focus is held with a staff.
+    pub instruments_of_power: bool,
+    /// A sceptre that isn't unique is held with a talisman.
+    pub lord_of_the_wilds: bool,
+}
+
+impl Hands {
+    /// From the lines of the passives and worn items that count (upstream's ModParser wording).
+    pub fn of<'a>(lines: impl Iterator<Item = &'a str>) -> Self {
+        let mut hands = Self::default();
+        for line in lines {
+            match line.trim().to_ascii_lowercase().as_str() {
+                "you can wield two-handed axes, maces and swords in one hand" => hands.giants_blood = true,
+                "you can equip a focus while wielding a staff" => hands.instruments_of_power = true,
+                "you can equip a non-unique sceptre while wielding a talisman" => hands.lord_of_the_wilds = true,
+                _ => {}
+            }
+        }
+        hands
+    }
+}
+
 /// Equipped and spare items. Lives on the build so it saves with it.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -160,9 +188,15 @@ impl Gear {
         }
     }
 
+    /// Whether a two-handed weapon of this type is held in one hand with Giant's Blood.
+    fn giants(weapon: &ItemBase) -> bool {
+        matches!(weapon.item_type.as_str(), "Two Hand Sword" | "Two Hand Axe" | "Two Hand Mace")
+    }
+
     /// Whether `weapon` and `offhand` can be held together: two-handed weapons take both
-    /// hands, except a bow, which pairs with a quiver; and a quiver needs a bow.
-    pub fn hands_ok(weapon: Option<&ItemBase>, offhand: &ItemBase) -> Result<(), String> {
+    /// hands, except a bow, which pairs with a quiver; and a quiver needs a bow. `hands` is what
+    /// the character's passives allow besides (upstream ItemsTab.lua IsItemValidForSlot).
+    pub fn hands_ok(weapon: Option<&ItemBase>, offhand: &ItemBase, offhand_unique: bool, hands: Hands) -> Result<(), String> {
         let quiver = offhand.item_type == "Quiver";
         match weapon {
             Some(w) if w.item_type == "Bow" => {
@@ -170,6 +204,27 @@ impl Gear {
                     Ok(())
                 } else {
                     Err(format!("A bow is two-handed: only a quiver fits beside it, not a {}.", offhand.item_type))
+                }
+            }
+            Some(w) if w.item_type == "Talisman" && hands.lord_of_the_wilds => {
+                if offhand.item_type == "Sceptre" && !offhand_unique {
+                    Ok(())
+                } else {
+                    Err("Lord of the Wilds lets a talisman be held with a sceptre that isn't unique, and nothing else.".into())
+                }
+            }
+            Some(w) if w.item_type == "Staff" && hands.instruments_of_power => {
+                if offhand.item_type == "Focus" {
+                    Ok(())
+                } else {
+                    Err(format!("Instruments of Power lets a staff be held with a focus, not a {}.", offhand.item_type))
+                }
+            }
+            Some(w) if hands.giants_blood && Self::giants(w) => {
+                if quiver {
+                    Err(format!("A quiver needs a bow, not a {}.", w.item_type))
+                } else {
+                    Ok(())
                 }
             }
             Some(w) if w.tags.iter().any(|t| t == "twohand") => {
@@ -180,19 +235,31 @@ impl Gear {
         }
     }
 
-    /// Check that `base` may go in `slot` given what the other hand holds.
-    pub fn check_hands(&self, items: &Items, slot: Slot, base: &ItemBase) -> Result<(), String> {
+    /// Check that `base` (of a unique item or not) may go in `slot` given what the other hand holds.
+    pub fn check_hands(&self, items: &Items, slot: Slot, base: &ItemBase, unique: bool, hands: Hands) -> Result<(), String> {
         let Some(other) = Self::partner(slot) else { return Ok(()) };
         if matches!(slot, Slot::Offhand | Slot::Offhand2) {
             let weapon = self.slots.get(&other).and_then(|id| self.base_of(items, *id));
-            return Self::hands_ok(weapon, base);
+            return Self::hands_ok(weapon, base, unique, hands);
         }
         Ok(())
     }
 
+    /// Whether the off hand beside `weapon_slot` can hold anything at all.
+    pub fn offhand_open(&self, items: &Items, weapon_slot: Slot, hands: Hands) -> bool {
+        let Some(w) = self.slots.get(&weapon_slot).and_then(|id| self.base_of(items, *id)) else { return true };
+        match w.item_type.as_str() {
+            "Bow" => true,
+            "Talisman" if hands.lord_of_the_wilds => true,
+            "Staff" if hands.instruments_of_power => true,
+            _ if hands.giants_blood && Self::giants(w) => true,
+            _ => !w.tags.iter().any(|t| t == "twohand"),
+        }
+    }
+
     /// After a weapon is equipped, move an offhand it can't be held with to "not equipped".
     /// Returns the unequipped item id.
-    pub fn resolve_hands(&mut self, items: &Items, weapon_slot: Slot) -> Option<u32> {
+    pub fn resolve_hands(&mut self, items: &Items, weapon_slot: Slot, hands: Hands) -> Option<u32> {
         if !matches!(weapon_slot, Slot::Weapon | Slot::Weapon2) {
             return None;
         }
@@ -200,7 +267,8 @@ impl Gear {
         let weapon = self.slots.get(&weapon_slot).and_then(|id| self.base_of(items, *id));
         let off_id = *self.slots.get(&off_slot)?;
         let off = self.base_of(items, off_id)?;
-        if Self::hands_ok(weapon, off).is_err() {
+        let unique = self.items.get(&off_id).is_some_and(|i| i.rarity == Rarity::Unique);
+        if Self::hands_ok(weapon, off, unique, hands).is_err() {
             self.slots.remove(&off_slot);
             return Some(off_id);
         }

@@ -57,6 +57,9 @@ pub struct LoadoutsView {
 #[serde(rename_all = "camelCase")]
 pub struct BuildView {
     pub build: Build,
+    /// Whether the off hand of weapon set I and II can hold anything: not beside a two-handed
+    /// weapon, unless a passive lets it (Giant's Blood).
+    pub offhand_open: [bool; 2],
     pub points: Points,
     pub stats: Vec<StatGroup>,
     pub items: BTreeMap<u32, ItemView>,
@@ -215,8 +218,10 @@ impl<'a> Session<'a> {
         let history = self.histories.get(&self.index.active);
         let undo_what = history.and_then(|h| h.undo.last()).map(|s| s.what);
         let redo_what = history.and_then(|h| h.redo.last()).map(|s| s.what);
+        let offhand_open = [crate::items::Slot::Weapon, crate::items::Slot::Weapon2].map(|w| self.build.gear.offhand_open(self.items, w, self.build.hands(self.tree, w.weapon_set().unwrap_or(0))));
         BuildView {
             build,
+            offhand_open,
             loadouts,
             points: Points {
                 main,

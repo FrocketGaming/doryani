@@ -614,7 +614,8 @@ fn import_with(
             }
         }
         for w in [Slot::Weapon, Slot::Weapon2] {
-            if b.gear.resolve_hands(items, w).is_some() {
+            let hands = b.hands(tree, w.weapon_set().unwrap_or(0));
+            if b.gear.resolve_hands(items, w, hands).is_some() {
                 report.warnings.push("An offhand item couldn't be held with the two-handed weapon; left unequipped.".into());
             }
         }
