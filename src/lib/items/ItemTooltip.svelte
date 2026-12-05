@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { app } from "../state.svelte";
   import type { Item, ItemView } from "../api";
-  import { rarityColor } from "./util";
+  import { itemColor } from "./util";
 
   let {
     item,
@@ -27,14 +27,22 @@
   const top = $derived(Math.max(8, Math.min(anchor.top, window.innerHeight - h - 8)));
 
   const unmet = $derived(unmetGiven ?? app.view?.calc.unmet[item.id] ?? []);
-  const groups = $derived([
-    item.lines.map((l, i) => [l, i] as const).filter(([l]) => l.kind === "enchant" || l.kind === "rune"),
-    item.lines.map((l, i) => [l, i] as const).filter(([l]) => l.kind === "implicit"),
-    item.lines.map((l, i) => [l, i] as const).filter(([l]) => l.kind === "prefix" || l.kind === "suffix" || l.kind === "explicit"),
-  ].filter((g) => g.length));
+  const of = (...kinds: string[]) => item.lines.map((l, i) => [l, i] as const).filter(([l]) => kinds.includes(l.kind));
+  // Prefixes and suffixes under their own headings. A mod whose side isn't known (a unique's, or
+  // a pasted item's that matched no mod) goes under neither.
+  const sided = $derived(item.lines.some((l) => l.kind === "prefix" || l.kind === "suffix"));
+  const groups = $derived(
+    [
+      { title: "", lines: of("enchant", "rune") },
+      { title: "", lines: of("implicit") },
+      { title: "Prefixes", lines: of("prefix") },
+      { title: "Suffixes", lines: of("suffix") },
+      { title: sided ? "Other mods" : "", lines: of("explicit") },
+    ].filter((g) => g.lines.length),
+  );
 </script>
 
-<div class="tip" bind:offsetHeight={h} bind:offsetWidth={w} style:left="{left}px" style:top="{top}px" style:--rc={rarityColor(item.rarity)} role="tooltip">
+<div class="tip" bind:offsetHeight={h} bind:offsetWidth={w} style:left="{left}px" style:top="{top}px" style:--rc={itemColor(item)} role="tooltip">
   <header>
     <strong>{view.name}</strong>
     {#if item.name}<span class="base">{item.base}</span>{/if}
@@ -68,7 +76,8 @@
 
   {#each groups as g}
     <ul>
-      {#each g as [l, i]}
+      {#if g.title}<li class="head">{g.title}<span>{g.lines.length}</span></li>{/if}
+      {#each g.lines as [l, i]}
         <li class:implicit={l.kind === "implicit"} class:local={view.local.localLines.includes(i)}>
           <span>{l.text}</span>
           {#if view.tiers[i]}<small>T{view.tiers[i]}</small>{/if}
@@ -102,6 +111,8 @@
   ul + ul { border-top: 1px solid var(--rule-strong); }
   li { display: flex; justify-content: space-between; gap: 10px; color: var(--ink); }
   li.implicit { color: var(--ink-2); }
+  li.head { justify-content: flex-start; gap: 6px; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+  li.head span { font-weight: 400; }
   li.local span::after { content: " (local)"; color: var(--ink-3); font-size: var(--t-xs); }
   small { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); flex: none; }
   .corrupt { margin: 4px 0 0; font-size: var(--t-sm); font-weight: 600; color: var(--rose); }
