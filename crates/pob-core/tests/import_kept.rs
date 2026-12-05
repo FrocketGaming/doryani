@@ -245,8 +245,11 @@ fn gems_and_groups_doryani_cannot_show_are_kept() {
 
     // Each skill set keeps its own.
     let two = xml.replace("</SkillSet>", &format!("</SkillSet><SkillSet id=\"2\" title=\"Bossing\">{other}{loose}</SkillSet>"));
-    let (b, _) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    let (b, report) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
     assert_eq!(b.loadouts.skills.iter().map(|p| (p.groups.len(), p.kept_groups.len())).collect::<Vec<_>>(), [(2, 2), (1, 1)]);
+    // PoB's main skill is the second group of its active set. The second group of the other set
+    // is one Doryani can't show, and that is no main skill gone missing.
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
     let out = export_xml(&b, &t, b.main_group);
     let doc = roxmltree::Document::parse(&out).unwrap();
     let per_set: Vec<usize> = doc.descendants().filter(|n| n.has_tag_name("SkillSet")).map(|s| s.children().filter(|c| c.has_tag_name("Skill")).count()).collect();

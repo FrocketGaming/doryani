@@ -771,13 +771,16 @@ fn import_with(
             None => skills_el.children().filter(|c| c.has_tag_name("Skill")).collect(),
         };
         let main = attr(build_el, "mainSocketGroup").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1);
+        // PoB's main skill is a group of its active skill set. Another set has no main skill of
+        // its own in the build, so nothing is said about one there.
+        let pob_main_here = active_set == attr(skills_el, "activeSkillSet").unwrap_or("1");
         let mut unknown_gems = vec![];
         for (gi, g) in groups.iter().enumerate() {
             // Thorns damage and on-kill explosions aren't gems. PoB makes these groups itself from
             // the build's modifiers each time it calculates (upstream CalcSetup.lua), and does so
             // again for an exported build, so leaving them out loses nothing the player chose.
             if matches!(attr(*g, "source"), Some("Thorns" | "Explode")) {
-                if gi + 1 == main {
+                if pob_main_here && gi + 1 == main {
                     let label = attr(*g, "label").filter(|l| !l.trim().is_empty()).unwrap_or("a skill it adds by itself");
                     report.warnings.push(format!(
                         "The main skill in Path of Building was {label}, which comes from the build's modifiers rather than a gem; Doryani doesn't list it, so another skill is shown as the main one."
@@ -832,7 +835,7 @@ fn import_with(
                 // No skill Doryani can show (supports alone, or a skill it has no data for): the
                 // group is kept whole, as PoB wrote it, and goes back out after the shown ones.
                 b.skills.kept_groups.push(raw(xml, *g));
-                if gi + 1 == main && !gem_els.is_empty() {
+                if pob_main_here && gi + 1 == main && !gem_els.is_empty() {
                     let what = if unknown_here.is_empty() { "a group with no skill gem".to_owned() } else { unknown_here.join(", ") };
                     report.warnings.push(format!("The main skill in Path of Building was {what}, which Doryani can't show; another skill is shown as the main one."));
                 }
