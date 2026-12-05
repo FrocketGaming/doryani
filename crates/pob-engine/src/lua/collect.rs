@@ -1,8 +1,72 @@
 //! PoB's results for the loaded build.
 
-/// Collects PoB's results for the loaded build.
+/// Collects PoB's results for the loaded build. The costs (what each skill group costs in mana,
+/// and spirit in each weapon set) take a calculation apiece, a third of a load on a build with
+/// eleven groups, so they can be had apart: called with "main" the function leaves them out, with
+/// "costs" it returns only them (`{ costs, spiritSets }`), and with nothing it returns everything.
 pub(crate) const COLLECT: &str = r#"
-return function()
+-- What each skill group's own skill costs in mana, as PoB works it out with that skill as the
+-- main skill: the gem's cost after its supports and every cost modifier on the character
+-- (passives, gear, buffs). PoB only costs the main skill, so each group is calculated in turn
+-- with its first skill selected (the skill Doryani lists the group under). `mana` is 0 for a
+-- skill that costs none; `skill` names the skill costed, so a cost is never put on another one
+-- (PoB's group list can differ from the build's: it folds in and adds granted skills).
+local function costed()
+  local costs = {}
+  local spiritSets = {}
+  local calcFunc = build.calcsTab.GetMiscCalculator and build.calcsTab:GetMiscCalculator()
+  if calcFunc then
+    -- Not the tree view: there the calculator redoes a Full DPS roll-up on every call (see POWER).
+    local viewMode = build.viewMode
+    build.viewMode = "CALCS"
+    -- Spirit in each weapon set: the sets' weapons can give different spirit, and a skill tied
+    -- to one set reserves only there.
+    -- Each set is calculated the way PoB reaches it: with that set switched on and a skill that
+    -- is used in it as the main skill (a skill for both sets follows the switch). With no such
+    -- skill the set has nothing of its own to show, and it is left out.
+    local itemSet = build.itemsTab and build.itemsTab.activeItemSet
+    if itemSet then
+      local second = itemSet.useSecondWeaponSet
+      local groups = build.skillsTab.socketGroupList or {}
+      for set = 1, 2 do
+        local main
+        for i, g in ipairs(groups) do
+          local both = g.set1 ~= false and g.set2 ~= false
+          if g.enabled and (both or (set == 1 and g.set1 ~= false) or (set == 2 and g.set2 ~= false)) then main = i break end
+        end
+        itemSet.useSecondWeaponSet = set == 2
+        -- No skill of its own: the set alone, without the other set's skills.
+        local override = (main and { mainSocketGroup = main }) or (#groups == 0 and {}) or { weaponSet = set, skipWeaponSetContexts = true }
+        local ok, o = pcall(calcFunc, override, false)
+        if ok and type(o) == "table" and type(o.Spirit) == "number" then
+          spiritSets[set] = { total = o.Spirit, left = type(o.SpiritUnreserved) == "number" and o.SpiritUnreserved or o.Spirit }
+        end
+      end
+      itemSet.useSecondWeaponSet = second
+    end
+    for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
+      if g.enabled and g.gemList and #g.gemList > 0 then
+        local was = g.mainActiveSkill
+        g.mainActiveSkill = 1
+        local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
+        g.mainActiveSkill = was
+        if ok and type(o) == "table" then
+          -- A skill with no cost per use but one while it is used (channelled skills): mana a second.
+          -- PoB also works out a per-second figure for skills that cost per use; that isn't this.
+          local perSecond = not o.ManaHasCost and o.ManaPerSecondHasCost and type(o.ManaPerSecondCost) == "number" and o.ManaPerSecondCost or nil
+          costs[#costs + 1] = { group = i, skill = g.gemList[1].skillId, mana = type(o.ManaCost) == "number" and o.ManaCost or 0, perSecond = perSecond }
+        end
+      end
+    end
+    build.viewMode = viewMode
+  end
+  return costs, (spiritSets[1] and spiritSets[2]) and { spiritSets[1], spiritSets[2] } or nil
+end
+return function(part)
+  if part == "costs" then
+    local costs, spiritSets = costed()
+    return { costs = costs, spiritSets = spiritSets }
+  end
   local out = {}
   for k, v in pairs(build.calcsTab.mainOutput or {}) do
     if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then out[k] = v end
@@ -111,14 +175,6 @@ return function()
       if ok and e and e.player then collect(e.player.activeSkillList, other) end
     end
   end
-  -- What each skill group's own skill costs in mana, as PoB works it out with that skill as the
-  -- main skill: the gem's cost after its supports and every cost modifier on the character
-  -- (passives, gear, buffs). PoB only costs the main skill, so each group is calculated in turn
-  -- with its first skill selected (the skill Doryani lists the group under). `mana` is 0 for a
-  -- skill that costs none; `skill` names the skill costed, so a cost is never put on another one
-  -- (PoB's group list can differ from the build's: it folds in and adds granted skills).
-  local costs = {}
-  local spiritSets = {}
   -- The weapon sets each skill group is used with, as PoB settled them after calculating: a
   -- skill only one set's weapon can use is moved to that set, one granted by a weapon is locked
   -- to its set, and one that reserves in all sets is forced to both.
@@ -133,52 +189,9 @@ return function()
       }
     end
   end
-  local calcFunc = build.calcsTab.GetMiscCalculator and build.calcsTab:GetMiscCalculator()
-  if calcFunc then
-    -- Not the tree view: there the calculator redoes a Full DPS roll-up on every call (see POWER).
-    local viewMode = build.viewMode
-    build.viewMode = "CALCS"
-    -- Spirit in each weapon set: the sets' weapons can give different spirit, and a skill tied
-    -- to one set reserves only there.
-    -- Each set is calculated the way PoB reaches it: with that set switched on and a skill that
-    -- is used in it as the main skill (a skill for both sets follows the switch). With no such
-    -- skill the set has nothing of its own to show, and it is left out.
-    local itemSet = build.itemsTab and build.itemsTab.activeItemSet
-    if itemSet then
-      local second = itemSet.useSecondWeaponSet
-      local groups = build.skillsTab.socketGroupList or {}
-      for set = 1, 2 do
-        local main
-        for i, g in ipairs(groups) do
-          local both = g.set1 ~= false and g.set2 ~= false
-          if g.enabled and (both or (set == 1 and g.set1 ~= false) or (set == 2 and g.set2 ~= false)) then main = i break end
-        end
-        itemSet.useSecondWeaponSet = set == 2
-        -- No skill of its own: the set alone, without the other set's skills.
-        local override = (main and { mainSocketGroup = main }) or (#groups == 0 and {}) or { weaponSet = set, skipWeaponSetContexts = true }
-        local ok, o = pcall(calcFunc, override, false)
-        if ok and type(o) == "table" and type(o.Spirit) == "number" then
-          spiritSets[set] = { total = o.Spirit, left = type(o.SpiritUnreserved) == "number" and o.SpiritUnreserved or o.Spirit }
-        end
-      end
-      itemSet.useSecondWeaponSet = second
-    end
-    for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
-      if g.enabled and g.gemList and #g.gemList > 0 then
-        local was = g.mainActiveSkill
-        g.mainActiveSkill = 1
-        local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
-        g.mainActiveSkill = was
-        if ok and type(o) == "table" then
-          -- A skill with no cost per use but one while it is used (channelled skills): mana a second.
-          -- PoB also works out a per-second figure for skills that cost per use; that isn't this.
-          local perSecond = not o.ManaHasCost and o.ManaPerSecondHasCost and type(o.ManaPerSecondCost) == "number" and o.ManaPerSecondCost or nil
-          costs[#costs + 1] = { group = i, skill = g.gemList[1].skillId, mana = type(o.ManaCost) == "number" and o.ManaCost or 0, perSecond = perSecond }
-        end
-      end
-    end
-    build.viewMode = viewMode
-  end
+  -- The costs, unless only the rest was asked for (see `costed`).
+  local costs, spiritSets
+  if part ~= "main" then costs, spiritSets = costed() end
   -- Configuration options PoB shows for this build (its Configuration tab hides the ones that
   -- don't matter to it), with values, placeholders and defaults.
   local config = {}
@@ -228,7 +241,8 @@ return function()
     reservations = reservations,
     costs = costs,
     lineage = lineage,
-    groupSets = groupSets,    spiritSets = (spiritSets[1] and spiritSets[2]) and { spiritSets[1], spiritSets[2] } or nil,
+    groupSets = groupSets,
+    spiritSets = spiritSets,
     jewels = jewels,
     caps = caps,
     sources = sources,

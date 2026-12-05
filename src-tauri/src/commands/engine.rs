@@ -40,6 +40,18 @@ pub async fn pob_calc(state: State<'_, AppState>, xml: String) -> Result<serde_j
     on_engine(state, move |e| e.calculate(&xml)).await
 }
 
+/// Calculate a build without its skills' costs, which `pob_costs` gives.
+#[tauri::command]
+pub async fn pob_calc_main(state: State<'_, AppState>, xml: String) -> Result<serde_json::Value, String> {
+    on_engine(state, move |e| e.calculate_main(&xml)).await
+}
+
+/// What each skill group costs and spirit in each weapon set, for a build `pob_calc_main` calculated.
+#[tauri::command]
+pub async fn pob_costs(state: State<'_, AppState>, xml: String) -> Result<serde_json::Value, String> {
+    on_engine(state, move |e| e.costs(&xml)).await
+}
+
 /// PoB's Calcs tab for a build.
 #[tauri::command]
 pub async fn pob_calcs(state: State<'_, AppState>, xml: String) -> Result<serde_json::Value, String> {

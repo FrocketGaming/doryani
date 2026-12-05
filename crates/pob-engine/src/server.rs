@@ -76,6 +76,26 @@ fn handle(engine: &Engine, pool: &PowerPool, stream: TcpStream) -> std::io::Resu
                 Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),
             }
         }
+        (Some("POST"), "/pob/calc_main") => {
+            let t = std::time::Instant::now();
+            match engine.calculate_main(&String::from_utf8_lossy(&body)) {
+                Ok(v) => {
+                    eprintln!("[engine] calculated {} in {:.0} ms", v["mainSkill"].as_str().unwrap_or("build"), t.elapsed().as_secs_f64() * 1000.0);
+                    ("200 OK", v.to_string())
+                }
+                Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),
+            }
+        }
+        (Some("POST"), "/pob/costs") => {
+            let t = std::time::Instant::now();
+            match engine.costs(&String::from_utf8_lossy(&body)) {
+                Ok(v) => {
+                    eprintln!("[engine] costed its skills in {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
+                    ("200 OK", v.to_string())
+                }
+                Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),
+            }
+        }
         (Some("POST"), "/pob/calcs") => match engine.calcs(&String::from_utf8_lossy(&body)) {
             Ok(v) => ("200 OK", v.to_string()),
             Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),

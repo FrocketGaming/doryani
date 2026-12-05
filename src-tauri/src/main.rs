@@ -146,6 +146,8 @@ fn main() {
             commands::builds::call,
             commands::builds::fetch_build_code,
             commands::engine::pob_calc,
+            commands::engine::pob_calc_main,
+            commands::engine::pob_costs,
             commands::engine::pob_preview,
             commands::engine::pob_power,
             commands::engine::pob_support_power,

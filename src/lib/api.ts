@@ -21,6 +21,7 @@ export const api = {
   applyPlan: (remove: number[], steps: number[], set: AllocMode = 0) => call<BuildView>("apply_plan", { remove, steps, set }),
   engineItem: (item: Item) => call<{ slot: string | null; text: string; itemId: number }>("engine_item", { item }),
   setEngineResult: (xml: string, result: EngineResult) => call<BuildView>("set_engine_result", { xml, result }),
+  setEngineCosts: (xml: string, costs: EngineResult) => call<BuildView>("set_engine_costs", { xml, costs }),
   tree: () => call<TreeData>("get_tree"),
   linkUrl: (link: string) => call<string>("link_url", { link }),
   fetchBuildCode,

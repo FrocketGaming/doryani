@@ -59,10 +59,32 @@ impl Engine {
 
     /// Load a build (PoB XML) and calculate it: `{ output, sources, mainSkill, class, … }`.
     pub fn calculate(&self, xml: &str) -> Result<Value, String> {
+        self.calculated(xml, None)
+    }
+
+    /// `calculate` without `costs` and `spiritSets`. Those take a calculation for every skill
+    /// group and weapon set, a third of `calculate`'s time on a build with many skills: an app
+    /// shows this first and asks for them with `costs`.
+    pub fn calculate_main(&self, xml: &str) -> Result<Value, String> {
+        self.calculated(xml, Some("main"))
+    }
+
+    /// What `calculate_main` leaves out, for `xml` (loaded first if PoB has another build):
+    /// `{ costs, spiritSets }`, as `calculate` gives them.
+    pub fn costs(&self, xml: &str) -> Result<Value, String> {
+        if *self.loaded.borrow() != xml {
+            self.calculate_main(xml)?;
+        }
+        let v: mlua::Value = self.collect.call("costs").map_err(|e| format!("Path of Building couldn't cost this build's skills: {e}"))?;
+        self._lua.from_value(v).map_err(|e| e.to_string())
+    }
+
+    /// Loads `xml` and collects its results: all of them, or the part named (see `COLLECT`).
+    fn calculated(&self, xml: &str, part: Option<&str>) -> Result<Value, String> {
         let v: mlua::Value = self
             .load
             .call::<()>((xml, "Doryani"))
-            .and_then(|_| self.collect.call(()))
+            .and_then(|_| self.collect.call(part))
             .map_err(|e| format!("Path of Building couldn't calculate this build: {e}"))?;
         *self.loaded.borrow_mut() = xml.to_owned();
         let mut j: Value = self._lua.from_value(v).map_err(|e| e.to_string())?;

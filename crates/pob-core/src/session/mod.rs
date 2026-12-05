@@ -55,6 +55,9 @@ pub struct Session<'a> {
     base: Base,
 }
 
+/// The parts of PoB's results a host may send after the rest (`set_engine_costs`).
+const COST_KEYS: [&str; 2] = ["costs", "spiritSets"];
+
 pub struct EngineResult {
     pub xml: String,
     pub result: Value,
@@ -191,11 +194,36 @@ impl<'a> Session<'a> {
                 read(json!({ "slot": slot, "text": crate::export::pob_item_text(&item), "itemId": item.id }).to_string())
             }
             // PoB's results for `xml`; ignored (stale) if the build has changed since.
+            // A result may come without its skills' costs (`costs`, `spiritSets`), which the host
+            // asks PoB for afterwards and sends with `set_engine_costs`: until then the costs of the
+            // result before it stand, so they don't blink out with every change.
             "set_engine_result" => {
                 let xml: String = arg(args, "xml")?;
-                let result: Value = arg(args, "result")?;
+                let mut result: Value = arg(args, "result")?;
                 if xml == self.engine_xml() {
+                    if result.is_object() && result.get("costs").is_none() {
+                        for key in COST_KEYS {
+                            if let Some(before) = self.engine.as_ref().and_then(|e| e.result.get(key)) {
+                                result[key] = before.clone();
+                            }
+                        }
+                    }
                     self.engine = Some(EngineResult { xml, result });
+                }
+                read(self.view_json()?)
+            }
+            // The costs PoB worked out for `xml`, into the results held for it; ignored if those
+            // are for another build by now. A key PoB left out is taken out here too.
+            "set_engine_costs" => {
+                let xml: String = arg(args, "xml")?;
+                let costs: Value = arg(args, "costs")?;
+                if let Some(held) = self.engine.as_mut().filter(|e| e.xml == xml).and_then(|e| e.result.as_object_mut()) {
+                    for key in COST_KEYS {
+                        match costs.get(key).filter(|v| !v.is_null()) {
+                            Some(v) => held.insert(key.to_owned(), v.clone()),
+                            None => held.remove(key),
+                        };
+                    }
                 }
                 read(self.view_json()?)
             }

@@ -1,6 +1,6 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
-import { api, engineCalc, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
+import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number }
@@ -91,18 +91,25 @@ class AppState {
       do {
         this.engineDirty = false;
         const xml = await api.engineXml();
-        const result = await engineCalc(xml);
+        // The build's numbers first; what each skill costs follows, since PoB works that out
+        // with a calculation per skill group (a third of the whole on a build with many).
+        const result = await engineCalcMain(xml);
         const v = await api.setEngineResult(xml, result);
         this.engineError = null;
         this.engineXml = xml;
         // Stale (the build changed while PoB worked): that newer view already set the dirty flag.
         if (v.engine) {
           this.latest = this.lastEngine = this._view = v;
-          // The heat map scores the build PoB has: score again for the changed build.
-          if (this.power && !this.engineDirty) void this.startPower(this.power.stat, this.power.label);
           // A passive still under the pointer was previewed with Doryani's estimate while PoB
           // worked: ask PoB now, so its tooltip and the ghost numbers are PoB's.
           if (this.hover !== null && !this.engineDirty) void this.setHover(this.hover, true);
+          // Not for a build that has already changed again: its costs would be thrown away.
+          if (!this.engineDirty) {
+            const costed = await api.setEngineCosts(xml, await engineCosts(xml));
+            if (costed.engine) this.latest = this.lastEngine = this._view = costed;
+          }
+          // The heat map scores the build PoB has: score again for the changed build.
+          if (this.power && !this.engineDirty) void this.startPower(this.power.stat, this.power.label);
         }
       } while (this.engineDirty);
       this.engineState = "idle";

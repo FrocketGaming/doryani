@@ -6,18 +6,16 @@ import { inTauri } from "./bridge";
 /** PoB's results for a build (pob-engine): output numbers, modifier sources, main skill. */
 export type EngineResult = Record<string, unknown>;
 
-/**
- * Calculate a build (PoB XML) with Path of Building's engine. Desktop: in the app. Browser:
- * through the local engine server `npm run dev` starts (proxied at /pob).
- */
-export async function engineCalc(xml: string): Promise<EngineResult> {
+/** Ask the engine about a build (PoB XML). Desktop: in the app. Browser: through the local engine
+ *  server `npm run dev` starts (proxied at /pob). */
+async function askEngine(what: "calc" | "calc_main" | "costs", xml: string): Promise<EngineResult> {
   if (inTauri) {
     const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<EngineResult>("pob_calc", { xml });
+    return invoke<EngineResult>(`pob_${what}`, { xml });
   }
   let res: Response;
   try {
-    res = await fetch("/pob/calc", { method: "POST", body: xml, headers: { "Content-Type": "application/xml" } });
+    res = await fetch(`/pob/${what}`, { method: "POST", body: xml, headers: { "Content-Type": "application/xml" } });
   } catch {
     throw new Error("Path of Building's engine isn't running.");
   }
@@ -25,6 +23,17 @@ export async function engineCalc(xml: string): Promise<EngineResult> {
   if (!res.ok) throw new Error(body.error ?? `engine answered ${res.status}`);
   return body;
 }
+
+/** Calculate a build with Path of Building's engine: everything, its skills' costs included. */
+export const engineCalc = (xml: string) => askEngine("calc", xml);
+
+/** Calculate a build without what each skill costs and the spirit in each weapon set. Those take
+ *  Path of Building a calculation per skill group, a third of the whole on a build with many:
+ *  show this, then ask for them with `engineCosts`. */
+export const engineCalcMain = (xml: string) => askEngine("calc_main", xml);
+
+/** What `engineCalcMain` left out, for the same build: `{ costs, spiritSets }`. */
+export const engineCosts = (xml: string) => askEngine("costs", xml);
 
 /** PoB's Calcs tab: sections (group = column 1–3, wide = full width) of rows of cells; a cell's
  *  breakdown lists text lines, tables, or modifiers with their sources ("Tree:123", "Item:4:Name, Base"). */
