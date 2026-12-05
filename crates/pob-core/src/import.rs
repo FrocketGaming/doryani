@@ -638,6 +638,18 @@ fn import_with(
         let main = attr(build_el, "mainSocketGroup").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1);
         let mut unknown_gems = vec![];
         for (gi, g) in groups.iter().enumerate() {
+            // Thorns damage and on-kill explosions aren't gems. PoB makes these groups itself from
+            // the build's modifiers each time it calculates (upstream CalcSetup.lua), and does so
+            // again for an exported build, so leaving them out loses nothing the player chose.
+            if matches!(attr(*g, "source"), Some("Thorns" | "Explode")) {
+                if gi + 1 == main {
+                    let label = attr(*g, "label").filter(|l| !l.trim().is_empty()).unwrap_or("a skill it adds by itself");
+                    report.warnings.push(format!(
+                        "The main skill in Path of Building was {label}, which comes from the build's modifiers rather than a gem; Doryani doesn't list it, so another skill is shown as the main one."
+                    ));
+                }
+                continue;
+            }
             let gem_els: Vec<_> = g.children().filter(|c| c.has_tag_name("Gem")).collect();
             let find = |e: roxmltree::Node<'_, '_>| {
                 attr(e, "skillId").and_then(|id| gems.gem(id)).or_else(|| {
@@ -663,7 +675,12 @@ fn import_with(
                     // More active skills in the group: a meta gem's socketed spells (or any other
                     // active gem PoB keeps there). PoB applies the group's supports to all of them.
                     Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS) }),
-                    None => unknown_gems.push(attr(*e, "nameSpec").unwrap_or("unknown gem").to_owned()),
+                    // PoB writes some gems with a blank name (skills that have no gem item): the
+                    // skill id then says which one it was, so the warning never lists nothing.
+                    None => {
+                        let named = |key: &str| attr(*e, key).map(str::trim).filter(|v| !v.is_empty());
+                        unknown_gems.push(named("nameSpec").or(named("skillId")).unwrap_or("a gem with no name").to_owned());
+                    }
                 }
             }
             let Some(active) = active else {

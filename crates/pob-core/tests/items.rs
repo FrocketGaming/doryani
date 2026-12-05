@@ -300,6 +300,38 @@ fn two_handed_weapons_block_the_offhand() {
 }
 
 #[test]
+fn a_sceptre_goes_in_the_off_hand_beside_a_one_handed_weapon() {
+    use pob_core::session::Session;
+    use serde_json::json;
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let it = data.items;
+    let mut s = Session::new(data, None);
+    let base = |ty: &str| {
+        it.data.bases.iter().find(|b| b.item_type == ty && !b.tags.iter().any(|x| x == "not_for_sale")).unwrap().name.clone()
+    };
+    let add = |s: &mut Session, ty: &str, slot: &str| s.call("new_item", &json!({"base": base(ty), "rarity": "Normal", "slot": slot}));
+
+    // Wand and sceptre, as in game; with nothing in the main hand too.
+    add(&mut s, "Sceptre", "Offhand").unwrap();
+    add(&mut s, "Wand", "Weapon").unwrap();
+    assert!(s.build.gear.slots.contains_key(&Slot::Weapon) && s.build.gear.slots.contains_key(&Slot::Offhand));
+
+    // A staff takes both hands: the sceptre leaves, and can't come back while it's held.
+    add(&mut s, "Staff", "Weapon").unwrap();
+    assert!(!s.build.gear.slots.contains_key(&Slot::Offhand), "a staff takes both hands");
+    assert!(add(&mut s, "Sceptre", "Offhand").err().unwrap().contains("two-handed"));
+
+    // Other weapons still don't go in the off hand.
+    add(&mut s, "Wand", "Weapon").unwrap();
+    assert!(add(&mut s, "Wand", "Offhand").is_err());
+
+    // Unasked, a sceptre still goes where weapons go: the main hand, then weapon set II.
+    let sceptre = Item::new(0, it.base(&base("Sceptre")).unwrap(), Rarity::Normal);
+    assert_eq!(s.build.gear.default_slot(it, &sceptre), Some(Slot::Weapon2));
+    assert_eq!(Gear::default().default_slot(it, &sceptre), Some(Slot::Weapon));
+}
+
+#[test]
 fn comparing_an_item_leaves_the_build_alone() {
     use pob_core::session::Session;
     use serde_json::{Value, json};

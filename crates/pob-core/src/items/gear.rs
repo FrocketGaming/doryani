@@ -84,7 +84,9 @@ impl Slot {
             Slot::Amulet => item_type == "Amulet",
             Slot::Ring1 | Slot::Ring2 => item_type == "Ring",
             Slot::Belt => item_type == "Belt",
-            Slot::Offhand => matches!(item_type, "Shield" | "Focus" | "Quiver"),
+            // A sceptre is a weapon that is also held in the off hand, beside a one-handed
+            // weapon (upstream ItemsTab.lua IsItemValidForSlot); `hands_ok` rules out the rest.
+            Slot::Offhand => matches!(item_type, "Shield" | "Focus" | "Quiver" | "Sceptre"),
             Slot::Weapon => matches!(
                 item_type,
                 "One Hand Sword" | "Two Hand Sword" | "One Hand Axe" | "Two Hand Axe" | "One Hand Mace"
@@ -125,7 +127,12 @@ impl Gear {
     /// The first slot that accepts the item, preferring an empty one.
     pub fn default_slot(&self, items: &Items, item: &Item) -> Option<Slot> {
         let base = items.base(&item.base)?;
-        let ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| s.accepts(base)).collect();
+        let mut ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| s.accepts(base)).collect();
+        // A sceptre fits either hand. Unasked, it goes where weapons go (upstream's primary slot
+        // for it is Weapon 1), not into an off hand a two-handed weapon may be blocking.
+        if ok.contains(&Slot::Weapon) {
+            ok.retain(|s| !matches!(s, Slot::Offhand | Slot::Offhand2));
+        }
         ok.iter().copied().find(|s| !self.slots.contains_key(s)).or(ok.first().copied())
     }
 

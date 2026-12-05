@@ -78,7 +78,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Amulet": return t === "Amulet";
     case "Ring1": case "Ring2": return t === "Ring";
     case "Belt": return t === "Belt";
-    case "Offhand": case "Offhand2": return t === "Shield" || t === "Focus" || t === "Quiver";
+    case "Offhand": case "Offhand2": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
     case "Weapon": case "Weapon2": return WEAPONS.has(t);
     case "LifeFlask": return t === "Flask" && base.subType === "Life";
     case "ManaFlask": return t === "Flask" && base.subType === "Mana";

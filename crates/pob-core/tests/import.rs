@@ -241,6 +241,125 @@ fn export_then_import_round_trips() {
     assert_eq!(gems(&b2), gems(&b));
 }
 
+/// A build with a wand and a sceptre in each weapon set, and the skill groups given: the shape
+/// of a real level 100 Stormweaver that came in with three warnings.
+fn wand_and_sceptre_build(it: &Items, main: usize, groups: &str) -> String {
+    let base = |ty: &str| it.data.bases.iter().find(|b| b.item_type == ty).unwrap().name.clone();
+    let (wand, sceptre) = (base("Wand"), base("Sceptre"));
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="100" targetVersion="0_1" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="{main}" characterLevelAutoMode="false"/>
+	<Tree activeSpec="1">
+		<Spec treeVersion="0_5" classId="7" ascendClassId="1" nodes="" masteryEffects=""/>
+	</Tree>
+	<Items activeItemSet="1" useSecondWeaponSet="false">
+		<Item id="12">
+Rarity: RARE
+Storm Song
+{wand}
+Item Level: 81
+Implicits: 0
++150 to maximum Mana
+		</Item>
+		<Item id="18">
+Rarity: RARE
+Gale Call
+{wand}
+Item Level: 79
+Implicits: 0
++110 to maximum Mana
+		</Item>
+		<Item id="15">
+Rarity: RARE
+Rune Ram
+{sceptre}
+Spirit: 133
+Item Level: 81
+Implicits: 0
+33% increased Spirit
+		</Item>
+		<Item id="14">
+Rarity: RARE
+Dusk Bane
+{sceptre}
+Spirit: 115
+Item Level: 84
+Implicits: 0
+15% increased Spirit
+		</Item>
+		<ItemSet id="1" title="Default" useSecondWeaponSet="false">
+			<Slot itemId="12" itemPbURL="" name="Weapon 1"/>
+			<Slot itemId="18" itemPbURL="" name="Weapon 1 Swap"/>
+			<Slot itemId="15" itemPbURL="" name="Weapon 2"/>
+			<Slot itemId="14" itemPbURL="" name="Weapon 2 Swap"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+{groups}
+		</SkillSet>
+	</Skills>
+	<Config/>
+</PathOfBuilding2>"#
+    )
+}
+
+const SPARK_GROUP: &str = r#"			<Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" mainActiveSkillCalcs="1">
+				<Gem corruptLevel="0" corrupted="nil" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" level="20" nameSpec="Spark" quality="20" skillId="SparkPlayer"/>
+			</Skill>"#;
+
+/// The group PoB adds to a build with thorns damage, as it saves it: no gem, so no gem name.
+const THORNS_GROUP: &str = r#"			<Skill enabled="true" includeInFullDPS="nil" label="Thorns" mainActiveSkill="nil" mainActiveSkillCalcs="nil" source="Thorns">
+				<Gem corruptLevel="nil" corrupted="nil" count="nil" enableGlobal1="nil" enableGlobal2="nil" enabled="true" level="1" nameSpec="" quality="0" skillId="ThornsPlayer"/>
+			</Skill>"#;
+
+#[test]
+fn a_sceptre_beside_a_wand_and_pobs_thorns_group_import_without_warnings() {
+    let (t, it, g) = (tree(), items(), gems());
+    let xml = wand_and_sceptre_build(&it, 1, &format!("{SPARK_GROUP}\n{THORNS_GROUP}"));
+    let (b, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).expect("imports");
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+
+    // Both sceptres stay in the off hand of their weapon set, beside the wands.
+    assert_eq!((report.items, report.equipped), (4, 4));
+    let held = |slot: Slot| b.gear.slots.get(&slot).map(|id| b.gear.items[id].name.as_str());
+    assert_eq!((held(Slot::Weapon), held(Slot::Offhand)), (Some("Storm Song"), Some("Rune Ram")));
+    assert_eq!((held(Slot::Weapon2), held(Slot::Offhand2)), (Some("Gale Call"), Some("Dusk Bane")));
+
+    // Thorns isn't a gem: PoB works the group out again by itself, so it isn't a skill here.
+    assert_eq!(report.skills, 1);
+    assert_eq!(b.skills.groups[0].active.gem, "SparkPlayer");
+    assert_eq!(b.main_group, Some(b.skills.groups[0].id));
+
+    // And the sceptres go back out in PoB's off-hand slots.
+    let out = pob_core::export::export_xml(&b, &t, b.main_group);
+    let id = |slot: Slot| b.gear.slots[&slot];
+    assert!(out.contains(&format!("<Slot name=\"Weapon 2\" itemId=\"{}\"/>", id(Slot::Offhand))), "{out}");
+    assert!(out.contains(&format!("<Slot name=\"Weapon 2 Swap\" itemId=\"{}\"/>", id(Slot::Offhand2))), "{out}");
+}
+
+#[test]
+fn a_skipped_gem_with_a_blank_name_is_listed_by_its_skill_id() {
+    let (t, it, g) = (tree(), items(), gems());
+    let nameless = r#"			<Skill enabled="true">
+				<Gem nameSpec="" skillId="NoSuchSkill" level="1" quality="0" enabled="true"/>
+			</Skill>"#;
+    let xml = wand_and_sceptre_build(&it, 1, &format!("{SPARK_GROUP}\n{nameless}"));
+    let (_, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).expect("imports");
+    assert_eq!(report.warnings, vec!["Unknown gems skipped: NoSuchSkill.".to_string()]);
+}
+
+#[test]
+fn thorns_as_pobs_main_skill_is_said() {
+    let (t, it, g) = (tree(), items(), gems());
+    let xml = wand_and_sceptre_build(&it, 2, &format!("{SPARK_GROUP}\n{THORNS_GROUP}"));
+    let (b, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).expect("imports");
+    assert_eq!(b.main_group, None, "left for Doryani to pick");
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    assert!(report.warnings[0].contains("main skill in Path of Building was Thorns"), "{:?}", report.warnings);
+}
+
 /// PoB's results for an imported build reach the view: numbers, and jewel radii for the tree.
 /// Uses the parity files (`npm run parity`); skipped without them.
 #[test]
