@@ -1,6 +1,6 @@
 //! The engine itself: Path of Building started in LuaJIT, and what can be asked of it.
 
-use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, POWER, PREVIEW, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
+use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, ONE_PASS, POWER, PREVIEW, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
 use crate::version::PobVersion;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
 use serde_json::Value;
@@ -43,6 +43,7 @@ impl Engine {
         lua.load(r#"dofile("HeadlessWrapper.lua")"#).exec().map_err(e)?;
         lua.load(TUNING).exec().map_err(e)?;
         lua.load(COPY).exec().map_err(e)?;
+        lua.load(ONE_PASS).exec().map_err(e)?;
         lua.load(HELPERS).exec().map_err(e)?;
         let collect = lua.load(COLLECT).eval::<Function>().map_err(e)?;
         let preview = lua.load(PREVIEW).eval::<Function>().map_err(e)?;

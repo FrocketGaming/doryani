@@ -7,8 +7,10 @@ pub(crate) const CALCS: &str = r#"
 return function()
   local ct = build.calcsTab
   -- The Calcs tab has its own skill selection (default: the first group); follow the main skill.
-  if ct.input.skill_number ~= build.mainSocketGroup then
+  -- A load leaves the tab's calculation out (see ONE_PASS): it is made here, when first asked for.
+  if ct.doryaniCalcsLeftOut or ct.input.skill_number ~= build.mainSocketGroup then
     ct.input.skill_number = build.mainSocketGroup
+    ct.doryaniCalcsLeftOut = nil
     ct.calcsEnv = ct.calcs.buildOutput(build, "CALCS")
     ct.calcsOutput = ct.calcsEnv.player.output
   end

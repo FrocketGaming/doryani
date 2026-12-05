@@ -107,6 +107,42 @@ jit.opt.start('maxtrace=40000', 'maxmcode=65536')
 collectgarbage("setpause", 200)
 "#;
 
+/// PoB calculates a build twice whenever it changes: once for its sidebar ("MAIN") and once more,
+/// keeping every breakdown, for its Calcs tab ("CALCS"). Everything the app shows on a change comes
+/// from the first; the second is wanted only when the app's own Calcs screen is open, and `CALCS`
+/// runs it then. So the second is left out of PoB's `CalcsTab:BuildOutput`: while that runs, a
+/// request for the "CALCS" calculation is answered with the "MAIN" one just made, which keeps
+/// `calcsEnv` and `calcsOutput` in place for PoB's own code, and the tab is marked
+/// `doryaniCalcsLeftOut` so that `CALCS` knows to calculate. PoB's own `BuildOutput` stays
+/// reachable as `doryaniFullBuildOutput`, for checking that leaving the pass out changes nothing.
+/// If PoB renames any of this the wrap does nothing and loads calculate twice again.
+pub(crate) const ONE_PASS: &str = r#"
+if not common.classes.CalcsTab then LoadModule("Classes/CalcsTab") end
+local CalcsTab = common.classes.CalcsTab
+if CalcsTab and CalcsTab.BuildOutput then
+  local full = CalcsTab.BuildOutput
+  CalcsTab.doryaniFullBuildOutput = full
+  function CalcsTab:BuildOutput(...)
+    local calcs = self.calcs
+    local buildOutput = calcs.buildOutput
+    local main, leftOut
+    calcs.buildOutput = function(build, mode, ...)
+      if mode == "CALCS" and main then
+        leftOut = true
+        return main
+      end
+      local env = buildOutput(build, mode, ...)
+      if mode == "MAIN" then main = env end
+      return env
+    end
+    local ok, err = pcall(full, self, ...)
+    calcs.buildOutput = buildOutput
+    if not ok then error(err, 0) end
+    self.doryaniCalcsLeftOut = leftOut
+  end
+end
+"#;
+
 /// Loading a build, checked. PoB switches builds on its next frame and reports a failure there by
 /// putting a message on its screen, which nobody sees here: the engine would go on answering for
 /// the build it had before. So the switch is verified and a failure is an error.
