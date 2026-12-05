@@ -151,6 +151,27 @@ impl<'a> Session<'a> {
     pub fn view(&self) -> BuildView {
         let (main, ascendancy) = self.build.points_used(self.tree);
         let mut skills = group_views(self.gems, &self.build.skills);
+        // A skill a worn item grants asks for no attributes: the game has none for it, though a
+        // build exported from a character lists the skill as a gem like any other. Told by the
+        // item's line naming that skill at that level.
+        let granted: Vec<(u32, &str)> = self
+            .build
+            .gear
+            .slots
+            .values()
+            .filter_map(|id| self.build.gear.items.get(id))
+            .flat_map(|item| &item.lines)
+            .filter_map(|line| {
+                let (level, name) = line.text.strip_prefix("Grants Skill: Level ")?.split_once(' ')?;
+                Some((level.parse().ok()?, name))
+            })
+            .collect();
+        for (view, group) in skills.iter_mut().zip(&self.build.skills.groups) {
+            let name = self.gems.gem(&group.active.gem).map(|g| g.name.as_str());
+            if group.socketed.is_empty() && granted.iter().any(|(level, skill)| Some(*skill) == name && *level == group.active.level) {
+                view.requirements = [0; 3];
+            }
+        }
         let damage = calculate_all(self.tree, Some(self.items), self.gems, &self.build);
         let mut spirit_reserved = self.build.skills.groups.iter().zip(&skills).filter(|(g, _)| g.enabled).map(|(_, v)| v.spirit).sum();
         let mut calc = calculate(self.tree, Some(self.items), &self.build);
