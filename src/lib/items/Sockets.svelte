@@ -136,7 +136,7 @@
   .opt:hover, .opt.cur { background: var(--panel-2); }
   .opt.clear { grid-template-columns: 36px 1fr; color: var(--ink-2); }
   .thumb { width: 36px; height: 36px; display: grid; place-items: center; }
-  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .thumb img { display: block; width: 36px; height: 36px; object-fit: contain; }
   .oname { display: grid; font-weight: 600; font-size: var(--t-sm); color: var(--ink); }
   .oname small { font-weight: 400; font-size: var(--t-xs); color: var(--ink-3); }
   .olines { display: grid; gap: 1px; font-size: var(--t-xs); color: var(--ink-2); }

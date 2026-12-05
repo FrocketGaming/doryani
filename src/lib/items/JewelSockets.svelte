@@ -80,7 +80,7 @@
   .row:hover, .row.selected { border-color: var(--ink-3); background: var(--panel-2); }
   .row.empty { border-style: dashed; }
   .thumb { grid-row: span 2; width: 36px; height: 36px; display: grid; place-items: center; }
-  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .thumb img { display: block; width: 36px; height: 36px; object-fit: contain; }
   .socket { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--rule-strong); background: radial-gradient(circle, var(--panel-2), var(--ground)); }
   .jname { font: italic 600 13px/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .jname.none { color: var(--ink-3); font-style: normal; font-family: var(--sans); font-weight: 500; }

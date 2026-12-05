@@ -149,7 +149,7 @@
   }
   .spares .spare:hover, .spares .spare.selected { border-color: var(--ink-3); background: var(--panel-2); }
   .thumb { grid-row: span 2; width: 36px; height: 36px; display: grid; place-items: center; }
-  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .thumb img { display: block; width: 36px; height: 36px; object-fit: contain; }
   .sname { font: italic 600 13px/1.25 var(--serif); }
   .stype { font-size: var(--t-xs); color: var(--ink-3); }
   .under { display: flex; gap: 6px; margin-top: 18px; }
