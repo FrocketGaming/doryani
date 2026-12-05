@@ -274,7 +274,8 @@
   .done { margin: 0; display: flex; gap: 8px; align-items: baseline; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
   .done :global(svg) { flex: none; color: var(--gold); translate: 0 2px; }
 
-  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 60px; }
+  /* Room on the right for the scrollbar, which otherwise sits against the gains and across the row rules. */
+  .steps { list-style: none; margin: 0; padding: 0 12px 0 0; display: flex; flex-direction: column; gap: 2px; overflow: auto; scrollbar-gutter: stable; min-height: 60px; }
   .steps li { flex: none; display: flex; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--rule); }
   .steps li:last-child { border-bottom: 0; }
   .steps li.heading { display: block; padding-top: 14px; }
