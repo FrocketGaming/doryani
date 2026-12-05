@@ -109,6 +109,14 @@ impl<'a> Session<'a> {
         self.engine = None;
         // Bring older saves in line with current rules (e.g. a shield saved beside a staff).
         self.settle_hands();
+        // A quest reward of two lines, imported before an import kept its line break, has two
+        // spaces where the break was, and Path of Building doesn't know the reward by that.
+        let parts = self.build.loadouts.configs.iter_mut().flat_map(|part| part.config.iter_mut());
+        for input in self.build.config.iter_mut().chain(parts) {
+            if input.kind == "string" && input.name.starts_with("quest") && input.value.contains("  ") {
+                input.value = input.value.replace("  ", "\n\t");
+            }
+        }
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
         let old = serde_json::from_str::<serde_json::Value>(saved).is_ok_and(|v| v.get("levelAuto").is_none());
