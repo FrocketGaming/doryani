@@ -75,15 +75,20 @@
 </script>
 
 <section class="editor" style:--gc="var(--g-{gem?.color ?? 0})">
+  <div class="body">
+  <div class="work">
+  <!-- While a support is being chosen the list has this place: its title names the skill, and
+       the skill's card is beside it, so the header's controls would only push the list down. -->
+  {#if !picking || beside}
   <header class="band">
     <div class="gem" aria-hidden="true">{#if app.itemData?.art?.gems?.[gem?.name ?? ""]}<GemIcon {gem} size={48} />{:else}<i></i>{/if}</div>
     <div class="ident">
       <div class="meta-row">
         <span class="chip type">{gem?.gemType}</span>
         {#each gem?.tags ?? [] as t}<span class="tag">{t}</span>{/each}
+        <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} />{armRemove ? "Click again to remove" : "Remove"}</button>
       </div>
       <h2>{gem?.name}</h2>
-      {#if gem?.weaponReq}<p class="weap">Requires {gem.weaponReq}</p>{/if}
       <div class="chips">
         <label class="chip"><span>Level</span><input type="number" min="1" max={gem?.levels.length ?? 40} value={group.active.level} onchange={(e) => app.skillOp(api.setGem(group.id, null, num(e, 1, gem?.levels.length ?? 40), group.active.quality))} /></label>
         <label class="chip"><span>Quality</span><input type="number" min="0" max="23" value={group.active.quality} onchange={(e) => app.skillOp(api.setGem(group.id, null, group.active.level, num(e, 0, 23)))} /><span>%</span></label>
@@ -99,16 +104,12 @@
         </span>
       </div>
     </div>
-    <div class="actions">
-      <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} />{armRemove ? "Click again to remove" : "Remove"}</button>
-    </div>
   </header>
+  {/if}
 
   {#if picking && !beside}
     <SupportPicker {group} socket={picking === "socket"} onclose={() => (picking = false)} />
   {:else}
-    <div class="body">
-    <div class="work">
     <section class="figures">
       {#if dmg && dmg.kind !== "None"}
         <div class="fig">
@@ -121,14 +122,14 @@
         <span class="label">Cost</span>
         <strong>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
         {#if view.spirit && lvl?.spirit && view.spirit !== lvl.spirit}<small>{lvl.spirit} base, changed by supports</small>{/if}
-        {#if view.manaCost && lvl?.mana && view.manaCost !== lvl.mana}<small>{lvl.mana} base, before supports and your other cost modifiers</small>{/if}
+        {#if view.manaCost && lvl?.mana && view.manaCost !== lvl.mana}<small title="The gem's own cost at this level, before supports and your other cost modifiers">{lvl.mana} before supports and modifiers</small>{/if}
         {#if !view.spirit && !view.manaCost && view.manaPerSecond}
           <small>while you use it{#if lvl?.manaPerSec && Math.abs(view.manaPerSecond - lvl.manaPerSec) >= 0.05}; {perSec(lvl.manaPerSec)} base, before supports and your other cost modifiers{/if}</small>
         {/if}
       </div>
       <div class="fig" class:bad={unmet.length > 0}>
         <span class="label">Requires</span>
-        <strong>{[view.levelReq && `Lv ${view.levelReq}`, ...view.requirements.map((r, i) => r && `${r} ${NAMES[i]}`)].filter(Boolean).join(" · ") || "Nothing"}</strong>
+        <strong>{[view.levelReq && `Lv ${view.levelReq}`, ...view.requirements.map((r, i) => r && `${r} ${NAMES[i]}`), gem?.weaponReq].filter(Boolean).join(" · ") || "Nothing"}</strong>
         {#if unmet.length}<small>Not met: {unmet.join("; ")}</small>{/if}
       </div>
     </section>
@@ -197,17 +198,19 @@
         <button class="add" class:on={picking === "support"} onclick={() => (picking = "support")}><Plus size={14} strokeWidth={2} />Add support</button>
       {/if}
     </section>
-    </div>
-    {#if gem}<aside class="card"><GemCard {gem} level={group.active.level} quality={group.active.quality} /></aside>{/if}
-    </div>
   {/if}
+  </div>
+  <!-- The skill's own card stays beside whatever is on the left: its header, its supports, or
+       the list of supports to add (so what is being supported stays in view while choosing). -->
+  {#if gem}<aside class="card" class:picking={picking && !beside}><GemCard {gem} level={group.active.level} quality={group.active.quality} /></aside>{/if}
+  </div>
 </section>
 
 <style>
   .editor { min-height: 100%; container-type: inline-size; }
-  .band { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: start; padding: 20px 24px 18px; border-bottom: 1px solid var(--rule); }
+  .band { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 24px 14px; border-bottom: 1px solid var(--rule); }
   .gem {
-    width: 64px; height: 64px; display: grid; place-items: center; border: 1px solid var(--rule-strong); border-radius: 50%;
+    width: 60px; height: 60px; display: grid; place-items: center; border: 1px solid var(--rule-strong); border-radius: 50%;
     background: radial-gradient(circle at 50% 40%, var(--panel-3), var(--ground) 80%);
   }
   .gem i { width: 26px; height: 26px; border-radius: 50%; background: var(--gc); box-shadow: 0 0 0 4px var(--ground), 0 0 0 5px var(--gc); opacity: 0.9; }
@@ -215,14 +218,13 @@
   .type { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-xs); color: var(--ink); }
   .tag { font-size: var(--t-xs); color: var(--ink-3); }
   .tag + .tag::before { content: "· "; }
-  h2 { margin: 6px 0 0; font: italic 600 26px/1.2 var(--serif); color: var(--gc); }
-  .weap { margin: 2px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  h2 { margin: 2px 0 0; font: italic 600 26px/1.2 var(--serif); color: var(--gc); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px;
     border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--ground); color: var(--ink-3); font-size: var(--t-sm);
   }
-  .chip input[type="number"] { width: 52px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
+  .chip input[type="number"] { width: 44px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
   .chip:focus-within { border-color: var(--ink-3); }
   .chip.toggle { cursor: pointer; }
   .chip.toggle input { position: absolute; opacity: 0; pointer-events: none; }
@@ -232,23 +234,27 @@
   .chip.set.on { color: var(--ink); border-color: var(--ink-3); }
   .chip.set:disabled { cursor: default; }
   .chip.set:disabled:not(.on) { opacity: 0.5; }
-  .actions button {
-    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--rule-strong);
+  /* On the tag line, at its far end: out of the way of the controls, which get the full width. */
+  .danger {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); cursor: pointer; white-space: nowrap;
   }
-  .actions .danger:hover, .actions .danger.armed { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
+  .danger:hover, .danger.armed { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
 
-  .figures { display: flex; flex-wrap: wrap; gap: 10px 40px; padding: 14px 24px; border-bottom: 1px solid var(--rule); }
+  /* One row of columns, so a long note wraps in its own column instead of pushing a figure down. */
+  .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 28px; padding: 12px 24px; border-bottom: 1px solid var(--rule); }
   .fig { display: flex; flex-direction: column; gap: 2px; }
   .fig strong { font-size: var(--t-lg); font-weight: 600; }
   .fig small { font-size: var(--t-xs); color: var(--ink-3); }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
-  /* The work on the left, the gem's card on the right; the card goes underneath when it's narrow. */
+  /* The work on the left (header included), the gem's card on the right from the top; the card
+     goes underneath when it's narrow, and out of the way of the list of supports to add. */
   .body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-  .card { position: sticky; top: 0; margin: 16px 20px 20px 4px; padding: 16px 18px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--panel-2); }
+  .card { position: sticky; top: 16px; margin: 16px 20px 20px 4px; padding: 16px 18px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--panel-2); }
   @container (max-width: 820px) {
     .body { grid-template-columns: minmax(0, 1fr); }
     .card { position: static; margin: 4px 24px 24px; max-width: 420px; }
+    .card.picking { display: none; }
   }
 
   .supports { padding: 12px 18px 16px; }
@@ -277,10 +283,6 @@
   }
   .add:hover, .add.on { border-style: solid; background: var(--panel-2); color: var(--ink); }
 
-  @container (max-width: 600px) {
-    .band { grid-template-columns: auto 1fr; }
-    .actions { grid-column: 1 / -1; }
-  }
   .main-on { color: var(--gold); border-color: var(--gold-dim); font-weight: 600; }
   .make-main { cursor: pointer; color: var(--ink-2); background: var(--ground); font: inherit; font-size: var(--t-sm); }
   .make-main:hover { color: var(--ink); border-color: var(--ink-3); }
