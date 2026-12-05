@@ -4,8 +4,10 @@
 use pob_core::export::export_xml;
 use pob_core::import::import_xml;
 use pob_core::items::{Items, Slot};
+use pob_core::session::{Session, leak_game_data};
 use pob_core::skills::Gems;
 use pob_core::Tree;
+use serde_json::{Value, json};
 
 fn tree() -> Tree {
     Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap()
@@ -94,4 +96,27 @@ fn the_monsters_a_build_raises_are_kept() {
     let out = export_xml(&b, &t, None);
     assert!(out.contains(r#"<Spectre id="Metadata/Monsters/VaalMonsters/Zealots/VaalZealotSpearLightning"/>"#), "{}", &out[..out.len().min(600)]);
     assert!(out.contains(r#"<BeastCompanion id="Metadata/Monsters/Wolves/WolfPack"/>"#));
+}
+
+#[test]
+fn a_skill_a_worn_item_grants_asks_for_no_attributes() {
+    let g = gems();
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    let view = |s: &mut Session| -> Value { serde_json::from_str(&s.call("get_build", &json!({})).unwrap().json).unwrap() };
+    let sigil = g.data.gems.iter().find(|x| x.name == "Sigil of Power").expect("Sigil of Power");
+
+    // The skill on its own: a gem with a requirement.
+    let r: Value = serde_json::from_str(&s.call("add_skill", &json!({ "gem": sigil.id })).unwrap().json).unwrap();
+    let group = r["group"].as_u64().unwrap();
+    s.call("set_gem", &json!({ "group": group, "level": 20, "quality": 0 })).unwrap();
+    let needs = |v: &Value| v["skills"][0]["requirements"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap()).sum::<u64>();
+    assert!(needs(&view(&mut s)) > 0, "a level 20 gem needs attributes");
+
+    // The staff that grants it at that level: the skill is the staff's.
+    s.call("new_item", &json!({ "base": "Chiming Staff", "rarity": "Normal", "slot": "Weapon", "itemLevel": 100 })).unwrap();
+    assert_eq!(needs(&view(&mut s)), 0, "the staff grants level 20 Sigil of Power");
+
+    // A gem of another level isn't the staff's skill.
+    s.call("set_gem", &json!({ "group": group, "level": 12, "quality": 0 })).unwrap();
+    assert!(needs(&view(&mut s)) > 0);
 }
