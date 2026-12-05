@@ -83,7 +83,9 @@ export function findings(): Finding[] {
   short("req-items", "items", shortItems);
   const sets = v.spiritSets;
   const spirit = sets ? sets[gear.weaponSet === 1 ? 1 : 0] : { total: stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
-  const over = sets ? sets.find((s) => s.reserved > s.total) : spirit.reserved > spirit.total ? spirit : undefined;
+  // Only the weapon set in use: the other one often has less spirit (no sceptre in it) and is
+  // never swapped to, so being short there is how most characters are, not a fault.
+  const over = spirit.reserved > spirit.total ? spirit : undefined;
   if (over) out.push({ id: "spirit-over", group: "problem", title: "More spirit reserved than you have", detail: `${Math.round(over.reserved)} of ${Math.round(over.total)}`, go: () => (app.tab = "skills") });
   const low = RESISTS.flatMap(([k, name]) => {
     const c = stats[k];
