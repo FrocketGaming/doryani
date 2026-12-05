@@ -88,6 +88,9 @@ pub struct UniqueDef {
     /// Jewels: "Small", "Medium", "Large", "Very Large" or "Variable".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<String>,
+    /// The unique's own level requirement, where it states one; its base's can be lower.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u32>,
 }
 
 /// One item image: file name and inventory footprint in cells.
