@@ -281,7 +281,10 @@
   .path { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
   .path .label { display: block; margin-bottom: 5px; color: var(--amber); }
   .path.loss .label { color: var(--rose); }
-  .path ul { color: var(--ink-2); font-size: var(--t-sm); }
+  /* What the click would give is green and what it would take away is red, to tell at a glance. */
+  .path ul { color: var(--good); font-size: var(--t-sm); }
+  .path.loss ul { color: var(--rose); }
+  .path li.more { color: var(--ink-3); }
   .more { color: var(--ink-3); }
   .calc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
   .calc .label { display: block; margin-bottom: 5px; }

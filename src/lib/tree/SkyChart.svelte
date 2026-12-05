@@ -154,7 +154,19 @@
   const sy = (y: number) => (y - cam.y) * cam.s + H / 2;
   const wx = (px: number) => (px - W / 2) / cam.s + cam.x;
   const wy = (py: number) => (py - H / 2) / cam.s + cam.y;
-  const starR = (n: TreeNode) => Math.max(MAG[n.kind].r * cam.s, MAG[n.kind].min);
+  // Zoomed out to where a region fills the screen, a passive at its true size is a dot of a
+  // couple of pixels. It is held at a size its picture can be made out at instead (the nodes are
+  // far enough apart there), and only shrinks to a dot further out, where they would overlap.
+  const HOLD: Partial<Record<NodeKind, number>> = { normal: 5, attribute: 5, notable: 7.5, keystone: 11 };
+  const HOLD_UNTIL = 2.4;
+  // The legend's shapes are what passives look like as dots, far out. Closer in they are their
+  // own pictures, and a key to the shapes would explain something that isn't on screen. Set
+  // as the chart is drawn (the camera itself isn't reactive).
+  let dots = $state(true);
+  const starR = (n: TreeNode) => {
+    const m = MAG[n.kind], r = m.r * cam.s, hold = HOLD[n.kind];
+    return Math.max(r, m.min, hold ? Math.min(hold, r * HOLD_UNTIL) : 0);
+  };
 
   function fit(animate = true) {
     const b = mainBounds;
@@ -363,6 +375,8 @@
     // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
     // Icons take over from ~3px, so small passives are recognisable at mid zoom too.
     const ICON_FROM = 2.6, ICON_SPAN = 2;
+    const asDots = MAG.normal.r * cam.s * HOLD_UNTIL < ICON_FROM + ICON_SPAN;
+    if (asDots !== dots) dots = asDots;
     for (const n of stars) {
       const x = sx(n.x), y = sy(n.y);
       const r = starR(n);
@@ -778,6 +792,7 @@
     ["jewelSocket", "Jewel socket"],
     ["keystone", "Keystone"],
   ];
+
 </script>
 
 <div class="chart" bind:this={host}>
@@ -813,7 +828,7 @@
   {/if}
 
   <div class="legend">
-    {#each legend as [k, label]}
+    {#each dots ? legend : [] as [k, label]}
       <span class="mag">
         <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
           {#if k === "keystone"}
@@ -828,7 +843,7 @@
         </svg>{label}
       </span>
     {/each}
-    <span class="sep"></span>
+    {#if dots}<span class="sep"></span>{/if}
     {#if app.treeDiff}
       <span class="mag"><i class="dot gold"></i>In both</span>
       <span class="mag"><i class="dot gold ringed"></i>Only yours</span>
