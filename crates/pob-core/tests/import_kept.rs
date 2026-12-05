@@ -57,6 +57,42 @@ Implicits: 0
 		</ItemSet>
 	</Items>"#;
 
+/// `xml` with `more` added as the last children of the root.
+fn with_sections(xml: &str, more: &str) -> String {
+    xml.replace("</PathOfBuilding2>", &format!("{more}\n</PathOfBuilding2>"))
+}
+
+#[test]
+fn the_sections_doryani_does_not_read_are_kept() {
+    let (t, it, g) = (tree(), items(), gems());
+    let notes = "<Notes>\n^xE05030Boss swap:\ntake &lt;Resolute Technique&gt; off\n\t</Notes>";
+    let party = "<Party destination=\"All\" ShowAdvanceTools=\"false\" append=\"false\">\n\t\t<ImportedBuffs name=\"Aura\">Anger\n20|Aura\n</ImportedBuffs>\n\t</Party>";
+    let later = "<SomethingNew kind=\"two\nlines\"><Entry n=\"1\"/></SomethingNew>";
+    let xml = with_sections(&build_xml("", "", "", ""), &format!("\t{notes}\n\t{party}\n\t{later}"));
+    let (b, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(report.warnings, Vec::<String>::new());
+    assert_eq!(report.kept.len(), 2, "party buffs and notes are named: {:?}", report.kept);
+    assert!(report.kept[0].contains("party") && report.kept[1].contains("notes"), "{:?}", report.kept);
+    let out = export_xml(&b, &t, None);
+    // As written: escapes stay escapes, and a line break inside an attribute stays a line break.
+    for section in [notes, party, later] {
+        assert!(out.contains(section), "the export has {section:?}:\n{out}");
+    }
+    roxmltree::Document::parse(&out).expect("the export is well formed");
+    // A saved build keeps them, and a build saved before they were kept still opens.
+    let saved = serde_json::to_string(&b).unwrap();
+    let back: pob_core::Build = serde_json::from_str(&saved).unwrap();
+    assert_eq!(export_xml(&back, &t, None), out);
+    let mut old: Value = serde_json::from_str(&saved).unwrap();
+    old.as_object_mut().unwrap().remove("keptSections").expect("the sections are saved with the build");
+    let old: pob_core::Build = serde_json::from_value(old).unwrap();
+    assert!(!export_xml(&old, &t, None).contains("<Notes>"));
+
+    // A build with neither says nothing about them.
+    let (_, plain) = import_xml(&build_xml("", "", "", ""), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(plain.kept.is_empty());
+}
+
 #[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());

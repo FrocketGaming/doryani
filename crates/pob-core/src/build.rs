@@ -82,6 +82,11 @@ pub struct Build {
     pub spectres: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beasts: Vec<String>,
+    /// The sections of a Path of Building build that Doryani doesn't model (notes, party buffs,
+    /// the Calcs tab's settings, …), each as PoB wrote it and written back on export: PoB gets
+    /// its build back whole, and the engine counts what PoB counted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_sections: Vec<String>,
     /// Loadouts: other passive trees, gear sets, skill sets and configurations (see `loadout`).
     /// The active loadout's parts are the fields above.
     #[serde(default, skip_serializing_if = "crate::loadout::Loadouts::is_empty")]
@@ -216,6 +221,7 @@ impl Build {
             config: vec![],
             spectres: vec![],
             beasts: vec![],
+            kept_sections: vec![],
             loadouts: Default::default(),
         };
         b.set_class(tree, class, None)?;

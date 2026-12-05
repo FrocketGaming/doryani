@@ -223,6 +223,10 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         }
         x.push_str("\t</Config>\n");
     }
+    // The sections Doryani doesn't model, as Path of Building wrote them.
+    for section in &build.kept_sections {
+        let _ = writeln!(x, "\t{section}");
+    }
     x.push_str("</PathOfBuilding2>\n");
     x
 }
