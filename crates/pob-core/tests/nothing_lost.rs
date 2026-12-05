@@ -32,15 +32,6 @@ const LEFT: &[(&str, &str)] = &[
     ("Skills/*/Gem[*]@gemId=", "PoB finds a gem by its skillId"),
     ("Skills/*/Skill[source:Thorns", "PoB makes this group itself from the build's modifiers"),
     ("Skills/*/Skill[source:Explode", "PoB makes this group itself from the build's modifiers"),
-    // ---- Not kept yet: each line goes when its issue is fixed. -------------------------------
-    ("Build@viewMode=", "#42"),
-    ("Build/TimelessData", "#42"),
-    ("Items@showStatDifferences=", "#42"),
-    ("Items/TradeSearchWeights", "#42"),
-    ("Items/ItemSet[*]/Slot[*]@itemPbURL=", "#42"),
-    ("Items/ItemSet[*]/Slot[*]@note=", "#42"),
-    ("Skills@", "#42"),
-    ("Tree/Spec[*]/Notes", "#42"),
 ];
 
 /// `fact` starts with `pattern`, where each `*` in the pattern stands for any run of characters.

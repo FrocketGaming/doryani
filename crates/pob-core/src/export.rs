@@ -112,10 +112,12 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         .collect();
     let _ = writeln!(
         x,
-        "\t<Build level=\"{}\" targetVersion=\"0_1\" className=\"{}\" ascendClassName=\"{}\" mainSocketGroup=\"{main_index}\" characterLevelAutoMode=\"false\">\n{minions}\t</Build>",
+        "\t<Build level=\"{}\" targetVersion=\"0_1\" className=\"{}\" ascendClassName=\"{}\" mainSocketGroup=\"{main_index}\" characterLevelAutoMode=\"false\"{}>\n{minions}{}\t</Build>",
         build.level,
         esc(&build.class),
         esc(asc.map_or("None", |a| a.name.as_str())),
+        attrs(&build.pob),
+        build.build_kept.iter().map(|k| format!("\t\t{k}\n")).collect::<String>(),
     );
 
     // Loadouts: every part goes out, titled with PoB's link tags ("Endgame {2}") so PoB groups
@@ -157,7 +159,7 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
 
     // Items: one pool, then each gear set.
     let second = item_parts.get(ai).map_or(build.gear.weapon_set == 1, |p| p.weapon_set == 1);
-    let _ = writeln!(x, "\t<Items activeItemSet=\"{}\" useSecondWeaponSet=\"{second}\">", ai + 1);
+    let _ = writeln!(x, "\t<Items activeItemSet=\"{}\" useSecondWeaponSet=\"{second}\"{}>", ai + 1, attrs(&build.gear.pob));
     for (id, item) in &build.gear.items {
         match &item.pob {
             // Unedited since import: give PoB back exactly what it wrote.
@@ -172,22 +174,35 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
     for (i, part) in item_parts.iter().enumerate() {
         let title = if multi { format!(" title=\"{}\"", esc(&titled(Part::Items, i, &part.title))) } else { String::new() };
         let _ = writeln!(x, "\t\t<ItemSet id=\"{}\"{title} useSecondWeaponSet=\"{}\">", i + 1, part.weapon_set == 1);
+        // A slot's note and trade link, as PoB had them.
+        let more = |name: &str| part.slot_attrs.get(name).map(attrs).unwrap_or_default();
+        let mut written: Vec<&str> = vec![];
         for (slot, id) in &part.slots {
             let active = if part.active.contains(slot) { " active=\"true\"" } else { "" };
-            let _ = writeln!(x, "\t\t\t<Slot name=\"{}\" itemId=\"{id}\"{active}/>", pob_slot(*slot));
+            let name = pob_slot(*slot);
+            let _ = writeln!(x, "\t\t\t<Slot name=\"{name}\" itemId=\"{id}\"{active}{}/>", more(name));
+            written.push(name);
         }
         for (name, id) in &part.other_slots {
-            let _ = writeln!(x, "\t\t\t<Slot name=\"{}\" itemId=\"{id}\"/>", esc(name));
+            let _ = writeln!(x, "\t\t\t<Slot name=\"{}\" itemId=\"{id}\"{}/>", esc(name), more(name));
+            written.push(name.as_str());
+        }
+        // A note on a slot that holds nothing.
+        for name in part.slot_attrs.keys().filter(|n| !written.contains(&n.as_str())) {
+            let _ = writeln!(x, "\t\t\t<Slot name=\"{}\" itemId=\"0\"{}/>", esc(name), more(name));
         }
         for kept in &part.kept {
             let _ = writeln!(x, "\t\t\t{kept}");
         }
         x.push_str("\t\t</ItemSet>\n");
     }
+    for kept in &build.gear.kept {
+        let _ = writeln!(x, "\t\t{kept}");
+    }
     x.push_str("\t</Items>\n");
 
     // Skills.
-    let _ = writeln!(x, "\t<Skills activeSkillSet=\"{}\">", as_ + 1);
+    let _ = writeln!(x, "\t<Skills activeSkillSet=\"{}\"{}>", as_ + 1, attrs(&build.skills.pob));
     for (i, part) in skill_parts.iter().enumerate() {
         let title = if multi { format!(" title=\"{}\"", esc(&titled(Part::Skills, i, &part.title))) } else { String::new() };
         let _ = writeln!(x, "\t\t<SkillSet id=\"{}\"{title}>", i + 1);
@@ -295,10 +310,11 @@ fn write_spec(x: &mut String, b: &Build, tree: &Tree, class_pos: usize, title: &
     }
     let _ = writeln!(
         x,
-        "\t\t\t<Overrides>\n\t\t\t\t<AttributeOverride strNodes=\"{}\" dexNodes=\"{}\" intNodes=\"{}\"/>\n\t\t\t</Overrides>\n\t\t</Spec>",
+        "\t\t\t<Overrides>\n\t\t\t\t<AttributeOverride strNodes=\"{}\" dexNodes=\"{}\" intNodes=\"{}\"/>\n\t\t\t</Overrides>\n{}\t\t</Spec>",
         by_attr[0].join(","),
         by_attr[1].join(","),
         by_attr[2].join(","),
+        b.spec_kept.iter().map(|k| format!("\t\t\t{k}\n")).collect::<String>(),
     );
 }
 

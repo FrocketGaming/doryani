@@ -350,6 +350,9 @@ pub struct Skills {
     /// shown ones keep their places, which is how PoB's results are matched to them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_groups: Vec<String>,
+    /// Attributes of PoB's <Skills> element that Doryani doesn't model (Skills tab preferences).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pob: BTreeMap<String, String>,
 }
 
 /// What the Skills tab shows for one group, computed from the data.

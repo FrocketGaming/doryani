@@ -38,6 +38,9 @@ pub struct TreePart {
     pub level: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_auto: Option<bool>,
+    /// The tree's other children as PoB wrote them (notes on single passives).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 /// A gear set (PoB ItemSet): what's equipped where, which flasks and charms are on, and the
@@ -58,6 +61,9 @@ pub struct ItemPart {
     /// The set's other children as PoB wrote them (runes socketed on the character).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<String>,
+    /// What PoB writes on each slot besides its item (a note, a trade link), by PoB slot name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slot_attrs: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// A skill set (PoB SkillSet) and its main skill.
@@ -239,10 +245,12 @@ impl Build {
             tree_sockets: self.gear.tree_sockets.clone(),
             level: Some(self.level),
             level_auto: Some(self.level_auto),
+            kept: self.spec_kept.clone(),
         }
     }
     pub(crate) fn put_tree_part(&mut self, p: &TreePart) {
         self.ascendancy = p.ascendancy.clone();
+        self.spec_kept = p.kept.clone();
         self.allocated = p.allocated.clone();
         self.attribute_choices = p.attribute_choices.clone();
         self.weapon_set_nodes = p.weapon_set_nodes.clone();
@@ -262,10 +270,12 @@ impl Build {
             active: self.gear.active.clone(),
             weapon_set: self.gear.weapon_set,
             kept: self.gear.set_kept.clone(),
+            slot_attrs: self.gear.slot_attrs.clone(),
         }
     }
     fn put_item_part(&mut self, p: &ItemPart) {
         self.gear.set_kept = p.kept.clone();
+        self.gear.slot_attrs = p.slot_attrs.clone();
         self.gear.slots = p.slots.clone();
         self.gear.other_slots = p.other_slots.clone();
         self.gear.active = p.active.clone();

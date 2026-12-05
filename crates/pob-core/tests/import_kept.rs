@@ -287,6 +287,60 @@ fn what_another_loadout_loses_is_said_under_its_name() {
 }
 
 #[test]
+fn display_settings_and_annotations_are_kept() {
+    let (t, it, g) = (tree(), items(), gems());
+    let timeless = "<TimelessData devotionVariant1=\"2\" devotionVariant2=\"1\" searchList=\"fire\" searchListFallback=\"\"/>";
+    let weights = "<TradeSearchWeights><Stat label=\"Total Life\" stat=\"Life\" weightMult=\"1.00\"/></TradeSearchWeights>";
+    let notes = "<Notes><Note nodeId=\"47175\">Take this &amp; that first</Note></Notes>";
+    let gear = MAUL_AND_SCEPTRE
+        .replace("<Items activeItemSet=\"1\">", "<Items activeItemSet=\"1\" showStatDifferences=\"true\">")
+        .replace("<Slot name=\"Weapon 1\" itemId=\"1\"/>", "<Slot name=\"Weapon 1\" itemId=\"1\" itemPbURL=\"https://example.invalid/t?x=1&amp;y=2\" note=\"upgrade\nsoon\"/><Slot name=\"Belt\" itemId=\"0\" itemPbURL=\"\" note=\"buy a belt\"/><Slot name=\"Amulet\" itemId=\"0\" itemPbURL=\"\"/>")
+        .replace("</Items>", &format!("{weights}</Items>"));
+    let xml = build_xml("", timeless, &gear, "")
+        .replace("mainSocketGroup=\"1\">", "mainSocketGroup=\"1\" viewMode=\"ITEMS\">")
+        .replace("masteryEffects=\"\"/>", &format!("masteryEffects=\"\">{notes}</Spec>"))
+        .replace("<Skills activeSkillSet=\"1\">", "<Skills activeSkillSet=\"1\" defaultGemLevel=\"normalMaximum\" sortGemsByDPS=\"true\">");
+    let (b, report) = import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(report.kept.is_empty(), "none of it changes a number, so none of it is listed: {:?}", report.kept);
+
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let el = |tag: &str| doc.descendants().find(|n| n.has_tag_name(tag)).unwrap_or_else(|| panic!("no <{tag}> in:\n{out}"));
+    assert_eq!(el("Build").attribute("viewMode"), Some("ITEMS"));
+    assert_eq!(el("Build").attribute("level"), Some("90"));
+    assert_eq!(el("TimelessData").attribute("searchList"), Some("fire"));
+    assert_eq!(el("TimelessData").parent().unwrap().tag_name().name(), "Build");
+    assert_eq!(el("Items").attribute("showStatDifferences"), Some("true"));
+    assert_eq!(el("Stat").attribute("label"), Some("Total Life"));
+    assert_eq!(el("TradeSearchWeights").parent().unwrap().tag_name().name(), "Items");
+    assert_eq!((el("Skills").attribute("defaultGemLevel"), el("Skills").attribute("sortGemsByDPS")), (Some("normalMaximum"), Some("true")));
+    assert_eq!(el("Note").text(), Some("Take this & that first"));
+    assert_eq!(el("Notes").parent().unwrap().tag_name().name(), "Spec");
+    let slot = |name: &str| doc.descendants().find(|n| n.has_tag_name("Slot") && n.attribute("name") == Some(name));
+    let weapon = slot("Weapon 1").unwrap();
+    assert_eq!(weapon.attribute("itemPbURL"), Some("https://example.invalid/t?x=1&y=2"));
+    assert!(out.contains("note=\"upgrade\nsoon\""), "the note's line break is written as one:\n{out}");
+    // A note on a slot that holds nothing is written with the empty slot; a slot with nothing to say isn't.
+    let belt = slot("Belt").unwrap();
+    assert_eq!((belt.attribute("itemId"), belt.attribute("note"), belt.attribute("itemPbURL")), (Some("0"), Some("buy a belt"), None));
+    assert!(slot("Amulet").is_none());
+
+    // Each tree keeps its own notes, and each gear set its own slot notes.
+    let two = xml
+        .replace("</Tree>", "<Spec title=\"Other\" treeVersion=\"0_5\" nodes=\"\" masteryEffects=\"\"/></Tree>")
+        .replace(&format!("{weights}</Items>"), "<ItemSet id=\"2\" title=\"Other\" useSecondWeaponSet=\"nil\"><Slot name=\"Weapon 1\" itemId=\"2\" note=\"swap\"/></ItemSet></Items>");
+    let (b, _) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.loadouts.trees.iter().map(|p| p.kept.len()).collect::<Vec<_>>(), [1, 0]);
+    assert_eq!(b.loadouts.items.iter().map(|p| p.slot_attrs.len()).collect::<Vec<_>>(), [2, 1]);
+    let out = export_xml(&b, &t, None);
+    let doc = roxmltree::Document::parse(&out).unwrap();
+    let notes: Vec<usize> = doc.descendants().filter(|n| n.has_tag_name("Spec")).map(|s| s.children().filter(|c| c.has_tag_name("Notes")).count()).collect();
+    assert_eq!(notes, [1, 0]);
+    let swap: Vec<Option<&str>> = doc.descendants().filter(|n| n.has_tag_name("ItemSet")).map(|s| s.children().find(|c| c.attribute("name") == Some("Weapon 1")).and_then(|c| c.attribute("note"))).collect();
+    assert_eq!(swap, [Some("upgrade soon"), Some("swap")], "read back by an XML reader, a line break in an attribute is a space");
+}
+
+#[test]
 fn giants_blood_holds_an_off_hand_beside_a_two_handed_mace() {
     let (t, it, g) = (tree(), items(), gems());
     let giants_blood = t.data.nodes.iter().find(|n| n.name == "Giant's Blood").expect("Giant's Blood").id;
