@@ -21,7 +21,21 @@
   // Measured live, so the clamp follows content that arrives with the preview.
   let tw = $state(320), th = $state(160);
   const size = $derived({ w: tw, h: th });
-  const CAP = 8;
+  // A tooltip taller than the chart can't be scrolled (the pointer is on the passive), so it
+  // tightens instead: each step lists fewer lines per section, until it fits. A new passive starts
+  // from the full lists again.
+  let tight = $state(0);
+  let tightFor = -1;
+  $effect.pre(() => {
+    if (id !== tightFor) {
+      tightFor = id;
+      tight = 0;
+    }
+  });
+  $effect(() => {
+    if (th > H - 16 && tight < 3) tight++;
+  });
+  const CAP = $derived([8, 5, 3, 2][tight]);
 
   const n = $derived(app.byId.get(id)!);
   const choice = $derived(app.view?.build.attributeChoices[id]);
@@ -90,7 +104,7 @@
   // The passive on its own, when the click takes a path to it or the passives depending on it.
   const several = $derived(!!p && (p.add.length > 1 || p.remove.length > 1));
   const alone = $derived(changes && several && p?.calcAlone ? pobChanges(p.calcAlone, compare.baseline) : null);
-  const STATS = $derived(several ? 8 : 12);
+  const STATS = $derived((several ? [8, 5, 3, 2] : [12, 8, 5, 3])[tight]);
   // The main skill by name, when the gem list is loaded (it is once Skills has been opened).
   const mainName = $derived.by(() => {
     const g = app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill);
@@ -113,7 +127,8 @@
   });
   const top = $derived.by(() => {
     const want = awayY < 0 ? y - size.h - 24 : y + 24;
-    return Math.min(Math.max(8, want), H - size.h - 8);
+    // Should it still be taller than the chart, the top stays in view: the passive's name and stats.
+    return Math.max(8, Math.min(want, H - size.h - 8));
   });
 </script>
 
@@ -134,7 +149,7 @@
         {#each s.split("\n") as line}<li>{line}</li>{/each}
       {/each}
     </ul>
-    {#if glossary.on}
+    {#if glossary.on && tight < 2}
       {#each termsIn(v.stats.join("\n")).slice(0, 2) as t}<p class="term"><b>{t.title}:</b> {t.short}</p>{/each}
     {/if}
   {/if}
