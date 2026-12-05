@@ -433,6 +433,8 @@ export interface ImportReport {
   /** Names of the build's loadouts (empty: one setup). */
   loadouts: string[];
   warnings: string[];
+  /** What came across but isn't shown here: Path of Building still counts it, and export writes it back. */
+  kept: string[];
 }
 
 /** What the power heat map scores: passives you could take (with their paths, nearest first)

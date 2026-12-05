@@ -110,6 +110,13 @@
         {:else}
           <p class="clean"><Check size={14} strokeWidth={2.2} />Everything carries over.</p>
         {/if}
+        {#if report.kept?.length}
+          <ul class="kept">
+            {#each report.kept as k}
+              <li>{k}</li>
+            {/each}
+          </ul>
+        {/if}
       {:else}
         <p class="quiet">You see what will come across before anything is imported.</p>
       {/if}
@@ -168,6 +175,7 @@
   .warnings :global(svg) { flex: none; color: var(--amber); transform: translateY(2px); }
   .clean { display: flex; gap: 6px; align-items: center; margin: 12px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
   .clean :global(svg) { color: var(--gold); }
+  .kept { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-sm); color: var(--ink-3); }
 
   footer { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
   footer .quiet { margin-right: auto; font-size: var(--t-xs); }

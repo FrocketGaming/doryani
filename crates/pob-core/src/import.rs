@@ -62,6 +62,9 @@ pub struct ImportReport {
     pub loadouts: Vec<String>,
     /// Things that didn't come across, in plain words.
     pub warnings: Vec<String>,
+    /// Things that did come across but that Doryani doesn't show: Path of Building still counts
+    /// them, and they go back out on export.
+    pub kept: Vec<String>,
 }
 
 /// Decode a PoB build code (or raw XML) into XML text.
@@ -287,6 +290,23 @@ fn pob_item(xml: &str, n: roxmltree::Node<'_, '_>) -> PobItem {
         _ => String::new(),
     };
     PobItem { attrs: extra_attrs(n, &["id"], &[]), inner }
+}
+
+/// An element as the build had it, to be written back as it came. `xml` is the text the
+/// document was parsed from: the line breaks and tabs `keep_attribute_breaks` wrote as character
+/// references are put back, since Path of Building's reader drops a reference it doesn't know.
+fn raw(xml: &str, n: roxmltree::Node<'_, '_>) -> String {
+    xml[n.range()].replace("&#10;", "\n").replace("&#9;", "\t")
+}
+
+/// The child elements of `n` that Doryani doesn't model (every tag not in `known`), as written.
+fn kept_children(xml: &str, n: roxmltree::Node<'_, '_>, known: &[&str]) -> Vec<String> {
+    n.children().filter(|c| c.is_element() && !known.contains(&c.tag_name().name())).map(|c| raw(xml, c)).collect()
+}
+
+/// The text of an element's own text nodes.
+fn text_of(n: roxmltree::Node<'_, '_>) -> String {
+    n.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect()
 }
 
 fn attr<'a, 'i>(n: roxmltree::Node<'a, 'i>, name: &str) -> Option<&'a str> {
@@ -785,6 +805,18 @@ fn import_with(
 
     for (tag, kept) in [("Spectre", &mut b.spectres), ("BeastCompanion", &mut b.beasts)] {
         kept.extend(build_el.children().filter(|c| c.has_tag_name(tag)).filter_map(|c| attr(c, "id")).map(str::to_owned));
+    }
+
+    // ---- The sections Doryani doesn't model ------------------------------------------------
+    // Notes, party buffs, the Calcs tab's settings, where the build was imported from, the tree
+    // view: kept as Path of Building wrote them, so it gets them back and counts what it counted.
+    b.kept_sections = kept_children(xml, root, &["Build", "Tree", "Items", "Skills", "Config"]);
+    let buffs = child(root, "Party").into_iter().flat_map(|p| p.children()).any(|c| c.has_tag_name("ImportedBuffs") && !text_of(c).trim().is_empty());
+    if buffs {
+        report.kept.push("Buffs from party members (Path of Building's Party tab) are counted in the numbers. Doryani keeps them but can't show or change them.".into());
+    }
+    if child(root, "Notes").is_some_and(|n| !text_of(n).trim().is_empty()) {
+        report.kept.push("The build's notes are kept for Path of Building. Doryani doesn't show them.".into());
     }
 
     b.name = format!("Imported {}", b.ascendancy.as_deref().unwrap_or(&b.class));
