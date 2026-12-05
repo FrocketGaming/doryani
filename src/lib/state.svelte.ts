@@ -971,7 +971,7 @@ class AppState {
         const was = offBefore[off];
         if (was !== undefined && after.build.gear.slots[off] === undefined && after.build.gear.slots[weap] !== offBefore[weap]) {
           const name = after.items[was]?.name ?? "Your offhand";
-          queueMicrotask(() => this.tell(`${name} moved to Not equipped: your new weapon is two-handed.`));
+          queueMicrotask(() => this.tell(`${name} moved to Not equipped: it can't be held with your new weapon.`));
         }
       }
       if ("item" in r) {

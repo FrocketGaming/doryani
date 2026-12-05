@@ -306,6 +306,8 @@ export interface LoadoutsView {
 
 export interface BuildView {
   build: Build;
+  /** Whether the off hand of weapon set I and II can hold anything (not beside a two-handed weapon, unless a passive lets it). */
+  offhandOpen: [boolean, boolean];
   loadouts: LoadoutsView;
   points: {
     main: number;

@@ -263,6 +263,21 @@ impl Build {
         }
     }
 
+    /// What the passives and worn items that count for weapon set `set` (0 = I, 1 = II) let the
+    /// hands hold in that set.
+    pub fn hands(&self, tree: &Tree, set: u8) -> crate::items::Hands {
+        let other = &self.weapon_set_nodes[if set == 1 { 0 } else { 1 }];
+        let passives = self.allocated.iter().filter(|id| !other.contains(id)).filter_map(|id| tree.node(*id)).flat_map(|n| n.stats.iter().map(String::as_str));
+        let worn = self
+            .gear
+            .slots
+            .iter()
+            .filter(|(slot, _)| slot.weapon_set().is_none_or(|w| w == set))
+            .filter_map(|(_, id)| self.gear.items.get(id))
+            .flat_map(|item| item.lines.iter().map(|l| l.text.as_str()));
+        crate::items::Hands::of(passives.chain(worn))
+    }
+
     /// Allocated passives that count right now: the main tree and the weapon set in use.
     pub fn active_nodes(&self) -> impl Iterator<Item = &NodeId> {
         let off = &self.weapon_set_nodes[if self.gear.weapon_set == 1 { 0 } else { 1 }];

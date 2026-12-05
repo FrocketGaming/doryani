@@ -60,6 +60,7 @@
     {names}
     {set}
     selected={targetSlot}
+    open={app.view?.offhandOpen}
     traced={app.traceSlots}
     unmet={app.view?.calc.unmet ?? {}}
     sockets={app.showSockets}

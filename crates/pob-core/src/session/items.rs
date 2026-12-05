@@ -99,12 +99,13 @@ impl<'a> Session<'a> {
             if !s.accepts(base) {
                 return Err(format!("A {} can't go in the {} slot.", base.item_type, s.label()));
             }
-            self.build.gear.check_hands(self.items, s, base)?;
+            self.build.gear.check_hands(self.items, s, base, item.rarity == Rarity::Unique, self.build.hands(self.tree, s.weapon_set().unwrap_or(0)))?;
             self.build.gear.slots.insert(s, id);
         }
         self.build.gear.items.insert(id, item);
         if let Some(s) = slot {
-            self.build.gear.resolve_hands(self.items, s);
+            let hands = self.build.hands(self.tree, s.weapon_set().unwrap_or(0));
+            self.build.gear.resolve_hands(self.items, s, hands);
         }
         Ok(id)
     }
@@ -160,12 +161,13 @@ impl<'a> Session<'a> {
                 if !slot.accepts(base) {
                     return Err(format!("A {} can't go in the {} slot.", base.item_type, slot.label()));
                 }
-                self.build.gear.check_hands(self.items, slot, base)?;
+                self.build.gear.check_hands(self.items, slot, base, item.rarity == Rarity::Unique, self.build.hands(self.tree, slot.weapon_set().unwrap_or(0)))?;
                 let mut after = self.build.clone();
                 item.id = after.gear.alloc_id();
                 after.gear.slots.insert(slot, item.id);
                 after.gear.items.insert(item.id, item.clone());
-                after.gear.resolve_hands(self.items, slot);
+                let hands = after.hands(self.tree, slot.weapon_set().unwrap_or(0));
+                after.gear.resolve_hands(self.items, slot, hands);
                 // The estimate is a full calculation; skip it when PoB's engine does the numbers
                 // (ranking a picker's mods asks for dozens of these).
                 let estimate = arg::<Option<bool>>(args, "estimate")?.unwrap_or(true);
@@ -271,12 +273,13 @@ impl<'a> Session<'a> {
                 if !slot.accepts(base) {
                     return Err(format!("A {} can't go in the {} slot.", base.item_type, slot.label()));
                 }
-                self.build.gear.check_hands(self.items, slot, base)?;
+                self.build.gear.check_hands(self.items, slot, base, item.rarity == Rarity::Unique, self.build.hands(self.tree, slot.weapon_set().unwrap_or(0)))?;
                 self.build.gear.slots.retain(|_, v| *v != id);
                 self.build.gear.tree_sockets.retain(|_, v| *v != id);
                 self.build.gear.other_slots.retain(|_, v| *v != id);
                 self.build.gear.slots.insert(slot, id);
-                self.build.gear.resolve_hands(self.items, slot);
+                let hands = self.build.hands(self.tree, slot.weapon_set().unwrap_or(0));
+                self.build.gear.resolve_hands(self.items, slot, hands);
                 changed(self)
             }
             // Put a jewel in a passive tree socket (it moves there from wherever it was).
@@ -345,7 +348,7 @@ impl<'a> Session<'a> {
                     if !s.accepts(base) {
                         return Err(format!("A {} can't go in the {} slot.", base.item_type, s.label()));
                     }
-                    self.build.gear.check_hands(self.items, s, base)?;
+                    self.build.gear.check_hands(self.items, s, base, item.rarity == Rarity::Unique, self.build.hands(self.tree, s.weapon_set().unwrap_or(0)))?;
                     self.build.gear.slots.insert(s, item.id);
                 }
                 self.build.gear.next_id = self.build.gear.next_id.max(item.id);

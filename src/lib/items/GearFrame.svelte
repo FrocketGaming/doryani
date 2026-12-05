@@ -12,6 +12,7 @@
     names = {},
     set = 0,
     selected = null,
+    open,
     traced = [],
     unmet = {},
     sockets = false,
@@ -25,6 +26,8 @@
     /** Weapon set shown (0 or 1). */
     set?: number;
     selected?: Slot | null;
+    /** Whether the off hand of set I and II can hold anything, when the build's passives decide it. */
+    open?: boolean[];
     traced?: Slot[];
     /** Unmet requirements by item id: marks the item. */
     unmet?: Record<string, string[]>;
@@ -47,6 +50,7 @@
   function blockedBy(slot: Slot): Item | undefined {
     const weaponSlot = slot === "Offhand" ? "Weapon" : slot === "Offhand2" ? "Weapon2" : null;
     if (!weaponSlot) return undefined;
+    if (open?.[slot === "Offhand" ? 0 : 1]) return undefined;
     const w = itemIn(weaponSlot);
     const base = w ? app.itemData?.bases.find((b) => b.name === w.base) : undefined;
     return base && base.tags.includes("twohand") && base.itemType !== "Bow" ? w : undefined;
