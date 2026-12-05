@@ -11,3 +11,5 @@ data/UPDATE-REPORT.md
 parity/REPORT.md
 parity/roundtrip/
 /src-tauri/pob
+# The working rules for this repository, kept on the machine and not committed.
+CLAUDE.md
