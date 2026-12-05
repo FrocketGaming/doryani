@@ -91,15 +91,35 @@ do
 end
 "#;
 
+/// The compiler's and the collector's settings, in place of the ones PoB's Launch.lua sets for its
+/// own window (`maxtrace=20000`, `maxmcode=8192`, a collector pause of 400). Measured on a level 91
+/// build, loading it edited and scoring passives against it, over and over:
+/// - PoB's 8 MB of compiled code fills about once per load, and a full cache is thrown away whole,
+///   so every load compiled most of its code again (slower than not compiling at all). With 64 MB
+///   and room for twice the traces a load takes about a fifth less time. Scoring is unchanged.
+/// - Compiled code keeps the tables it was compiled against, old builds among them: left alone,
+///   the larger cache held some 290 MB of them after thirty loads. So `LOAD` drops the compiled
+///   code every few loads, which keeps that near 60 MB for most of the gain.
+/// - A pause of 400 lets the heap reach four times what is in use before the collector starts
+///   again; 200 (Lua's own default) halves the engine's peak and costs no time.
+pub(crate) const TUNING: &str = r#"
+jit.opt.start('maxtrace=40000', 'maxmcode=65536')
+collectgarbage("setpause", 200)
+"#;
+
 /// Loading a build, checked. PoB switches builds on its next frame and reports a failure there by
 /// putting a message on its screen, which nobody sees here: the engine would go on answering for
 /// the build it had before. So the switch is verified and a failure is an error.
 /// PoB runs from a checkout in developer mode, where closing a build saves it to disk first; the
 /// engine never saves builds, and a save that fails must not stop the next build from loading, so
 /// that is switched off. The message popups a load can open are dropped: there is no one to read them.
+/// Every eighth load starts by dropping the compiled code, and with it the old builds it holds (see `TUNING`).
 pub(crate) const LOAD: &str = r#"
 main.disableDevAutoSave = true
+local loads = 0
 return function(xml, name)
+  loads = loads + 1
+  if loads % 8 == 0 then jit.flush() end
   launch.promptMsg = nil
   loadBuildFromXML(xml, name)
   local problem = launch.promptMsg
