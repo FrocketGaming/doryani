@@ -225,12 +225,18 @@ end
 /// engine never saves builds, and a save that fails must not stop the next build from loading, so
 /// that is switched off. The message popups a load can open are dropped: there is no one to read them.
 /// Every eighth load starts by dropping the compiled code, and with it the old builds it holds (see `TUNING`).
+/// Every load starts by emptying the skills PoB keeps worked out (`GlobalCache`). PoB empties them
+/// when a build is edited but not when another is opened, and keeps them under a name made of the
+/// skill and its place in the build, not of the build: so the first calculation of a build could
+/// take a skill of the build before for its own (a build seen 3.5% short of its damage when it
+/// was loaded after one other in particular, and right after any other).
 pub(crate) const LOAD: &str = r#"
 main.disableDevAutoSave = true
 local loads = 0
 return function(xml, name)
   loads = loads + 1
   if loads % 8 == 0 then jit.flush() end
+  if wipeGlobalCache then wipeGlobalCache() end
   launch.promptMsg = nil
   loadBuildFromXML(xml, name)
   local problem = launch.promptMsg
