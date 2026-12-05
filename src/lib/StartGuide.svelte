@@ -46,6 +46,13 @@
   const ICONS = { weapon: Swords, skill: Sparkles, support: Gem, passive: Star, fit: Ruler, gear: Shirt };
   /** Where the gear rows begin, for their heading. */
   const firstGear = $derived(starter.steps.findIndex((s) => s.kind === "gear"));
+  const whole = (v: number) => Math.round(v).toLocaleString("en-US");
+  /** One number against another, as a difference in percent. */
+  const versus = (v: number, than: number) => {
+    if (!(than > 0)) return "";
+    const d = (v / than - 1) * 100;
+    return Math.abs(d) < 0.5 ? "same" : `${d > 0 ? "+" : "−"}${Math.abs(d) >= 10 ? Math.round(Math.abs(d)) : Math.abs(d).toFixed(1)}%`;
+  };
   const gain = (v: number) => `+${v >= 10 ? Math.round(v) : v.toFixed(1)}%`;
 
   function go() {
@@ -172,6 +179,22 @@
                 <p class="title"><span>{s.title}</span>{#if s.gain}<b class="gain">{s.gain}</b>{/if}{#if s.slot && !starter.running}{@const slot = s.slot}<button class="link" onclick={() => trade(slot)} title="Open the trade search for this slot, on the Items tab">Find on trade</button>{/if}</p>
                 {#if s.why}<p class="why">{s.why}</p>{/if}
                 {#if s.detail}<p class="detail"><Explained text={s.detail} /></p>{/if}
+                {#if s.setups?.length}
+                  {@const used = s.setups.find((u) => u.chosen)}
+                  <p class="sub">Ways to arm it</p>
+                  <ul class="setups">
+                    {#each s.setups as u, n}
+                      <li class:on={u.chosen}>
+                        <p class="way">
+                          <span class="name">{u.label}<small>{u.hands}</small></span>
+                          <span class="nums" title="Damage per second and Effective Hit Pool with it equipped{u.chosen ? '' : ', and how that compares with the one in use'}">{whole(u.dps)} DPS{#if used && !u.chosen}<i>{versus(u.dps, used.dps)}</i>{/if} · {whole(u.ehp)} EHP{#if used && !u.chosen}<i>{versus(u.ehp, used.ehp)}</i>{/if}</span>
+                          {#if u.chosen}<span class="inuse">In use</span>{:else}<button class="link" disabled={starter.running || starter.arming} onclick={() => starter.arm(n)} title="Equip this in place of the one in use">Use this</button>{/if}
+                        </p>
+                        {#each u.items as it}<p class="fitted"><span>{it.label}</span>{it.mods.map((m) => m.text).join(", ")}</p>{/each}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
                 {#if s.base}
                   <p class="sub">Base</p>
                   <ul class="mods"><li><span>{s.base.name}</span><b>{gain(s.base.gain)}</b></li></ul>
@@ -179,7 +202,7 @@
                 {#if s.mods?.length}
                   <p class="sub">Mods</p>
                   <ul class="mods">
-                    {#each s.mods as m}<li><span>{m.text}</span><b>{gain(m.gain)}</b></li>{/each}
+                    {#each s.mods as m}<li><span>{m.text}</span><b title={m.note ? "Listed whatever it adds to the numbers" : undefined}>{m.note ?? gain(m.gain)}</b></li>{/each}
                   </ul>
                 {/if}
                 {#if s.uniques?.length}
@@ -284,6 +307,19 @@
   .sub { margin: 6px 0 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   .steps .mods li { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; border: 0; font-size: var(--t-xs); color: var(--ink-2); line-height: 1.45; }
   .mods b { flex: none; color: var(--gold-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .setups { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .steps .setups li { display: block; padding: 5px 8px; border: 1px solid var(--rule); border-radius: var(--r-sm); }
+  .steps .setups li.on { border-color: var(--rule-strong); background: var(--panel-2); }
+  .way { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: var(--t-xs); }
+  .way .name { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); }
+  .way small { margin-left: 8px; font-size: inherit; font-weight: 400; color: var(--ink-3); }
+  .way .nums { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .way .nums i { margin-left: 4px; font-style: normal; color: var(--ink-3); }
+  .way .inuse { flex: none; min-width: 52px; text-align: right; color: var(--gold-dim); font-weight: 600; }
+  .way .link { min-width: 52px; text-align: right; }
+  .way .link:disabled { opacity: 0.5; cursor: default; }
+  .fitted { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-3); line-height: 1.45; }
+  .fitted span { margin-right: 6px; color: var(--ink-2); }
   .link { flex: none; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--t-xs); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .link:hover { color: var(--ink); }
   .mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--ink-3); }

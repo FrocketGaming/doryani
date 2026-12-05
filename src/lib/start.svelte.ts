@@ -11,6 +11,25 @@ import { reasonFor } from "./reasons";
 import { CLASS_ATTRS, SUGGESTED, baseAttributes } from "./items/util";
 import { skillUnlock, supportSocketsAt, supportTierAt } from "./skills/tiers";
 
+/** A mod the plan names for a slot: what it adds in percent, or why it is listed anyway. */
+export interface StartMod {
+  text: string;
+  gain: number;
+  note?: string;
+}
+/** One way to arm the build (a staff; a wand and a focus), fitted with the best mods it can roll,
+ *  and the build's numbers with it on. */
+export interface StartSetup {
+  label: string;
+  /** "Two-handed", "One-handed with an off hand". */
+  hands: string;
+  dps: number;
+  ehp: number;
+  /** The one equipped. */
+  chosen: boolean;
+  /** What it is made of: enough to equip it again. */
+  items: { slot: Slot; label: string; base: string; level: number; made: { name: string; mods: string[]; roll: number }; mods: StartMod[] }[];
+}
 export interface StartStep {
   kind: "weapon" | "skill" | "support" | "passive" | "fit" | "gear";
   title: string;
@@ -22,11 +41,13 @@ export interface StartStep {
   detail?: string;
   /** Gear: the slot, and the mods that add the most there ("#" is the roll; gain in percent). */
   slot?: Slot;
-  mods?: { text: string; gain: number }[];
+  mods?: StartMod[];
   /** Gear: the plain base that does most in the slot, of those the character can wear. */
   base?: { name: string; gain: number };
   /** Gear: the uniques that do most in the slot, at middle rolls. */
   uniques?: { name: string; gain: number }[];
+  /** Weapon: the ways to arm the build that were compared, for the user to choose between. */
+  setups?: StartSetup[];
 }
 export interface StartOptions {
   cls: string;
@@ -58,6 +79,9 @@ const GEAR: { slot: Slot; label: string; type?: string }[] = [
   { slot: "Belt", label: "Belt", type: "Belt" },
 ];
 const GEAR_MODS = 4;
+/** Boots: movement speed comes first whatever it does for the numbers. It adds no damage and no
+ *  life, so no ranking finds it, and it is the one mod nearly every character wants on boots. */
+const MOVEMENT_SPEED = "#% increased Movement Speed";
 const GEAR_UNIQUES = 2;
 /** A mod line without its numbers, to match the trade site's wording ("# to maximum Life") with
  *  a mod tier's ("+(10-19) to maximum Life"). */
@@ -106,6 +130,7 @@ function basesToTry(type: string, level: number, have: number[], cls: string, ba
   return fits.filter((b) => b.req.level === top.get(b.subType ?? ""));
 }
 
+const armedWith = (label: string) => `Armed with a ${label.toLowerCase()}`;
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`;
 
 /** The weapon type (and whether a shield) a skill's weapon requirement asks for; null when it
@@ -118,6 +143,28 @@ export function weaponFor(req: string | undefined, cls: string): { weapon: strin
   if (req.startsWith("Any")) return { weapon: mine === "Talisman" && req.includes("non-Talisman") ? "Two Hand Mace" : mine, shield: false };
   const types = req.split(",").map((t) => t.trim());
   return { weapon: types.includes(mine) ? mine : types[types.length - 1], shield: false };
+}
+
+/** The ways to arm a character for a skill that leaves it open: two-handed, or one-handed with
+ *  something in the off hand. Empty when the skill settles it (a bow, a crossbow). */
+function setupsFor(req: string | undefined): { label: string; hands: string; parts: { type: string; slot: Slot; label: string }[] }[] {
+  const one = "One-handed with an off hand";
+  const weapon = (type: string) => ({ type, slot: "Weapon" as Slot, label: "Weapon" });
+  const off = (type: string) => ({ type, slot: "Offhand" as Slot, label: type });
+  // A spell or a minion: each kind of caster weapon rolls its own mods.
+  if (!req)
+    return [
+      { label: "Staff", hands: "Two-handed", parts: [weapon("Staff")] },
+      { label: "Wand and focus", hands: one, parts: [weapon("Wand"), off("Focus")] },
+      { label: "Sceptre and focus", hands: one, parts: [weapon("Sceptre"), off("Focus")] },
+    ];
+  const types = req.split(",").map((t) => t.trim());
+  if (types.includes("One Hand Mace") && types.includes("Two Hand Mace"))
+    return [
+      { label: "Two-handed mace", hands: "Two-handed", parts: [weapon("Two Hand Mace")] },
+      { label: "One-handed mace and shield", hands: one, parts: [weapon("One Hand Mace"), off("Shield")] },
+    ];
+  return [];
 }
 
 /** The best plain base of a type the character's level allows. */
@@ -144,6 +191,8 @@ class Starter {
   /** The build the run made, and the skill it was made around. */
   build = $state<string | null>(null);
   skill = $state("");
+  /** Another way to arm the build is being equipped (see `arm`). */
+  arming = $state(false);
   private run = 0;
 
   /** The run is over and its build hasn't been kept or discarded yet. Looking at the tree or
@@ -174,6 +223,35 @@ class Starter {
     await this.discard?.();
     this.reset();
     this.open = false;
+  }
+  /** Arm the new build another of the ways the plan compared: what is in its hands is replaced
+   *  by that setup's suggested items, and the plan's weapon and off-hand steps by its mods. */
+  async arm(index: number) {
+    const at = this.steps.findIndex((s) => s.setups);
+    const to = this.steps[at]?.setups?.[index];
+    if (!to || to.chosen || this.running || this.arming) return;
+    this.arming = true;
+    try {
+      const slots: Slot[] = ["Offhand", "Weapon"];
+      for (const slot of slots) {
+        const id = app.view?.build.gear.slots[slot];
+        if (id !== undefined && !(await app.skillOp(api.deleteItem(id)))) throw new Error(app.error ?? "The build couldn't be changed.");
+      }
+      for (const it of to.items) {
+        if (!(await app.skillOp(api.newItem(it.base, "Rare", it.level, it.slot, it.made).then((r) => r.view)))) throw new Error(app.error ?? "The build couldn't be changed.");
+      }
+      const hands: StartStep[] = to.items.map((it) => ({ kind: "gear", title: it.label, slot: it.slot, mods: it.mods }));
+      const steps = this.steps.map((s, i) => (i === at ? { ...s, title: armedWith(to.label), setups: s.setups?.map((u) => ({ ...u, chosen: u === to })) } : s));
+      const held = (s: StartStep) => s.kind === "gear" && (s.slot === "Weapon" || s.slot === "Offhand");
+      const first = steps.findIndex(held);
+      const rest = steps.filter((s) => !held(s));
+      const before = first < 0 ? rest.length : steps.slice(0, first).filter((s) => !held(s)).length;
+      this.steps = [...rest.slice(0, before), ...hands, ...rest.slice(before)];
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.arming = false;
+    }
   }
   /** Asked to stop: no more supports or passives are picked, and what has been picked is kept
    *  and fitted (gem level, weapon, attributes) as a finished run would be. */
@@ -455,10 +533,10 @@ class Starter {
        *  and implicit: at its better gain). Empty when PoB can't rank the slot. */
       const mix = app.view?.damage.find((d) => d.group === app.view?.mainSkill);
       const modWords = [...new Set([...GEAR_ALWAYS, ...scopeOf("Damage", mix).words, ...(o.defence ? scopeOf("TotalEHP").words : [])])];
-      const rank = async (slot: Slot): Promise<{ text: string; gain: number }[]> => {
+      const rank = async (slot: Slot, by = statWeights): Promise<StartMod[]> => {
         let weights: { text: string; gain: number }[] = [];
         try {
-          const q = await engineTradeQuery(xml, { slot: await api.tradeSlot(slot), statWeights, modLevel: level, modWords, includeCorrupted: false, includeRunes: false, includeMirrored: false, status: "securable" });
+          const q = await engineTradeQuery(xml, { slot: await api.tradeSlot(slot), statWeights: by, modLevel: level, modWords, includeCorrupted: false, includeRunes: false, includeMirrored: false, status: "securable" });
           weights = q.weights;
         } catch {
           // One slot the generator can't rank doesn't spoil the rest.
@@ -468,43 +546,84 @@ class Starter {
         for (const w of weights) if (w.gain > 0 && w.gain > (best.get(w.text) ?? 0)) best.set(w.text, w.gain);
         return [...best].map(([text, gain]) => ({ text, gain })).sort((x, y) => y.gain - x.gain);
       };
-      // A skill that needs no weapon (a spell, a minion) still wants one, and which kind matters:
-      // each kind rolls its own mods (spell damage on a staff or wand, minion mods on a sceptre).
-      // Try each in the slot and keep the kind whose best mods add the most.
-      if (!needs && app.view?.build.gear.slots.Weapon === undefined) {
-        const dropOffhand = async () => {
-          const off = app.view?.build.gear.slots.Offhand;
-          if (off !== undefined) await op(api.deleteItem(off));
-        };
-        const worth = async (slot: Slot) => {
-          xml = await settle();
-          return (await rank(slot)).slice(0, GEAR_MODS).reduce((n, m) => n + m.gain, 0);
-        };
-        const tried: { type: string; score: number }[] = [];
-        for (const type of ["Staff", "Sceptre", "Wand"]) {
-          this.doing = `Choosing a weapon: trying a ${type.toLowerCase()}`;
-          if (!(await equip(type, "Weapon", level))) continue;
-          let score = await worth("Weapon");
-          // A wand leaves a hand free for a focus, which counts with it.
-          if (type === "Wand" && (await equip("Focus", "Offhand", level))) score += await worth("Offhand");
-          tried.push({ type, score });
+      /** The suggested rare of a base: the best of the ranked mods it can carry, each at a middle
+       *  roll of the highest tier this level can have. Chosen first and made in one change: every
+       *  change to the build is a recalculation. */
+      const fit = async (label: string, wear: string, ranked: StartMod[]) => {
+        const pool = await api.basePool(wear);
+        check();
+        const put: StartMod[] = [];
+        const tiers: string[] = [];
+        const count = { Prefix: 0, Suffix: 0 };
+        const groups = new Set<string>();
+        for (const m of ranked) {
+          if (put.length >= GEAR_MODS) break;
+          const family = pool.find((f) => !groups.has(f.group) && f.tiers.some((t) => t.lines.length === 1 && modShape(t.lines[0]) === modShape(m.text)));
+          const tier = family?.tiers.filter((t) => t.level <= level && t.lines.length === 1).sort((x, y) => y.level - x.level)[0];
+          if (!family || !tier || count[family.affix] >= 3) continue;
+          count[family.affix]++;
+          groups.add(family.group);
+          put.push(m);
+          tiers.push(tier.id);
         }
-        const pick = tried.slice().sort((x, y) => y.score - x.score)[0];
-        if (pick) {
-          if (pick.type !== "Wand") {
-            await dropOffhand();
-            await equip(pick.type, "Weapon", level);
+        return { made: { name: `${SUGGESTED}${label.toLowerCase().replace(/^rings$/, "ring")}`, mods: tiers, roll: 0.5 }, put };
+      };
+      // A skill that can be armed more than one way (a spell needs no particular weapon; a mace
+      // skill takes one hand or two): each way is tried whole, its weapon and what goes in the
+      // off hand fitted with the best mods they can roll, and the build measured with it on. The
+      // strongest is equipped and the rest stay in the plan, to switch to.
+      const armed = new Map<Slot, StartMod[]>();
+      const setups = setupsFor(gem.weaponReq);
+      if (setups.length > 1) {
+        const disarm = async () => {
+          const slots: Slot[] = ["Offhand", "Weapon"];
+          for (const slot of slots) {
+            const id = app.view?.build.gear.slots[slot];
+            if (id !== undefined) await op(api.deleteItem(id));
           }
-          const others = tried.filter((t) => t !== pick).map((t) => `a ${t.type.toLowerCase()}${t.type === "Wand" ? " with a focus" : ""}`);
+        };
+        const itemLevel = Math.max(level, 1);
+        const tried: StartSetup[] = [];
+        for (const s of setups) {
+          this.doing = `Choosing a weapon: trying a ${s.label.toLowerCase()}`;
+          await disarm();
+          const items: StartSetup["items"] = [];
+          for (const part of s.parts) {
+            const base = await equip(part.type, part.slot, level);
+            if (!base) break;
+            xml = await settle();
+            const ranked = await rank(part.slot);
+            const { made, put } = await fit(part.label, base, ranked);
+            const plainOne = app.view?.build.gear.slots[part.slot];
+            if (plainOne !== undefined) await op(api.deleteItem(plainOne));
+            await op(api.newItem(base, "Rare", itemLevel, part.slot, made).then((r) => r.view));
+            items.push({ slot: part.slot, label: part.label, base, level: itemLevel, made, mods: put.length ? put : ranked.slice(0, GEAR_MODS) });
+          }
+          if (items.length < s.parts.length) continue;
+          xml = await settle();
+          const with_it = await enginePreview(xml, {});
+          check();
+          tried.push({ label: s.label, hands: s.hands, dps: with_it.DPS ?? 0, ehp: with_it.EHP ?? 0, chosen: false, items });
+        }
+        const top = { dps: Math.max(0, ...tried.map((t) => t.dps)), ehp: Math.max(0, ...tried.map((t) => t.ehp)) };
+        const score = (t: StartSetup) => (top.dps > 0 ? t.dps / top.dps : 0) + (o.defence && top.ehp > 0 ? (t.ehp / top.ehp) * 0.5 : 0);
+        const pick = tried.slice().sort((x, y) => score(y) - score(x))[0];
+        if (pick) {
+          pick.chosen = true;
+          if (pick !== tried[tried.length - 1]) {
+            await disarm();
+            for (const it of pick.items) await op(api.newItem(it.base, "Rare", it.level, it.slot, it.made).then((r) => r.view));
+          }
+          for (const it of pick.items) armed.set(it.slot, it.mods);
           add({
             kind: "weapon",
-            title: `Chose a ${pick.type.toLowerCase()}${pick.type === "Wand" ? " and a focus" : ""}`,
-            detail: `${gem.name} needs no particular weapon, but each kind of weapon rolls its own mods. The mods a ${pick.type.toLowerCase()}${pick.type === "Wand" ? " and focus" : ""} can roll at this level add the most for it${others.length ? `, more than ${others.join(" or ")}` : ""}.`,
+            title: armedWith(pick.label),
+            detail: `${gem.name} ${needs ? `works either way (${gem.weaponReq})` : "needs no particular weapon"}, and each kind of weapon rolls its own mods. Each way to arm it was tried with the best mods it can roll at this level, and the build measured with it on. The one that leaves it strongest${o.defence ? ", damage first and survivability at half," : ""} is equipped${tried.length > 1 ? "; the choice is yours" : ""}.`,
+            setups: tried,
           });
         } else {
-          const w = app.view?.build.gear.slots.Weapon;
-          if (w !== undefined) await op(api.deleteItem(w));
-          await dropOffhand();
+          await disarm();
+          if (needs) await equip(needs.weapon, "Weapon", level);
         }
         xml = await settle();
         before = await enginePreview(xml, {});
@@ -522,8 +641,19 @@ class Starter {
           add({ kind: "gear", title: g.label, detail: `Not ranked: ${gem.name} needs no particular weapon, and which mods matter depends on the type you use (a staff, a wand, a sceptre). Equip a plain one of that type on the Items tab, then use Find upgrades there.` });
           continue;
         }
-        const ranked = await rank(g.slot);
-        let mods = ranked.slice(0, GEAR_MODS);
+        // The hands were ranked and fitted when the ways to arm the build were compared.
+        const ready = armed.get(g.slot);
+        let ranked = ready ? [] : await rank(g.slot);
+        // Gloves are where a build finds damage on its armour: the mods that add to this skill's
+        // damage come before the ones that only keep the character alive.
+        if (g.slot === "Gloves" && o.defence) {
+          const offence = await rank(g.slot, [{ stat: "FullDPS", weightMult: 1 }]);
+          ranked = [...offence, ...ranked.filter((m) => !offence.some((x) => x.text === m.text))];
+        }
+        if (g.slot === "Boots") {
+          ranked = [{ text: MOVEMENT_SPEED, gain: 0, note: "always" }, ...ranked.filter((m) => modShape(m.text) !== modShape(MOVEMENT_SPEED))];
+        }
+        let mods = ready ?? ranked.slice(0, GEAR_MODS);
         const pobSlot = await api.tradeSlot(g.slot);
         const worn = app.view?.build.gear.slots[g.slot];
         const type = g.type ?? baseByName.get((worn !== undefined && app.view?.build.gear.items[String(worn)]?.base) || "")?.itemType;
@@ -546,25 +676,8 @@ class Starter {
         // named as a suggestion, and shown in its own colour, so it isn't taken for owned gear.
         const wornBase = worn !== undefined ? app.view?.build.gear.items[String(worn)]?.base : undefined;
         const wear = base?.name ?? (g.type ? undefined : wornBase);
-        if (wear) {
-          // Chosen first and made in one change: every change to the build is a recalculation.
-          const pool = await api.basePool(wear);
-          check();
-          const put: { text: string; gain: number }[] = [];
-          const tiers: string[] = [];
-          const count = { Prefix: 0, Suffix: 0 };
-          const groups = new Set<string>();
-          for (const m of ranked) {
-            if (put.length >= GEAR_MODS) break;
-            const family = pool.find((f) => !groups.has(f.group) && f.tiers.some((t) => t.lines.length === 1 && modShape(t.lines[0]) === modShape(m.text)));
-            const tier = family?.tiers.filter((t) => t.level <= level && t.lines.length === 1).sort((x, y) => y.level - x.level)[0];
-            if (!family || !tier || count[family.affix] >= 3) continue;
-            count[family.affix]++;
-            groups.add(family.group);
-            put.push(m);
-            tiers.push(tier.id);
-          }
-          const made = { name: `${SUGGESTED}${g.label.toLowerCase().replace(/s$/, "")}`, mods: tiers, roll: 0.5 };
+        if (wear && !ready) {
+          const { made, put } = await fit(g.label, wear, ranked);
           if (worn !== undefined) await op(api.deleteItem(worn));
           await op(api.newItem(wear, "Rare", Math.max(level, 1), g.slot, made).then((r) => r.view));
           // The other ring: the same again.
