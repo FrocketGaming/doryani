@@ -3,8 +3,32 @@
 use super::{Reply, Session, arg, err};
 use crate::items::{self, Item, ItemError, Items, ModFamily, Rarity, Slot, roll_line};
 use serde_json::{Value, json};
+use std::sync::LazyLock;
+
+/// A skill a base or unique grants, with the range its level can have:
+/// "Grants Skill: Level (1-20) Sigil of Power".
+static GRANTED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"Grants Skill: Level \((\d+)-(\d+)\) (.+)$").unwrap());
 
 impl<'a> Session<'a> {
+    /// A base's or unique's own line as a new item of `item_level` has it: at its highest roll,
+    /// except the level of a skill it grants. The game sets that from the item's level (a staff
+    /// found at level 25 doesn't grant a level 20 skill), and the item's level requirement
+    /// follows the skill's level. So the level is the highest in the line's range whose own
+    /// level requirement the item's level reaches.
+    fn line_at(&self, text: &str, item_level: u32) -> String {
+        if let Some(c) = GRANTED.captures(text) {
+            let (lowest, highest): (u32, u32) = (c[1].parse().unwrap_or(1), c[2].parse().unwrap_or(1));
+            let name = c[3].trim();
+            if let Some(gem) = self.gems.data.gems.iter().find(|g| !g.support && g.name == name && !g.levels.is_empty()) {
+                let reached = |level: &u32| gem.levels.get((*level as usize).saturating_sub(1)).is_some_and(|l| l.req <= item_level);
+                let level = (lowest..=highest).rev().find(reached).unwrap_or(lowest);
+                let before = &text[..c.get(0).map_or(0, |m| m.start())];
+                return format!("{before}Grants Skill: Level {level} {name}");
+            }
+        }
+        roll_line(text, 1.0)
+    }
+
     /// An item about to be edited: it no longer matches the PoB original it was imported as.
     fn item_mut(&mut self, id: u32) -> Result<&mut Item, String> {
         let item = self.build.gear.items.get_mut(&id).ok_or_else(|| format!("no item {id}"))?;
@@ -26,7 +50,8 @@ impl<'a> Session<'a> {
                 item.item_level = l.clamp(1, 100);
             }
             item.lines.retain(|l| l.kind != items::LineKind::Implicit);
-            let line = |text: &String, kind| items::ModLine { text: roll_line(text, 1.0), kind, mod_id: None };
+            let level = item.item_level;
+            let line = |text: &String, kind| items::ModLine { text: self.line_at(text, level), kind, mod_id: None };
             item.lines.extend(u.implicits.iter().map(|l| line(l, items::LineKind::Implicit)));
             item.lines.extend(u.lines.iter().map(|l| line(l, items::LineKind::Explicit)));
             return Ok(item);
@@ -40,6 +65,11 @@ impl<'a> Session<'a> {
         }
         if let Some(l) = arg::<Option<u32>>(args, "itemLevel")? {
             item.item_level = l.clamp(1, 100);
+        }
+        // The base's own lines, as an item of this level has them (a granted skill's level).
+        let level = item.item_level;
+        for (line, text) in item.lines.iter_mut().filter(|l| l.kind == items::LineKind::Implicit).zip(&base.implicits) {
+            line.text = self.line_at(text, level);
         }
         // Made whole in one go: its name, and mods (by tier id) at one roll. A mod the item can't
         // take (its side is full, its family is on it already) is left off.

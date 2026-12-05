@@ -507,3 +507,33 @@ fn an_item_is_made_with_its_name_and_mods_in_one_change() {
     assert!(item.lines.iter().any(|l| l.kind == LineKind::Suffix));
     assert_eq!(s.build.gear.slots.get(&Slot::Ring1), Some(&id));
 }
+
+/// A skill a weapon grants is at the level the item's level reaches, not always the highest.
+#[test]
+fn a_granted_skill_is_at_the_level_the_item_level_reaches() {
+    use pob_core::session::Session;
+    use serde_json::{Value, json};
+    let mut s = Session::new(pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    let gems = pob_core::skills::Gems::from_json(pob_bundle::SKILLS_JSON).unwrap();
+    let sigil = gems.data.gems.iter().find(|g| g.name == "Sigil of Power").expect("Sigil of Power");
+    let granted = |s: &mut Session, args: Value, cmd: &str| -> u32 {
+        let r: Value = serde_json::from_str(&s.call(cmd, &args).unwrap().json).unwrap();
+        let item = &s.build.gear.items[&(r["item"].as_u64().unwrap() as u32)];
+        let line = item.lines.iter().map(|l| l.text.clone()).find(|t| t.contains("Grants Skill")).unwrap_or_else(|| panic!("no granted skill on {}", item.base));
+        assert!(line.ends_with(" Sigil of Power") && !line.contains('('), "{line}");
+        line.split_whitespace().nth(3).unwrap().parse().unwrap()
+    };
+    let reached = |item_level: u32| (1..=20u32).rev().find(|l| sigil.levels[*l as usize - 1].req <= item_level).unwrap();
+
+    let at_25 = granted(&mut s, json!({ "base": "Chiming Staff", "rarity": "Rare", "slot": null, "itemLevel": 25 }), "new_item");
+    assert_eq!(at_25, reached(25));
+    assert!((2..20).contains(&at_25), "a level 25 staff grants neither a level 1 nor a level 20 skill: {at_25}");
+    assert_eq!(granted(&mut s, json!({ "base": "Chiming Staff", "rarity": "Normal", "slot": null, "itemLevel": 100 }), "new_item"), 20);
+    assert_eq!(granted(&mut s, json!({ "base": "Chiming Staff", "rarity": "Normal", "slot": null, "itemLevel": 1 }), "new_item"), 1);
+
+    // A unique that grants the skill follows its item's level too.
+    let unique = items().data.uniques.iter().find(|u| u.implicits.iter().chain(&u.lines).any(|l| l.contains("Grants Skill: Level (1-20) Sigil of Power"))).map(|u| u.name.clone());
+    if let Some(name) = unique {
+        assert_eq!(granted(&mut s, json!({ "name": name, "itemLevel": 25 }), "new_unique"), at_25);
+    }
+}
