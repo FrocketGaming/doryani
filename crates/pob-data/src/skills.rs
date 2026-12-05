@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 use mlua::{Function, Lua, Table, Value};
-use pob_core::skills::{GemDef, GemLevel, ModSpec, SkillData, StatMapEntry, StatSet, TypeRule};
+use pob_core::skills::{GemDef, GemLevel, GrantedTypes, ModSpec, SkillData, StatMapEntry, StatSet, TypeRule};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -39,6 +39,49 @@ fn install_shims(lua: &Lua) -> Result<()> {
         __rec_flag = function(name, ...)
             return { kind = "flag", name = name, tags = { ... } }
         end
+        -- Upstream's hasGlobalEffect (Modules/Data.lua processMod): one of the effect's
+        -- modifiers is tagged GlobalEffect, its own or the shared stat map's for a stat it has.
+        __has_global = function(effect, shared)
+            local function tagged(m)
+                if type(m) ~= "table" then return false end
+                local tags = rawget(m, "tags")
+                if tags then
+                    for _, t in ipairs(tags) do
+                        if type(t) == "table" and rawget(t, "type") == "GlobalEffect" then return true end
+                    end
+                    return false
+                end
+                for _, inner in ipairs(m) do
+                    if tagged(inner) then return true end
+                end
+                return false
+            end
+            local function list(t, key)
+                local v = type(t) == "table" and rawget(t, key)
+                return type(v) == "table" and v or {}
+            end
+            local parts = { effect }
+            for _, set in ipairs(list(effect, "statSets")) do parts[#parts + 1] = set end
+            for _, part in ipairs(parts) do
+                for _, key in ipairs({ "baseMods", "qualityMods", "levelMods" }) do
+                    for _, m in pairs(list(part, key)) do
+                        if tagged(m) then return true end
+                    end
+                end
+                local own = list(part, "statMap")
+                for _, map in pairs(own) do
+                    if tagged(map) then return true end
+                end
+                local names = {}
+                for _, name in ipairs(list(part, "stats")) do names[#names + 1] = name end
+                for _, pair in ipairs(list(part, "constantStats")) do names[#names + 1] = pair[1] end
+                for _, pair in ipairs(list(effect, "qualityStats")) do names[#names + 1] = pair[1] end
+                for _, name in ipairs(names) do
+                    if type(name) == "string" and rawget(own, name) == nil and type(shared) == "table" and tagged(rawget(shared, name)) then return true end
+                end
+            end
+            return false
+        end
         -- Any other global (bit, ModFlag, KeywordFlag, …): a proxy that can be indexed and
         -- called; the statMap values it feeds are not needed for data extraction.
         local proxy
@@ -71,13 +114,15 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
     }
 
     // Global stat map: `return function(mod, flag, skill) return { … } end`.
-    let stat_map = match eval(lua, &data.join("SkillStatMap.lua"))? {
-        Value::Function(f) => {
-            let t: Table = f.call((rec_mod.clone(), rec_flag.clone(), rec_skill.clone()))?;
-            stat_map_of(&t)?
-        }
-        _ => BTreeMap::new(),
+    let shared_map: Option<Table> = match eval(lua, &data.join("SkillStatMap.lua"))? {
+        Value::Function(f) => Some(f.call((rec_mod.clone(), rec_flag.clone(), rec_skill.clone()))?),
+        _ => None,
     };
+    let stat_map = match &shared_map {
+        Some(t) => stat_map_of(t)?,
+        None => BTreeMap::new(),
+    };
+    let has_global: Function = globals.get("__has_global")?;
 
     let Value::Table(gems) = eval(lua, &data.join("Gems.lua"))? else { anyhow::bail!("Gems.lua didn't return a table") };
     let mut out: Vec<GemDef> = vec![];
@@ -120,18 +165,61 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
         }
         // Meta gems also grant a support half (additionalGrantedEffectId1…): the rule for the
         // skills socketed into them (Cast on Critical: triggerable spells, which become Triggered).
-        let mut inbuilt_support = None;
+        // The other effects are skills of their own (the gale Wind Dancer releases, the dodge
+        // Blink turns into): a support may work on those and not on the gem's own effect.
+        // The list is in upstream's order (Modules/Data.lua), which its rule below counts in.
+        let mut effects: Vec<Option<String>> = vec![Some(effect_id.clone())];
         for i in 1.. {
             let Some(extra) = g.get::<Option<String>>(format!("additionalGrantedEffectId{i}"))? else { break };
+            effects.push(skills.contains_key(extra.as_str())?.then_some(extra));
+        }
+        if let Some(order) = g.get::<Option<Vec<usize>>>("grantedEffectDisplayOrder")? {
+            let mut used = vec![false; effects.len()];
+            let mut shown = vec![];
+            for (i, wanted) in order.iter().enumerate() {
+                let pick = if effects.get(*wanted).is_some_and(|e| e.is_some()) && !used[*wanted] { *wanted } else { i };
+                if pick < effects.len() {
+                    used[pick] = true;
+                    shown.push(effects[pick].clone());
+                }
+            }
+            shown.extend(effects.iter().enumerate().filter(|(i, _)| !used[*i]).map(|(_, e)| e.clone()));
+            effects = shown;
+        }
+        let mut inbuilt_support = None;
+        let mut also = vec![];
+        for (at, extra) in effects.iter().enumerate() {
+            let Some(extra) = extra.as_ref().filter(|id| **id != effect_id) else { continue };
             let Some(e) = skills.get::<Option<Table>>(extra.as_str())? else { continue };
             if e.get::<Option<bool>>("support")?.unwrap_or(false) {
-                inbuilt_support = Some(TypeRule {
-                    add_types: strings(e.get("addSkillTypes")?),
-                    require_types: strings(e.get("requireSkillTypes")?),
-                    exclude_types: strings(e.get("excludeSkillTypes")?),
-                    ignore_minion_types: e.get::<Option<bool>>("ignoreMinionTypes")?.unwrap_or(false),
-                });
-                break;
+                if inbuilt_support.is_none() {
+                    inbuilt_support = Some(TypeRule {
+                        add_types: strings(e.get("addSkillTypes")?),
+                        require_types: strings(e.get("requireSkillTypes")?),
+                        exclude_types: strings(e.get("excludeSkillTypes")?),
+                        ignore_minion_types: e.get::<Option<bool>>("ignoreMinionTypes")?.unwrap_or(false),
+                    });
+                }
+                continue;
+            }
+            // Upstream makes no skill of an effect it hides from its sidebar (the mark Pounce
+            // leaves), so no support works on it.
+            if e.get::<Option<bool>>("hideFromSideBar")?.unwrap_or(false) {
+                continue;
+            }
+            // Nor of an effect that acts on others (a mark, a curse) past the gem's second:
+            // upstream switches those on per gem with enableGlobal1 and enableGlobal2 only.
+            if at >= 2 && has_global.call::<bool>((e.clone(), shared_map.clone()))? {
+                continue;
+            }
+            let flags = |key: &str| -> mlua::Result<Vec<String>> {
+                let mut names: Vec<String> = e.get::<Option<Table>>(key)?.map(|t| t.pairs::<String, bool>().flatten().filter(|(_, v)| *v).map(|(k, _)| k).collect()).unwrap_or_default();
+                names.sort();
+                Ok(names)
+            };
+            let granted = GrantedTypes { types: flags("skillTypes")?, minion_types: flags("minionSkillTypes")? };
+            if !granted.types.is_empty() && !also.contains(&granted) {
+                also.push(granted);
             }
         }
         let w = |k: &str| g.get::<Option<u32>>(k).ok().flatten().unwrap_or(0);
@@ -159,6 +247,7 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
             add_types: strings(eff.get("addSkillTypes")?),
             require_types: strings(eff.get("requireSkillTypes")?),
             exclude_types: strings(eff.get("excludeSkillTypes")?),
+            also,
             inbuilt_support,
             levels,
             icon: eff.get("icon")?,

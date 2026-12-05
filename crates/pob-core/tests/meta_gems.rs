@@ -135,7 +135,9 @@ fn supports_with_no_effect_add_no_mana_cost() {
         (view.support_ok, view.mana_cost)
     };
     let (ok, with_inert) = cost_of(&["Rapid Attacks II", "Mark for Death II", "Momentum", "Cooldown Recovery II", "Brutus' Brain"]);
-    assert_eq!(ok, [true, false, true, true, false], "Mark for Death II and Brutus' Brain do nothing on Pounce");
+    // As Path of Building has it: Mark for Death II works on the mark Pounce leaves and Brutus'
+    // Brain on the wolf it summons, neither on Pounce itself.
+    assert_eq!(ok, [true, true, true, true, true]);
     let (_, without) = cost_of(&["Rapid Attacks II", "Momentum", "Cooldown Recovery II"]);
-    assert_eq!(with_inert, without, "inert supports must not raise the cost");
+    assert_eq!(with_inert, without, "a support that doesn't work on Pounce itself must not raise its cost");
 }

@@ -158,3 +158,27 @@ fn a_minion_skill_takes_supports_for_its_minions_attacks() {
     let e = s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Close Combat I") })).err().unwrap();
     assert!(e.contains("can't support"), "{e}");
 }
+
+/// A gem can grant a second skill (the gale Wind Dancer releases, the dodge Blink turns into):
+/// a support that works on that one works in the gem's group, as in Path of Building.
+#[test]
+fn a_support_for_a_gems_second_skill_works_in_its_group() {
+    let d = data();
+    let cases: [(&str, &[&str], &str); 3] = [
+        ("Wind Dancer", &["Magnified Area II", "Blind II", "Knockback"], "Spell Cascade"),
+        ("Blink", &["Cooldown Recovery II", "Rapid Casting II"], "Knockback"),
+        ("Convalescence", &["Cooldown Recovery II", "Prolonged Duration II"], "Knockback"),
+    ];
+    for (skill, works, never) in cases {
+        let mut s = session(&d);
+        let r = s.call("add_skill", &json!({ "gem": id_of(&d, skill) })).unwrap();
+        let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+        let fit: Vec<String> = serde_json::from_str(&s.call("compatible_supports", &json!({ "group": group })).unwrap().json).unwrap();
+        for name in works {
+            assert!(fit.contains(&id_of(&d, name)), "{name} is offered for {skill}");
+            s.call("add_support", &json!({ "group": group, "gem": id_of(&d, name) })).unwrap_or_else(|e| panic!("{name} in {skill}: {e}"));
+        }
+        assert_eq!(view(&mut s)["skills"][0]["supportOk"], json!(vec![true; works.len()]), "{skill}'s supports work");
+        assert!(!fit.contains(&id_of(&d, never)), "{never} has nothing to work on in {skill}");
+    }
+}

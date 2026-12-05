@@ -132,6 +132,11 @@ pub struct GemDef {
     pub add_types: Vec<String>,
     #[serde(default)]
     pub require_types: Vec<String>,
+    /// The other skills the gem grants besides its own (upstream additionalGrantedEffectId:
+    /// the gale Wind Dancer releases, the dodge Blink turns into): a support that takes any of
+    /// them works in the gem's group, as Path of Building has it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<GrantedTypes>,
     /// Meta gems (Cast on Critical, Cast on Dodge…): the support half the gem also grants
     /// (upstream additionalGrantedEffectId, e.g. SupportMetaCastOnCritPlayer). It applies to the
     /// spells socketed into the meta gem, and says which ones it takes (Spell AND Triggerable).
@@ -206,6 +211,15 @@ pub fn type_expression_matches(expr: &[String], types: &BTreeSet<String>) -> boo
         }
     }
     stack.into_iter().any(|b| b)
+}
+
+/// The types of another skill a gem grants (see `GemDef::also`).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GrantedTypes {
+    pub types: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minion_types: Vec<String>,
 }
 
 /// What a support is matched against: a skill's types, and for a minion skill the types of
@@ -483,9 +497,13 @@ impl Skills {
 
     /// Each active skill's types (the group's own, then each socketed one) plus what the
     /// group's supports that take it add (iterated to a fixed point).
+    /// The types of every skill in a group that a support could work on: each of its skills,
+    /// then the other skills those gems grant.
     pub fn types_of(&self, gems: &Gems, group: u32) -> Result<Vec<SkillTypes>, SkillError> {
         let g = self.groups.iter().find(|g| g.id == group).ok_or(SkillError::NoGroup(group))?;
-        Ok(effective_types(gems, g))
+        let mut types = effective_types(gems, g);
+        types.extend(also_types(gems, g));
+        Ok(types)
     }
 }
 
@@ -537,23 +555,35 @@ fn group_rules(gems: &Gems, g: &SkillGroup) -> Vec<TypeRule> {
     rules
 }
 
+/// A skill's types with what the group's supports add to them (a support can add a type that
+/// lets another support in).
+fn with_added(mut types: SkillTypes, rules: &[TypeRule]) -> SkillTypes {
+    loop {
+        let before = types.own.len();
+        for r in rules {
+            if r.supports(&types) {
+                types.own.extend(r.add_types.iter().cloned());
+            }
+        }
+        if types.own.len() == before {
+            return types;
+        }
+    }
+}
+
+/// The types of each of the group's skills: its own, then the socketed ones.
 fn effective_types(gems: &Gems, g: &SkillGroup) -> Vec<SkillTypes> {
     let rules = group_rules(gems, g);
+    g.actives().map(|a| with_added(gems.gem(&a.gem).map(SkillTypes::of).unwrap_or_default(), &rules)).collect()
+}
+
+/// The types of the other skills the group's gems grant (see `GemDef::also`).
+fn also_types(gems: &Gems, g: &SkillGroup) -> Vec<SkillTypes> {
+    let rules = group_rules(gems, g);
     g.actives()
-        .map(|a| {
-            let mut types = gems.gem(&a.gem).map(SkillTypes::of).unwrap_or_default();
-            loop {
-                let before = types.own.len();
-                for r in &rules {
-                    if r.supports(&types) {
-                        types.own.extend(r.add_types.iter().cloned());
-                    }
-                }
-                if types.own.len() == before {
-                    return types;
-                }
-            }
-        })
+        .filter_map(|a| gems.gem(&a.gem))
+        .flat_map(|d| &d.also)
+        .map(|t| with_added(SkillTypes { own: t.types.iter().cloned().collect(), minion: t.minion_types.iter().cloned().collect() }, &rules))
         .collect()
 }
 
@@ -568,6 +598,7 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
         .iter()
         .map(|g| {
             let all_types = effective_types(gems, g);
+            let also = also_types(gems, g);
             let types = all_types.first().map(|t| t.own.clone()).unwrap_or_default();
             let active = gems.gem(&g.active.gem);
             let lvl = active.and_then(|a| level_of(a, g.active.level));
@@ -592,11 +623,13 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
             for s in &g.supports {
                 let def = gems.gem(&s.gem);
                 // A support works if it takes any of the group's skills (in a meta gem's group,
-                // usually the socketed spells rather than the meta gem).
+                // usually the socketed spells rather than the meta gem), or another skill one of
+                // its gems grants (the gale Wind Dancer releases).
                 let applies = def.is_some_and(|d| all_types.iter().any(|t| can_support(d, t)));
-                support_ok.push(applies);
+                support_ok.push(applies || def.is_some_and(|d| also.iter().any(|t| can_support(d, t))));
                 if let Some(sl) = def.and_then(|d| level_of(d, s.level)) {
-                    // A support with no effect here adds no cost, as in Path of Building.
+                    // A support with no effect here adds no cost, as in Path of Building; nor
+                    // does one that only works on the gem's second skill.
                     if applies {
                         mana_mult *= 1.0 + sl.mana_mult as f64 / 100.0;
                         res_mult *= 1.0 + sl.reservation_mult as f64 / 100.0;
