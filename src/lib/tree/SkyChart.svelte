@@ -785,10 +785,9 @@
     if (n) flyTo(n.x, n.y, Math.max(cam.s, 0.28));
   });
 
+  // Only the two shapes that aren't plain dots: small, attribute and notable passives read as
+  // what they are by size alone.
   const legend: [NodeKind, string][] = [
-    ["normal", "Small passive"],
-    ["attribute", "Attribute"],
-    ["notable", "Notable"],
     ["jewelSocket", "Jewel socket"],
     ["keystone", "Keystone"],
   ];
@@ -827,18 +826,17 @@
     </div>
   {/if}
 
+  <!-- Two floating boxes, the key and the controls: on a narrow chart the controls move to a row
+       of their own, and each box stays as wide as what is in it. -->
   <div class="legend">
+    <div class="key">
     {#each dots ? legend : [] as [k, label]}
       <span class="mag">
         <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
           {#if k === "keystone"}
             <circle r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><circle r="3.2" fill="currentColor" />
-          {:else if k === "jewelSocket"}
-            <circle r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
-          {:else if k === "attribute"}
-            <circle r="2.7" fill="none" stroke="currentColor" stroke-width="1.3" />
           {:else}
-            <circle r={k === "notable" ? 4.6 : 2.2} fill="currentColor" />
+            <circle r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
           {/if}
         </svg>{label}
       </span>
@@ -861,7 +859,8 @@
       <span class="mag"><i class="dot set2"></i>Set II</span>
     {/if}
     <span class="mag"><i class="dot amber"></i>Preview</span>
-    <span class="sep"></span>
+    </div>
+    <div class="ctl">
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
       {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }] as o}
         <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as 0 | 1 | 2)}>{o.label}</button>
@@ -870,6 +869,7 @@
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
       <Grid3x3 size={15} strokeWidth={1.6} />
     </button>
+    </div>
   </div>
 
   <TreeCompare />
@@ -889,15 +889,20 @@
   canvas.pointing { cursor: pointer; }
 
   .legend {
-    position: absolute; left: 14px; bottom: 14px;
-    display: flex; align-items: center; gap: 14px;
-    padding: 6px 8px 6px 12px;
-    background: var(--float-bg); border: 1px solid var(--rule); border-radius: var(--r-md);
-    color: var(--ink-2); font-size: var(--t-xs);
+    /* Stops short of the zoom buttons; the boxes in it wrap, bottom row first. */
+    position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 84px);
+    display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 6px;
+    color: var(--ink-2); font-size: var(--t-xs); pointer-events: none;
   }
-  .mag { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
+  .key, .ctl {
+    box-sizing: border-box; min-height: 38px; pointer-events: auto;
+    background: var(--float-bg); border: 1px solid var(--rule); border-radius: var(--r-md);
+  }
+  .key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 12px; }
+  .mag { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); white-space: nowrap; }
   .mag svg { color: var(--ink); }
   .sep { width: 1px; height: 16px; background: var(--rule-strong); }
+  .ctl { display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 6px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .dot.gold { background: var(--gold); }
   .dot.amber { background: var(--amber); }
