@@ -8,7 +8,7 @@ import { app } from "./state.svelte";
 import { planner } from "./tree/plan.svelte";
 import { scopeOf, filterOf } from "./tree/heatscope";
 import { reasonFor } from "./reasons";
-import { SUGGESTED } from "./items/util";
+import { CLASS_ATTRS, SUGGESTED, baseAttributes } from "./items/util";
 import { skillUnlock, supportSocketsAt, supportTierAt } from "./skills/tiers";
 
 export interface StartStep {
@@ -23,8 +23,8 @@ export interface StartStep {
   /** Gear: the slot, and the mods that add the most there ("#" is the roll; gain in percent). */
   slot?: Slot;
   mods?: { text: string; gain: number }[];
-  /** Gear: the plain base that does most in the slot at this level, and what it still requires. */
-  base?: { name: string; gain: number; needs?: string };
+  /** Gear: the plain base that does most in the slot, of those the character can wear. */
+  base?: { name: string; gain: number };
   /** Gear: the uniques that do most in the slot, at middle rolls. */
   uniques?: { name: string; gain: number }[];
 }
@@ -83,11 +83,23 @@ const GEAR_WORTH = 0.5;
 const SPECIAL_BASE = ["runeforged", "demigods", "not_for_sale"];
 const findable = (b: ItemBase) => !b.tags.some((t) => SPECIAL_BASE.includes(t)) && !b.name.startsWith("Runeforged ") && !b.name.startsWith("Runemastered ");
 
-/** The plain bases of a type worth trying at a level: for armour, the highest of each defence
- *  kind (armour, evasion, energy shield and their mixes); for jewellery, each one, since they
- *  differ by implicit. */
-function basesToTry(type: string, level: number, bases: ItemBase[]): ItemBase[] {
-  const fits = bases.filter((b) => b.itemType === type && b.req.level <= level);
+/** Whether a character with these attributes (strength, dexterity, intelligence) meets a base's. */
+const meets = (b: ItemBase, have: number[]) => b.req.str <= have[0] && b.req.dex <= have[1] && b.req.int <= have[2];
+
+/** The plain bases of a type worth trying for a character of this level and these attributes:
+ *  only ones it can wear, and of those, for armour, the highest of each defence kind (armour,
+ *  evasion, energy shield and their mixes); for jewellery, each one, since they differ by implicit. */
+function basesToTry(type: string, level: number, have: number[], cls: string, bases: ItemBase[]): ItemBase[] {
+  const wearable = bases.filter((b) => b.itemType === type && b.req.level <= level && meets(b, have));
+  // Armour of the class's own kind of defence (armour for a Warrior, evasion and energy shield
+  // for a Monk), when it can wear any: a requirement-free scrap of another kind can score a
+  // touch higher on a bare character, and is no base to build on.
+  const mine = CLASS_ATTRS[cls] ?? [];
+  const own = wearable.filter((b) => {
+    const kinds = baseAttributes(b);
+    return kinds.length > 0 && kinds.every((a) => mine.includes(a));
+  });
+  const fits = own.length ? own : wearable;
   if (!fits.some((b) => b.subType)) return fits;
   const top = new Map<string, number>();
   for (const b of fits) top.set(b.subType ?? "", Math.max(top.get(b.subType ?? "") ?? 0, b.req.level));
@@ -236,7 +248,7 @@ class Starter {
         const old = app.view?.build.gear.slots[slot];
         if (old !== undefined && app.view?.build.gear.items[String(old)]?.base === base.name) return base.name;
         if (old !== undefined) await op(api.deleteItem(old));
-        await op(api.newItem(base.name, "Normal", undefined, slot).then((r) => r.view));
+        await op(api.newItem(base.name, "Normal", Math.max(level, 1), slot).then((r) => r.view));
         return base.name;
       };
       const needs = weaponFor(gem.weaponReq, o.cls);
@@ -518,20 +530,16 @@ class Starter {
         // The best plain base (not for the weapon: the plan equipped one already).
         let base: StartStep["base"];
         if (g.type) {
-          let best: { b: ItemBase; gain: number; met: boolean } | null = null;
-          for (const b of basesToTry(g.type, level, bases)) {
+          // Only bases the character can wear as it stands are tried: one it lacks the level,
+          // strength, dexterity or intelligence for is no suggestion.
+          let best: { b: ItemBase; gain: number } | null = null;
+          for (const b of basesToTry(g.type, level, have, o.cls, bases)) {
             const implicits = b.implicits ?? [];
             const gain = await tryItem(pobSlot, [`Rarity: NORMAL`, b.name, `Implicits: ${implicits.length}`, ...implicits].join("\n"), true);
             if (gain === null) continue;
-            const met = b.req.str <= have[0] && b.req.dex <= have[1] && b.req.int <= have[2];
-            // One the character can wear as it is comes before a better one it can't.
-            if (!best || (met && !best.met) || (met === best.met && gain > best.gain)) best = { b, gain, met };
+            if (!best || gain > best.gain) best = { b, gain };
           }
-          if (best) {
-            const req = [best.b.req.str, best.b.req.dex, best.b.req.int];
-            const needs = req.flatMap((n, k) => (n > have[k] ? [`${n} ${ATTR_NAMES[k]}`] : [])).join(", ");
-            base = { name: best.b.name, gain: best.gain, needs: needs || undefined };
-          }
+          if (best) base = { name: best.b.name, gain: best.gain };
         }
         // Equip it: a rare of that base (the weapon: of the base the plan chose) with the best
         // mods it can carry, each at a middle roll of the highest tier this level can have. It is
@@ -567,12 +575,12 @@ class Starter {
           before = await enginePreview(xml, {});
           check();
         }
-        // Uniques of that kind the character's level allows, at middle rolls: the ones that
+        // Uniques of that kind the character's level and attributes allow, at middle rolls: the ones that
         // would do more than what was just equipped.
         const uniques: { name: string; gain: number }[] = [];
         for (const u of type ? (app.itemData?.uniques ?? []) : []) {
           const b = baseByName.get(u.base);
-          if (!b || b.itemType !== type || Math.max(b.req.level, u.level ?? 0) > level) continue;
+          if (!b || b.itemType !== type || Math.max(b.req.level, u.level ?? 0) > level || !meets(b, have)) continue;
           const text = [`Rarity: UNIQUE`, u.name, u.base, `Implicits: ${u.implicits.length}`, ...u.implicits, ...u.lines].join("\n");
           const gain = await tryItem(pobSlot, text, false);
           if (gain !== null && gain >= GEAR_WORTH) uniques.push({ name: u.name, gain });

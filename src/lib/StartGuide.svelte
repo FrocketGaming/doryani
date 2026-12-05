@@ -174,7 +174,7 @@
                 {#if s.detail}<p class="detail"><Explained text={s.detail} /></p>{/if}
                 {#if s.base}
                   <p class="sub">Base</p>
-                  <ul class="mods"><li><span>{s.base.name}{s.base.needs ? ` (needs ${s.base.needs})` : ""}</span><b>{gain(s.base.gain)}</b></li></ul>
+                  <ul class="mods"><li><span>{s.base.name}</span><b>{gain(s.base.gain)}</b></li></ul>
                 {/if}
                 {#if s.mods?.length}
                   <p class="sub">Mods</p>
