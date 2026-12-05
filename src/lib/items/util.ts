@@ -100,6 +100,12 @@ export function baseArt(data: ItemData | null, base: string): (ItemArtRef & { ur
 }
 
 export const rarityColor = (r: Rarity) => `var(--r-${r.toLowerCase()})`;
+/** How the guided start names the gear it suggests: a stand-in for what to look for, not an
+ *  item the player owns. Renaming the item makes it an ordinary one. */
+export const SUGGESTED = "Suggested ";
+export const isSuggested = (item: { name: string }) => item.name.startsWith(SUGGESTED);
+/** An item's colour: its rarity's, or the one kept for suggested gear. */
+export const itemColor = (item: { name: string; rarity: Rarity }) => (isSuggested(item) ? "var(--r-suggested)" : rarityColor(item.rarity));
 
 /** Same key pob-core's stat index uses: every number becomes "#". */
 export const statTemplate = (line: string) => line.replace(/\d+(?:\.\d+)?/g, "#");

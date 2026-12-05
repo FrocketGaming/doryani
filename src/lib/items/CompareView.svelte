@@ -6,7 +6,7 @@
   import { app } from "../state.svelte";
   import { compare, type Compared } from "./compare.svelte";
   import CompareTable from "./CompareTable.svelte";
-  import { itemArt, rarityColor } from "./util";
+  import { itemArt, itemColor } from "./util";
 
   let { onpaste }: { onpaste: () => void } = $props();
 
@@ -55,7 +55,7 @@
 
   {#each shown as e (e.key)}
     {@const art = itemArt(app.itemData, e.item)}
-    <article class="entry" style:--rc={rarityColor(e.item.rarity)}>
+    <article class="entry" style:--rc={itemColor(e.item)}>
       <div class="ident">
         <div class="thumb">{#if art}<img src={art.url} alt="" />{/if}</div>
         <div class="names">

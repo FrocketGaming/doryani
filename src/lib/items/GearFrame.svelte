@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, itemArt, rarityColor, type SlotSpec } from "./util";
+  import { FRAME_RATIO, SLOTS, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
 
   let {
     gear,
@@ -81,7 +81,9 @@
         style={spec.rect}
         class:selected={selected === spec.slot}
         class:traced={traced.includes(spec.slot)}
-        style:--rc={item ? rarityColor(item.rarity) : undefined}
+        class:suggested={!!item && isSuggested(item)}
+        title={item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined}
+        style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
@@ -147,6 +149,8 @@
   }
   .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.38; }
   .filled-glyph { opacity: 0.7; color: var(--rc); }
+  /* Suggested gear (the guided start's stand-ins): its own colour, so it isn't taken for owned gear. */
+  .slot.suggested { border-color: var(--r-suggested); box-shadow: inset 0 0 0 1px var(--r-suggested), inset 0 0 18px color-mix(in srgb, var(--r-suggested) 28%, transparent); }
   .noart {
     position: absolute; left: 4px; right: 4px; bottom: 4px; font: italic 600 var(--t-xs) / 1.2 var(--serif);
     color: var(--rc); text-align: center; overflow: hidden;

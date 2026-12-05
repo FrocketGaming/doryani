@@ -31,6 +31,7 @@
   --r-magic: #93a8ff;
   --r-rare: #ede08c;
   --r-unique: #b98a62;
+  --r-suggested: #c9a2ff;
 
   /* Gem colours (Str / Dex / Int / none): used for gem names and dots only. */
   --g-1: #d68f84;
@@ -74,6 +75,7 @@
   --r-magic: #3550c4;
   --r-rare: #806a00;
   --r-unique: #8e5526;
+  --r-suggested: #7440c9;
 
   --g-1: #ad4535;
   --g-2: #377534;

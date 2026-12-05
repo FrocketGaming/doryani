@@ -3,7 +3,7 @@
   import { app } from "../state.svelte";
   import type { Item, JewelTarget } from "../api";
   import ItemTooltip from "./ItemTooltip.svelte";
-  import { itemArt, rarityColor } from "./util";
+  import { itemArt, itemColor } from "./util";
 
   let { target = $bindable(null), onpick }: { target: JewelTarget | null; onpick: () => void } = $props();
 
@@ -45,7 +45,7 @@
         >
           <span class="thumb">{#if art}<img src={art.url} alt="" />{:else}<i class="socket"></i>{/if}</span>
           {#if item}
-            <span class="jname" style:color={rarityColor(item.rarity)}>{app.view?.items[item.id]?.name}</span>
+            <span class="jname" style:color={itemColor(item)}>{app.view?.items[item.id]?.name}</span>
           {:else}
             <span class="jname none">Empty socket</span>
           {/if}

@@ -8,7 +8,7 @@
   import ModPicker from "./ModPicker.svelte";
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { SLOTS, fill, itemArt, rarityColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -210,7 +210,10 @@
   ];
 </script>
 
-<section class="bench" style:--rc={rarityColor(item.rarity)}>
+<section class="bench" style:--rc={itemColor(item)}>
+  {#if isSuggested(item)}
+    <p class="suggested">Suggested by the guided start: a stand-in for what to look for in this slot, not gear you own. Rename it, or put your own item in the slot, and it is ordinary gear.</p>
+  {/if}
   <header class="band">
     <div class="well" style:aspect-ratio={art ? `${art.w} / ${art.h}` : "1 / 1"}>
       {#if art}<img src={art.url} alt="" />{:else}<span class="glyph"><SlotGlyph {glyph} /></span>{/if}
@@ -425,6 +428,7 @@
 </section>
 
 <style>
+  .suggested { margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--r-suggested); border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; }
   .bench { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); container-type: inline-size; }
 
   .band {

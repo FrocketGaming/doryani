@@ -9,7 +9,7 @@
   import { api, type ConfigOption, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
-  import { itemArt, rarityColor, slotLabel } from "./items/util";
+  import { itemArt, itemColor, slotLabel } from "./items/util";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
 
@@ -431,7 +431,7 @@
                   <div class="pname">
                     {#if art}<img src={art.url} alt="" />{/if}
                     <div>
-                      <strong style:color={rarityColor(p.item.rarity)}>{v?.name}</strong>
+                      <strong style:color={itemColor(p.item)}>{v?.name}</strong>
                       <small>{p.item.rarity === "Rare" || p.item.rarity === "Unique" ? `${p.item.base} · ` : ""}{v?.itemType}</small>
                     </div>
                   </div>

@@ -6,7 +6,7 @@
   import JewelSockets from "./JewelSockets.svelte";
   import ItemTooltip from "./ItemTooltip.svelte";
   import { compare } from "./compare.svelte";
-  import { itemArt, rarityColor, type SlotSpec } from "./util";
+  import { itemArt, itemColor, type SlotSpec } from "./util";
 
   let {
     targetSlot = $bindable(null),
@@ -101,7 +101,7 @@
         <li>
           <button class="spare" class:selected={app.selectedItem === item.id} onclick={() => { app.selectedItem = item.id; targetSlot = null; targetJewel = null; }}>
             <span class="thumb">{#if art}<img src={art.url} alt="" />{/if}</span>
-            <span class="sname" style:color={rarityColor(item.rarity)}>{app.view?.items[item.id]?.name}</span>
+            <span class="sname" style:color={itemColor(item)}>{app.view?.items[item.id]?.name}</span>
             <span class="stype">{app.view?.items[item.id]?.itemType}</span>
           </button>
           <button class="del" onclick={() => app.deleteItem($state.snapshot(item) as Item, null)} aria-label="Delete {app.view?.items[item.id]?.name}" title="Delete (you can undo)">
