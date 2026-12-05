@@ -179,7 +179,7 @@
   {#if n.options?.length && choice === undefined}
     <p class="hint">
       {#if on}Right-click to choose {n.options.map((o) => o.name).join(", ").replace(/, ([^,]*)$/, " or $1")}.
-      {:else}Grants one attribute of your choice once allocated.{/if}
+      {:else}Click to choose {n.options.map((o) => o.name).join(", ").replace(/, ([^,]*)$/, " or $1")}.{/if}
     </p>
   {/if}
 

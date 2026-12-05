@@ -1108,8 +1108,10 @@ class AppState {
     }
   }
 
-  toggle = (id: number) => this.apply(api.toggle(id, this.allocMode));
-  chooseAttribute = (id: number, choice: number) => this.apply(api.chooseAttribute(id, choice));
+  /** Click a passive. `attribute` picks Strength, Dexterity or Intelligence (option index) for
+   *  the attribute passives the click allocates. */
+  toggle = (id: number, attribute?: number) => this.apply(api.toggle(id, this.allocMode, attribute));
+  chooseAttribute = (ids: number[], choice: number) => this.apply(api.chooseAttribute(ids, choice));
   reset = () => this.apply(api.reset());
   setClass = (cls: string, asc: string | null) => this.apply(api.setClass(cls, asc));
   setMeta = (name: string, level: number) => this.apply(api.setMeta(name, level));

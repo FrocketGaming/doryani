@@ -139,12 +139,24 @@ impl<'a> Session<'a> {
             }
             "toggle_node" => {
                 // `set`: allocate on the main tree (0, the default) or in weapon set I (1) or II (2).
+                // `attribute`: Str/Dex/Int (option index) for the attribute passives the click allocates.
                 let set = arg::<Option<u8>>(args, "set")?.unwrap_or(0);
-                self.build.toggle_in(t, arg(args, "node")?, set).map_err(err)?;
+                let node: NodeId = arg(args, "node")?;
+                match arg::<Option<usize>>(args, "attribute")? {
+                    Some(choice) => self.build.toggle_choosing(t, node, set, choice),
+                    None => self.build.toggle_in(t, node, set),
+                }
+                .map_err(err)?;
                 changed(self)
             }
+            // One attribute passive (`node`) or several (`nodes`): one step to undo either way.
             "choose_attribute" => {
-                self.build.choose_attribute(t, arg(args, "node")?, arg(args, "choice")?).map_err(err)?;
+                let choice: usize = arg(args, "choice")?;
+                let mut nodes: Vec<NodeId> = arg::<Option<Vec<NodeId>>>(args, "nodes")?.unwrap_or_default();
+                nodes.extend(arg::<Option<NodeId>>(args, "node")?);
+                for id in nodes {
+                    self.build.choose_attribute(t, id, choice).map_err(err)?;
+                }
                 changed(self)
             }
             // The Martyr of the First Edict's extra passive point.

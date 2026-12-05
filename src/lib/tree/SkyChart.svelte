@@ -16,7 +16,10 @@
   // Camera: world point at screen centre, and pixels per world unit.
   let cam = { x: 0, y: 0, s: 0.05 };
   let mouse = $state({ x: 0, y: 0, inside: false });
-  let menu = $state<{ id: number; x: number; y: number } | null>(null);
+  /** The Strength, Dexterity or Intelligence menu, for the attribute passives in `nodes`. With
+   *  `take` nothing is allocated yet: the pick allocates `id` and is for every attribute passive
+   *  that takes with it. Otherwise `nodes` are allocated already. */
+  let menu = $state<{ id: number; x: number; y: number; nodes: number[]; take: boolean } | null>(null);
   let away = $state({ x: 1, y: 1 });
   let lastKey = "", fadeStart = 0;
   /** When the chart last flew to a node on request (e.g. "Show on the tree"); it flashes for FLASH_MS. */
@@ -39,7 +42,7 @@
     normal: { r: 21, min: 0.85, alpha: 0.55 },
     attribute: { r: 22, min: 0.95, alpha: 0.65 },
     ascendancyStart: { r: 22, min: 1.4, alpha: 0.8 },
-    jewelSocket: { r: 28, min: 1.5, alpha: 0.85 },
+    jewelSocket: { r: 34, min: 3.8, alpha: 1 },
     notable: { r: 30, min: 1.6, alpha: 0.9 },
     keystone: { r: 44, min: 2.6, alpha: 1 },
     classStart: { r: 56, min: 3.4, alpha: 1 },
@@ -157,12 +160,8 @@
   // Zoomed out to where a region fills the screen, a passive at its true size is a dot of a
   // couple of pixels. It is held at a size its picture can be made out at instead (the nodes are
   // far enough apart there), and only shrinks to a dot further out, where they would overlap.
-  const HOLD: Partial<Record<NodeKind, number>> = { normal: 5, attribute: 5, notable: 7.5, keystone: 11 };
+  const HOLD: Partial<Record<NodeKind, number>> = { normal: 5, attribute: 5, notable: 7.5, jewelSocket: 10, keystone: 11 };
   const HOLD_UNTIL = 2.4;
-  // The legend's shapes are what passives look like as dots, far out. Closer in they are their
-  // own pictures, and a key to the shapes would explain something that isn't on screen. Set
-  // as the chart is drawn (the camera itself isn't reactive).
-  let dots = $state(true);
   const starR = (n: TreeNode) => {
     const m = MAG[n.kind], r = m.r * cam.s, hold = HOLD[n.kind];
     return Math.max(r, m.min, hold ? Math.min(hold, r * HOLD_UNTIL) : 0);
@@ -375,8 +374,6 @@
     // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
     // Icons take over from ~3px, so small passives are recognisable at mid zoom too.
     const ICON_FROM = 2.6, ICON_SPAN = 2;
-    const asDots = MAG.normal.r * cam.s * HOLD_UNTIL < ICON_FROM + ICON_SPAN;
-    if (asDots !== dots) dots = asDots;
     for (const n of stars) {
       const x = sx(n.x), y = sy(n.y);
       const r = starR(n);
@@ -396,7 +393,7 @@
 
       if (dotA > 0) {
         ctx.globalAlpha = (on || traced || onlyTheirs ? 1 : m.alpha) * dimF * dotA;
-        if (n.kind === "keystone" || n.kind === "classStart") {
+        if (n.kind === "classStart") {
           ctx.strokeStyle = fill;
           ctx.lineWidth = Math.max(1, r * 0.16);
           ctx.beginPath();
@@ -407,18 +404,37 @@
           ctx.arc(x, y, r * 0.48, 0, Math.PI * 2);
           ctx.fill();
         } else if (n.kind === "jewelSocket") {
-          ctx.strokeStyle = fill;
-          ctx.lineWidth = Math.max(1, r * 0.22);
+          // A socket is the one passive that stays a shape at every zoom: a heavy ring over a
+          // dark centre (so the paths stop at it), holding a gem cut once there is room for one.
+          const lw = Math.max(1.5, r * 0.24);
+          ctx.fillStyle = SKY;
           ctx.beginPath();
-          ctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
           ctx.stroke();
-          // A socketed jewel shows as a gem in its rarity colour.
+          // The gem is outlined in an empty socket and filled, in its rarity colour, for a jewel.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
+          const g = (r - lw) * 0.72;
+          ctx.beginPath();
+          if (r >= 5) {
+            ctx.moveTo(x, y - g);
+            ctx.lineTo(x + g, y);
+            ctx.lineTo(x, y + g);
+            ctx.lineTo(x - g, y);
+            ctx.closePath();
+          } else {
+            ctx.arc(x, y, Math.max(1, r - lw - 0.5), 0, Math.PI * 2);
+          }
           if (jewel) {
             ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
-            ctx.beginPath();
-            ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
             ctx.fill();
+          } else if (r >= 5) {
+            ctx.lineWidth = Math.max(1, r * 0.1);
+            ctx.stroke();
           }
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to
@@ -445,19 +461,18 @@
       }
 
       if (sprite) {
-        const key = n.kind === "keystone";
-        const ir = key ? r * 0.8 : r;
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
-        ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - ir, y - ir, ir * 2, ir * 2);
+        ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - r, y - r, r * 2, r * 2);
         // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
         // build's, slate = available.
         const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(169,181,203,0.5)";
         ctx.strokeStyle = rim;
         ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : on || add.has(n.id) || onlyTheirs ? Math.max(1.6, r * 0.12) : Math.max(1, r * 0.06);
         ctx.beginPath();
-        ctx.arc(x, y, ir + ctx.lineWidth / 2, 0, Math.PI * 2);
-        if (key || n.kind === "notable") {
-          const outer = key ? r + 3 : ir + ctx.lineWidth + 2.5;
+        ctx.arc(x, y, r + ctx.lineWidth / 2, 0, Math.PI * 2);
+        // A notable has a second ring; a keystone is told by its size alone.
+        if (n.kind === "notable") {
+          const outer = r + ctx.lineWidth + 2.5;
           ctx.moveTo(x + outer, y);
           ctx.arc(x, y, outer, 0, Math.PI * 2);
         }
@@ -667,8 +682,53 @@
     return best;
   }
 
-  // Pointer: drag pans, click toggles, wheel zooms about the cursor, right-click picks attributes.
+  // Pointer: drag pans, click toggles, wheel zooms about the cursor. An attribute passive is
+  // nothing until it is Strength, Dexterity or Intelligence, so a click that allocates any asks
+  // which, once for all of them; right-click changes the pick of one already allocated.
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  let clicks = 0;
+  const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
+  /** Ask before allocating attribute passive `id`: the pick allocates it. */
+  function askThenTake(id: number, x: number, y: number) {
+    // The previewed path, when it is this passive's (the preview trails the pointer by a moment).
+    const path = app.preview?.add.includes(id) ? app.preview.add : [id];
+    // With too few points for it (as the tooltip counts them) there is nothing to ask: the
+    // click fails with its reason, as it does for any passive.
+    const pts = app.view?.points;
+    const asc = path.filter((n) => app.byId.get(n)?.ascendancy).length;
+    if (pts && (pts.main + path.length - asc > pts.maxMain || pts.ascendancy + asc > pts.maxAscendancy)) {
+      void app.toggle(id);
+      return;
+    }
+    menu = { id, x, y, nodes: path.filter(isAttribute), take: true };
+  }
+  function closeMenu() {
+    if (!menu) return;
+    menu = null;
+    // With the pointer on the menu, not the chart, nothing is hovered once it closes.
+    if (!mouse.inside) void app.setHover(null);
+  }
+  function pick(choice: number) {
+    const m = menu;
+    if (!m) return;
+    closeMenu();
+    if (m.take) void app.toggle(m.id, choice);
+    else void app.chooseAttribute(m.nodes, choice);
+  }
+  /** How many attribute passives the pick is for. A quick click can open the menu before the
+   *  preview of its path has arrived, so a path is counted from the preview as it stands. */
+  const asked = $derived.by(() => {
+    if (!menu) return 0;
+    const path = menu.take && app.preview?.add.includes(menu.id) ? app.preview.add.filter(isAttribute) : menu.nodes;
+    return path.length;
+  });
+  /** The pick the menu's passives share, if they have one. */
+  const picked = $derived.by(() => {
+    if (!menu || menu.take) return undefined;
+    const choices = app.view?.build.attributeChoices ?? {};
+    const first = choices[menu.nodes[0]];
+    return menu.nodes.every((id) => choices[id] === first) ? first : undefined;
+  });
   function onDown(e: PointerEvent) {
     if (e.button !== 0) return;
     menu = null;
@@ -691,14 +751,28 @@
     }
     app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
   }
-  function onUp() {
-    // An unreachable star: the tooltip already says why, so a click does nothing.
-    if (drag && !drag.moved && app.hover !== null && app.preview?.reachable !== false) app.toggle(app.hover);
+  async function onUp() {
+    const id = drag && !drag.moved ? app.hover : null;
     drag = null;
+    // An unreachable star: the tooltip already says why, so a click does nothing.
+    if (id === null || app.preview?.reachable === false) return;
+    const { x, y } = mouse;
+    if (!app.allocated.has(id) && isAttribute(id)) {
+      askThenTake(id, x, y);
+      return;
+    }
+    const click = ++clicks;
+    const before = app.allocated;
+    await app.toggle(id);
+    // The path to another passive took attribute passives with it: one pick is for all of them.
+    const choices = app.view?.build.attributeChoices ?? {};
+    const taken = [...app.allocated].filter((n) => !before.has(n) && isAttribute(n) && !(n in choices));
+    if (taken.length && click === clicks) menu = { id: taken[0], x, y, nodes: taken, take: false };
   }
   function onLeave() {
     mouse.inside = false;
-    if (!drag) app.setHover(null);
+    // While the menu asks about a path, the path stays previewed.
+    if (!drag && !menu?.take) app.setHover(null);
   }
   function onWheel(e: WheelEvent) {
     e.preventDefault();
@@ -714,8 +788,13 @@
   function onContext(e: MouseEvent) {
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
-    const n = hit(e.clientX - r.left, e.clientY - r.top);
-    menu = n && n.options?.length && app.allocated.has(n.id) ? { id: n.id, x: e.clientX - r.left, y: e.clientY - r.top } : null;
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const n = hit(x, y);
+    clicks++;
+    if (!n || !n.options?.length) menu = null;
+    else if (app.allocated.has(n.id)) menu = { id: n.id, x, y, nodes: [n.id], take: false };
+    else if (n.id === app.hover && app.preview?.reachable !== false) askThenTake(n.id, x, y);
+    else menu = null;
   }
 
   function centerOnClass() {
@@ -785,14 +864,9 @@
     if (n) flyTo(n.x, n.y, Math.max(cam.s, 0.28));
   });
 
-  // Only the two shapes that aren't plain dots: small, attribute and notable passives read as
-  // what they are by size alone.
-  const legend: [NodeKind, string][] = [
-    ["jewelSocket", "Jewel socket"],
-    ["keystone", "Keystone"],
-  ];
-
 </script>
+
+<svelte:window onkeydown={(e) => e.key === "Escape" && closeMenu()} />
 
 <div class="chart" bind:this={host}>
   <canvas
@@ -813,54 +887,17 @@
 
   {#if menu}
     {@const n = app.byId.get(menu.id)!}
-    <div class="menu" style:left="{menu.x + 12}px" style:top="{menu.y - 8}px" role="menu">
-      <div class="label">Attribute</div>
+    <!-- Kept inside the chart: it opens wherever an attribute passive is clicked. -->
+    <div class="menu" style:left="{Math.max(4, Math.min(menu.x + 12, W - 216))}px" style:top="{Math.max(4, Math.min(menu.y - 8, H - 144))}px" role="menu">
+      <div class="label">{asked > 1 ? `${asked} attribute passives` : "Attribute"}</div>
       {#each n.options ?? [] as opt, i}
-        <button
-          role="menuitemradio"
-          aria-checked={app.view?.build.attributeChoices[menu.id] === i}
-          class:picked={app.view?.build.attributeChoices[menu.id] === i}
-          onclick={() => { app.chooseAttribute(menu!.id, i); menu = null; }}
-        >{opt.name}<span>{opt.stats[0]}</span></button>
+        <button role="menuitemradio" aria-checked={picked === i} class:picked={picked === i} onclick={() => pick(i)}>{opt.name}<span>{opt.stats[0]}</span></button>
       {/each}
     </div>
   {/if}
 
-  <!-- Two floating boxes, the key and the controls: on a narrow chart the controls move to a row
-       of their own, and each box stays as wide as what is in it. -->
-  <div class="legend">
-    <div class="key">
-    {#each dots ? legend : [] as [k, label]}
-      <span class="mag">
-        <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
-          {#if k === "keystone"}
-            <circle r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><circle r="3.2" fill="currentColor" />
-          {:else}
-            <circle r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
-          {/if}
-        </svg>{label}
-      </span>
-    {/each}
-    {#if dots}<span class="sep"></span>{/if}
-    {#if app.treeDiff}
-      <span class="mag"><i class="dot gold"></i>In both</span>
-      <span class="mag"><i class="dot gold ringed"></i>Only yours</span>
-      <span class="mag"><i class="dot theirs"></i>Only theirs</span>
-      {#if app.treeDiff.theirSet.size}
-        <span class="mag"><i class="dot theirs-set1"></i>Their set I</span>
-        <span class="mag"><i class="dot theirs-set2"></i>Their set II</span>
-      {/if}
-      {#if app.treeDiff.otherSet.length}<span class="mag"><i class="dot gold dashed"></i>Other set</span>{/if}
-    {:else}
-      <span class="mag"><i class="dot gold"></i>Allocated</span>
-    {/if}
-    {#if app.weaponSetOf.size || app.allocMode}
-      <span class="mag"><i class="dot set1"></i>Set I</span>
-      <span class="mag"><i class="dot set2"></i>Set II</span>
-    {/if}
-    <span class="mag"><i class="dot amber"></i>Preview</span>
-    </div>
-    <div class="ctl">
+  <!-- The chart's controls: where clicks allocate, and the graticule. -->
+  <div class="ctl">
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
       {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }] as o}
         <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as 0 | 1 | 2)}>{o.label}</button>
@@ -869,7 +906,6 @@
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
       <Grid3x3 size={15} strokeWidth={1.6} />
     </button>
-    </div>
   </div>
 
   <TreeCompare />
@@ -888,30 +924,11 @@
   canvas:active { cursor: grabbing; }
   canvas.pointing { cursor: pointer; }
 
-  .legend {
-    /* Stops short of the zoom buttons; the boxes in it wrap, bottom row first. */
-    position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 84px);
-    display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 6px;
-    color: var(--ink-2); font-size: var(--t-xs); pointer-events: none;
-  }
-  .key, .ctl {
-    box-sizing: border-box; min-height: 38px; pointer-events: auto;
+  .ctl {
+    position: absolute; left: 14px; bottom: 14px;
+    box-sizing: border-box; min-height: 38px; display: flex; align-items: center; gap: 6px; padding: 4px 6px;
     background: var(--float-bg); border: 1px solid var(--rule); border-radius: var(--r-md);
   }
-  .key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 12px; }
-  .mag { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); white-space: nowrap; }
-  .mag svg { color: var(--ink); }
-  .sep { width: 1px; height: 16px; background: var(--rule-strong); }
-  .ctl { display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 6px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-  .dot.gold { background: var(--gold); }
-  .dot.amber { background: var(--amber); }
-  .dot.theirs { background: var(--theirs); }
-  .dot.set1 { background: var(--set1); }
-  .dot.set2 { background: var(--set2); }
-  .dot.theirs-set1 { background: var(--theirs-set1); }
-  .dot.theirs-set2 { background: var(--theirs-set2); }
-  .dot.dashed { background: var(--gold); outline: 1.5px dashed var(--ink-2); outline-offset: 1.5px; }
 
   .modes { display: flex; gap: 2px; padding: 2px; background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-sm); }
   .mode {
@@ -923,7 +940,6 @@
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
   .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
   .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }
-  .dot.ringed { box-shadow: 0 0 0 1.5px var(--ground), 0 0 0 2.8px var(--gold); }
 
   .zoom {
     position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px;

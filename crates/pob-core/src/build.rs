@@ -811,6 +811,20 @@ impl Build {
         tree.node(id).map(|n| n.name_for(self.ascendancy.as_deref())).unwrap_or("")
     }
 
+    /// A click that also picks Str/Dex/Int (option index) for the attribute passives it allocates:
+    /// `target` and those on the way to it. Passives that already had a pick keep it.
+    pub fn toggle_choosing(&mut self, tree: &Tree, target: NodeId, set: u8, choice: usize) -> Result<(), BuildError> {
+        let before = self.allocated.clone();
+        self.toggle_in(tree, target, set)?;
+        let taken: Vec<NodeId> = self.allocated.difference(&before).copied().collect();
+        for id in taken {
+            if !self.attribute_choices.contains_key(&id) {
+                self.choose_attribute(tree, id, choice)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Pick Str/Dex/Int (option index) for an allocated attribute node.
     pub fn choose_attribute(&mut self, tree: &Tree, id: NodeId, choice: usize) -> Result<(), BuildError> {
         let n = tree.node(id).ok_or(BuildError::UnknownNode(id))?;

@@ -377,7 +377,7 @@ class Starter {
           const choice = options.findIndex((opt) => opt.stats.some((s) => s.includes(ATTR_NAMES[pick])));
           if (choice < 0) continue;
           const amount = Number(options[choice].stats.join(" ").match(/\+(\d+)/)?.[1] ?? 5);
-          await op(api.chooseAttribute(id, choice));
+          await op(api.chooseAttribute([id], choice));
           have[pick] += amount;
           given[pick] += amount;
         }

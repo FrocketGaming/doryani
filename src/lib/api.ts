@@ -37,9 +37,13 @@ export const api = {
   build: () => call<BuildView>("get_build"),
   setClass: (cls: string, ascendancy: string | null) =>
     call<BuildView>("set_class", { class: cls, ascendancy }),
-  toggle: (node: number, set: AllocMode = 0) => call<BuildView>("toggle_node", { node, set }),
-  chooseAttribute: (node: number, choice: number) =>
-    call<BuildView>("choose_attribute", { node, choice }),
+  /** `attribute`: Strength, Dexterity or Intelligence (option index) for the attribute passives
+   *  the click allocates. */
+  toggle: (node: number, set: AllocMode = 0, attribute?: number) =>
+    call<BuildView>("toggle_node", { node, set, attribute: attribute ?? null }),
+  /** One pick for every attribute passive in `nodes`: a single change to the build. */
+  chooseAttribute: (nodes: number[], choice: number) =>
+    call<BuildView>("choose_attribute", { nodes, choice }),
   setMeta: (name: string, level: number) => call<BuildView>("set_meta", { name, level }),
   /** Let the level follow the passive tree, or hold it where it is. */
   setLevelAuto: (on: boolean) => call<BuildView>("set_level_auto", { on }),
