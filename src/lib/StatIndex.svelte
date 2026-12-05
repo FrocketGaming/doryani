@@ -1,13 +1,32 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { ChevronRight, Info, PanelRightClose, PanelRightOpen, Search, X } from "@lucide/svelte";
+  import { ChevronRight, Info, PanelRightClose, PanelRightOpen } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, type MoreCandidate, type StatLine, type StatSource } from "./api";
   import KeystoneMark from "./tree/KeystoneMark.svelte";
   import CharacterPanel from "./CharacterPanel.svelte";
 
-  let filter = $state("");
   let open = $state(new Set<string>());
+
+  // Categories folded to their heading, to cut a long index down to the parts in use. Remembered.
+  const FOLDED = "doryani.indexFolded";
+  let folded = $state(new Set<string>(readFolded()));
+  function readFolded(): string[] {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function foldCategory(category: string) {
+    const next = new Set(folded);
+    if (!next.delete(category)) next.add(category);
+    folded = next;
+    try {
+      localStorage.setItem(FOLDED, JSON.stringify([...next]));
+    } catch {}
+  }
   let explain = $state(false);
 
   // Fold the index to a strip and back; focus follows to the button that undoes it.
@@ -33,14 +52,7 @@
     return null;
   };
 
-  const groups = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
-    const gs = app.view?.stats ?? [];
-    if (!q) return gs;
-    return gs
-      .map((g) => ({ ...g, lines: g.lines.filter((l) => l.text.toLowerCase().includes(q) || l.sources.some((s) => s.name.toLowerCase().includes(q))) }))
-      .filter((g) => g.lines.length);
-  });
+  const groups = $derived(app.view?.stats ?? []);
   const total = $derived((app.view?.stats ?? []).reduce((s, g) => s + g.lines.length, 0));
 
   // Leading number becomes its own right-aligned column so totals scan vertically.
@@ -117,27 +129,16 @@
   <header>
     <div class="title">
       <h2>Stat index</h2>
-      <span class="count">{total} lines</span>
+      <button class="info" class:on={explain} onclick={() => (explain = !explain)} aria-expanded={explain} aria-label="About these numbers" title="About these numbers"><Info size={14} strokeWidth={1.8} /></button>
       <button class="info" bind:this={foldEl} onclick={fold} aria-expanded="true" aria-label="Hide the stat index" title="Hide the stat index"><PanelRightClose size={15} strokeWidth={1.8} /></button>
     </div>
-    <div class="meta">
-      <span>Character values calculated · lines below summed from text</span>
-      <button class="info" class:on={explain} onclick={() => (explain = !explain)} aria-expanded={explain} aria-label="About these numbers"><Info size={14} strokeWidth={1.8} /></button>
-    </div>
     {#if explain}
-      <p class="note">Each line adds up identical stat text across your allocated passives. Hover a line to light its source stars on the chart, or click it to list them; its <b>Get more</b> tab lists the passives you could take for more of it, best value per point first. Life, mana, energy shield, armour, evasion, resistances and attributes are calculated above (click one for its breakdown); damage arrives with the Skills tab.</p>
+      <p class="note">The character values at the top are calculated: click one for its breakdown. The {total} lines under them each add up identical stat text across your passives and gear. Hover a line to light its sources on the tree and your gear, or click it to list them; its <b>Get more</b> tab lists the passives you could take for more of it, best value per point first. Click a heading to fold its lines away.</p>
     {/if}
-    <label class="filter">
-      <Search size={14} strokeWidth={1.8} />
-      <input placeholder="Filter stats or node names" bind:value={filter} />
-      {#if filter}<button onclick={() => (filter = "")} aria-label="Clear filter"><X size={14} /></button>{/if}
-    </label>
   </header>
 
   <div class="scroll">
-    <!-- While filtering, the matching lines come straight under the box: the character values,
-         heat map and planner step aside (hidden, not unmounted, so a running plan carries on). -->
-    <div style:display={filter.trim() ? "none" : "contents"}><CharacterPanel /></div>
+    <CharacterPanel />
     {#if !total}
       <div class="empty">
         {#if app.tab !== "tree"}
@@ -148,8 +149,6 @@
           <p>Click any star connected to your class start. The path and its cost show before you click.</p>
         {/if}
       </div>
-    {:else if !groups.length}
-      <div class="empty"><p>No stats match “{filter}”.</p></div>
     {/if}
 
     {#if fresh.length}
@@ -163,9 +162,14 @@
     {/if}
 
     {#each groups as g (g.category)}
-      <section>
-        <h3 class="label">{g.category}<span>{g.lines.length}</span></h3>
-        {#each g.lines as l (l.template)}
+      {@const shut = folded.has(g.category)}
+      <section class:shut>
+        <h3 class="label">
+          <button class="cat" aria-expanded={!shut} onclick={() => foldCategory(g.category)}>
+            <ChevronRight class="chev" size={13} strokeWidth={2} />{g.category}<span>{g.lines.length}</span>
+          </button>
+        </h3>
+        {#each shut ? [] : g.lines as l (l.template)}
           {@const [val, rest] = split(l.text)}
           {@const key = g.category + l.template}
           {@const gh = ghost(l.template)}
@@ -262,35 +266,33 @@
   }
   .rail:hover, .rail:focus-visible { background: var(--panel-2); color: var(--ink); }
   .rail span { writing-mode: vertical-rl; font-size: var(--t-sm); font-weight: 600; }
-  header { padding: 16px 16px 12px; border-bottom: 1px solid var(--rule); }
-  .title { display: flex; align-items: baseline; gap: 8px; }
-  .title .info { align-self: center; margin-right: -4px; }
+  header { padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--rule); }
+  .title { display: flex; align-items: center; gap: 2px; }
   h2 { margin: 0 auto 0 0; font-size: var(--t-lg); font-weight: 600; }
-  .count { color: var(--ink-3); font-size: var(--t-sm); }
-  .meta { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 10px; color: var(--ink-3); font-size: var(--t-sm); }
   .info { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .info:hover, .info.on { background: var(--panel-3); color: var(--ink); }
-  .note { margin: -4px 0 12px; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
+  .note { margin: 8px 4px 2px 0; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
   .gh { font-size: var(--t-sm); font-weight: 600; }
   .gh.plus { color: var(--amber); }
   .gh.minus { color: var(--rose); }
   .fresh .val, .fresh .txt { color: var(--amber); }
   .row.static { cursor: default; }
   .row.static:hover { background: none; }
-  .filter {
-    display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px;
-    background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
-  }
-  .filter:focus-within { border-color: var(--ink-3); }
-  .filter input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: var(--t-sm); }
-  .filter input::placeholder { color: var(--ink-3); }
-  .filter button { display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 2px; }
-
   .scroll { flex: 1; overflow-y: auto; padding: 4px 0 24px; }
-  section { padding: 14px 0 2px; }
+  section { padding: 0 0 6px; }
+  section.shut { padding-bottom: 0; }
   section + section { border-top: 1px solid var(--rule); }
-  h3 { display: flex; justify-content: space-between; margin: 0 16px 6px; }
-  h3 span { font-weight: 500; letter-spacing: 0; }
+  /* A category's heading folds its lines, and stays at the top of the list while they scroll by. */
+  h3 { position: sticky; top: -4px; z-index: 1; margin: 0; background: var(--panel); }
+  .fresh h3 { display: flex; justify-content: space-between; padding: 12px 16px 6px; }
+  h3 span { margin-left: auto; font-weight: 500; letter-spacing: 0; }
+  .cat {
+    display: flex; align-items: center; gap: 6px; width: 100%; padding: 11px 16px 7px 10px; border: 0; background: none;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer;
+  }
+  .cat:hover { color: var(--ink); }
+  .cat :global(.chev) { flex: none; transform: rotate(90deg); transition: transform 160ms var(--ease-out); }
+  .shut .cat :global(.chev) { transform: none; }
 
   .line { margin: 0 8px; border-radius: var(--r-sm); }
   .row {

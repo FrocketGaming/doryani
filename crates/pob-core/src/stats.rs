@@ -176,10 +176,48 @@ pub fn summarize(tree: &Tree, items: Option<&Items>, build: &Build) -> Vec<StatG
     }
     let mut out: Vec<StatGroup> = groups.into_values().collect();
     for g in &mut out {
-        // Most-contributed stats first; that's usually what a player is scanning for.
-        g.lines.sort_by(|a, b| b.sources.len().cmp(&a.sources.len()).then(a.text.cmp(&b.text)));
+        // Lines that lead with a number first, then the ones stated in words, so the numbers
+        // form one column to scan. Within each: most-contributed first (usually what a player
+        // is scanning for), then the larger number, then by name.
+        g.lines.sort_by(|a, b| {
+            let (na, nb) = (leading_number(&a.text), leading_number(&b.text));
+            na.is_none()
+                .cmp(&nb.is_none())
+                .then(b.sources.len().cmp(&a.sources.len()))
+                .then(nb.unwrap_or(0.0).abs().total_cmp(&na.unwrap_or(0.0).abs()))
+                .then(a.text.cmp(&b.text))
+        });
     }
     out
+}
+
+/// The number a line leads with ("+66% to Fire Resistance" is 66), or None for a line stated in
+/// words ("Cannot Leech Mana", "Adds 37 to 63 Physical Damage"). The stat index shows a leading
+/// number in a column of its own.
+fn leading_number(text: &str) -> Option<f64> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let end = digits.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(digits.len());
+    let rest = &digits[end..];
+    let rest = rest.strip_prefix('%').unwrap_or(rest);
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    digits[..end].parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::leading_number;
+
+    #[test]
+    fn leading_number_reads_only_a_number_the_line_starts_with() {
+        assert_eq!(leading_number("+66% to Fire Resistance"), Some(66.0));
+        assert_eq!(leading_number("12.5% increased Attack Speed"), Some(12.5));
+        assert_eq!(leading_number("-10 to Strength"), Some(10.0));
+        assert_eq!(leading_number("Adds 37 to 63 Physical Damage to Attacks"), None);
+        assert_eq!(leading_number("Cannot Leech Mana"), None);
+        assert_eq!(leading_number("50%"), None);
+    }
 }
 
 /// One passive that would add to a stat line ("Get more" on the stat index).
