@@ -111,12 +111,12 @@
           <p class="clean"><Check size={14} strokeWidth={2.2} />Everything carries over.</p>
         {/if}
       {:else}
-        <p class="quiet">Config settings (enemy, conditions) and tree jewels aren't imported yet.</p>
+        <p class="quiet">You see what will come across before anything is imported.</p>
       {/if}
     </div>
 
     <footer>
-      <span class="quiet">Replaces the current build. You can undo it.</span>
+      <span class="quiet">Added to your build list. The open build stays saved.</span>
       <button class="ghost" onclick={onclose}>Cancel</button>
       <button class="primary" disabled={!report || busy} onclick={confirm}>Import build</button>
     </footer>
