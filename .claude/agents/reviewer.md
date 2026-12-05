@@ -100,20 +100,17 @@ Then check the behaviour itself, not only the tests. Passing tests show the test
   session command or engine call it sits behind, with a build from `examples/` or `parity/builds/`,
   and compare what comes back with what the issue says should come back. For a fix, show the wrong
   result on `main` and the right one on the branch where you can.
-- For a change the player sees, using it in the running app is the `playtester` agent's job, and
-  it runs after you, on the dev server. You check the code path behind the screen (the command it
-  calls, the state it reads) and list under "What was not checked" exactly what is left for the
-  playtester to try.
-- The dev server cannot show what only the desktop app has: game data updates, the title bar, the interface
-  size setting, saving a Build Planner file into the game's folder, downloading a shared link, anything
-  about the installer, and how fast the app is. A change to one of those is checked in the built
-  app, by you. Build without an installer
+- For a change the player sees, using it as a player would is the `playtester` agent's job, and
+  it runs after you. You check the code path behind the screen (the command it calls, the state it
+  reads) and list under "What was not checked" exactly what is left for the playtester to try.
+- When you need to see something in the app yourself, use the built desktop app, never the dev
+  server: the desktop app is what players run. Build what is checked out
   (`env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`, about five minutes from
-  cold), start `target/release/doryani.exe` with
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, and drive it over that port.
-  Before starting it, copy `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` somewhere
-  safe if they exist, and put them back when you finish: they hold the owner's own builds. The
-  window opens on the owner's screen, so say in your report that you opened one.
+  cold; a test build only), then `node scripts/drive-app.mjs start`, the driver's commands
+  (`node scripts/drive-app.mjs help`) to act and look, and `node scripts/drive-app.mjs stop` to
+  finish. `start` copies the owner's builds aside and `stop` puts them back, so always run `stop`,
+  and read its last line. The window opens on the owner's screen: say in your report that you
+  opened one.
 - If you could not check the behaviour (no engine, no build, nothing to drive it with), the change
   is not verified. Say exactly what you did not check and why. Do not round "the tests pass" up to
   "it works".

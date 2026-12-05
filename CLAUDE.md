@@ -26,7 +26,7 @@ change shows in the app.
    runs the tests and checks the work against its issue. It answers "Done and working", "Not done"
    or "Not verified". On "Not done", fix what it lists and run it again.
 2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
-   work. It uses the change in the running app (the dev server) as a player would and answers "It
+   work. It uses the change in the built desktop app (`scripts/drive-app.mjs`) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
    it liked and disliked. Give it the reviewer's report as well. A change no player can see (a
    refactor, a test, a script, documentation) skips this step; say that it was skipped.
