@@ -801,6 +801,19 @@ fn import_with(
                 placeholder: e.has_tag_name("Placeholder"),
             });
         }
+        // Whatever else the set holds: its custom modifier groups, which PoB counts. Ones
+        // written straight under <Config> belong to the first set (upstream ConfigTab.lua).
+        let first = sets.first().is_none_or(|s| *s == set);
+        if first && set != cfg {
+            b.config_kept = kept_children(xml, cfg, &["Input", "Placeholder", "ConfigSet"]);
+        }
+        b.config_kept.extend(kept_children(xml, set, &["Input", "Placeholder", "ConfigSet"]));
+        let counted = |n: &roxmltree::Node<'_, '_>| n.has_tag_name("CustomModifierBlock") && attr(*n, "enabled") != Some("false") && !text_of(*n).trim().is_empty();
+        let blocks = set.children().filter(counted).count() + if first && set != cfg { cfg.children().filter(counted).count() } else { 0 };
+        if blocks > 0 {
+            let groups = if blocks == 1 { "A group of custom modifiers is".to_owned() } else { format!("{blocks} groups of custom modifiers are") };
+            report.kept.push(format!("{groups} counted in the numbers (Path of Building's Config tab). Doryani keeps them but can't show or change them."));
+        }
     }
 
     for (tag, kept) in [("Spectre", &mut b.spectres), ("BeastCompanion", &mut b.beasts)] {

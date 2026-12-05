@@ -110,7 +110,7 @@ Paste another player's code or link into **Compare builds**. Their gear, skills,
 
 ### Take your build back to Path of Building, or into the game
 
-**Export** copies your build as a Path of Building code. Everything PoB uses comes across both ways: loadouts, tree jewels, weapon-set passives, configuration, and gem and flask toggles. What Doryani has no screen for yet, such as a build's notes and the buffs on PoB's Party tab, is kept as PoB wrote it and goes back out with the build. Export can also save a file for the game's own Build Planner.
+**Export** copies your build as a Path of Building code. Everything PoB uses comes across both ways: loadouts, tree jewels, weapon-set passives, configuration, and gem and flask toggles. What Doryani has no screen for yet, such as a build's notes, its custom modifiers and the buffs on PoB's Party tab, is kept as PoB wrote it and goes back out with the build. Export can also save a file for the game's own Build Planner.
 
 ## Good to know
 

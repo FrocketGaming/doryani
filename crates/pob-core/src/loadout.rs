@@ -77,6 +77,9 @@ pub struct ConfigPart {
     pub title: String,
     #[serde(default)]
     pub config: Vec<ConfigInput>,
+    /// The set's other children as PoB wrote them (custom modifier groups).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 /// One loadout: a name and the index of each part it uses.
@@ -276,10 +279,12 @@ impl Build {
         ConfigPart {
             title: self.loadouts.list.get(self.loadouts.active).map(|l| self.loadouts.title(Part::Config, l.config).to_owned()).unwrap_or_default(),
             config: self.config.clone(),
+            kept: self.config_kept.clone(),
         }
     }
     fn put_config_part(&mut self, p: &ConfigPart) {
         self.config = p.config.clone();
+        self.config_kept = p.kept.clone();
     }
 
     // ---- Loadouts ------------------------------------------------------------------------
