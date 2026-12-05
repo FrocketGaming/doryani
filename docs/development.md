@@ -74,6 +74,8 @@ Keeping PoB current is `npm run update-data`, as for the rest of the game data.
 
 Current state: all builds round-trip with no differences, and 98 of 98 headline numbers match, including a level 100 Flicker Strike Martial Artist (1,016,031 hit DPS, Chaos Inoculation, radius jewels, Kalandra's Touch, Mageblood). Add any PoB build XML to `parity/builds/` to include it; `npm run parity -- --seed` regenerates the built-in test builds.
 
+A third check reads the builds themselves, not their numbers, so it also sees a loss that moves no number (notes, for example). `cargo test -p pob-core --test nothing_lost` imports and exports every build in `parity/builds/` and `examples/` and fails on any attribute or piece of text of the original that the export lacks. What is left out on purpose is listed in the test, each entry with its reason.
+
 ## Tracking changes
 
 Bugs and features are tracked as [GitHub issues](https://github.com/FrocketGaming/doryani/issues). Each user-visible bug or feature gets an issue, labelled `bug` or `enhancement`, and the commit that resolves it ends with `Fixes #<number>`, which closes the issue when it reaches `main`. Known work that isn't being done yet stays as an open issue. Chores such as wording changes need no issue.
