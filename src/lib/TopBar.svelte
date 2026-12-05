@@ -4,6 +4,7 @@
   import { api, engineBuildPlanner, openBuildPlannerFolder } from "./api";
   import ImportDialog from "./ImportDialog.svelte";
   import StartGuide from "./StartGuide.svelte";
+  import StartReview from "./StartReview.svelte";
   import { starter } from "./start.svelte";
   import { glossary } from "./glossary.svelte";
   import LoadoutMenu from "./LoadoutMenu.svelte";
@@ -233,7 +234,7 @@
   {/if}
   <button
     class="reset theme"
-    class:off={!glossary.on}
+    class:lit={glossary.on}
     onclick={() => glossary.toggle()}
     aria-pressed={glossary.on}
     title={glossary.on ? "Game terms are explained: hover an underlined word. Click to switch this off." : "Explain game terms (increased, more, spirit...) where they come up"}
@@ -255,6 +256,8 @@
 
 {#if starter.open}
   <StartGuide />
+{:else if starter.pending}
+  <StartReview />
 {/if}
 {#if importing}
   <ImportDialog onclose={() => (importing = false)} />
@@ -282,6 +285,7 @@
   .list .label { padding: 4px 8px 6px; }
   .export { position: relative; display: flex; }
   .reset.on { background: var(--panel-2); color: var(--ink); }
+  .reset.lit, .reset.lit:hover:not(:disabled) { color: var(--gold); border-color: var(--gold-dim); }
   .list.right { left: auto; right: 0; width: 340px; }
   .actions-only button {
     display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: var(--r-sm);
