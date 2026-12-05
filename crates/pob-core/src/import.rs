@@ -740,16 +740,16 @@ fn import_with(
             for e in &gem_els {
                 match find(*e) {
                     Some(def) if !def.support && active.is_none() => {
-                        active = Some(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS) });
+                        active = Some(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
                     }
                     Some(def) if def.support => {
                         if supports.len() < MAX_SUPPORTS {
-                            supports.push(GemSlot { gem: def.id.clone(), level: level(*e).max(1), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS) });
+                            supports.push(GemSlot { gem: def.id.clone(), level: level(*e).max(1), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
                         }
                     }
                     // More active skills in the group: a meta gem's socketed spells (or any other
                     // active gem PoB keeps there). PoB applies the group's supports to all of them.
-                    Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS) }),
+                    Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) }),
                     // PoB writes some gems with a blank name (skills that have no gem item): the
                     // skill id then says which one it was, so the warning never lists nothing.
                     None => {

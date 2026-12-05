@@ -303,6 +303,10 @@ pub struct GemSlot {
     /// PoB attributes Doryani doesn't model (enabled, count, …), written back on export.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pob: BTreeMap<String, String>,
+    /// The gem's child elements as PoB wrote them: which stat set of the skill (and of a
+    /// minion's skills) is in use. Written back on export.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -429,7 +433,7 @@ impl Skills {
         let level = g.max_level.min(20).max(1);
         self.groups.push(SkillGroup {
             id: self.next_id,
-            active: GemSlot { gem: gem.into(), level, quality: 0, pob: BTreeMap::new() },
+            active: GemSlot { gem: gem.into(), level, quality: 0, pob: BTreeMap::new(), children: vec![] },
             socketed: vec![],
             supports: vec![],
             enabled: true,
@@ -470,7 +474,7 @@ impl Skills {
             let skill = gems.gem(&g.active.gem).map(|a| a.name.clone()).unwrap_or_default();
             return Err(SkillError::Incompatible { support: s.name.clone(), skill });
         }
-        g.supports.push(GemSlot { gem: gem.into(), level: s.max_level.max(1), quality: 0, pob: BTreeMap::new() });
+        g.supports.push(GemSlot { gem: gem.into(), level: s.max_level.max(1), quality: 0, pob: BTreeMap::new(), children: vec![] });
         Ok(())
     }
 
@@ -491,7 +495,7 @@ impl Skills {
         if g.socketed.iter().any(|x| x.gem == gem) {
             return Err(SkillError::Duplicate(def.name.clone()));
         }
-        g.socketed.push(GemSlot { gem: gem.into(), level: def.max_level.min(20).max(1), quality: 0, pob: BTreeMap::new() });
+        g.socketed.push(GemSlot { gem: gem.into(), level: def.max_level.min(20).max(1), quality: 0, pob: BTreeMap::new(), children: vec![] });
         Ok(())
     }
 

@@ -151,9 +151,9 @@ fn add_skills(b: &mut Build, gems: &pob_core::skills::Gems, skills: &[(&str, usi
         b.skills.next_id += 1;
         b.skills.groups.push(SkillGroup {
             id: b.skills.next_id,
-            active: GemSlot { gem: def.id.clone(), level: *level, quality: 0, pob: Default::default() },
+            active: GemSlot { gem: def.id.clone(), level: *level, quality: 0, pob: Default::default(), children: vec![] },
             socketed: vec![],
-            supports: sup.iter().take(*supports).map(|g| GemSlot { gem: g.id.clone(), level: 1, quality: 0, pob: Default::default() }).collect(),
+            supports: sup.iter().take(*supports).map(|g| GemSlot { gem: g.id.clone(), level: 1, quality: 0, pob: Default::default(), children: vec![] }).collect(),
             enabled: true,
             pob: Default::default(),
         });
