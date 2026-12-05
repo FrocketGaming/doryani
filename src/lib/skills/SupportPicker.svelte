@@ -21,6 +21,8 @@
   // character's level ("auto"): the tiers a character of that level can have found. "0" is every
   // tier. The choice is remembered between visits.
   const TIER_KEY = "doryani.supportTierCap";
+  // The setting this replaced, which held a tier and no "your level": no longer read.
+  localStorage.removeItem("doryani.supportTier");
   const TIERS = [1, 2, 3, 4, 5];
   let tierChoice = $state(localStorage.getItem(TIER_KEY) ?? "auto");
   $effect(() => localStorage.setItem(TIER_KEY, tierChoice));
