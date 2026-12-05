@@ -6,7 +6,9 @@
 /// a middle roll, and what it adds to the weighted stats becomes its weight on the trade site.
 /// `req = { slot = "<PoB slot>" | nodeId = <jewel socket>, statWeights = { { stat, weightMult } … },
 /// includeCorrupted, includeRunes, includeMirrored, jewelType = "Base" | "Radius", maxPrice,
-/// maxPriceType, maxLevel, sockets, status, keep }` → `{ query = <the trade site's query, as JSON text>,
+/// maxPriceType, maxLevel, modLevel, modWords, sockets, status, keep }` (`modLevel`: weigh only the
+/// mod tiers an item of that level can roll; `modWords`: weigh only the mods whose text has one of
+/// these lower-case words, each mod left out being a calculation saved) → `{ query = <the trade site's query, as JSON text>,
 /// weights = { { id, text, weight, gain, used } … }, minWeight, category, worn }` or `{ error }`.
 /// `worn` describes the item in the slot for the trade site: `{ name, base, unique, mods = { { key,
 /// text, kind, ids, value, invert, option } … } }`, its mods matched to trade stats by PoB's "buy
@@ -18,6 +20,46 @@
 pub(crate) const TRADE_QUERY: &str = r#"
 local generator, texts
 local similar
+-- PoB's table of explicit mods holds one range per mod, from its lowest tier to its highest.
+-- This is the same table made from the tiers an item of `level` can roll only (a mod's tier has
+-- a level, as in Data/ModItem.lua), by PoB's own ProcessMod; a mod with no tier yet is left out.
+-- Mods PoB adds outside the regular pool (desecrated, breach, crafted) are left out too.
+local capped = {}
+-- Made for one item category at a time; nil for a category PoB only fills by hand.
+local function cappedExplicit(gen, level, category)
+  local key = level .. ":" .. category
+  if capped[key] ~= nil then return capped[key] or nil end
+  local full = gen.modData.Explicit
+  local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
+  local shadow, mask = {}, { [category] = true }
+  for hash, entry in pairs(full) do
+    if type(entry) == "table" and entry.tradeMod then
+      shadow[hash] = { tradeMod = entry.tradeMod, specialCaseData = {}, usePositiveSign = entry.usePositiveSign }
+    end
+  end
+  local mods = {}
+  for name, mod in pairs(data.itemMods.Item) do
+    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = mod end
+  end
+  local saved = gen.modData
+  gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
+  local ok, err = pcall(gen.GenerateModData, gen, mods, mask)
+  gen.modData = saved
+  if not ok then
+    capped[key] = false
+    return nil
+  end
+  -- An entry with no range left has no tier at this level.
+  for hash, entry in pairs(shadow) do
+    local any = false
+    for k, v in pairs(entry) do
+      if not own[k] and type(v) == "table" and v.min then any = true end
+    end
+    if not any then shadow[hash] = nil end
+  end
+  capped[key] = shadow
+  return shadow
+end
 -- The item in the slot, in the trade site's terms.
 local function wornInfo(item)
   if not item or not item.baseName then return nil end
@@ -61,6 +103,8 @@ return function(req)
   local _, calcBase = build.calcsTab:GetMiscCalculator()
   if not (type(calcBase.FullDPS) == "number" and calcBase.FullDPS > 0) then build.viewMode = "CALCS" end
 
+  -- PoB's own table of explicit mods, while a level-limited one stands in for it.
+  local fullExplicit
   local ok, result = pcall(function()
     if not generator then
       generator = new("TradeQueryGenerator"):TradeQueryGenerator({ itemsTab = itemsTab })
@@ -123,6 +167,38 @@ return function(req)
     gen:StartQuery(slot, options)
     local co = gen.calcContext.co
     if not co then return { error = "Path of Building can't weigh mods for this kind of item." } end
+    -- The mods are read once the work starts, so the level-limited table can go in now that
+    -- PoB has said which kind of item the slot takes.
+    local modLevel = tonumber(req.modLevel)
+    if modLevel and modLevel > 0 and not isJewel and gen.calcContext.itemCategory then
+      local limited = cappedExplicit(gen, math.floor(modLevel), gen.calcContext.itemCategory)
+      if limited then
+        fullExplicit = gen.modData.Explicit
+        gen.modData.Explicit = limited
+      end
+    end
+    -- Mods that name none of the words asked for are marked as weighed already, which is how
+    -- PoB itself passes over a mod it has met before.
+    local words = type(req.modWords) == "table" and #req.modWords > 0 and req.modWords
+    if words then
+      -- One trade stat can stand in several of PoB's tables under different wordings (a jewel's
+      -- "Passive Skills in Radius also grant" form): it is kept if any of them names a word.
+      local keep, seen = {}, {}
+      for _, mods in pairs(gen.modData) do
+        for _, entry in pairs(mods) do
+          if type(entry) == "table" and entry.tradeMod then
+            local text = (entry.tradeMod.text or ""):lower()
+            seen[entry.tradeMod.id] = true
+            for _, w in ipairs(words) do
+              if text:find(w, 1, true) then keep[entry.tradeMod.id] = true break end
+            end
+          end
+        end
+      end
+      for id in pairs(seen) do
+        if not keep[id] then gen.alreadyWeightedMods[id] = true end
+      end
+    end
     -- What its OnFrame does, without waiting for frames.
     while coroutine.status(co) ~= "dead" do
       local fine, err = coroutine.resume(co, gen)
@@ -186,6 +262,7 @@ return function(req)
     local minWeight = query.stats[1].value and query.stats[1].value.min
     return { query = dkjson.encode(query), weights = weights, minWeight = minWeight, category = category, worn = worn }
   end)
+  if fullExplicit then generator.modData.Explicit = fullExplicit end
   build.viewMode = viewMode
   main.OpenPopup, main.ClosePopup = openPopup, closePopup
   if not ok then error(result, 0) end

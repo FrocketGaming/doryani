@@ -173,6 +173,10 @@ export interface TradeQueryReq {
   /** The trade site's currency id; none means any currency of that worth in exalted orbs. */
   maxPriceType?: string;
   maxLevel?: number;
+  /** Weigh only the mod tiers an item of this level can roll (mods with no tier yet are left out). */
+  modLevel?: number;
+  /** Weigh only the mods whose text has one of these lower-case words. */
+  modWords?: string[];
   /** securable (instant buyout), available, onlineleague, online or any. */
   status: string;
   /** Narrow the search to what is in the slot: the same unique or base, and mods at a roll or better. */
