@@ -16,6 +16,31 @@ These apply to everyone who commits here, people and coding agents alike.
 - Subject in the imperative, present tense ("Add feature", not "Added feature"), with a body
   that says what was wrong and what the change does about it.
 
+## Review
+
+After every fix or feature, two agents look at the work before it is called done and before its
+pull request is opened. Give each the issue number, the branch, what was changed and how the
+change shows in the app.
+
+1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code with the code-review skill,
+   runs the tests and checks the work against its issue. It answers "Done and working", "Not done"
+   or "Not verified". On "Not done", fix what it lists and run it again.
+2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
+   work. It uses the change in the running app (the dev server) as a player would and answers "It
+   worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
+   it liked and disliked. Give it the reviewer's report as well. A change no player can see (a
+   refactor, a test, a script, documentation) skips this step; say that it was skipped.
+
+- A problem either agent finds is fixed, and both run again on the fix.
+- Work is reported as done only on "Done and working" and "It worked" ("Done and working" alone
+  where the playtester's step was skipped). Anything else is reported as exactly what the agents
+  said, with what could not be checked.
+- What the playtester liked and disliked is passed on to the owner as written. A dislike is the
+  owner's to act on: it is not fixed in the same change unless the owner asks.
+- Neither agent fixes, commits, pushes or comments. Whoever made the change does those.
+- Their reports are where the pull request's "what was tested" and "what was not tested" come
+  from.
+
 ## Feature map
 
 - `FEATURE.md` lists every feature of the app: what it does, where its code is and what tests it.
