@@ -13,7 +13,7 @@ use pob_core::export::export_xml;
 use pob_core::import::parse_pob_item;
 use pob_core::items::Slot;
 use pob_core::session::{Session, leak_game_data};
-use pob_core::skills::{GemSlot, SkillGroup, can_support};
+use pob_core::skills::{GemSlot, SkillGroup, SkillTypes, can_support};
 use pob_core::tree::NodeKind;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -142,7 +142,7 @@ fn allocate(b: &mut Build, tree: &pob_core::Tree, spend: f32) {
 fn add_skills(b: &mut Build, gems: &pob_core::skills::Gems, skills: &[(&str, usize, u32)]) -> Result<(), String> {
     for (name, supports, level) in skills {
         let def = gems.data.gems.iter().find(|g| g.name == *name && !g.support).ok_or_else(|| format!("no gem {name}"))?;
-        let types = def.types.iter().cloned().collect();
+        let types = SkillTypes::of(def);
         let mut sup: Vec<_> = gems.data.gems.iter().filter(|g| g.support && g.tier > 0 && can_support(g, &types)).collect();
         sup.sort_by(|a, c| a.id.cmp(&c.id));
         // One tier per support family ("Compressed Duration I" and "II" don't go together).

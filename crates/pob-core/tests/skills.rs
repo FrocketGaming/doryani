@@ -139,3 +139,22 @@ fn support_gems_need_five_of_their_colour_each() {
     s.call("toggle_skill", &json!({ "group": group })).unwrap();
     assert_eq!(view(&mut s)["supportReq"], json!([0, 0, 0]));
 }
+
+/// A minion skill takes supports for what its minion does (a sniper's attacks and projectiles),
+/// as in Path of Building, but not the ones for skills "you use yourself".
+#[test]
+fn a_minion_skill_takes_supports_for_its_minions_attacks() {
+    let d = data();
+    let mut s = session(&d);
+    let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Skeletal Sniper") })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    let fit: Vec<String> = serde_json::from_str(&s.call("compatible_supports", &json!({ "group": group })).unwrap().json).unwrap();
+    for name in ["Brutality I", "Pierce I", "Rapid Attacks I"] {
+        assert!(fit.contains(&id_of(&d, name)), "{name} supports the sniper's attack");
+    }
+    assert!(!fit.contains(&id_of(&d, "Close Combat I")), "Close Combat is for attacks you use yourself");
+    s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Brutality I") })).unwrap();
+    assert_eq!(view(&mut s)["skills"][0]["supportOk"], json!([true]));
+    let e = s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Close Combat I") })).err().unwrap();
+    assert!(e.contains("can't support"), "{e}");
+}

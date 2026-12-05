@@ -64,7 +64,7 @@ fn fixture(t: &Tree, it: &Items, g: &Gems) -> Fixture {
         .remove(0);
 
     let ice_nova = g.data.gems.iter().find(|x| x.name == "Ice Nova").unwrap().id.clone();
-    let types = g.gem(&ice_nova).unwrap().types.iter().cloned().collect();
+    let types = pob_core::skills::SkillTypes::of(g.gem(&ice_nova).unwrap());
     let support = g.data.gems.iter().find(|s| s.support && s.tier > 0 && pob_core::skills::can_support(s, &types)).unwrap().clone();
     let boon = g.data.gems.iter().find(|x| x.name == "Alchemist's Boon").unwrap();
 

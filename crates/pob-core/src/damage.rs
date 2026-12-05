@@ -309,7 +309,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     }
     for s in &group.supports {
         let Some(def) = gems.gem(&s.gem) else { continue };
-        if !crate::skills::can_support(def, &active.types.iter().cloned().collect()) {
+        if !crate::skills::can_support(def, &crate::skills::SkillTypes::of(active)) {
             continue;
         }
         let src = synthetic(format!("{} (support)", def.name));

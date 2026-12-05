@@ -120,6 +120,13 @@ pub struct GemDef {
     /// Skill types of an active skill.
     #[serde(default)]
     pub types: Vec<String>,
+    /// A minion skill: the types of what its minion does (upstream minionSkillTypes). A support
+    /// takes the skill for these too, unless it says otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minion_types: Vec<String>,
+    /// A support for skills "you use yourself": the minion's types don't count for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_minion_types: bool,
     /// Supports: types added to the supported skill, and postfix type expressions.
     #[serde(default)]
     pub add_types: Vec<String>,
@@ -201,28 +208,51 @@ pub fn type_expression_matches(expr: &[String], types: &BTreeSet<String>) -> boo
     stack.into_iter().any(|b| b)
 }
 
-/// Whether `support` can support a skill with `types`.
-pub fn can_support(support: &GemDef, types: &BTreeSet<String>) -> bool {
-    rule_matches(&support.require_types, &support.exclude_types, types)
+/// What a support is matched against: a skill's types, and for a minion skill the types of
+/// what its minion does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SkillTypes {
+    pub own: BTreeSet<String>,
+    pub minion: BTreeSet<String>,
 }
 
-fn rule_matches(require: &[String], exclude: &[String], types: &BTreeSet<String>) -> bool {
-    if !exclude.is_empty() && type_expression_matches(exclude, types) {
+impl SkillTypes {
+    pub fn of(gem: &GemDef) -> Self {
+        Self { own: gem.types.iter().cloned().collect(), minion: gem.minion_types.iter().cloned().collect() }
+    }
+}
+
+/// Whether `support` can support a skill with `types`.
+pub fn can_support(support: &GemDef, types: &SkillTypes) -> bool {
+    rule_matches(&support.require_types, &support.exclude_types, support.ignore_minion_types, types)
+}
+
+/// Upstream's calcLib.canGrantedEffectSupportActiveSkill: the skill's own types decide what is
+/// excluded; what is required may come from the minion's types too.
+fn rule_matches(require: &[String], exclude: &[String], ignore_minion: bool, types: &SkillTypes) -> bool {
+    if !exclude.is_empty() && type_expression_matches(exclude, &types.own) {
         return false;
     }
-    require.is_empty() || type_expression_matches(require, types)
+    if require.is_empty() || type_expression_matches(require, &types.own) {
+        return true;
+    }
+    if ignore_minion || types.minion.is_empty() {
+        return false;
+    }
+    // A type in either set counts, which is the expression over both together.
+    type_expression_matches(require, &types.own.union(&types.minion).cloned().collect())
 }
 
 impl TypeRule {
-    pub fn supports(&self, types: &BTreeSet<String>) -> bool {
-        rule_matches(&self.require_types, &self.exclude_types, types)
+    pub fn supports(&self, types: &SkillTypes) -> bool {
+        rule_matches(&self.require_types, &self.exclude_types, self.ignore_minion_types, types)
     }
 }
 
 /// Whether `gem` can be socketed into a group led by `meta`: `meta` grants a support half
 /// (a meta gem) and that half takes `gem` (Cast on Critical: a triggerable spell).
 pub fn can_socket(meta: &GemDef, gem: &GemDef) -> bool {
-    !gem.support && meta.inbuilt_support.as_ref().is_some_and(|r| r.supports(&gem.types.iter().cloned().collect()))
+    !gem.support && meta.inbuilt_support.as_ref().is_some_and(|r| r.supports(&SkillTypes::of(gem)))
 }
 
 /// Upstream's gem attribute requirement (CalcTools.getGemStatRequirement).
@@ -244,6 +274,8 @@ pub struct TypeRule {
     pub require_types: Vec<String>,
     #[serde(default)]
     pub exclude_types: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_minion_types: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -451,7 +483,7 @@ impl Skills {
 
     /// Each active skill's types (the group's own, then each socketed one) plus what the
     /// group's supports that take it add (iterated to a fixed point).
-    pub fn types_of(&self, gems: &Gems, group: u32) -> Result<Vec<BTreeSet<String>>, SkillError> {
+    pub fn types_of(&self, gems: &Gems, group: u32) -> Result<Vec<SkillTypes>, SkillError> {
         let g = self.groups.iter().find(|g| g.id == group).ok_or(SkillError::NoGroup(group))?;
         Ok(effective_types(gems, g))
     }
@@ -499,25 +531,25 @@ fn group_rules(gems: &Gems, g: &SkillGroup) -> Vec<TypeRule> {
         .supports
         .iter()
         .filter_map(|s| gems.gem(&s.gem))
-        .map(|s| TypeRule { add_types: s.add_types.clone(), require_types: s.require_types.clone(), exclude_types: s.exclude_types.clone() })
+        .map(|s| TypeRule { add_types: s.add_types.clone(), require_types: s.require_types.clone(), exclude_types: s.exclude_types.clone(), ignore_minion_types: s.ignore_minion_types })
         .collect();
     rules.extend(g.actives().filter_map(|a| gems.gem(&a.gem)?.inbuilt_support.clone()));
     rules
 }
 
-fn effective_types(gems: &Gems, g: &SkillGroup) -> Vec<BTreeSet<String>> {
+fn effective_types(gems: &Gems, g: &SkillGroup) -> Vec<SkillTypes> {
     let rules = group_rules(gems, g);
     g.actives()
         .map(|a| {
-            let mut types: BTreeSet<String> = gems.gem(&a.gem).map(|d| d.types.iter().cloned().collect()).unwrap_or_default();
+            let mut types = gems.gem(&a.gem).map(SkillTypes::of).unwrap_or_default();
             loop {
-                let before = types.len();
+                let before = types.own.len();
                 for r in &rules {
                     if r.supports(&types) {
-                        types.extend(r.add_types.iter().cloned());
+                        types.own.extend(r.add_types.iter().cloned());
                     }
                 }
-                if types.len() == before {
+                if types.own.len() == before {
                     return types;
                 }
             }
@@ -536,7 +568,7 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
         .iter()
         .map(|g| {
             let all_types = effective_types(gems, g);
-            let types = all_types.first().cloned().unwrap_or_default();
+            let types = all_types.first().map(|t| t.own.clone()).unwrap_or_default();
             let active = gems.gem(&g.active.gem);
             let lvl = active.and_then(|a| level_of(a, g.active.level));
             let (mut mana_mult, mut res_mult) = (100.0_f64, 100.0_f64);
@@ -575,7 +607,7 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
             let (set1, set2) = g.sets();
             GroupView {
                 sets: SkillSets { set1, set2, ..Default::default() },
-                socketed_types: all_types.iter().skip(1).map(|t| t.iter().cloned().collect()).collect(),
+                socketed_types: all_types.iter().skip(1).map(|t| t.own.iter().cloned().collect()).collect(),
                 can_socket: active.is_some_and(|a| a.inbuilt_support.is_some()),
                 types: types.into_iter().collect(),
                 support_dupe: g.supports.iter().enumerate().map(|(i, s)| g.supports[..i].iter().any(|e| e.gem == s.gem)).collect(),
