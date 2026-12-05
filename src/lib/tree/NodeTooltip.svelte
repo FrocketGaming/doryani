@@ -32,8 +32,13 @@
       tight = 0;
     }
   });
+  let tipEl = $state<HTMLElement>();
   $effect(() => {
-    if (th > H - 16 && tight < 3) tight++;
+    // `th` arrives a frame late (it is observed), and may still be the last passive's height:
+    // it only says when to look again. The element's own height is what is compared.
+    th;
+    tight;
+    if (tipEl && tipEl.offsetHeight > H - 16 && tight < 3) tight++;
   });
   const CAP = $derived([8, 5, 3, 2][tight]);
 
@@ -132,7 +137,7 @@
   });
 </script>
 
-<div class="tip" bind:offsetWidth={tw} bind:offsetHeight={th} style:left="{left}px" style:top="{top}px" role="tooltip">
+<div class="tip" bind:this={tipEl} bind:offsetWidth={tw} bind:offsetHeight={th} style:left="{left}px" style:top="{top}px" role="tooltip">
   <header>
     {#if sprite}
       <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
