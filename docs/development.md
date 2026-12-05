@@ -35,7 +35,7 @@ npm run extract-art -- "E:/SteamLibrary/steamapps/common/Path of Exile 2"   # re
 | `public/tree/<version>/` | Generated tree art. `public/items/<version>/` holds item and gem pictures, extracted from a game install with `npm run extract-art`. Game art © Grinding Gear Games. |
 | `parity/` | Builds for the PoB comparison (`builds/`) and PoB's results for them (`golden/`). |
 | `examples/` | Example characters as PoB codes and XML. |
-| `scripts/` | `update-data.mjs`, `parity.mjs`, `bundle-pob.mjs`, `extract-item-art.mjs`. |
+| `scripts/` | `update-data.mjs`, `parity.mjs`, `bundle-pob.mjs`, `extract-item-art.mjs`, and `drive-app.mjs` (see [Testing in the built app](#testing-in-the-built-app)). |
 
 ## Making an installer
 
@@ -75,6 +75,22 @@ Keeping PoB current is `npm run update-data`, as for the rest of the game data.
 Current state: all builds round-trip with no differences, and 98 of 98 headline numbers match, including a level 100 Flicker Strike Martial Artist (1,016,031 hit DPS, Chaos Inoculation, radius jewels, Kalandra's Touch, Mageblood). Add any PoB build XML to `parity/builds/` to include it; `npm run parity -- --seed` regenerates the built-in test builds.
 
 A third check reads the builds themselves, not their numbers, so it also sees a loss that moves no number (notes, for example). `cargo test -p pob-core --test nothing_lost` imports and exports every build in `parity/builds/` and `examples/` and fails on any attribute or piece of text of the original that the export lacks. What is left out on purpose is listed in the test, each entry with its reason.
+
+## Testing in the built app
+
+A change is tried in the built desktop app, since that is what players run. `scripts/drive-app.mjs` does it from the command line, for people and for the `reviewer` and `playtester` agents (`.claude/agents/`):
+
+```sh
+npx tauri build --no-bundle            # the app as it is checked out, without an installer
+node scripts/drive-app.mjs start       # copies your builds aside, opens the app
+node scripts/drive-app.mjs click "Skills"
+node scripts/drive-app.mjs text        # the words on screen
+node scripts/drive-app.mjs shot out/skills.png
+node scripts/drive-app.mjs errors      # console errors since the last look
+node scripts/drive-app.mjs stop        # closes the app, puts your builds back
+```
+
+`help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
 
 ## Tracking changes
 

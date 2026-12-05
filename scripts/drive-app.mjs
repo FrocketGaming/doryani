@@ -1,0 +1,448 @@
+// Drives the built desktop app the way a player's hands would, for testing a change in the app
+// people actually run. It starts target/release/doryani.exe with its webview's debugging port
+// open, and sends real mouse and keyboard input through that port (the Chrome DevTools Protocol).
+//
+//   node scripts/drive-app.mjs start            back up the app's data folders, start the app
+//   node scripts/drive-app.mjs <command> ...    one action or one look at the window (see `help`)
+//   node scripts/drive-app.mjs stop             close the app, put the data folders back
+//
+// The app keeps the player's own builds in %APPDATA%\dev.doryani.app and its webview's files in
+// %LOCALAPPDATA%\dev.doryani.app, and there is no way to point it elsewhere. So `start` copies both
+// aside first and `stop` puts the copies back: whatever a test run did to the build list is gone
+// afterwards. A run that is never stopped leaves the test's builds in place and the copies in the
+// state folder `start` prints; `stop` still works later.
+//
+// Needs Node 22 or newer (global fetch and WebSocket). No dependencies.
+
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PORT = Number(process.env.DORYANI_DEBUG_PORT ?? 9333);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const EXE = path.join(ROOT, "target", "release", "doryani.exe");
+const STATE_DIR = path.join(os.tmpdir(), "doryani-drive");
+const STATE = path.join(STATE_DIR, "state.json");
+const APP = "dev.doryani.app";
+/** The app's two data folders: where each is, and where its copy is kept during a run. */
+const FOLDERS = ["APPDATA", "LOCALAPPDATA"]
+  .filter((v) => process.env[v])
+  .map((v) => ({ live: path.join(process.env[v], APP), copy: path.join(STATE_DIR, "backup", v), base: process.env[v] }));
+
+const HELP = `
+start                     back up the data folders and start the built app
+stop                      close the app and put the data folders back
+text [target]             the text on screen (of one element, with a target)
+find <target>             every element a target matches, with its place in the window
+click <target>            also: dblclick, rclick, hover
+clickxy <x> <y>           also: dblclickxy, rclickxy, hoverxy (for the passive tree, a canvas)
+drag <x1> <y1> <x2> <y2>  press, move and release
+wheel <x> <y> <dy> [alt]  scroll at a point (negative dy zooms the tree in)
+type <text>               type into whatever has focus
+fill <target> <text>      click a field, replace what is in it
+key <keys>                Enter, Escape, Tab, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
+                          Git Bash turns a lone / into a folder path)
+shot <file.png>           a picture of the window's contents
+errors                    console errors and uncaught exceptions since the last look (kept from the
+                          moment start finishes; what the app logged while starting is not seen)
+size <width> <height>     resize the window
+paste <text | @file>      SCRIPTED: hands the page a paste, as Ctrl+V would with that on the clipboard
+select <target> <option>  SCRIPTED: picks an option of a <select> (its list is drawn by the system)
+eval <javascript>         SCRIPTED: for reading what the screen does not show; never to change the app
+
+A target is the words on screen: a control's text, label or placeholder first, then any text, then
+a tooltip; the whole of it if anything matches whole, a part otherwise. Or css=<selector>. Every
+action prints what it landed on: read that line. Add #2, #3 ... to take the
+second or third match. Actions marked SCRIPTED are not something a hand can do: say so when you
+report a result that rests on one.`;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+
+/** Whether a process matching every one of these tasklist filters is running. */
+function running(...filters) {
+  const out = execFileSync("tasklist", [...filters.flatMap((f) => ["/FI", f]), "/FO", "CSV", "/NH"], { encoding: "utf8" });
+  return out.includes('","');
+}
+const DORYANI = "IMAGENAME eq doryani.exe";
+
+/** Delete a folder, waiting out files the webview is still letting go of. */
+async function remove(dir) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (e) {
+      if (attempt >= 20) throw e;
+      await sleep(500);
+    }
+  }
+}
+
+/** The debugging address of the app's page, once the webview is up. */
+async function pageSocket() {
+  const res = await fetch(`http://127.0.0.1:${PORT}/json`);
+  const targets = await res.json();
+  const page = targets.find((t) => t.type === "page" && !t.url.startsWith("devtools:"));
+  if (!page) throw new Error("the app has no page yet");
+  return page.webSocketDebuggerUrl;
+}
+
+async function start() {
+  if (process.platform !== "win32") fail("drive-app runs the Windows desktop app.");
+  if (fs.existsSync(STATE)) fail(`A run is already open (${STATE}). Finish it with: node scripts/drive-app.mjs stop`);
+  if (running(DORYANI)) fail("Doryani is already running. Close it first: a test run must not share its data folder.");
+  if (!fs.existsSync(EXE)) fail(`No built app at ${EXE}. Build it with: npx tauri build --no-bundle`);
+  for (const f of FOLDERS) {
+    // The app renames this older folder into place when it starts; a test run must not cause that.
+    const old = path.join(f.base, "dev.pobv2.app");
+    if (fs.existsSync(old) && !fs.existsSync(f.live)) fail(`${old} would be renamed by starting the app. Start Doryani yourself once first.`);
+  }
+  await remove(STATE_DIR);
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  const existed = [];
+  for (const f of FOLDERS) {
+    existed.push(fs.existsSync(f.live));
+    if (fs.existsSync(f.live)) fs.cpSync(f.live, f.copy, { recursive: true });
+  }
+  const child = spawn(EXE, [], {
+    cwd: ROOT,
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  });
+  child.on("error", () => {});
+  // Nothing was changed yet: without a process there is no run to stop.
+  if (!child.pid) fail(`Couldn't start ${EXE}.`);
+  child.unref();
+  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, existed, started: new Date().toISOString() }));
+  for (let waited = 0; ; waited += 500) {
+    try {
+      await pageSocket();
+      break;
+    } catch {
+      if (waited > 60_000) fail(`The app started (pid ${child.pid}) but its debugging port ${PORT} never answered. Run stop to clean up.`);
+      await sleep(500);
+    }
+  }
+  // Start keeping console errors now, not at the first command.
+  (await connect()).close();
+  console.log(`Started Doryani (pid ${child.pid}). Its data folders are copied in ${path.join(STATE_DIR, "backup")}.`);
+  console.log("A window is open on the screen. Finish with: node scripts/drive-app.mjs stop");
+}
+
+async function stop() {
+  if (!fs.existsSync(STATE)) fail("No run is open.");
+  const { pid, existed } = JSON.parse(fs.readFileSync(STATE, "utf8"));
+  // The saved id may have passed to some other program since: only a Doryani with it is ours.
+  const ours = () => running(`PID eq ${pid}`, DORYANI);
+  if (ours()) {
+    try {
+      execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    } catch {
+      // Gone between the check and the kill.
+    }
+  }
+  for (let waited = 0; ours(); waited += 250) {
+    if (waited > 15_000) fail(`The app (pid ${pid}) would not close. Nothing was put back; close it and run stop again.`);
+    await sleep(250);
+  }
+  // A Doryani this run didn't start (the app restarted itself, or someone opened it) is using the
+  // folders: putting them back under it would be overwritten by its next save.
+  if (running(DORYANI)) fail("Another Doryani is running. Nothing was put back; close it and run stop again.");
+  for (const [i, f] of FOLDERS.entries()) {
+    if (existed[i] && !fs.existsSync(f.copy)) fail(`The copy of ${f.live} is missing from ${f.copy}. Nothing was put back.`);
+  }
+  for (const [i, f] of FOLDERS.entries()) {
+    await remove(f.live);
+    if (existed[i]) fs.cpSync(f.copy, f.live, { recursive: true });
+  }
+  // Proof that the builds are back: the build list reads the same as its copy.
+  for (const [i, f] of FOLDERS.entries()) {
+    const list = path.join(f.copy, "library.json");
+    if (existed[i] && fs.existsSync(list) && !fs.readFileSync(list).equals(fs.readFileSync(path.join(f.live, "library.json")))) {
+      fail(`${f.live} does not match its copy in ${f.copy} after putting it back. The copy is still there.`);
+    }
+  }
+  fs.rmSync(STATE);
+  console.log(`Closed Doryani and put its data folders back. The copies stay in ${path.join(STATE_DIR, "backup")} until the next start.`);
+}
+
+/** One connection to the app's page. */
+async function connect() {
+  let url;
+  try {
+    url = await pageSocket();
+  } catch {
+    fail(`The app is not answering on port ${PORT}. Start it with: node scripts/drive-app.mjs start`);
+  }
+  const ws = new WebSocket(url);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = () => reject(new Error("couldn't connect to the app's page"));
+  });
+  let next = 0;
+  const waiting = new Map();
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    const w = waiting.get(msg.id);
+    if (!w) return;
+    waiting.delete(msg.id);
+    if (msg.error) w.reject(new Error(msg.error.message));
+    else w.resolve(msg.result);
+  };
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = ++next;
+      waiting.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  /** Run an expression in the page and give back its value. */
+  const evaluate = async (expression) => {
+    const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  // Keep console errors and uncaught exceptions from now on, for `errors`.
+  await evaluate(`(() => {
+    if (window.__driveErrors) return;
+    window.__driveErrors = [];
+    const keep = (kind, text) => window.__driveErrors.push(kind + ": " + String(text).slice(0, 600));
+    const error = console.error;
+    console.error = (...a) => { keep("console.error", a.map((x) => (x && x.stack) || x).join(" ")); error.apply(console, a); };
+    window.addEventListener("error", (e) => keep("uncaught", e.message + " (" + e.filename + ":" + e.lineno + ")"));
+    window.addEventListener("unhandledrejection", (e) => keep("rejected", (e.reason && e.reason.stack) || e.reason));
+  })()`);
+  return { send, evaluate, close: () => ws.close() };
+}
+
+/** Runs in the page: every visible element a target matches, best match first. */
+const LOCATE = String((target) => {
+  let nth = 1;
+  const numbered = target.match(/^(.*)#(\d+)$/s);
+  if (numbered) [target, nth] = [numbered[1], Number(numbered[2])];
+  const seen = (el) => {
+    const r = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  let found;
+  if (target.startsWith("css=")) {
+    found = [...document.querySelectorAll(target.slice(4))].filter(seen);
+  } else {
+    const want = target.trim().toLowerCase();
+    const lower = (...texts) => texts.filter(Boolean).map((t) => t.trim().toLowerCase());
+    const shown = (el) => lower(el.getAttribute("aria-label"), el.innerText, el.getAttribute("placeholder"));
+    const tip = (el) => lower(el.getAttribute("title"));
+    const controls = [...document.querySelectorAll("button, a, input, select, textarea, label, summary, [role], [title], [aria-label], [tabindex]")].filter(seen);
+    const everything = [...document.querySelectorAll("body *")].filter((el) => seen(el) && el.innerText);
+    // What is written on screen comes before a tooltip, and the whole of it before a part.
+    const tries = [
+      () => controls.filter((el) => shown(el).includes(want)),
+      () => everything.filter((el) => el.innerText.trim().toLowerCase() === want),
+      () => controls.filter((el) => tip(el).includes(want)),
+      () => controls.filter((el) => shown(el).some((t) => t.includes(want))),
+      () => everything.filter((el) => el.innerText.trim().toLowerCase().includes(want)),
+      () => controls.filter((el) => tip(el).some((t) => t.includes(want))),
+    ];
+    found = [];
+    for (const attempt of tries) {
+      found = attempt();
+      if (found.length) break;
+    }
+    // An element that holds another match is the wider one: keep the innermost.
+    found = found.filter((el) => !found.some((other) => other !== el && el.contains(other)));
+  }
+  return { found, nth };
+});
+
+/** Where a target is in the window, scrolled into view. Fails when nothing or no such match. */
+async function locate(page, target) {
+  const r = await page.evaluate(`(() => {
+    const { found, nth } = (${LOCATE})(${JSON.stringify(target)});
+    const el = found[nth - 1];
+    if (!el) return { count: found.length };
+    el.scrollIntoView({ block: "center", inline: "center" });
+    const b = el.getBoundingClientRect();
+    const x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const says = (e) => (e.getAttribute("aria-label") || e.innerText || e.getAttribute("title") || e.tagName).trim().replace(/\\s+/g, " ").slice(0, 80);
+    return { count: found.length, x, y, says: says(el), disabled: !!el.disabled, covered: top && !(el === top || el.contains(top) || top.contains(el)) ? says(top) : null };
+  })()`);
+  if (r.x === undefined) fail(r.count ? `"${target}": only ${r.count} match(es).` : `"${target}": nothing on screen matches.`);
+  return r;
+}
+
+const MODIFIERS = { alt: 1, ctrl: 2, control: 2, meta: 4, shift: 8 };
+const KEYS = {
+  enter: ["Enter", "Enter", 13, "\r"], escape: ["Escape", "Escape", 27], esc: ["Escape", "Escape", 27], tab: ["Tab", "Tab", 9],
+  backspace: ["Backspace", "Backspace", 8], delete: ["Delete", "Delete", 46], home: ["Home", "Home", 36], end: ["End", "End", 35],
+  arrowleft: ["ArrowLeft", "ArrowLeft", 37], arrowup: ["ArrowUp", "ArrowUp", 38], arrowright: ["ArrowRight", "ArrowRight", 39], arrowdown: ["ArrowDown", "ArrowDown", 40],
+  space: [" ", "Space", 32, " "], "/": ["/", "Slash", 191, "/"], slash: ["/", "Slash", 191, "/"], "+": ["+", "Equal", 187, "+"], "=": ["=", "Equal", 187, "="], "-": ["-", "Minus", 189, "-"],
+};
+
+/** Press a key with its modifiers, as "Ctrl+Shift+Z". */
+async function press(page, combo) {
+  // "Ctrl++" ends in the plus key itself.
+  const plus = combo.endsWith("+");
+  const parts = combo.split("+").filter(Boolean);
+  const name = plus ? "+" : parts.pop();
+  let modifiers = 0;
+  for (const p of parts) modifiers |= MODIFIERS[p.toLowerCase()] ?? fail(`Unknown modifier "${p}".`);
+  let key, code, vk, text;
+  if (KEYS[name.toLowerCase()]) [key, code, vk, text] = KEYS[name.toLowerCase()];
+  else if (/^[a-z]$/i.test(name)) [key, code, vk, text] = [modifiers & 8 ? name.toUpperCase() : name.toLowerCase(), `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0), modifiers & 8 ? name.toUpperCase() : name.toLowerCase()];
+  else if (/^[0-9]$/.test(name)) [key, code, vk, text] = [name, `Digit${name}`, name.charCodeAt(0), name];
+  else fail(`Unknown key "${name}".`);
+  // With Ctrl, Alt or Meta held a key types nothing.
+  const types = text && !(modifiers & 7);
+  const event = { key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers };
+  await page.send("Input.dispatchKeyEvent", { type: types ? "keyDown" : "rawKeyDown", ...event, ...(types ? { text } : {}) });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+}
+
+/** Move the pointer to a point and, with `clicks`, press and release there. */
+async function mouse(page, x, y, { button = "left", clicks = 0 } = {}) {
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  for (let n = 1; n <= clicks; n++) {
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount: n });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount: n });
+  }
+}
+
+const POINTER = {
+  click: { clicks: 1 }, dblclick: { clicks: 2 }, rclick: { clicks: 1, button: "right" }, hover: {},
+};
+
+async function act(command, args) {
+  const page = await connect();
+  const number = (s) => (Number.isFinite(Number(s)) ? Number(s) : fail(`"${s}" is not a number.`));
+  const need = (n) => args.length >= n || fail(`${command} needs ${n} argument(s). See: node scripts/drive-app.mjs help`);
+  try {
+    if (command in POINTER) {
+      need(1);
+      const at = await locate(page, args[0]);
+      if (at.disabled && command !== "hover") fail(`"${at.says}" is disabled.`);
+      if (at.covered) console.log(`Note: "${at.says}" is under "${at.covered}" at that point; the pointer lands on what is on top.`);
+      await mouse(page, at.x, at.y, POINTER[command]);
+      console.log(`${command} "${at.says}" at ${Math.round(at.x)},${Math.round(at.y)}${at.count > 1 ? ` (first of ${at.count} matches; add #2 for the next)` : ""}`);
+    } else if (command.endsWith("xy") && command.slice(0, -2) in POINTER) {
+      need(2);
+      await mouse(page, number(args[0]), number(args[1]), POINTER[command.slice(0, -2)]);
+      console.log(`${command} ${args[0]},${args[1]}`);
+    } else if (command === "drag") {
+      need(4);
+      const [x1, y1, x2, y2] = args.map(number);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x1, y: y1 });
+      await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x1, y: y1, button: "left", clickCount: 1 });
+      for (let step = 1; step <= 10; step++) {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x1 + ((x2 - x1) * step) / 10, y: y1 + ((y2 - y1) * step) / 10, button: "left", buttons: 1 });
+      }
+      await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button: "left", clickCount: 1 });
+      console.log(`dragged ${x1},${y1} to ${x2},${y2}`);
+    } else if (command === "wheel") {
+      need(3);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: number(args[0]), y: number(args[1]), deltaX: 0, deltaY: number(args[2]), modifiers: args[3] === "alt" ? 1 : 0 });
+      console.log(`wheel ${args[2]} at ${args[0]},${args[1]}`);
+    } else if (command === "type") {
+      need(1);
+      await page.send("Input.insertText", { text: args[0] });
+      console.log(`typed ${JSON.stringify(args[0])}`);
+    } else if (command === "fill") {
+      need(2);
+      const at = await locate(page, args[0]);
+      await mouse(page, at.x, at.y, { clicks: 1 });
+      await press(page, "Ctrl+A");
+      await page.send("Input.insertText", { text: args[1] });
+      console.log(`filled "${at.says}" with ${JSON.stringify(args[1])}`);
+    } else if (command === "key") {
+      need(1);
+      await press(page, args[0]);
+      console.log(`pressed ${args[0]}`);
+    } else if (command === "text") {
+      const text = args[0]
+        ? await page.evaluate(`(() => { const { found, nth } = (${LOCATE})(${JSON.stringify(args[0])}); return found[nth - 1] ? found[nth - 1].innerText : null; })()`)
+        : await page.evaluate("document.body.innerText");
+      if (text === null) fail(`"${args[0]}": nothing on screen matches.`);
+      console.log(text);
+    } else if (command === "find") {
+      need(1);
+      const list = await page.evaluate(`(() => (${LOCATE})(${JSON.stringify(args[0])}).found.map((el) => {
+        const b = el.getBoundingClientRect();
+        return el.tagName.toLowerCase() + " " + Math.round(b.left + b.width / 2) + "," + Math.round(b.top + b.height / 2) + (el.disabled ? " (disabled)" : "") + "  " + (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || "").trim().replace(/\\s+/g, " ").slice(0, 100);
+      }))()`);
+      console.log(list.length ? list.map((l, i) => `#${i + 1} ${l}`).join("\n") : "Nothing on screen matches.");
+    } else if (command === "shot") {
+      need(1);
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      const file = path.resolve(args[0]);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(data, "base64"));
+      console.log(file);
+    } else if (command === "errors") {
+      const errors = await page.evaluate("window.__driveErrors.splice(0)");
+      console.log(errors.length ? errors.join("\n") : "No errors since the last look.");
+    } else if (command === "size") {
+      need(2);
+      const { windowId } = await page.send("Browser.getWindowForTarget");
+      await page.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+      await page.send("Browser.setWindowBounds", { windowId, bounds: { width: number(args[0]), height: number(args[1]) } });
+      await sleep(300);
+      console.log(`The page is now ${await page.evaluate("innerWidth + ' x ' + innerHeight")}.`);
+    } else if (command === "paste") {
+      need(1);
+      const text = args[0].startsWith("@") ? fs.readFileSync(args[0].slice(1), "utf8") : args[0];
+      const into = await page.evaluate(`(() => {
+        const data = new DataTransfer();
+        data.setData("text/plain", ${JSON.stringify(text)});
+        const at = document.activeElement || document.body;
+        const taken = !at.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        const field = at.tagName === "TEXTAREA" || (at.tagName === "INPUT" && !at.readOnly) || at.isContentEditable;
+        return taken ? "handler" : field ? "field" : "nothing";
+      })()`);
+      // The page did not take the paste itself: in a text field the browser would insert it.
+      if (into === "field") await page.send("Input.insertText", { text });
+      if (into === "nothing") fail("SCRIPTED: nothing on the page took the paste. Click the field or the tab that should receive it first.");
+      console.log(`SCRIPTED: pasted ${text.length} characters ${into === "field" ? "into the field that had focus" : "to the page's own paste handling"}.`);
+    } else if (command === "select") {
+      need(2);
+      const picked = await page.evaluate(`(() => {
+        const { found, nth } = (${LOCATE})(${JSON.stringify(args[0])});
+        // A list is usually named by the label around it: take the list inside what matched.
+        const hit = found[nth - 1];
+        const el = !hit || hit.tagName === "SELECT" ? hit : hit.querySelector("select") || (hit.closest("label") && hit.closest("label").querySelector("select"));
+        if (!el) return null;
+        const want = ${JSON.stringify(args[1])}.trim().toLowerCase();
+        const option = [...el.options].find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want);
+        if (!option) return [...el.options].map((o) => o.text.trim());
+        el.value = option.value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return option.text.trim();
+      })()`);
+      if (picked === null) fail(`"${args[0]}" is not a list of options on screen.`);
+      if (Array.isArray(picked)) fail(`No option "${args[1]}". It offers: ${picked.join(", ")}`);
+      console.log(`SCRIPTED: picked "${picked}".`);
+    } else if (command === "eval") {
+      need(1);
+      console.log(JSON.stringify(await page.evaluate(args[0]), null, 2));
+    } else {
+      fail(`Unknown command "${command}".${HELP}`);
+    }
+  } catch (e) {
+    fail(e.message);
+  } finally {
+    page.close();
+  }
+}
+
+const [command, ...args] = process.argv.slice(2);
+if (!command || command === "help") console.log(HELP.trim());
+else if (command === "start") await start();
+else if (command === "stop") await stop();
+else await act(command, args);
