@@ -900,8 +900,11 @@ fn import_with(
         let counted = |n: &roxmltree::Node<'_, '_>| n.has_tag_name("CustomModifierBlock") && attr(*n, "enabled") != Some("false") && !text_of(*n).trim().is_empty();
         let blocks = set.children().filter(counted).count() + if first && set != cfg { cfg.children().filter(counted).count() } else { 0 };
         if blocks > 0 {
-            let groups = if blocks == 1 { "A group of custom modifiers is".to_owned() } else { format!("{blocks} groups of custom modifiers are") };
-            report.kept.push(format!("{groups} counted in the numbers (Path of Building's Config tab). Doryani keeps them but can't show or change them."));
+            report.kept.push(if blocks == 1 {
+                "A group of custom modifiers is counted in the numbers (Path of Building's Config tab). Doryani keeps it but can't show or change it.".to_owned()
+            } else {
+                format!("{blocks} groups of custom modifiers are counted in the numbers (Path of Building's Config tab). Doryani keeps them but can't show or change them.")
+            });
         }
     }
 
