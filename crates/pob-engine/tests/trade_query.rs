@@ -162,3 +162,70 @@ fn slots_it_cannot_weigh_say_so() {
         assert!(reply["query"].is_null());
     }
 }
+
+/// With `modLevel`, only the tiers an item of that level can roll are weighed: no mod counts for
+/// more than it does without the limit, mods with no tier yet are gone, and PoB's own table is
+/// back afterwards.
+#[test]
+fn a_mod_level_limits_the_tiers_weighed() {
+    let Some((engine, xml, _)) = start() else {
+        eprintln!("skipped: needs ../PathOfBuilding-PoE2 and parity/builds");
+        return;
+    };
+    let gains = |reply: &Value| -> std::collections::BTreeMap<String, f64> {
+        reply["weights"].as_array().unwrap().iter().filter(|w| w["id"].as_str().unwrap().starts_with("explicit.")).map(|w| (w["id"].as_str().unwrap().to_string(), w["gain"].as_f64().unwrap())).collect()
+    };
+    for slot in ["Amulet", "Gloves", "Ring 1"] {
+        let req = json!({ "slot": slot, "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }, { "stat": "TotalEHP", "weightMult": 0.5 }] });
+        let mut low = req.clone();
+        low["modLevel"] = json!(10);
+        let full = engine.trade_query(&xml, &req).unwrap();
+        let limited = engine.trade_query(&xml, &low).unwrap();
+        assert!(limited["error"].is_null(), "{slot}: {}", limited["error"]);
+        let (all, some) = (gains(&full), gains(&limited));
+        assert!(!some.is_empty(), "{slot}: something can roll at level 10");
+        assert!(some.len() < all.len(), "{slot}: some mod has no tier at level 10 ({} of {})", some.len(), all.len());
+        let mut lower = 0;
+        for (id, gain) in &some {
+            let top = all.get(id).unwrap_or_else(|| panic!("{slot}: {id} is weighed only with the limit"));
+            assert!(*gain <= top * 1.001 + 0.01, "{slot}: {id} adds {gain} at level 10 and {top} without a limit");
+            if *gain < top * 0.9 {
+                lower += 1;
+            }
+        }
+        assert!(lower > 0, "{slot}: low tiers add less");
+        assert_eq!(engine.trade_query(&xml, &req).unwrap(), full, "{slot}: the limit doesn't outlast its search");
+        assert_eq!(engine.trade_query(&xml, &low).unwrap(), limited, "{slot}: the same limit gives the same answer");
+    }
+}
+
+/// With `modWords`, only the mods that name one of the words are weighed, and each of those
+/// counts exactly as it does without the filter.
+#[test]
+fn mod_words_limit_the_mods_weighed() {
+    let Some((engine, xml, _)) = start() else {
+        eprintln!("skipped: needs ../PathOfBuilding-PoE2 and parity/builds");
+        return;
+    };
+    let gains = |reply: &Value| -> std::collections::BTreeMap<String, (String, f64)> {
+        reply["weights"].as_array().unwrap().iter().map(|w| (w["id"].as_str().unwrap().to_string(), (w["text"].as_str().unwrap().to_lowercase(), w["gain"].as_f64().unwrap()))).collect()
+    };
+    for slot in ["Amulet", "Gloves"] {
+        let req = json!({ "slot": slot, "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }, { "stat": "TotalEHP", "weightMult": 0.5 }] });
+        let mut narrow = req.clone();
+        narrow["modWords"] = json!(["damage", "critical"]);
+        let full = engine.trade_query(&xml, &req).unwrap();
+        let some = engine.trade_query(&xml, &narrow).unwrap();
+        assert!(some["error"].is_null(), "{slot}: {} (without the filter: {:?})", some["error"], gains(&full).values().filter(|x| x.0.contains("damage") || x.0.contains("critical")).collect::<Vec<_>>());
+        let (all, few) = (gains(&full), gains(&some));
+        assert!(!few.is_empty() && few.len() < all.len(), "{slot}: {} of {} mods weighed", few.len(), all.len());
+        for (id, (text, gain)) in &few {
+            assert!(text.contains("damage") || text.contains("critical"), "{slot}: {text} names neither word");
+            assert_eq!(Some(*gain), all.get(id).map(|x| x.1), "{slot}: {id} counts the same with the filter");
+        }
+        for (id, (text, _)) in &all {
+            assert!(few.contains_key(id) || !(text.contains("damage") || text.contains("critical")), "{slot}: {text} was left out");
+        }
+        assert_eq!(engine.trade_query(&xml, &req).unwrap(), full, "{slot}: the filter doesn't outlast its search");
+    }
+}

@@ -164,6 +164,8 @@
       maxPrice: price || undefined,
       maxPriceType: price && currency ? currency : undefined,
       maxLevel: level || undefined,
+      // With a level limit, weigh the mods by the tiers such an item can have.
+      modLevel: level || undefined,
       status,
       keep: keepItem || keeping.length ? { item: keepItem, mods: keeping } : undefined,
     };
