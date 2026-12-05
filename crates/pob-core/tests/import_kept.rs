@@ -123,7 +123,9 @@ fn custom_modifiers_are_kept_with_their_configuration() {
         &format!("<ConfigSet id=\"1\" title=\"Mapping\">{off}</ConfigSet><ConfigSet id=\"2\" title=\"Bossing\">{life}</ConfigSet>"),
     );
     let (b, report) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
-    assert!(report.kept.is_empty(), "the open configuration's group is switched off: {:?}", report.kept);
+    // The open configuration's group is switched off; the other's is said under its name.
+    assert_eq!(report.kept.len(), 1, "{:?}", report.kept);
+    assert!(report.kept[0].starts_with("Configuration \"Bossing\": A group of custom modifiers is counted"), "{:?}", report.kept);
     assert_eq!(b.loadouts.configs.iter().map(|c| c.kept.clone()).collect::<Vec<_>>(), [vec![off.to_owned()], vec![life.to_owned()]]);
     let out = export_xml(&b, &t, None);
     let doc = roxmltree::Document::parse(&out).unwrap();
@@ -249,6 +251,39 @@ fn gems_and_groups_doryani_cannot_show_are_kept() {
     let doc = roxmltree::Document::parse(&out).unwrap();
     let per_set: Vec<usize> = doc.descendants().filter(|n| n.has_tag_name("SkillSet")).map(|s| s.children().filter(|c| c.has_tag_name("Skill")).count()).collect();
     assert_eq!(per_set, [4, 2]);
+}
+
+#[test]
+fn what_another_loadout_loses_is_said_under_its_name() {
+    let (t, it, g) = (tree(), items(), gems());
+    let stranger = "<Skill enabled=\"true\"><Gem nameSpec=\"Brand New Skill\" skillId=\"BrandNewSkillPlayer\" level=\"20\" quality=\"0\"/></Skill>";
+    let spark = "<Skill enabled=\"true\"><Gem skillId=\"SparkPlayer\" level=\"5\" quality=\"0\"/></Skill>";
+    let one = with_skills(&build_xml("", "", "", ""), spark).replace("<Spec title=\"Main\" treeVersion=\"0_5\"", "<Spec title=\"Main\" treeVersion=\"0_5\" classId=\"2\"");
+    // The open loadout is whole.
+    let (_, report) = import_xml(&one, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(report.warnings.is_empty() && report.kept.is_empty(), "{:?} {:?}", report.warnings, report.kept);
+
+    // A second tree of an older version and another class, with a passive that no longer exists,
+    // and a second skill set with a gem Doryani has no data for.
+    let two = one
+        .replace("</Tree>", "<Spec title=\"Old plan\" treeVersion=\"0_4\" classId=\"5\" nodes=\"999999999\" masteryEffects=\"\"/></Tree>")
+        .replace("</Skills>", &format!("<SkillSet id=\"2\" title=\"Old plan\">{spark}{stranger}</SkillSet></Skills>"));
+    let (b, report) = import_xml(&two, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(b.loadouts.list.len(), 2);
+    assert_eq!(
+        report.warnings,
+        [
+            "Tree \"Old plan\": It was made on passive tree 0.4. A build here has one tree version, so it was moved to 0.5.",
+            "Tree \"Old plan\": It belongs to another class. A build here has one class, so its passives were put on the Warrior tree, where they may not connect to the start.",
+            "Tree \"Old plan\": 1 allocated passive(s) don't exist in this tree version and were skipped.",
+        ]
+    );
+    assert_eq!(report.kept, ["Skill set \"Old plan\": Gems Doryani doesn't know aren't shown: Brand New Skill. They are kept, and Path of Building still counts them."]);
+
+    // What the open loadout says is said once, without a name.
+    let both = two.replace("<SkillSet id=\"1\">", &format!("<SkillSet id=\"1\">{stranger}"));
+    let (_, report) = import_xml(&both, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert_eq!(report.kept, ["Gems Doryani doesn't know aren't shown: Brand New Skill. They are kept, and Path of Building still counts them."]);
 }
 
 #[test]
