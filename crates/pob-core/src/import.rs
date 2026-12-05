@@ -706,8 +706,11 @@ fn import_with(
             b.gear.set_kept = kept_children(xml, *set, &["Slot"]);
             let runes = set.children().filter(|c| c.has_tag_name("RuneSlot") && !matches!(attr(*c, "runeName"), None | Some("" | "None"))).count();
             if runes > 0 {
-                let what = if runes == 1 { "A rune socketed on the character is".to_owned() } else { format!("{runes} runes socketed on the character are") };
-                report.kept.push(format!("{what} counted in the numbers. Doryani keeps them but can't show or change them."));
+                report.kept.push(if runes == 1 {
+                    "A rune socketed on the character is counted in the numbers. Doryani keeps it but can't show or change it.".to_owned()
+                } else {
+                    format!("{runes} runes socketed on the character are counted in the numbers. Doryani keeps them but can't show or change them.")
+                });
             }
             for slot_el in set.children().filter(|c| c.has_tag_name("Slot")) {
                 let (Some(name), Some(item_id)) = (attr(slot_el, "name"), attr(slot_el, "itemId")) else { continue };
