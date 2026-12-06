@@ -110,9 +110,9 @@
         <li>
           <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality); }} onmouseleave={hideGemTip}>
             <span class="dot"><GemIcon {gem} size={30} /></span>
-            <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}<span class="sock"> · {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
+            <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
             <span class="meta">
-              {#if g.id === app.view?.mainSkill}<b class="main">Main</b> · {/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{Math.round(dpsOf(g.id)).toLocaleString("en-US")} DPS</b> · {/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
+              {#if g.id === app.view?.mainSkill}<b class="main">Main</b>{" · "}{/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dpsOf(g.id)) || 0).toLocaleString("en-US")} DPS</b>{" · "}{/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
               {#if v?.spirit}· {v.spirit} spirit{:else if v?.manaCost}· {v.manaCost} mana{:else if v?.manaPerSecond}· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}
               {#if setOnly(v)}· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span>{/if}
               {#if !g.enabled}· off{/if}

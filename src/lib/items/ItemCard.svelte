@@ -8,7 +8,7 @@
   import ModPicker from "./ModPicker.svelte";
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -51,6 +51,13 @@
     const total = parseFloat(row.text.match(/\d+(?:\.\d+)?/)?.[0] ?? "");
     if (!mine || !total) return null;
     return { pct: Math.round((mine / total) * 100), total: row.text.match(/^[+-]?\d+(?:\.\d+)?%?/)?.[0] ?? String(total) };
+  }
+
+  /** Why a line has no share, for the mark that stands in its place. */
+  function noShare(text: string, local: boolean): string {
+    if (local) return "Changes this item's own stats above, so it has no part of a build total";
+    const row = totals.get(statTemplate(text));
+    return row && row.sources.length < 2 ? "Nothing else in your build gives this stat" : "Your build has no total for this stat";
   }
 
   const save = (next: Item) => app.itemOp(api.updateItem(next));
@@ -229,7 +236,7 @@
           {/if}
         </select>
         <span class="where">
-          {view.itemType}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
+          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
         </span>
       </div>
       {#if item.rarity === "Rare"}
@@ -364,7 +371,7 @@
                 <span class="tier" class:best={tier === 1} title={tier ? `Tier ${tier}: T1 is the best tier this base can roll` : undefined}>{tier ? `T${tier}` : ""}</span>
                 <span class="text">{l.text}{#if local}<span class="local" title="Changes this item's own stats above; not added to your totals">Local</span>{/if}</span>
                 {#if q !== null}<span class="roll" title={range ?? undefined}><i style:width="{Math.round(q * 100)}%"></i></span>{:else}<span></span>{/if}
-                <span class="share">{#if sh}{sh.pct}%<small> of {sh.total}</small>{/if}</span>
+                <span class="share">{#if sh}{sh.pct}%{" "}<small>of {sh.total}</small>{:else}<small title={noShare(l.text, local)}>–</small>{/if}</span>
               </button>
               <button
                 class="rm"

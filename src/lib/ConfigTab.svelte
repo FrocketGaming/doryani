@@ -33,6 +33,14 @@
 
   // Character settings that are Doryani's own (PoB doesn't know them), shown even without its engine.
   const martyr = $derived(!!app.view?.build.martyrPoint);
+  const MARTYR_LABEL = "Claimed the Martyr of the First Edict's passive point (+1)?";
+  const MARTYR_TIP = "Once a level 100 character has been sacrificed at the Site of the Chosen in your league, every character can claim one more passive skill point there (patch 0.5.4).";
+  /** The search and "Changed only" narrow Doryani's own option like any other. */
+  const showOwn = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    if (needle && !MARTYR_LABEL.toLowerCase().includes(needle) && !MARTYR_TIP.toLowerCase().includes(needle)) return false;
+    return !onlyChanged || martyr;
+  });
   const pts = $derived(app.view?.points);
   /** Over the passive budget by exactly the one point the Martyr would give. */
   const overByOne = $derived(!martyr && !!pts && pts.main === pts.maxMain + 1);
@@ -72,12 +80,13 @@
     </div>
   </header>
 
+  {#if showOwn}
   <div class="sec own">
     <h3 class="label">Character</h3>
-    <div class="opt" class:changed={martyr} title="Once a level 100 character has been sacrificed at the Site of the Chosen in your league, every character can claim one more passive skill point there (patch 0.5.4).">
+    <div class="opt" class:changed={martyr} title={MARTYR_TIP}>
       <label class="check">
         <input type="checkbox" checked={martyr} onchange={(e) => app.skillOp(api.setMartyrPoint(e.currentTarget.checked))} />
-        <span>Claimed the Martyr of the First Edict's passive point (+1)?</span>
+        <span>{MARTYR_LABEL}</span>
       </label>
       {#if martyr}
         <button class="reset" onclick={() => app.skillOp(api.setMartyrPoint(false))} aria-label="Turn off the Martyr point" title="Back to default"><RotateCcw size={12} /></button>
@@ -85,13 +94,14 @@
     </div>
     {#if overByOne}<p class="hint">This build uses one passive point more than its budget; if the character claimed the Martyr's point, tick this.</p>{/if}
   </div>
+  {/if}
 
   {#if !app.view?.engine && !waiting}
     <p class="empty">
       {#if app.engineState === "busy"}Calculating with Path of Building…{:else}Configuration needs Path of Building's engine, which isn't running.{#if app.engineError}<br /><small>{app.engineError}</small>{/if}{/if}
     </p>
   {:else if !sections.length}
-    <p class="empty">No options match.</p>
+    {#if !showOwn}<p class="empty">No options match.</p>{/if}
   {:else}
     <div class="cols">
       {#each sections as sec (sec.name)}

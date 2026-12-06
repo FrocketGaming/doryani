@@ -573,13 +573,33 @@
     };
     ctx.letterSpacing = "0.22em";
     ctx.font = `600 11px ${sans}`;
-    for (const n of stars) {
-      if (n.kind !== "classStart") continue;
-      const label = classLabel(n).toUpperCase();
-      const x = sx(n.x), y = sy(n.y) + starR(n) + 6;
-      const w = ctx.measureText(label).width;
-      placed.push([x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15]);
-      halo(label, x, y, alloc.has(n.id) ? C.gold : C.ink2, dim ? 0.45 : 1);
+    // A class is named under its start. Zoomed far out the starts close into a small ring and
+    // those names would print over each other, so there each is set outside the ring instead:
+    // beside a start at the ring's side, above one at its top, under one at its bottom.
+    const starts = stars
+      .filter((n) => n.kind === "classStart")
+      .map((n) => {
+        const label = classLabel(n).toUpperCase();
+        return { n, label, w: ctx.measureText(label).width, x: sx(n.x), y: sy(n.y), r: starR(n) };
+      });
+    const under = starts.map((s) => [s.x - s.w / 2 - 3, s.y + s.r + 5, s.x + s.w / 2 + 3, s.y + s.r + 21]);
+    const crowded = under.some((a, i) => under.some((b, j) => j > i && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]));
+    const ringX = starts.reduce((t, s) => t + s.x, 0) / (starts.length || 1);
+    const ringY = starts.reduce((t, s) => t + s.y, 0) / (starts.length || 1);
+    for (const s of starts) {
+      const dx = s.x - ringX, dy = s.y - ringY;
+      let x = s.x, y = s.y + s.r + 6, left = s.x - s.w / 2;
+      if (crowded && Math.abs(dx) > Math.abs(dy) / 2) {
+        ctx.textAlign = dx < 0 ? "right" : "left";
+        x = s.x + Math.sign(dx) * (s.r + 6);
+        y = s.y - 6;
+        left = dx < 0 ? x - s.w : x;
+      } else if (crowded && dy < 0) {
+        y = s.y - s.r - 19;
+      }
+      placed.push([left - 3, y - 1, left + s.w + 3, y + 15]);
+      halo(s.label, x, y, alloc.has(s.n.id) ? C.gold : C.ink2, dim ? 0.45 : 1);
+      ctx.textAlign = "center";
     }
     // A centred ascendancy is named by its portrait; only an off-centre field needs a label.
     if (ascField && app.asc && !ascField.centred) {

@@ -3,9 +3,9 @@
   import { app } from "../state.svelte";
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
   import { compare } from "./compare.svelte";
-  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel } from "./util";
+  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, typeLabel } from "./util";
 
-  let { slot, jewel = null, onpaste }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void } = $props();
+  let { slot, jewel = null, onpaste, onclear }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void; onclear?: () => void } = $props();
 
   /** Make the item. It starts unequipped: equipping (or socketing) is a click on its card, so
    *  creating something never replaces what's worn by accident. */
@@ -204,7 +204,10 @@
 
 <section class="create">
   <header>
-    <p class="label">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
+    <div class="where">
+      <p class="label">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
+      {#if (slot || jewel) && onclear}<button class="link back" onclick={onclear}>Show bases for every slot</button>{/if}
+    </div>
     {#if spareJewels.length}
       <div class="spare-jewels">
         <span>Socket a jewel you have:</span>
@@ -213,7 +216,7 @@
         {/each}
       </div>
     {/if}
-    <p class="lead">Pick a base to create and craft an item; it waits unequipped until you equip it. <strong>Compare</strong> on a row shows what it would do in your build first. Items you copied in game go to Compare too (<button class="link" onclick={onpaste}>paste now</button>).</p>
+    <p class="lead">Pick a base to create and craft an item; it waits unequipped until you equip it. <strong>Compare</strong> on a row shows what it would do in your build first. Items you copied in game go to Compare too <span class="together">(<button class="link" onclick={onpaste}>paste now</button>).</span></p>
     <div class="tools">
       <div class="seg" role="radiogroup" aria-label="Rarity">
         {#each ["Normal", "Magic", "Rare", "Unique"] as r}
@@ -241,7 +244,7 @@
       <div class="attrs" role="radiogroup" aria-label="Item type">
         {#each [["All", slotBases.length] as const, ...types] as [t, n]}
           <button role="radio" aria-checked={activeType === t} class:on={activeType === t} onclick={() => (type = t)}>
-            {t}{#if rarity !== "Unique"}<span class="n">{n}</span>{/if}
+            {typeLabel(t)}{#if rarity !== "Unique"}<span class="n">{n}</span>{/if}
           </button>
         {/each}
       </div>
@@ -319,7 +322,12 @@
 <style>
   .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); }
   header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
+  .together { white-space: nowrap; }
   .lead { margin: 4px 0 12px; color: var(--ink-2); }
+  .where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .where .label { margin: 0; }
+  .where .back { font-size: var(--t-sm); font-weight: 400; color: var(--ink-2); }
+  .where .back:hover { color: var(--ink); }
   .link { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px; }
   .seg { display: flex; padding: 3px; gap: 2px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); }

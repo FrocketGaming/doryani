@@ -60,6 +60,8 @@ export const SLOTS: SlotSpec[] = [
   { slot: "Charm3", label: "Charm 3", glyph: "charm", rect: pct(RECTS.charm3) },
   { slot: "ManaFlask", label: "Mana Flask", glyph: "flask", rect: pct(RECTS.manaFlask) },
 ];
+/** An item type as a player knows it: the game data's own name for traps is "TrapTool". */
+export const typeLabel = (t: string | undefined) => (t === "TrapTool" ? "Trap" : t ?? "");
 export const slotLabel = (s: Slot) => SLOTS.find((x) => x.slot === s)?.label ?? s;
 
 const WEAPONS = new Set([

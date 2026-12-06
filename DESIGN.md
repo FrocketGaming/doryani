@@ -322,7 +322,7 @@ Regions are divided by a 1px `rule` line, not by gaps or shadows. Inside a regio
 Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments; 22px for the smallest (the weapon set buttons, the level Auto toggle).
 
 Width behaviour:
-- Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centred. The tree, Config and Calcs use all the width.
+- Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centred. The tree and Calcs use all the width; Config uses what the stat index leaves.
 - At 1500px and under, top bar buttons keep their icons and drop their words. Compare builds stacks its two columns at 1400px and under.
 - The gear and skills panel starts folded when the window is under 1500px wide and no choice has been saved; after that the saved choice wins.
 - Three parts respond to their own width with container queries, not the window's: the gear and skills panel (two columns from 640px), the item card (compact at 640px and under) and the skill editor (the gem card drops under the skill at 820px and under).

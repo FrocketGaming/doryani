@@ -6,7 +6,7 @@
   import JewelSockets from "./JewelSockets.svelte";
   import ItemTooltip from "./ItemTooltip.svelte";
   import { compare } from "./compare.svelte";
-  import { itemArt, itemColor, type SlotSpec } from "./util";
+  import { itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
 
   let {
     targetSlot = $bindable(null),
@@ -46,6 +46,14 @@
 
   function pick(slot: Slot) {
     compare.showing = false; // a slot opens its item, or its bases (or its trade search) if empty
+    // A second click on the chosen slot lets go of it: back to no item and every slot's bases.
+    // Only while the slot's own item (or, empty, its bases) is what is showing: after Back or
+    // Escape the slot is still chosen with its item closed, and a click opens the item again.
+    if (targetSlot === slot && app.selectedItem === (gear?.slots[slot] ?? null)) {
+      targetSlot = null;
+      app.selectedItem = null;
+      return;
+    }
     targetSlot = slot;
     targetJewel = null;
     app.selectedItem = gear?.slots[slot] ?? null;
@@ -103,7 +111,7 @@
           <button class="spare" class:selected={app.selectedItem === item.id} onclick={() => { app.selectedItem = item.id; targetSlot = null; targetJewel = null; }}>
             <span class="thumb">{#if art}<img src={art.url} alt="" />{/if}</span>
             <span class="sname" style:color={itemColor(item)}>{app.view?.items[item.id]?.name}</span>
-            <span class="stype">{app.view?.items[item.id]?.itemType}</span>
+            <span class="stype">{typeLabel(app.view?.items[item.id]?.itemType)}</span>
           </button>
           <button class="del" onclick={() => app.deleteItem($state.snapshot(item) as Item, null)} aria-label="Delete {app.view?.items[item.id]?.name}" title="Delete (you can undo)">
             <X size={14} />

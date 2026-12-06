@@ -19,6 +19,9 @@
   /** Which of the group's skills is main: 0 = its own, 1… = socketed (PoB's mainActiveSkill − 1). */
   const mainActive = $derived(Math.max(0, Number(group.pob?.mainActiveSkill ?? 1) - 1));
   const isMainGroup = $derived(app.view?.mainSkill === group.id);
+  /** Path of Building calculates the main skill only. For any other skill the figure Doryani
+   *  holds is its own rough estimate, which mustn't stand where PoB's number would. */
+  const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held) && !isMainGroup);
   let armRemove = $state(false);
 
   // Weapon sets: a skill is used with set I, set II or both.
@@ -57,7 +60,7 @@
   function remove() {
     if (!armRemove) {
       armRemove = true;
-      setTimeout(() => (armRemove = false), 3000);
+      setTimeout(() => (armRemove = false), 8000);
       return;
     }
     app.removeSkill(group);
@@ -86,7 +89,7 @@
       <div class="meta-row">
         <span class="chip type">{gem?.gemType}</span>
         {#each gem?.tags ?? [] as t}<span class="tag">{t}</span>{/each}
-        <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} />{armRemove ? "Click again to remove" : "Remove"}</button>
+        <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} /><span class="say"><span class:gone={armRemove}>Remove</span><span class:gone={!armRemove}>Click again to remove</span></span></button>
       </div>
       <h2>{gem?.name}</h2>
       <div class="chips">
@@ -111,11 +114,17 @@
     <SupportPicker {group} socket={picking === "socket"} onclose={() => (picking = false)} />
   {:else}
     <section class="figures">
-      {#if dmg && dmg.kind !== "None"}
+      {#if dmg && dmg.kind !== "None" && pobMainOnly}
+        <div class="fig">
+          <span class="label">Damage</span>
+          <small class="why">Path of Building works out the main skill's damage. Make this the main skill to see its numbers.</small>
+        </div>
+      {:else if dmg && dmg.kind !== "None"}
         <div class="fig">
           <span class="label">{dmg.headline?.label ?? "Hit DPS"}</span>
-          <strong>{Math.round(dmg.headline?.value ?? dmg.dps).toLocaleString("en-US")}</strong>
+          <strong>{(Math.round(dmg.headline?.value ?? dmg.dps) || 0).toLocaleString("en-US")}</strong>
           {#if dmg.dps > 0}<small>{Math.round(dmg.effectiveHit).toLocaleString("en-US")} per hit · {dmg.speed.toFixed(2)}/s · {dmg.critChance.toFixed(1)}% crit</small>{/if}
+          {#if !group.enabled}<small>Switched off: this is what it would deal.</small>{/if}
         </div>
       {/if}
       <div class="fig">
@@ -239,6 +248,11 @@
     margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); cursor: pointer; white-space: nowrap;
   }
+  /* Both wordings share one place, so the button is as wide at rest as when it asks: a second
+     click lands on it, and it can't wrap to another line in between. */
+  .say { display: inline-grid; }
+  .say > span { grid-area: 1 / 1; }
+  .say > .gone { visibility: hidden; }
   .danger:hover, .danger.armed { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
 
   /* One row of columns, so a long note wraps in its own column instead of pushing a figure down. */
@@ -246,6 +260,7 @@
   .fig { display: flex; flex-direction: column; gap: 2px; }
   .fig strong { font-size: var(--t-lg); font-weight: 600; }
   .fig small { font-size: var(--t-xs); color: var(--ink-3); }
+  .fig .why { font-size: var(--t-sm); max-width: 34ch; }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
   /* The work on the left (header included), the gem's card on the right from the top; the card
      goes underneath when it's narrow, and out of the way of the list of supports to add. */

@@ -24,6 +24,9 @@
     const s = i < 0 ? undefined : app.view?.skills[i]?.sets;
     return s && s.set1 !== s.set2 ? ` · Set ${s.set1 ? "I" : "II"}` : "";
   });
+  /** The main skill is switched off on the Skills tab. Path of Building calculates its main skill
+   *  whether or not it is enabled, so the figure is still PoB's: what the skill would deal. */
+  const mainOff = $derived(app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill)?.enabled === false);
   const head = $derived(main ? (main.headline ?? { kind: "hit" as const, label: "Hit DPS", value: main.dps }) : null);
   /** "Raise Zombie · minion DPS"; Full DPS spans every skill included in it. */
   const headLabel = $derived(
@@ -153,6 +156,12 @@
             <span class="cap">dealt by its minions</span>
           {/if}
         </button>
+        {#if mainOff}
+          <p class="main-off">
+            {main.skill} is switched off, so this is what it would deal: Path of Building works out the main skill either way.
+            <button onclick={() => { app.selectedSkill = main.group; app.tab = "skills"; }}>Open it on Skills</button>
+          </p>
+        {/if}
       </div>
       {#if open === "DPS"}
         <div class="breakdown">
@@ -332,6 +341,8 @@
 
   .offence { margin-bottom: 6px; transition: opacity 150ms var(--ease-out); }
   .offence.held { opacity: 0.6; }
+  .main-off { margin: 4px 0 0; padding: 6px 8px; border: 1px dashed var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--ink-2); }
+  .main-off button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .fig.dps { width: 100%; }
   .fval.big { font-size: var(--t-xl); }
   .types { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: var(--t-sm); }

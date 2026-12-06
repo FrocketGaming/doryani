@@ -329,6 +329,8 @@ export function pobChanges(now: Values | null | undefined, was: Values | null | 
     if (Math.abs(diff) <= 0.001 || !(now[cp + s.stat] || was[cp + s.stat])) continue;
     const better = s.lowerIsBetter ? diff < 0 : diff > 0;
     const value = fmtStat(s.fmt, diff * (s.pc || s.mod ? 100 : 1), true);
+    // A difference too small to show ("−0.0") is no difference: no row, no better or worse.
+    if (!/[1-9]/.test(value)) continue;
     // The % change only where it means something: both sides positive (not from −93 unreserved
     // spirit) and within 10× (not +255,400% from Chaos Inoculation's 1 life).
     const ratio = a && b && a > 0 && b > 0 ? b / a : 0;

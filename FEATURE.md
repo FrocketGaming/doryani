@@ -62,7 +62,7 @@ Guide: [Builds](docs/guide/builds.md#starting-from-a-skill).
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
 | Guided start | **Start**: pick a class, a skill and a number of passive points, and a new build is made around the skill, each step listed with what it added and why. The open build stays in the list. Needs the engine. | `ui/StartGuide.svelte`, `ui/start.svelte.ts` | None of its own |
-| Supports, sockets and passives | Each socket takes the support that adds the most with the earlier ones in place, limited to what a character of that level could have found. The planner spends the points on damage, or the last third on staying alive. | `ui/start.svelte.ts`, `ui/skills/tiers.ts`, `ui/tree/plan.svelte.ts` | `engine:support_power`, `engine:plan` |
+| Supports, sockets and passives | Each socket takes the support that adds the most with the earlier ones in place, limited to what a character of that level could have found. Once the passives and gear are in place the supports are settled again at the build's real level (the best swap, or one more socket), so Check-up has none to suggest, except a socket the player chose to leave out. The planner spends the points on damage, or the last third on staying alive. | `ui/start.svelte.ts`, `ui/skills/tiers.ts`, `ui/tree/plan.svelte.ts` | `engine:support_power`, `engine:plan` |
 | Fitting | The gem's level and the attribute passives are set to what the finished character can use; up to five more points go to attributes the build still needs. | `ui/start.svelte.ts` | None |
 | Suggested gear and ways to arm it | Each slot gets a stand-in rare with the mods that add the most, named "Suggested ..." and shown in its own colour, plus up to two uniques that would do more. A skill that can be armed several ways gets each tried, with **Use this** to switch. | `ui/start.svelte.ts`, `ui/StartGuide.svelte` | `engine:trade_query` (the ranking it borrows) |
 | Reasons | A sentence on why a support or passive helps this skill, worked out from the skill's type and tags. | `ui/reasons.ts` | None |
@@ -153,7 +153,7 @@ Guide: [Calculations and configuration](docs/guide/calculations.md).
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
 | Calcs tab | PoB's own Calcs tab for the main skill. Underlined values have a breakdown: hover to see it, click to keep it open, click a passive or item in it to go there. Needs the engine. | `ui/CalcsTab.svelte`, `engine/lua/calcs.rs` | `engine:preview`, `engine:calcs_pass` |
-| Config tab | PoB's configuration (charges, buffs, conditions, the enemy), listing only the options that matter to the build. Changed options are marked and reset with one click; **Search options** and **Changed only** narrow the list. Needs the engine for the list. | `ui/ConfigTab.svelte`, `core/session/mod.rs` (`set_config`), `engine/lua/collect.rs` | `engine:preview`, `core:undo` |
+| Config tab | PoB's configuration (charges, buffs, conditions, the enemy), listing only the options that matter to the build. Changed options are marked and reset with one click; **Search options** and **Changed only** narrow the list. The Character panel stays beside it, so a ticked option shows in the numbers at once. Needs the engine for the list. | `ui/ConfigTab.svelte`, `core/session/mod.rs` (`set_config`), `engine/lua/collect.rs` | `engine:preview`, `core:undo` |
 
 ## Compare builds
 

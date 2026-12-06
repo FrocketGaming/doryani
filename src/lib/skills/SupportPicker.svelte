@@ -194,11 +194,12 @@
       <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
         <span>Uncut gem level</span>
         <select bind:value={tierChoice}>
-          <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : ""})</option>
+          <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : " only"})</option>
           <option value="0">Any</option>
-          {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
+          {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
+      {#if hidden}<span class="hint" title="The line under the list says why, and shows them">{hidden} hidden</span>{/if}
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
     {#if !socket && ranking}

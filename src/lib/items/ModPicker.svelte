@@ -24,17 +24,24 @@
   $effect(() => searchEl?.focus());
   $effect(() => () => app.considerItem(null, null));
 
-  const GROUPS: [string, string[]][] = [
-    ["Life & mana", ["life", "mana"]],
-    ["Defences", ["defences", "armour", "evasion", "energy_shield", "block"]],
-    ["Resistances", ["resistance", "elemental", "fire", "cold", "lightning", "chaos"]],
-    ["Attributes", ["attribute"]],
-    ["Damage", ["damage", "physical", "attack", "caster"]],
-    ["Speed", ["speed"]],
-    ["Critical", ["critical"]],
+  /** The headings, in the order they are listed. */
+  const GROUPS = ["Life & mana", "Defences", "Resistances", "Attributes", "Damage", "Speed", "Critical", "Minions"];
+  /** Which heading a mod goes under: the first rule one of its tags meets. The order matters,
+   *  because a mod carries broad tags beside its telling one: "increased Fire Damage" is tagged
+   *  fire and damage, and a resistance is tagged fire too, so the element alone decides nothing
+   *  and is asked last. */
+  const RULES: [string, string[]][] = [
     ["Minions", ["minion"]],
+    ["Resistances", ["resistance"]],
+    ["Attributes", ["attribute"]],
+    ["Critical", ["critical"]],
+    ["Damage", ["damage"]],
+    ["Speed", ["speed"]],
+    ["Defences", ["defences", "armour", "evasion", "energy_shield", "block"]],
+    ["Life & mana", ["life", "mana"]],
+    ["Damage", ["physical", "attack", "caster", "elemental", "fire", "cold", "lightning", "chaos"]],
   ];
-  const groupOf = (f: ModFamily) => GROUPS.find(([, tags]) => f.tags.some((t) => tags.includes(t)))?.[0] ?? "Other";
+  const groupOf = (f: ModFamily) => RULES.find(([, tags]) => f.tags.some((t) => tags.includes(t)))?.[0] ?? "Other";
 
   const taken = $derived.by(() => {
     const ids = new Set(item.lines.flatMap((l) => (l.modId ? [l.modId] : [])));
@@ -54,7 +61,7 @@
       const sorted = [...fams].sort((a, b) => Number(usable(b)) - Number(usable(a)) || gain(b, k) - gain(a, k));
       return [{ group: `Most ${RANK_LABEL[k]} in your build`, fams: sorted }];
     }
-    const order = [...GROUPS.map(([g]) => g), "Other"];
+    const order = [...GROUPS, "Other"];
     return order
       .map((g) => ({ group: g, fams: fams.filter((f) => groupOf(f) === g).sort((a, b) => Number(taken.has(a.group)) - Number(taken.has(b.group)) || a.tiers[0].lines[0].localeCompare(b.tiers[0].lines[0])) }))
       .filter((g) => g.fams.length);
