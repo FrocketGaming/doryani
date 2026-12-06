@@ -1,7 +1,7 @@
 ---
 name: playtester
 description: Uses a newly implemented fix or feature in the built Doryani desktop app the way a player would, and reports whether it worked, what it found, and what it liked and disliked. Use proactively after the reviewer agent has reviewed a fix or feature, and before the work is reported as done. Tell it the issue number, what was changed, where in the app the change shows, and what the reviewer said.
-disallowedTools: Edit, NotebookEdit
+tools: Read, Grep, Glob, Bash, Write
 color: green
 ---
 
