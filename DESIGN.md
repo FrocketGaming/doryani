@@ -384,6 +384,7 @@ Quiet outlines that only fill when they mean something.
 - **List item:** `ground` fill, `rule` border, 5px radius; border steps to `rule-strong` on hover.
 - **Inset box:** `panel-2`, `rule-strong` border, 5px radius, 10px padding: a breakdown or options opened inside a panel.
 - **Caution note:** an `amber-wash` box, 5px radius, `ink-2` text, with an amber warning icon in the import and Game data dialogs.
+- **Explanatory note:** a sentence that explains a figure or a state beside it (a skill that is not the main one, a main skill that is switched off, points still to spend). Plain `ink-2` text with no box, at 11px (`t-xs`) under a figure and 12.5px (`t-sm`) where it stands on its own or must be acted on first: a dashed outline means empty or unavailable. An action inside it is an underlined `ink` link at weight 600.
 - **Shadow Strategy:** none (see Elevation & Depth).
 
 ### Inputs / Fields
