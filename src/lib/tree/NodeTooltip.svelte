@@ -298,7 +298,7 @@
   h3.on { color: var(--gold); }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; color: var(--ink); }
   .hint { margin: 8px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
-  .path { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
+  .path { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); }
   .path .label { display: block; margin-bottom: 5px; color: var(--amber); }
   .path.loss .label { color: var(--rose); }
   /* What the click would give is green and what it would take away is red, to tell at a glance. */
@@ -306,7 +306,7 @@
   .path.loss ul { color: var(--rose); }
   .path li.more { color: var(--ink-3); }
   .more { color: var(--ink-3); }
-  .calc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); }
+  .calc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); }
   .calc .label { display: block; margin-bottom: 5px; }
   .calc ul { color: var(--ink-2); font-size: var(--t-sm); }
   .calc b { font-weight: 600; color: var(--ink); }
@@ -316,7 +316,7 @@
   .flavour { margin: 10px 0 0; font: italic 13px/1.4 var(--serif); color: var(--ink-3); }
   footer {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
-    margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-strong); font-size: var(--t-sm);
+    margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); font-size: var(--t-sm);
   }
   .meta { color: var(--ink-2); }
   .power { margin: 8px 0 0; font-weight: 600; color: var(--gold); font-size: var(--t-sm); }

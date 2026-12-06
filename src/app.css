@@ -8,6 +8,7 @@
   --panel-2: #1b1b1e;
   --panel-3: #252529;
   --rule: #232327;
+  --rule-mid: #3a3a40;      /* a divider inside a tooltip or card, and the edge of a tag: not a control */
   --rule-strong: #66666c;   /* the edge of a control: 3:1 on ground, panel and panel-2 */
 
   --ink: #ececee;
@@ -53,6 +54,7 @@
   --panel-2: #eef1f6;
   --panel-3: #e2e7f0;
   --rule: #d8dee8;
+  --rule-mid: #b4bcc9;
   --rule-strong: #7b8494;
 
   --ink: #131a29;
