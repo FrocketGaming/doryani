@@ -413,7 +413,7 @@ Quiet outlines that only fill when they mean something.
 One line of the stat index: value (right-aligned, weight 600), text, a count in `ink-3`, a chevron. Hovering it washes the row in `amber-wash`, turns its value `amber` and lights its sources on the tree and gear. Clicked open, it lists its sources: each a serif italic name (gold for a passive, ink for an item) under an uppercase slot label. A pinned row keeps a 12% amber tint.
 
 ### Gear slot (signature)
-A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill written as literal dark values (`#10172a` to `#05070d`), the item's picture inset with an art shadow. It stays dark in the light theme although it is not inside `.night` (see Known departures). Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, greyed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity colour. Sockets are 28px circles over the art with a 1.5px ring.
+A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill from `panel-2` at the centre to `ground`, the item's picture inset with an art shadow. It follows the theme: a dark recess in the dark theme, a light one in the light theme, like the item card's picture well. Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, greyed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity colour. Sockets are 28px circles over the art with a 1.5px ring.
 
 ### Budget meter (signature)
 Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set1`, `set2`). A preview adds an `amber` ghost segment and an amber `+n`; a removal shows a `rose` segment; over budget turns the figure and the ghost `rose`.
@@ -446,7 +446,7 @@ These are for new work. Existing screens that do otherwise are listed under Know
 - **Don't** use `rose` for emphasis; it means removal, over budget, unmet, worse, error or the game's Corrupted status.
 - **Don't** set buttons, labels, figures or hints in the serif, and don't extend upright serif beyond the three tab headings and the weapon set buttons.
 - **Don't** add shadows to panels, cards, tiles or rows, and don't add another shadow style.
-- **Don't** write a literal colour for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's literal colours are listed under Known departures.)
+- **Don't** write a literal colour for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's socket colours are listed under Known departures.)
 - **Don't** add new radii, fully rounded chips, coloured left stripes or font sizes outside the tokens for ordinary controls and cards.
 - **Don't** put a `.label` above a serif title as an ornament; it heads a region or a column.
 - **Don't** use text characters as icons; icons are Lucide line icons or the app's own SVG glyphs.
@@ -498,7 +498,7 @@ The app was built before these rules were written down, and in the places below 
 - `items/GearFrame.svelte:157`: a suggested slot has an 18px inset glow in `r-suggested`.
 
 **Literal colours**
-- `items/GearFrame.svelte:140-141,177-178`: the gear slot's gradient, inner line, socket ring, socket fill and socket shadow are literal dark values, and the gear frame is not inside `.night`. The slots stay dark in the light theme while the name shown on a slot with no picture uses the light theme's rarity colour. The item card's picture well (`items/ItemCard.svelte:441`) uses tokens and turns light.
+- `items/GearFrame.svelte`: the socket ring, socket fill and socket shadow over a gear slot are literal dark values, so sockets are dark discs in both themes.
 
 **Radii and pill shapes**
 - Fully rounded chips: `tree/Planner.svelte:329` and `tree/PowerList.svelte:231` (999px, gold border and text when chosen), `tree/TreeCompare.svelte:179` (999px, in `theirs`), `VersusTab.svelte:590` (12px), the socketed support row in `Workstation.svelte:335` (15px).
