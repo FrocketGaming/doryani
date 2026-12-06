@@ -199,15 +199,29 @@ try {
   }));
 
   run("note", "5", "01-first.png", "Words", "--theme", "light");
+  // Feedback: each item a line with a box to tick, its pictures kept apart from the proof pictures.
+  const loose = path.join(root, "today.png");
+  fs.writeFileSync(loose, PNG);
+  check("feedback refuses an unknown kind, a mock-up from the playtester and an item with nothing to show", !run("feedback", "7", "designer", "dislike", "Words", "--why", "x").ok && !run("feedback", "7", "playtester", "dislike", "Words", "--mockup", loose).ok && !run("feedback", "7", "designer", "consider", "Words").ok && !fs.existsSync(path.join(proof, "7", "feedback.json")));
+  check("feedback moves a picture into the issue's feedback folder", run("feedback", "7", "designer", "consider", "Keep names put <i>", "--picture", loose).out.trim() === "#7: feedback 1 (designer, consider)" && fs.existsSync(path.join(proof, "7", "feedback", "today.png")) && !fs.existsSync(loose));
+  check("feedback copies one of the issue's own pictures, and takes output or a reason", run("feedback", "7", "designer", "polish", "Lighter edge", "--picture", "today.png", "--mockup", "01-first.png").ok && fs.existsSync(path.join(proof, "7", "01-first.png")) && fs.existsSync(path.join(proof, "7", "feedback", "01-first.png")) && run("feedback", "7", "playtester", "dislike", "Too long", "--output", "line one\nline <two>").ok && run("feedback", "7", "playtester", "question", "Why?", "--why", "It is about timing").ok);
+  html = await get();
+  check("page: the feedback list, each item with a box, its pictures and a marked mock-up", html.includes('data-pick="/pick/7/1"') && html.includes("Keep names put &lt;i&gt;") && html.includes('src="/fb/7/today.png"') && html.includes("Mock-up: not built, not proof") && html.includes("<pre>line one\nline &lt;two&gt;</pre>") && html.includes("No picture: It is about timing") && !html.includes('src="/img/7/today.png"'));
+  check("feedback pictures are served", (await fetch(`${base}/fb/7/today.png`)).status === 200 && (await fetch(`${base}/fb/7/none.png`)).status === 404);
+  check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
+  const ticked = await post("/pick/7/2", token, "1");
+  check("ticking an item is kept, and picked lists it", ticked[0] === 200 && /\[x\]\s+2\s+designer polish: Lighter edge/.test(run("feedback", "7").out) && run("picked").out.includes("polish: Lighter edge") && run("picked").out.includes(path.join(proof, "7", "feedback", "today.png")) && (await get()).includes('<li class="picked">'), run("picked").out);
+  check("unticking it", (await post("/pick/7/2", token, "0"))[0] === 200 && run("picked").out.includes("Nothing is ticked."));
   // Delete all merged: merged changes go, an issue an open pull request also closes stays.
   for (const key of ["60", "61", "62"]) {
     fs.writeFileSync(path.join(run("dir", key).out.trim(), "01-first.png"), PNG);
   }
+  run("feedback", "60", "playtester", "dislike", "Kept after merging", "--why", "It is about a sound");
   prs([open(70, [60, 61], { state: "MERGED" }), open(71, [61]), open(72, [62])]);
   check("delete all merged needs the token", (await post("/delete-merged", "nope"))[0] === 403 && fs.existsSync(path.join(proof, "60")));
   html = await get();
   const swept = await post("/delete-merged", token);
-  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && !fs.existsSync(path.join(proof, "60")) && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && swept[1].includes("Kept the feedback of 1 issue") && !fs.existsSync(path.join(proof, "60", "01-first.png")) && fs.existsSync(path.join(proof, "60", "feedback.json")) && (await get()).includes('data-pick="/pick/60/1"') && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));

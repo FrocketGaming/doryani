@@ -53,6 +53,11 @@ const AGENTS = {
 // The verdicts that pass with nothing to say: any other needs a note saying what fell short and
 // where it shows, so that the owner reads the reason beside it in the gallery.
 const CLEAN = ["Done and working", "It worked", "Good as it is"];
+// The feedback each agent gives, by kind, as `feedback` takes it and the gallery labels it.
+const FEEDBACK = {
+  designer: { do: "Do", consider: "Consider", polish: "Polish", idea: "Idea" },
+  playtester: { dislike: "Dislike", question: "Question", other: "Other" },
+};
 const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(playtester|designer|reviewer|owner)$/ };
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
@@ -79,6 +84,21 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
                                  short or is to improve, and where it shows (name the picture),
                                  in plain words for someone who has not read the issue; for
                                  "Not needed", why the change has nothing for that agent
+feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mockup <file>]
+     [--output <text>] [--why <text>]
+                                 record one suggestion, idea, dislike or question for the
+                                 gallery's Feedback list, where the owner ticks the ones to
+                                 build. Kinds: designer do, consider, polish, idea; playtester
+                                 dislike, question, other. --picture is the spot as it is today
+                                 (a file, moved in, or the name of one of the issue's pictures,
+                                 copied); --mockup (designer) how a purely visual suggestion
+                                 would look, made by restyling the running app, never the code,
+                                 and shown as a mock-up that is not built; --output the text a
+                                 tool printed, where the feedback is about a tool; --why, where
+                                 nothing can be pictured. One of --picture, --output or --why is
+                                 needed
+feedback <issue>                 the issue's feedback, ticked ones marked [x]
+picked                           every feedback item the owner has ticked, in every issue
 status                           every change with pictures: its pull request, CI, the verdicts
                                  and what it still waits on; a ready change with a verdict from
                                  another commit says so, and an open pull request with verdicts
@@ -170,6 +190,51 @@ function verdictsOf(key) {
   return verdicts;
 }
 
+/** Where an issue's feedback list is kept. */
+function feedbackFile(key) {
+  return path.join(ROOT, key, "feedback.json");
+}
+
+/** Where an issue's feedback pictures are kept: a folder of their own, apart from the proof pictures. */
+function feedbackDir(key) {
+  return path.join(ROOT, key, "feedback");
+}
+
+/** An issue's feedback items, as `feedback` wrote them: anything of another shape is left out. */
+function feedbackOf(key) {
+  const raw = ownFolder(key) ? readJson(feedbackFile(key), []) : [];
+  if (!Array.isArray(raw)) return [];
+  const text = (value) => (typeof value === "string" ? value : "");
+  return raw
+    .filter((f) => f && typeof f === "object" && Number.isInteger(f.id) && FEEDBACK[f.agent]?.[f.kind] && typeof f.text === "string")
+    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true }));
+}
+
+/** Ticks or unticks one feedback item. False if the issue has no such item. */
+function pick(key, id, on) {
+  if (!ownFolder(key)) return false;
+  const raw = readJson(feedbackFile(key), []);
+  const item = Array.isArray(raw) ? raw.find((f) => f && f.id === id) : null;
+  if (!item) return false;
+  item.picked = on;
+  fs.writeFileSync(feedbackFile(key), `${JSON.stringify(raw, null, 2)}\n`);
+  return true;
+}
+
+/**
+ * Deletes everything of an issue's folder but its feedback, which the owner keeps until they
+ * delete it. False if there was no feedback to keep, and nothing was deleted.
+ */
+function clearAllButFeedback(key) {
+  if (!feedbackOf(key).length) return false;
+  const dir = path.join(ROOT, key);
+  for (const name of fs.readdirSync(dir)) {
+    if (name === "feedback.json" || name === "feedback") continue;
+    fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+  }
+  return true;
+}
+
 /** What an issue's folder says the problem was and what the fix is, or null where it says neither. */
 function aboutOf(key) {
   const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "about.json"), {}) : {};
@@ -252,7 +317,7 @@ function issues() {
   }
   return names
     .filter((d) => d.isDirectory() && issueKey(d.name) && ownFolder(d.name))
-    .map((d) => ({ key: d.name, pictures: picturesOf(d.name) }))
+    .map((d) => ({ key: d.name, pictures: picturesOf(d.name), feedback: feedbackOf(d.name) }))
     .sort((a, b) => {
       const [x, y] = [Number(a.key), Number(b.key)];
       if (Number.isInteger(x) && Number.isInteger(y)) return y - x;
@@ -274,7 +339,8 @@ function folderSize(dir) {
   try {
     for (const name of fs.readdirSync(dir)) {
       try {
-        total += fs.lstatSync(path.join(dir, name)).size;
+        const entry = fs.lstatSync(path.join(dir, name));
+        total += entry.isDirectory() ? folderSize(path.join(dir, name)) : entry.size;
       } catch {
         // Gone since it was listed.
       }
@@ -399,6 +465,8 @@ function changes(hub, unpictured = false) {
   const folders = issues();
   const byKey = new Map(folders.map((f) => [f.key, f]));
   const pictured = (key) => (byKey.get(key)?.pictures.length ?? 0) > 0;
+  // An issue with feedback is shown though it has no pictures: the owner keeps it until they delete it.
+  const kept = (key) => pictured(key) || (byKey.get(key)?.feedback.length ?? 0) > 0;
   const shown = new Set();
   const list = [];
   const prs = hub.prs
@@ -408,11 +476,11 @@ function changes(hub, unpictured = false) {
     // For `status`: an open pull request with verdicts recorded and no pictures yet, so that a
     // change to the app whose pictures are still to be taken is not lost from sight.
     const bare = unpictured && pr.state === "OPEN" && !pr.issues.some(pictured) && pr.issues.some((key) => byKey.has(key));
-    if (!pr.issues.some(pictured) && !bare) continue;
+    if (!pr.issues.some(kept) && !bare) continue;
     for (const key of pr.issues) shown.add(key);
     list.push({ pr, issues: pr.issues.map((key) => ({ key, pictures: byKey.get(key)?.pictures ?? [], folder: byKey.has(key) })) });
   }
-  for (const f of folders) if (!shown.has(f.key) && f.pictures.length) list.push({ pr: null, issues: [{ key: f.key, pictures: f.pictures, folder: true }] });
+  for (const f of folders) if (!shown.has(f.key) && (f.pictures.length || f.feedback.length)) list.push({ pr: null, issues: [{ key: f.key, pictures: f.pictures, folder: true }] });
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
@@ -538,6 +606,25 @@ figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; 
 figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
+.fb { margin: 8px 0 40px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.fb h5 { margin: 0 0 4px; font: italic 600 18px Georgia, serif; }
+.fb h5 small { margin-left: 10px; font: 400 12px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
+.fb h6 { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+ul.feedback { list-style: none; margin: 0 0 12px; padding: 0; }
+ul.feedback li { padding: 12px 0; border-top: 1px solid var(--rule); }
+ul.feedback label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; max-width: 110ch; }
+ul.feedback label .chip { flex: none; }
+ul.feedback input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--gold); transform: translateY(4px); cursor: pointer; }
+ul.feedback input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+ul.feedback li.picked .text { color: var(--gold); }
+ul.feedback pre { margin: 8px 0 0 28px; padding: 10px 12px; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--ink-2); }
+ul.feedback p.nopic { margin: 6px 0 0 28px; color: var(--ink-3); font-size: 12px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 10px 0 0 28px; max-width: 760px; }
+.shots:has(figure + figure) { max-width: none; }
+.shots figure { margin: 0; }
+.shots figcaption { padding: 0 0 4px; font-size: 12px; color: var(--ink-3); }
+.shots figure.mock figcaption { color: var(--warn); font-weight: 600; }
+.shots figure.mock > a { border: 2px dashed var(--warn); }
 .problem { padding: 10px 14px; margin-bottom: 24px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
 @media (max-width: 900px) { body { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); } }
 `;
@@ -567,6 +654,25 @@ async function act(button) {
   if (button.dataset.done) alert(said);
   location.reload();
 }
+document.addEventListener("change", async (event) => {
+  const box = event.target.closest("input[data-pick]");
+  if (!box) return;
+  box.disabled = true;
+  try {
+    const answer = await fetch(box.dataset.pick, { method: "POST", headers: { "X-Proof-Token": TOKEN, "Content-Type": "text/plain" }, body: box.checked ? "1" : "0" });
+    if (!answer.ok) {
+      box.checked = !box.checked;
+      alert(await answer.text());
+    }
+  } catch (e) {
+    box.checked = !box.checked;
+    alert("The gallery is not answering: is it still running?");
+  }
+  box.disabled = false;
+  box.closest("li").classList.toggle("picked", box.checked);
+  const list = box.closest(".fb");
+  list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+});
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
   if (button) act(button);
@@ -610,14 +716,31 @@ function figure(issue, p) {
   return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
-/** One issue of a change: its heading, state and labels, then its pictures. */
+/** An issue's Feedback list: each item on a line of its own, with a box to tick it and its pictures. */
+function feedbackBlock(key, items) {
+  const k = encodeURIComponent(key);
+  const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
+  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}" alt="${esc(alt)}"></a></figure>`;
+  const item = (f) => {
+    const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
+    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
+  };
+  const part = (agent, title) => {
+    const mine = items.filter((f) => f.agent === agent);
+    return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
+  };
+  const ticked = items.filter((f) => f.picked).length;
+  return `<div class="fb"><h5>Feedback<small>Tick what you want built: <span class="count">${ticked} ticked</span></small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
+}
+
+/** One issue of a change: its heading, state and labels, then its pictures, then its feedback. */
 function issueBlock(issue, hub) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
   const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
   const chips = known ? `<span class="chip ${esc(known.state)}">${esc(known.state)}</span>${known.labels.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}` : "";
   const size = human(folderSize(path.join(ROOT, issue.key)));
-  const remove = issue.folder ? `<button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${count(issue.pictures.length, "picture")}, and its recorded verdicts)? The folder is removed from the disk.">Delete these pictures</button>` : "";
+  const remove = issue.folder ? `<button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${count(issue.pictures.length, "picture")}, its recorded verdicts and its feedback)? The folder is removed from the disk.">Delete these pictures</button>` : "";
   const about = aboutOf(issue.key);
   const told = [
     about?.problem ? `<dt>The problem</dt><dd>${esc(about.problem)}</dd>` : "",
@@ -627,7 +750,9 @@ function issueBlock(issue, hub) {
   const lack = issue.pictures.length && untold.length ? `<p class="lack">Not written for this issue: ${untold.join(" and ")}.</p>` : "";
   const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
-  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}`;
+  const items = feedbackOf(issue.key);
+  const feedback = items.length ? feedbackBlock(issue.key, items) : "";
+  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}${feedback}`;
 }
 
 /** The table that says where a change stands: its pull request, CI and each agent's verdict. */
@@ -738,15 +863,20 @@ async function deleteMerged() {
   const kept = new Set(all.filter((change) => change.status !== "merged").flatMap((change) => change.issues.map((issue) => issue.key)));
   let gone = 0;
   let stayed = 0;
+  let noted = 0;
   for (const change of all.filter((c) => c.status === "merged")) {
     for (const issue of change.issues) {
       if (!issue.folder) continue;
       if (kept.has(issue.key)) stayed++;
-      else if (clear(issue.key)) gone++;
+      else if (clearAllButFeedback(issue.key)) {
+        gone++;
+        noted++;
+      } else if (clear(issue.key)) gone++;
     }
     fs.rmSync(path.join(ROOT, ".changes", `${change.pr.number}.json`), { force: true });
   }
-  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}`];
+  const feedbackKept = noted ? ` Kept the feedback of ${count(noted, "issue")}: delete it with that issue's own button when you are done with it.` : "";
+  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}${feedbackKept}`];
 }
 
 /** Records the owner's note on a pull request sent back, against the commit it was sent back at. */
@@ -777,9 +907,9 @@ function serve(port) {
     }
     if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(await github(), token));
     if (request.method === "GET" && parts.length === 1 && parts[0] === "favicon.ico") return send(204, "text/plain", "");
-    if (request.method === "GET" && parts[0] === "img" && parts.length === 3) {
+    if (request.method === "GET" && (parts[0] === "img" || parts[0] === "fb") && parts.length === 3) {
       const [key, name] = [issueKey(parts[1]), pictureName(parts[2])];
-      const file = key && name && ownFolder(key) ? path.join(ROOT, key, name) : null;
+      const file = key && name && ownFolder(key) ? path.join(parts[0] === "fb" ? feedbackDir(key) : path.join(ROOT, key), name) : null;
       if (!file || !isPicture(file)) return send(404, "text/plain", "No such picture.");
       const stream = fs.createReadStream(file);
       stream.on("error", () => (response.headersSent ? response.destroy() : send(500, "text/plain", "Could not read the picture.")));
@@ -797,6 +927,18 @@ function serve(port) {
       const name = pictureName(parts[2]);
       if (!name) return send(400, "text/plain", "Not a picture.");
       return removePicture(key, name) ? send(200, "text/plain", "Deleted.") : send(404, "text/plain", "Nothing to delete.");
+    }
+    if (request.method === "POST" && parts[0] === "pick" && parts.length === 3) {
+      if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
+      const [key, id] = [issueKey(parts[1]), Number(parts[2])];
+      if (!key || !Number.isInteger(id)) return send(400, "text/plain", "Not a feedback item.");
+      let body = "";
+      for await (const chunk of request) {
+        body += chunk;
+        if (body.length > 10) return send(400, "text/plain", "Send 1 or 0.");
+      }
+      if (body !== "1" && body !== "0") return send(400, "text/plain", "Send 1 or 0.");
+      return pick(key, id, body === "1") ? send(200, "text/plain", body === "1" ? "Ticked." : "Unticked.") : send(404, "text/plain", "No such feedback item.");
     }
     if (request.method === "POST" && parts.length === 1 && parts[0] === "delete-merged") {
       if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
@@ -979,6 +1121,68 @@ else if (command === "dir") {
     fs.writeFileSync(file, `${JSON.stringify({ ...readJson(file, {}), [agent]: entry }, null, 2)}\n`);
     console.log(`${label(path.basename(dir))}: ${agent} "${verdict}"${commit ? ` on ${commit.slice(0, 7)}` : ""}`);
   }
+} else if (command === "feedback") {
+  const { rest, found } = options(args, ["picture", "mockup", "output", "why"]);
+  const dir = folderOf(rest[0]);
+  const key = path.basename(dir);
+  if (rest.length === 1 && !Object.keys(found).length) {
+    const items = feedbackOf(key);
+    if (!items.length) console.log(`No feedback for ${label(key)}.`);
+    for (const f of items) console.log(`[${f.picked ? "x" : " "}] ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+    process.exit(0);
+  }
+  const [, agent, kind] = rest;
+  const text = rest.slice(3).join(" ").replace(/\s+/g, " ").trim();
+  const kinds = FEEDBACK[agent];
+  if (!kinds) fail("feedback needs the issue, the agent (designer or playtester), the kind and the text.");
+  if (!kinds[kind]) fail(`The ${agent}'s feedback is one of: ${Object.keys(kinds).join(", ")}.`);
+  if (!text) fail("Say what the feedback is.");
+  if (found.mockup && agent !== "designer") fail("Only the designer makes mock-ups.");
+  if (!found.picture && !found.output?.trim() && !found.why?.trim()) fail("Give a picture of the spot as it is today (--picture), or the output the feedback is about (--output), or say why nothing can be pictured (--why).");
+  fs.mkdirSync(dir, { recursive: true });
+  if (!ownFolder(key)) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  // A picture is a file, moved in, or the name of one of the issue's own pictures, copied.
+  const store = (given) => {
+    const name = pictureName(path.basename(given));
+    if (!name) fail(`${given} is not a picture (.png, .jpg, .gif or .webp).`);
+    const into = feedbackDir(key);
+    const to = path.join(into, name);
+    const own = path.join(dir, name);
+    const bare = given === name;
+    if (bare && isPicture(to)) return name;
+    fs.mkdirSync(into, { recursive: true });
+    if (bare && isPicture(own)) fs.copyFileSync(own, to);
+    else if (isPicture(given)) {
+      if (isPicture(to)) fail(`There is already a feedback picture named ${name} for ${label(key)}: give the file another name.`);
+      move(given, to);
+    } else fail(`No picture at ${given}.`);
+    return name;
+  };
+  const picture = found.picture ? store(found.picture) : "";
+  const mockup = found.mockup ? store(found.mockup) : "";
+  const file = feedbackFile(key);
+  const raw = readJson(file, []);
+  const list = Array.isArray(raw) ? raw : [];
+  const id = list.reduce((top, f) => Math.max(top, Number.isInteger(f?.id) ? f.id : 0), 0) + 1;
+  const entry = { id, agent, kind, text, at: new Date().toISOString() };
+  if (picture) entry.picture = picture;
+  if (mockup) entry.mockup = mockup;
+  if (found.output?.trim()) entry.output = found.output.replace(/\s+$/, "");
+  if (found.why?.trim()) entry.why = found.why.trim();
+  list.push(entry);
+  fs.writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
+  console.log(`${label(key)}: feedback ${id} (${agent}, ${kind})`);
+} else if (command === "picked") {
+  let any = false;
+  for (const issue of issues()) {
+    for (const f of issue.feedback.filter((item) => item.picked)) {
+      any = true;
+      console.log(`${label(issue.key).padEnd(6)} ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+      if (f.picture) console.log(`${"".padEnd(10)}today: ${path.join(feedbackDir(issue.key), f.picture)}`);
+      if (f.mockup) console.log(`${"".padEnd(10)}mock-up: ${path.join(feedbackDir(issue.key), f.mockup)}`);
+    }
+  }
+  if (!any) console.log("Nothing is ticked.");
 } else if (command === "status") {
   const hub = await github();
   if (hub.error) fail(`GitHub could not be asked: ${hub.error}`);
