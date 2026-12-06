@@ -27,11 +27,12 @@
 
   const groups = $derived(app.view?.build.skills.groups ?? []);
   /** DPS shown in the list: with PoB's numbers, only the main skill has one (PoB calculates
-   *  the main skill); without them, Doryani's estimate for every skill. */
+   *  the main skill), and it is the figure the editor and the Character panel lead with (Combined
+   *  DPS where a skill has more than its hits); without them, Doryani's estimate for every skill. */
   const dpsOf = (id: number) => {
     const d = app.view?.damage.find((x) => x.group === id);
     if (!d) return 0;
-    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : d.dps;
+    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : (d.headline?.value ?? d.dps);
   };
   const views = $derived(app.view?.skills ?? []);
   const spirit = $derived(app.view?.calc.stats.Spirit?.value ?? 0);

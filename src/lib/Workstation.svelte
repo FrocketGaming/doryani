@@ -121,7 +121,7 @@
   const dpsOf = (id: number) => {
     const d = app.view?.damage.find((x) => x.group === id);
     if (!d) return 0;
-    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : d.dps;
+    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : (d.headline?.value ?? d.dps);
   };
 
   /** Short enough to sit beside the skill's name: 137,303 as 137.3K. */
