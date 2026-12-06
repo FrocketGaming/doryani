@@ -114,6 +114,18 @@ try {
   run("verdict", "8", "designer", "Not needed", "--note", "Nothing on screen changes for it", "--commit", HEAD);
   html = await get();
   check("page: ready, accept offered", html.includes(`data-url="/accept/20?head=${HEAD}"`) && html.includes("Ready for you"));
+  run("verdict", "7", "playtester", "It partly worked", "--note", "Clear only from two steps in (picture 04).", "--commit", HEAD);
+  html = await get();
+  let held = run("status").out;
+  check("page: held back only by It partly worked, accepting with the limitation is offered", html.includes(`data-url="/accept/20?head=${HEAD}&amp;limited=1"`) && html.includes("Accept with this limitation") && html.includes("Clear only from two steps in (picture 04).") && held.includes("you can accept it with this limitation in the gallery"), held);
+  check("accept without the limitation is refused", (await post(`/accept/20?head=${HEAD}`, token))[0] === 409 && !log().includes("pr merge"));
+  const failing = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  failing.prs[0].statusCheckRollup = [{ status: "COMPLETED", conclusion: "FAILURE" }];
+  fs.writeFileSync(stateFile, JSON.stringify(failing));
+  html = await get();
+  check("the limitation is not offered while anything else holds it back", !html.includes("Accept with this limitation") && (await post(`/accept/20?head=${HEAD}&limited=1`, token))[0] === 409 && !log().includes("pr merge"));
+  setState({});
+  run("verdict", "7", "playtester", "It worked", "--commit", HEAD);
 
   for (const [name, ci] of [["running", [{ status: "IN_PROGRESS", conclusion: "" }]], ["failed", [{ status: "COMPLETED", conclusion: "FAILURE" }]], ["none", []]]) {
     const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
@@ -181,6 +193,11 @@ try {
   check("a fork's branch is left alone, and said to be", fork[0] === 200 && fork[1].includes("is in a fork and was left alone") && !log().slice(before.length).includes("api -X DELETE"), fork.join(" "));
   const odd = await post(`/accept/31?head=${E}`, token);
   check("a branch with an odd name is not deleted, and said not to be", odd[0] === 200 && odd[1].includes("feat/#1 was not deleted") && !log().slice(before.length).includes("api -X DELETE"), odd.join(" "));
+  run("verdict", "5", "playtester", "It partly worked", "--note", "Short at the far zoom.", "--commit", E);
+  prs([open(32, [5])]);
+  const limited = await post(`/accept/32?head=${E}&limited=1`, token);
+  check("accept with the limitation merges", limited[0] === 200 && log().includes(`pr merge 32 --merge --match-head-commit ${E}`), limited.join(" "));
+  run("verdict", "5", "playtester", "It worked", "--commit", E);
   check("send back is refused for a pull request that is not open", (await post(`/sendback/999?head=${E}`, token, "x"))[0] === 404 && (await post(`/sendback/30?head=${E}`, token, "x"))[0] === 404);
 
   // Files of the wrong shape are read as empty; a folder with verdicts and no pictures shows nothing.

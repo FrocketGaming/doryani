@@ -116,7 +116,8 @@ An issue is its number (86), or any short name of letters, digits, dots and dash
 "Accept change" in the gallery merges the pull request. It is offered once the pull request is
 not a draft, CI is green, the reviewer, the playtester and the designer have each passed every
 issue the pull request closes, and each of those issues that has pictures says what the problem
-was and what the fix is.
+was and what the fix is. Where the only thing short is the playtester's "It partly worked", the
+gallery shows what fell short and offers "Accept with this limitation" in its place.
 Pictures are kept in ${ROOT}
 (set DORYANI_PROOF_DIR to keep them elsewhere).`;
 
@@ -484,6 +485,7 @@ function changes(hub, unpictured = false) {
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
+    change.limited = change.pr?.state === "OPEN" && change.issues.some((issue) => issue.pictures.length) ? onlyPartly(change) : false;
     change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : !change.issues.some((issue) => issue.pictures.length) ? "bare" : change.waits.length ? "waiting" : "ready";
   }
   const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
@@ -516,6 +518,17 @@ function waitsOn(change) {
   const back = sentBack(pr.number);
   if (back && back.head === pr.head) waits.push(`You sent it back: ${back.note}`);
   return waits;
+}
+
+/**
+ * True when all that holds an open pull request back is the playtester's "It partly worked" on
+ * one or more of its issues: the owner may read what fell short and accept it with that limitation.
+ */
+function onlyPartly(change) {
+  const partly = change.issues
+    .filter((issue) => verdictsOf(issue.key).playtester?.verdict === "It partly worked")
+    .map((issue) => `The playtester answered "It partly worked" on #${issue.key}`);
+  return change.waits.length > 0 && change.waits.every((wait) => partly.some((start) => wait === `${start}.` || wait.startsWith(`${start}: `)));
 }
 
 /** The agents whose verdict on an open pull request was given on another commit than its latest. */
@@ -788,6 +801,11 @@ function decision(change) {
     const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
   }
+  if (change.limited) {
+    const old = staleNote(change);
+    const limits = change.waits.join("\n");
+    return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}&amp;limited=1" data-ask="Accept this change with its limitation?\n\n${esc(limits)}\n\nPull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept with this limitation</button>${sendBack}<div class="waits">Everything else has passed; only the playtester found it short of the issue:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>If you are fine with that, accept it with this limitation; otherwise send it back. ${old ? `<span class="old">${esc(old)}</span> ` : ""}${earlier}</div></div>`;
+  }
   return `<div class="decide"><button class="accept" disabled>Accept change</button>${sendBack}<div class="waits">Not ready to accept:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${earlier}</div></div>`;
 }
 
@@ -823,14 +841,14 @@ function page(hub, token) {
 }
 
 /** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
-async function accept(number, head) {
+async function accept(number, head, limited = false) {
   const hub = await github();
   if (hub.error) return [502, `GitHub could not be asked: ${hub.error}`];
   const change = changes(hub).find((c) => c.pr?.number === number);
   if (!change) return [404, `Pull request #${number} is not one of the changes shown here.`];
   if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
   if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
-  if (change.waits.length) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  if (change.waits.length && !(limited && change.limited)) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
   try {
     await gh(["pr", "merge", String(number), "--merge", "--match-head-commit", head]);
   } catch (e) {
@@ -951,7 +969,8 @@ function serve(port) {
       const head = new URL(request.url, "http://x").searchParams.get("head") ?? "";
       if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(head)) return send(400, "text/plain", "Not a pull request.");
       if (parts[0] === "accept") {
-        const [status, said] = await accept(number, head);
+        const limited = new URL(request.url, "http://x").searchParams.get("limited") === "1";
+        const [status, said] = await accept(number, head, limited);
         return send(status, "text/plain; charset=utf-8", said);
       }
       let note = "";
@@ -1193,6 +1212,7 @@ else if (command === "dir") {
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
     if (change.status === "bare") console.log(`${"".padEnd(16)}   Verdicts are recorded and no pictures are saved. It is not in the gallery: a change to the app needs its pictures first.`);
     else for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.limited) console.log(`${"".padEnd(16)}   Only this holds it back: you can accept it with this limitation in the gallery.`);
     if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;
     if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);
