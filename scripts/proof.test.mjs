@@ -136,7 +136,7 @@ try {
   state.prs[0].headRefOid = NEW;
   fs.writeFileSync(stateFile, JSON.stringify(state));
   html = await get();
-  check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa, not the latest") && html.includes("The reviewer, the playtester and the designer gave their verdicts on an earlier commit than the latest (ddddddd)") && html.includes(`data-url="/accept/20?head=${NEW}"`));
+  check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa, not the latest") && html.includes("The reviewer, the playtester and the designer gave their verdicts on another commit than the latest (ddddddd)") && /Ready for you\s+pull request #20[^\n]*\n\s+Note: The reviewer, the playtester and the designer gave their verdicts on another commit/.test(run("status").out) && html.includes(`data-url="/accept/20?head=${NEW}"`));
 
   state.mergeFails = true;
   fs.writeFileSync(stateFile, JSON.stringify(state));
@@ -191,7 +191,7 @@ try {
   html = await shaped.text();
   status = run("status").out;
   check("files of the wrong shape do not take the page down", shaped.status === 200 && html.includes("Not given for this picture: theme, window size, who took it.") && status.includes("No reviewer verdict is recorded for #5."), `${shaped.status} ${status}`);
-  check("a folder with verdicts and no pictures brings no change to the page", !html.includes("pull request #40") && !status.includes("#77"), status);
+  check("a folder with verdicts and no pictures brings no change to the page, and status says its pictures are missing", !html.includes("pull request #40") && /No pictures yet\s+pull request #40\s+#77/.test(status) && (await post(`/accept/40?head=${E}`, token))[0] === 404, status);
   check("a foreign Host is refused", await new Promise((resolve) => {
     http.get({ host: "127.0.0.1", port, path: "/", headers: { Host: "example.invalid" } }, (answer) => resolve(answer.statusCode === 403)).on("error", () => resolve(false));
   }));

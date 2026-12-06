@@ -70,7 +70,9 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
                                  the change has nothing for that agent, and needs a note saying
                                  why
 status                           every change with pictures: its pull request, CI, the verdicts
-                                 and what it still waits on
+                                 and what it still waits on; a ready change with a verdict from
+                                 another commit says so, and an open pull request with verdicts
+                                 and no pictures yet is listed too
 list                             every issue's folder, with how many pictures and how large
 open [port]                      serve the gallery on this machine and open it in the browser;
                                  it runs until it is stopped (Ctrl+C)
@@ -380,7 +382,7 @@ function sentBack(number) {
  * holds verdicts and no pictures brings nothing here: a change with no pictures is not the
  * owner's to accept.
  */
-function changes(hub) {
+function changes(hub, unpictured = false) {
   const folders = issues();
   const byKey = new Map(folders.map((f) => [f.key, f]));
   const pictured = (key) => (byKey.get(key)?.pictures.length ?? 0) > 0;
@@ -390,7 +392,10 @@ function changes(hub) {
     .filter((pr) => pr.state === "OPEN" || pr.state === "MERGED")
     .sort((a, b) => Number(b.state === "OPEN") - Number(a.state === "OPEN") || b.number - a.number);
   for (const pr of prs) {
-    if (!pr.issues.some(pictured)) continue;
+    // For `status`: an open pull request with verdicts recorded and no pictures yet, so that a
+    // change to the app whose pictures are still to be taken is not lost from sight.
+    const bare = unpictured && pr.state === "OPEN" && !pr.issues.some(pictured) && pr.issues.some((key) => byKey.has(key));
+    if (!pr.issues.some(pictured) && !bare) continue;
     for (const key of pr.issues) shown.add(key);
     list.push({ pr, issues: pr.issues.map((key) => ({ key, pictures: byKey.get(key)?.pictures ?? [], folder: byKey.has(key) })) });
   }
@@ -398,9 +403,9 @@ function changes(hub) {
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
-    change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : change.waits.length ? "waiting" : "ready";
+    change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : !change.issues.some((issue) => issue.pictures.length) ? "bare" : change.waits.length ? "waiting" : "ready";
   }
-  const rank = { ready: 0, waiting: 1, none: 2, merged: 3 };
+  const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
   return list.sort((a, b) => rank[a.status] - rank[b.status]);
 }
 
@@ -551,7 +556,15 @@ document.addEventListener("click", (event) => {
 });
 `;
 
-const STATUS = { ready: "Ready for you", waiting: "Not ready", none: "No pull request", merged: "Merged" };
+const STATUS = { ready: "Ready for you", waiting: "Not ready", bare: "No pictures yet", none: "No pull request", merged: "Merged" };
+
+/** What to know before accepting when a verdict is not on the pull request's latest commit, or "". */
+function staleNote(change) {
+  const { stale, pr } = change;
+  if (!stale.length) return "";
+  const who = named(stale);
+  return `${who[0].toUpperCase()}${who.slice(1)} gave ${stale.length > 1 ? "their verdicts" : "its verdict"} on another commit than the latest (${pr.head.slice(0, 7)}), and ${stale.length > 1 ? "have" : "has"} not seen what differs.`;
+}
 const REPO_URL = "https://github.com/FrocketGaming/doryani";
 
 /** "3 pictures", "1 picture". */
@@ -627,7 +640,7 @@ function decision(change) {
   const earlier = back && back.head !== pr.head ? `<small>Sent back earlier, before the latest commit: ${esc(back.note)}</small>` : "";
   const sendBack = `<button class="back" data-url="/sendback/${pr.number}?head=${esc(pr.head)}" data-prompt="Send pull request #${pr.number} back. What should change?">Send back</button>`;
   if (change.status === "ready") {
-    const old = change.stale.length ? `${named(change.stale)[0].toUpperCase()}${named(change.stale).slice(1)} gave ${change.stale.length > 1 ? "their verdicts" : "its verdict"} on an earlier commit than the latest (${pr.head.slice(0, 7)}), and ${change.stale.length > 1 ? "have" : "has"} not seen what changed since.` : "";
+    const old = staleNote(change);
     const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
   }
@@ -924,12 +937,14 @@ else if (command === "dir") {
 } else if (command === "status") {
   const hub = await github();
   if (hub.error) fail(`GitHub could not be asked: ${hub.error}`);
-  const all = changes(hub);
+  const all = changes(hub, true);
   if (!all.length) console.log(`No pictures in ${ROOT}.`);
   for (const change of all) {
     const names = change.issues.map((i) => label(i.key)).join(" ");
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
-    for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.status === "bare") console.log(`${"".padEnd(16)}   Verdicts are recorded and no pictures are saved. It is not in the gallery: a change to the app needs its pictures first.`);
+    else for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;
     if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);
   }
