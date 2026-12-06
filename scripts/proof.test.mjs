@@ -74,10 +74,11 @@ check("verdict refuses Not needed for the reviewer", !run("verdict", "7,8", "rev
 check("verdict refuses a bad issue", !run("verdict", "7,../x", "reviewer", "Done and working").ok && !fs.existsSync(path.join(proof, "7", "verdicts.json")));
 check("status: waiting with no verdicts", /Not ready\s+pull request #20\s+#7 #8/.test(run("status").out) && run("status").out.includes("No reviewer verdict is recorded for #7, #8."));
 run("verdict", "7,8", "reviewer", "done and working.", "--commit", HEAD);
-run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD);
-run("verdict", "7", "designer", "Good, with things to improve", "--commit", HEAD);
+check("verdict refuses a verdict short of a clean pass without a note", !run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD).ok && !run("verdict", "7", "designer", "Good, with things to improve", "--note", " ").ok);
+run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD, "--note", "The name still lies on gold <b>.\nOnly at the far zoom (picture 04).");
+run("verdict", "7", "designer", "Good, with things to improve", "--commit", HEAD, "--note", "Keep names put while zooming.");
 let status = run("status").out;
-check("status: a failing verdict and a missing one are named", status.includes('The playtester answered "It partly worked" on #7.') && status.includes("No designer verdict is recorded for #8."), status);
+check("status: a failing verdict and a missing one are named", status.includes('The playtester answered "It partly worked" on #7: The name still lies on gold <b>. Only at the far zoom (picture 04).') && status.includes("No designer verdict is recorded for #8."), status);
 check("status: merged and no pull request", /Merged\s+pull request #19\s+#9/.test(status) && /No pull request\s+#5/.test(status), status);
 
 // the gallery
@@ -95,6 +96,7 @@ try {
   const token = /const TOKEN = "([0-9a-f]+)"/.exec(html)[1];
   check("page: a problem with no fix is shown and asked for", html.includes("<dt>The problem</dt><dd>The edge was too &lt;bright&gt;</dd>") && html.includes("Not written for this issue: what the fix is.") && html.includes("What the problem was and what the fix is has not been written for #7."));
   check("page: the problem and the fix come before the issue's pictures", html.indexOf("<dt>The problem</dt>") < html.indexOf('src="/img/7/01-first.png"'));
+  check("page: a verdict's note shows line by line under it, escaped", html.includes('<p class="why">The name still lies on gold &lt;b&gt;.</p><p class="why">Only at the far zoom (picture 04).</p>'));
   check("page: not ready, accept disabled", html.includes('<button class="accept" disabled>') && html.includes("Not ready to accept"));
   check("page: note comes before its picture", html.indexOf("The fixed screen: look at the edge") > 0 && html.indexOf("The fixed screen: look at the edge") < html.indexOf('<img loading="lazy" src="/img/7/01-first.png"'));
   check("page: details shown", html.includes("Step 1 · After the change · Dark theme · 1442 x 880 window · taken by the playtester"));
@@ -165,7 +167,7 @@ try {
   };
   pass("5");
   for (const key of ["5", "9"]) run("about", key, "--problem", "Wrong", "--fix", "Righted");
-  run("verdict", "9", "reviewer", "Not done", "--commit", E);
+  run("verdict", "9", "reviewer", "Not done", "--commit", E, "--note", "The fix is missing.");
   prs([open(31, [9]), open(30, [9, 5])]);
   html = await get();
   status = run("status").out;

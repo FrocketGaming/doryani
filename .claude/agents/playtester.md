@@ -133,7 +133,10 @@ name again. The command tells you what a picture still lacks. The owner reviews 
 and deletes them from there.
 
 When your report is written, record its verdict for that page, with the same words as your first
-line: `node scripts/proof.mjs verdict <issue,issue> playtester "It worked"`. Where one run covers
+line: `node scripts/proof.mjs verdict <issue,issue> playtester "It worked"`. Any other verdict
+needs `--note`: in two or three plain sentences for someone who has not read the issue, what
+worked, what fell short and where it shows (name the picture). The owner reads it beside the
+verdict in the gallery, and the command refuses the verdict without it. Where one run covers
 several issues, each issue's pictures go in its own folder; where there is no issue, give a short
 name in place of the number, such as `full-pass`. Pictures you take only to find your way stay in
 your scratch folder.

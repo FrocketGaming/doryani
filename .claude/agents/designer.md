@@ -114,7 +114,10 @@ You review the built desktop app, because that is what players see, with
    and what to look for in it; the command tells you what a picture still lacks. Pictures you
    take only to find your way stay in your scratch folder. When your report is written, record its
    verdict for the owner's page, with the same words as your first line:
-   `node scripts/proof.mjs verdict <issue,issue> designer "Good, with things to improve"`. A picture is twice the page's size on this machine; positions
+   `node scripts/proof.mjs verdict <issue,issue> designer "Good, with things to improve"`. Any verdict
+   but "Good as it is" needs `--note`: in plain words, the defects (for "Needs work") or what is to
+   improve, naming the picture that shows each. The owner reads it beside the verdict, and the
+   command refuses the verdict without it. A picture is twice the page's size on this machine; positions
    from `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
    and its pictures in a file and do them in one call with `run <file>`.
 5. Take each changed screen in the views the change can affect, and no others:

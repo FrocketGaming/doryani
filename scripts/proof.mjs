@@ -50,6 +50,9 @@ const AGENTS = {
   playtester: { pass: ["It worked", "Not needed"], other: ["It partly worked", "It did not work", "Could not test"] },
   designer: { pass: ["Good as it is", "Good, with things to improve", "Not needed"], other: ["Needs work"] },
 };
+// The verdicts that pass with nothing to say: any other needs a note saying what fell short and
+// where it shows, so that the owner reads the reason beside it in the gallery.
+const CLEAN = ["Done and working", "It worked", "Good as it is"];
 const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(playtester|designer|reviewer|owner)$/ };
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
@@ -71,9 +74,11 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
      [--commit <sha>]
                                  record an agent's verdict on the change those issues belong to,
                                  with the commit it was given on (this checkout's, unless
-                                 --commit names it). "Not needed" (playtester, designer) says
-                                 the change has nothing for that agent, and needs a note saying
-                                 why
+                                 --commit names it). Any verdict but a clean pass ("Done and
+                                 working", "It worked", "Good as it is") needs a note: what fell
+                                 short or is to improve, and where it shows (name the picture),
+                                 in plain words for someone who has not read the issue; for
+                                 "Not needed", why the change has nothing for that agent
 status                           every change with pictures: its pull request, CI, the verdicts
                                  and what it still waits on; a ready change with a verdict from
                                  another commit says so, and an open pull request with verdicts
@@ -431,7 +436,10 @@ function waitsOn(change) {
     for (const issue of change.issues) {
       const verdict = verdictsOf(issue.key)[agent]?.verdict;
       if (!verdict) none.push(hash(issue.key));
-      else if (!rule.pass.includes(verdict)) waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}.`);
+      else if (!rule.pass.includes(verdict)) {
+        const note = verdictsOf(issue.key)[agent].note.replace(/\s+/g, " ").trim();
+        waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}${note ? `: ${note}` : "."}`);
+      }
     }
     if (none.length) waits.push(`No ${agent} verdict is recorded for ${none.join(", ")}.`);
   }
@@ -502,7 +510,8 @@ th { width: 130px; color: var(--ink-3); font-weight: 600; font-size: 12px; white
 td .chip { margin-right: 8px; }
 td small, .waits small { color: var(--ink-3); }
 td small.old, .waits .old { color: var(--warn); }
-td .line + .line { margin-top: 4px; }
+td .line + .line { margin-top: 8px; }
+td p.why { margin: 4px 0 0; color: var(--ink-2); max-width: 100ch; }
 .decide { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
 .decide .waits { flex: 1 1 320px; margin: 0; color: var(--ink-2); }
 .decide ul { margin: 4px 0 0; padding-left: 18px; }
@@ -634,7 +643,9 @@ function standing(change) {
       const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
       const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && v.commit !== pr.head ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
-      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${v.note ? ` ${esc(v.note)}` : ""}${stale}</div>`;
+      const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
+      const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
+      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${why}</div>`;
     });
     rows.push(`<tr><th>${agent[0].toUpperCase()}${agent.slice(1)}</th><td>${lines.join("")}</td></tr>`);
   }
@@ -946,7 +957,8 @@ else if (command === "dir") {
   const said = rest.slice(2).join(" ").trim().replace(/[.]$/, "");
   const verdict = allowed.find((v) => v.toLowerCase() === said.toLowerCase());
   if (!verdict) fail(`The ${agent}'s verdict is one of: ${allowed.join("; ")}.`);
-  if (verdict === "Not needed" && !found.note) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
+  if (verdict === "Not needed" && !found.note?.trim()) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
+  if (!CLEAN.includes(verdict) && !found.note?.trim()) fail(`"${verdict}" needs --note: what fell short or is to improve, and where it shows (name the picture), in plain words for the owner, who reads it beside the verdict.`);
   let commit = found.commit;
   if (!commit) {
     try {
