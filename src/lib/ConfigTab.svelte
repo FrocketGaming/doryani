@@ -154,7 +154,7 @@
   }
   .search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--t-sm); outline: none; }
   .only { display: flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; }
-  .only span { margin-left: 2px; padding: 0 6px; border-radius: 9px; background: var(--gold-dim); color: var(--ground); font-weight: 700; font-size: var(--t-xs); }
+  .only span { margin-left: 2px; padding: 0 6px; border-radius: 9px; background: var(--gold); color: var(--ground); font-weight: 700; font-size: var(--t-xs); }
   .empty { padding: 24px 0; color: var(--ink-3); }
   .cols { columns: 360px; column-gap: 28px; }
   .sec { break-inside: avoid; margin-bottom: 22px; }

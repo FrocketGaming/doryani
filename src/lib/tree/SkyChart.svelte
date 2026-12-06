@@ -48,9 +48,9 @@
     classStart: { r: 56, min: 3.4, alpha: 1 },
   };
   /** The sky behind the tree (app.css --ground in the dark theme; the tree is dark in both). */
-  const SKY = "#05070d";
+  const SKY = "#0b0b0d";
   const C = {
-    ink: "#e8edf5", ink2: "#b0bcd1", ink3: "#8b9bb8", rule: "#1a2338",
+    ink: "#ececee", ink2: "#b9b9c0", ink3: "#93939c", rule: "#232327",
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
     set1: "#b48cf2", set2: "#3fcab4", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a",
   };
@@ -59,7 +59,7 @@
   /** Colour of the compared build's passive by its set. */
   const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
   /** Item rarity colours (app.css --r-*), for jewels drawn in their sockets. */
-  const RARITY: Record<string, string> = { Normal: "#c9d0dc", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
+  const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
 
   type Seg =
     | { a: number; b: number; arc: false }
@@ -263,7 +263,7 @@
     ctx.fillRect(0, 0, W, H);
 
     // Background dust: faint magnitude-6 stars that give the empty sky depth.
-    ctx.fillStyle = "rgba(169,181,203,0.16)";
+    ctx.fillStyle = "rgba(185,185,192,0.16)";
     for (const [x, y, r] of dust) {
       const px = sx(x), py = sy(y);
       if (px < 0 || py < 0 || px > W || py > H) continue;
@@ -286,7 +286,7 @@
 
     // Graticule: right ascension spokes and declination circles around the tree's pole.
     if (app.showGraticule) {
-      ctx.strokeStyle = "rgba(42,56,88,0.55)";
+      ctx.strokeStyle = "rgba(66,66,74,0.55)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let r = 2000; r <= 16000; r += 2000) {
@@ -326,7 +326,7 @@
     const lw = Math.min(1, Math.max(0.35, cam.s * 6));
     ctx.lineCap = "round";
     ctx.globalAlpha = dim ? 0.35 : 1;
-    ctx.strokeStyle = "rgba(128,144,174,0.30)";
+    ctx.strokeStyle = "rgba(147,147,156,0.30)";
     ctx.lineWidth = lw * 1.2;
     ctx.stroke(base);
     ctx.lineWidth = lw * 2.2;
@@ -456,8 +456,8 @@
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
         ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - r, y - r, r * 2, r * 2);
         // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
-        // build's, slate = available.
-        const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(169,181,203,0.5)";
+        // build's, grey = available.
+        const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(185,185,192,0.5)";
         ctx.strokeStyle = rim;
         ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : on || add.has(n.id) || onlyTheirs ? Math.max(1.6, r * 0.12) : Math.max(1, r * 0.06);
         ctx.beginPath();
@@ -496,7 +496,7 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
     };
-    for (const id of matches) if (id !== current) ring(id, "rgba(230,235,243,0.7)", 5, 1.2, [3, 3]);
+    for (const id of matches) if (id !== current) ring(id, "rgba(236,236,238,0.7)", 5, 1.2, [3, 3]);
     // Traced stars (a hovered or pinned stat line's sources): a solid amber ring hugging each.
     for (const id of trace) if (!traceOut.has(id)) ring(id, C.amber, 2.5, 2);
     // Traced stars a plan takes out: a dashed rose ring and a cross through the star.

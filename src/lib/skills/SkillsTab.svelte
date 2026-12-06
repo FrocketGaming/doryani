@@ -225,14 +225,15 @@
   }
   .switch:hover { border-color: var(--rule-strong); background: var(--panel-2); }
   .switch i {
-    position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--rule-strong);
-    transition: background 120ms var(--ease-out);
+    position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--ground);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+    transition: background 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
   }
   .switch i::after {
     content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
     background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
   }
-  .switch.on i { background: var(--gold-dim); }
+  .switch.on i { background: var(--gold-dim); box-shadow: none; }
   .switch.on i::after { transform: translateX(10px); background: var(--gold); }
   /* The "Main" marker in a list row. Not ".main": that is the editor's column, and everything in
      it would take this gold and this weight. */

@@ -177,7 +177,7 @@
   .sockets.one { grid-template-columns: 28px; }
   .sock {
     display: grid; place-items: center; border-radius: 50%;
-    border: 1.5px solid rgba(169, 181, 203, 0.6); background: rgba(10, 16, 32, 0.82);
+    border: 1.5px solid rgba(185, 185, 192, 0.6); background: rgba(19, 19, 21, 0.82);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   }
   .sock.filled { border-color: var(--ink-2); }

@@ -2,15 +2,15 @@
 name: Doryani
 description: A build planner for Path of Exile 2, drawn as a night-sky atlas.
 colors:
-  ground: "#05070d"
-  panel: "#0a0f1b"
-  panel-2: "#10172a"
-  panel-3: "#172036"
-  rule: "#1a2338"
-  rule-strong: "#29365a"
-  ink: "#e8edf5"
-  ink-2: "#b0bcd1"
-  ink-3: "#8b9bb8"
+  ground: "#0b0b0d"
+  panel: "#131315"
+  panel-2: "#1b1b1e"
+  panel-3: "#252529"
+  rule: "#232327"
+  rule-strong: "#66666c"
+  ink: "#ececee"
+  ink-2: "#b9b9c0"
+  ink-3: "#93939c"
   gold: "#d9b45a"
   gold-dim: "#8f7740"
   amber: "#ef7d43"
@@ -23,7 +23,7 @@ colors:
   set2: "#3fcab4"
   theirs-set1: "#ec8ee0"
   theirs-set2: "#c4d86a"
-  r-normal: "#c9d0dc"
+  r-normal: "#cfcfd4"
   r-magic: "#93a8ff"
   r-rare: "#ede08c"
   r-unique: "#b98a62"
@@ -31,15 +31,15 @@ colors:
   g-1: "#d68f84"
   g-2: "#8fc48b"
   g-3: "#8fabf0"
-  g-0: "#c9d0dc"
-  float-bg: "rgba(10, 15, 27, 0.92)"
-  selection: "rgba(128, 144, 174, 0.38)"
+  g-0: "#cfcfd4"
+  float-bg: "rgba(19, 19, 21, 0.92)"
+  selection: "rgba(147, 147, 156, 0.38)"
   ground-light: "#e9ecf2"
   panel-light: "#f7f8fb"
   panel-2-light: "#eef1f6"
   panel-3-light: "#e2e7f0"
   rule-light: "#d8dee8"
-  rule-strong-light: "#bec8d7"
+  rule-strong-light: "#7b8494"
   ink-light: "#131a29"
   ink-2-light: "#3b4760"
   ink-3-light: "#5b677e"
@@ -236,10 +236,10 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 
 ## Colors
 
-A blue-black night with cool grey-blue ink, and a small set of accents with stated meanings.
+A charcoal night with neutral grey ink, and a small set of accents with stated meanings. The dark surfaces, rules and inks are near-neutral greys (a trace of cool, no blue), so colour on screen always means something: a surface is never tinted.
 
 ### Primary
-- **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. From there the code uses gold for what is yours, chosen or switched on:
+- **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. `gold-dim` is for tracks, borders and fills only: it is under 4.5:1 on the panels in both themes, so gold text and marks are always `gold`. From there the code uses gold for what is yours, chosen or switched on:
   - the open build's title in the build list, the main skill's marker, the picked entry in a tree menu, the "mine" chips and dots in comparisons;
   - names of passives in lists (see The Gold Name Rule);
   - the "on" state of switches (gold knob, `gold-dim` track), checkbox accents, progress and point-budget fills, the spinner's lit arc;
@@ -268,7 +268,7 @@ A blue-black night with cool grey-blue ink, and a small set of accents with stat
 - **Panel** (`panel`): bars, side panels, tab backgrounds, dialogs.
 - **Raised Panel** (`panel-2`): menus, tooltips, toasts, inset boxes, the hover tone of quiet buttons.
 - **Pressed Panel** (`panel-3`): the "on" or selected tone of buttons, chips and segments; row hover inside a menu; meter tracks.
-- **Rule** (`rule`) and **Strong Rule** (`rule-strong`): 1px dividers between regions and sections (`rule`), and the border of most controls, cards and floating surfaces (`rule-strong`). Scrollbar thumbs are `rule-strong`.
+- **Rule** (`rule`) and **Strong Rule** (`rule-strong`): 1px dividers between regions and sections (`rule`), and the border of most controls, cards and floating surfaces (`rule-strong`). Scrollbar thumbs are `rule-strong`. `rule-strong` is the edge of a control, so it is kept at 3:1 or better against the surfaces controls sit on (WCAG 1.4.11): in the dark theme 3.45 on `ground`, 3.25 on `panel` and 3.01 on `panel-2` (2.68 on `panel-3`, the pressed fill, where the fill itself marks the control); in the light theme 3.04 or better on all four. `rule` is for dividers only and is not held to that.
 - **Ink** (`ink`), **Second Ink** (`ink-2`), **Third Ink** (`ink-3`): values, names and primary text; secondary text and resting button labels; labels, hints, units and placeholders. Borders step to `ink-3` on focus or selection.
 - **Float** (`float-bg`): the slightly translucent fill of controls that sit on the tree (search, mode switch, zoom).
 
@@ -337,7 +337,7 @@ Flat by default. Depth on the desk is tonal: `ground` is recessed, `panel` is th
 - **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a gold ring on an allocated passive's icon, a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
 - **Art shadow** (a `drop-shadow` filter in literal black): under item, gem and rune pictures only, to sit them in their slot. Its strength varies: `0 2px 3px` at 0.5 for gems and socketed runes, `0 3px 6px` at 0.55 in a gear slot, `0 4px 8px` at 0.6 in the item card's picture well.
 
-Dialogs dim the app with a `rgb(4 8 18 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.
+Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.
 
 ### Named Rules
 **The One Shadow Rule.** If it does not float over other content, it has no shadow, and what floats uses `--shadow-float`. Panels, cards, tiles and rows are separated by rules and tone.
@@ -370,7 +370,7 @@ Quiet outlines that only fill when they mean something.
 - **Focus:** the global ring: 2px solid `ink-2`, offset 2px.
 
 ### Switches and segments
-- **Switch:** a 30px by 17px pill, `ground` track with a `rule-strong` border, 11px `ink-3` knob. On: `gold-dim` track, `gold` border and knob, knob slides 13px. Used in Settings and the Character panel. The Skills tab has a smaller one: 24px by 14px, a `rule-strong` track with no border, a 10px knob that slides 10px, the same gold when on.
+- **Switch:** a 30px by 17px pill, `ground` track with a `rule-strong` border, 11px `ink-3` knob. On: `gold-dim` track, `gold` border and knob, knob slides 13px. Used in Settings and the Character panel. The Skills tab has a smaller one: 24px by 14px, a `ground` track with a `rule-strong` edge, a 10px knob that slides 10px, the same gold when on.
 - **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the colour it allocates in (gold, `set1`, `set2`) instead of `panel-3`.
 
 ### Chips

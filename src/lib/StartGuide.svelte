@@ -265,7 +265,7 @@
     width: min(600px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px));
   }
   dialog.wide { width: min(980px, calc(100vw - 32px)); }
-  dialog::backdrop { background: rgb(4 8 18 / 0.6); }
+  dialog::backdrop { background: rgb(8 8 10 / 0.6); }
   .pickwrap { max-height: min(760px, calc(100vh - 34px)); overflow: auto; }
   .sheet { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; max-height: min(760px, calc(100vh - 34px)); box-sizing: border-box; }
   header { display: flex; align-items: center; justify-content: space-between; }
@@ -317,7 +317,7 @@
   .sug { color: var(--r-suggested); }
   .sub { margin: 6px 0 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   .steps .mods li { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; border: 0; font-size: var(--t-xs); color: var(--ink-2); line-height: 1.45; }
-  .mods b { flex: none; color: var(--gold-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mods b { flex: none; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
   .setups { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .steps .setups li { display: block; padding: 5px 8px; border: 1px solid var(--rule); border-radius: var(--r-sm); }
   .steps .setups li.on { border-color: var(--rule-strong); background: var(--panel-2); }
@@ -326,7 +326,7 @@
   .way small { margin-left: 8px; font-size: inherit; font-weight: 400; color: var(--ink-3); }
   .way .nums { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .way .nums i { margin-left: 4px; font-style: normal; color: var(--ink-3); }
-  .way .inuse { flex: none; min-width: 52px; text-align: right; color: var(--gold-dim); font-weight: 600; }
+  .way .inuse { flex: none; min-width: 52px; text-align: right; color: var(--gold); font-weight: 600; }
   .way .link { min-width: 52px; text-align: right; }
   .way .link:disabled { opacity: 0.5; cursor: default; }
   .fitted { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-3); line-height: 1.45; }
@@ -334,7 +334,7 @@
   .link { flex: none; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--t-xs); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .link:hover { color: var(--ink); }
   .mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--ink-3); }
-  .support .mark, .passive .mark { color: var(--gold-dim); }
+  .support .mark, .passive .mark { color: var(--gold); }
   .body { min-width: 0; flex: 1; }
   .title { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--t-sm); font-weight: 600; }
   .gain { flex: none; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
