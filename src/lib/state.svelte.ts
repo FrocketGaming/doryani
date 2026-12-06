@@ -76,6 +76,12 @@ class AppState {
   /** Path of Building's engine: "busy" while calculating, "off" when it can't be reached. */
   engineState = $state<"idle" | "busy" | "off">("idle");
   engineError = $state<string | null>(null);
+  /** PoB is working out a build it has no figures for yet (one just opened or imported): what is
+   *  on screen is Doryani's rough estimate, with nothing of PoB's to hold. A skill's DPS waits for
+   *  PoB's then, so that a number that is about to change never shows as if it were final. */
+  get awaitingEngine(): boolean {
+    return this.engineState === "busy" && !this._view?.engine && !this._view?.held;
+  }
   private engineRunning = false;
   private engineDirty = false;
 
