@@ -124,6 +124,7 @@
           <span class="label">{dmg.headline?.label ?? "Hit DPS"}</span>
           <strong>{(Math.round(dmg.headline?.value ?? dmg.dps) || 0).toLocaleString("en-US")}</strong>
           {#if dmg.dps > 0}<small>{Math.round(dmg.effectiveHit).toLocaleString("en-US")} per hit · {dmg.speed.toFixed(2)}/s · {dmg.critChance.toFixed(1)}% crit</small>{/if}
+          {#if !group.enabled}<small>Switched off: this is what it would deal.</small>{/if}
         </div>
       {/if}
       <div class="fig">
