@@ -701,6 +701,69 @@ class Starter {
         uniques.sort((x, y) => y.gain - x.gain);
         if (mods.length || base || uniques.length) add({ kind: "gear", title: g.label, slot: g.slot, mods, base, uniques: uniques.slice(0, GEAR_UNIQUES) });
       }
+      // Last, the supports again. They were chosen first, against a build with no passives or
+      // gear, and for a level guessed on the low side. With the build finished another support
+      // may do more, or the level may allow one more socket, and the check-up would say so the
+      // moment the build opens. So ask the check-up's own question here (the best support to
+      // add while a socket is free, else the best swap for the one that carries least) and
+      // take its answer until it has none.
+      for (let n = 0; n < 8 && !this.stopping; n++) {
+        this.doing = `Checking ${gem.name}'s supports against the finished build`;
+        const now = await settle();
+        const groups = app.view?.build.skills.groups ?? [];
+        const position = groups.findIndex((g) => g.id === group) + 1;
+        const mine = groups[position - 1]?.supports ?? [];
+        const charLevel = app.view?.build.level ?? 1;
+        const tier = supportTierAt(charLevel);
+        const has = new Set(mine.map((s) => s.gem));
+        const candidates = (await api.compatibleSupports(group)).filter((id) => {
+          const d = app.gemById.get(id);
+          return d && !d.granted && d.tier > 0 && d.tier <= tier && !has.has(id);
+        });
+        check();
+        if (!candidates.length) break;
+        const room = Math.floor(o.sockets) ? sockets : Math.max(sockets, supportSocketsAt(charLevel));
+        let weakest = -1;
+        if (mine.length >= room) {
+          let least = Infinity;
+          for (let j = 0; j < mine.length; j++) {
+            const r = await engineSupportPower(now, { group: position, stat: "Damage", candidates: [], replace: mine[j].gem });
+            check();
+            const loss = r.base > 0 && r.without !== undefined ? 1 - r.without / r.base : Infinity;
+            if (loss < least) {
+              least = loss;
+              weakest = j;
+            }
+          }
+          if (weakest < 0) break;
+        }
+        const r = await engineSupportPower(now, { group: position, stat: "Damage", candidates, ...(weakest < 0 ? {} : { replace: mine[weakest].gem }) });
+        check();
+        if (this.stopping || !(r.base > 0)) break;
+        let best = -1;
+        r.values.forEach((v, i) => {
+          if (best < 0 || v > r.values[best]) best = i;
+        });
+        const gain = best < 0 ? 0 : r.values[best] / r.base - 1;
+        if (gain < 0.005) break;
+        const d = app.gemById.get(candidates[best]) as GemDef;
+        const old = weakest < 0 ? null : (app.gemById.get(mine[weakest].gem)?.name ?? mine[weakest].gem);
+        await op(weakest < 0 ? api.addSupport(group, d.id) : api.replaceSupport(group, weakest, d.id));
+        // Listed with the build's own steps, ahead of the gear suggestions.
+        const step: StartStep = {
+          kind: "support",
+          title: old ? `${d.name}, in place of ${old}` : d.name,
+          gain: `${pct(gain)} damage`,
+          why: old
+            ? `With the passives and gear in place, ${d.name} does more for ${gem.name} than ${old} did.`
+            : mine.length < sockets
+              ? `With the passives and gear in place, ${d.name} now adds to ${gem.name}.`
+              : `A character of level ${charLevel} usually has a socket for one more support.`,
+          detail: d.description || undefined,
+        };
+        const at = this.steps.findIndex((s) => s.kind === "gear");
+        this.steps = at < 0 ? [...this.steps, step] : [...this.steps.slice(0, at), step, ...this.steps.slice(at)];
+      }
       this.ended = this.stopping ? "stopped" : "done";
     } catch (e) {
       if (e === STOPPED) return;
