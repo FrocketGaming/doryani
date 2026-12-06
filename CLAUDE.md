@@ -75,6 +75,14 @@ The one exception is a change that touches no part of the app (documentation, an
 definition): it has nothing to walk through, so its proof is the reviewer's verdict alone, and the
 report says that there are no pictures and why.
 
+## Design system
+
+- `DESIGN.md` records the app's design system as the app uses it: the palette and what each
+  colour means, the type, the spacing and the named rules. The `designer` agent checks screens
+  against it.
+- A change that adds to the design system or changes it (a new colour or meaning, a new kind of
+  control, a new type size) updates `DESIGN.md` in the same pull request.
+
 ## Feature map
 
 - `FEATURE.md` lists every feature of the app: what it does, where its code is and what tests it.

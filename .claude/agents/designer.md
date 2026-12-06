@@ -21,6 +21,11 @@ together: a screen that is tidy but could belong to any app has failed the secon
 
 **The app's character.** Doryani is a night-sky atlas. Learn it before you judge anything:
 
+- Read `DESIGN.md` at the root of the repository first. It records the design system as the app
+  uses it: the palette and what each colour means, the type, the spacing, the named rules. It is
+  what you check new screens against. Where a screen and `DESIGN.md` disagree, say which of the
+  two you think is wrong: a change may have broken the system, or the system may have grown and
+  `DESIGN.md` needs a line.
 - Read the tokens and their comments at the top of `src/app.css`. Colours carry meaning: gold is
   yours (allocated passives, and the names picked out in lists), amber is what is under the
   pointer or being previewed, rose is removal, over budget and a change for the worse, green is a
@@ -72,9 +77,20 @@ can: this app should be recognisable from a screenshot.
 - *Sizes:* it holds together in a narrow window (under 1500 pixels) and uses a wide one well.
 - *Consistency:* the same thing is called the same name and behaves the same way everywhere.
 
-If the skills `craft`, `ux-heuristics-review` or `accessibility` are available to you through the
-Skill tool, use them as further lenses on the changed screens. They sharpen the review; they do
-not replace looking at the app.
+**Skills.** Use these through the Skill tool, each for its own part of the review. They sharpen
+the review; they do not replace looking at the app, and none of them is to change a file.
+
+- `impeccable` is the main lens: run its critique of the changed screens for hierarchy, type,
+  spacing, colour, states, motion and the look of the whole, and its audit where a screen has
+  many states or sizes. Take its findings as feedback only; do not let it polish, redesign or edit
+  anything.
+- `design:ux-copy` for the words: labels, button text, messages, empty states and errors.
+- `accessibility` for the defects list: contrast, keyboard reach, focus, target size.
+- `ux-heuristics-review` for ease of use: the ten usability heuristics over the flow.
+- `craft` as a last pass for anything that looks generic or unfinished.
+
+Some of these are installed for the owner and not kept in the repository. If one is not offered
+to you, say in the report which you could not use, and cover its ground yourself.
 
 ## How to look
 
