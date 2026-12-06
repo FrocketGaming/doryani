@@ -265,7 +265,7 @@
     width: min(600px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px));
   }
   dialog.wide { width: min(980px, calc(100vw - 32px)); }
-  dialog::backdrop { background: rgb(4 8 18 / 0.6); }
+  dialog::backdrop { background: rgb(8 8 10 / 0.6); }
   .pickwrap { max-height: min(760px, calc(100vh - 34px)); overflow: auto; }
   .sheet { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; max-height: min(760px, calc(100vh - 34px)); box-sizing: border-box; }
   header { display: flex; align-items: center; justify-content: space-between; }

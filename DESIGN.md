@@ -2,15 +2,15 @@
 name: Doryani
 description: A build planner for Path of Exile 2, drawn as a night-sky atlas.
 colors:
-  ground: "#05070d"
-  panel: "#0a0f1b"
-  panel-2: "#10172a"
-  panel-3: "#172036"
-  rule: "#1a2338"
-  rule-strong: "#29365a"
-  ink: "#e8edf5"
-  ink-2: "#b0bcd1"
-  ink-3: "#8b9bb8"
+  ground: "#0b0b0d"
+  panel: "#131315"
+  panel-2: "#1b1b1e"
+  panel-3: "#252529"
+  rule: "#232327"
+  rule-strong: "#3a3a41"
+  ink: "#ececee"
+  ink-2: "#b9b9c0"
+  ink-3: "#93939c"
   gold: "#d9b45a"
   gold-dim: "#8f7740"
   amber: "#ef7d43"
@@ -23,7 +23,7 @@ colors:
   set2: "#3fcab4"
   theirs-set1: "#ec8ee0"
   theirs-set2: "#c4d86a"
-  r-normal: "#c9d0dc"
+  r-normal: "#cfcfd4"
   r-magic: "#93a8ff"
   r-rare: "#ede08c"
   r-unique: "#b98a62"
@@ -31,9 +31,9 @@ colors:
   g-1: "#d68f84"
   g-2: "#8fc48b"
   g-3: "#8fabf0"
-  g-0: "#c9d0dc"
-  float-bg: "rgba(10, 15, 27, 0.92)"
-  selection: "rgba(128, 144, 174, 0.38)"
+  g-0: "#cfcfd4"
+  float-bg: "rgba(19, 19, 21, 0.92)"
+  selection: "rgba(147, 147, 156, 0.38)"
   ground-light: "#e9ecf2"
   panel-light: "#f7f8fb"
   panel-2-light: "#eef1f6"
@@ -236,7 +236,7 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 
 ## Colors
 
-A blue-black night with cool grey-blue ink, and a small set of accents with stated meanings.
+A charcoal night with neutral grey ink, and a small set of accents with stated meanings. The dark surfaces, rules and inks are near-neutral greys (a trace of cool, no blue), so colour on screen always means something: a surface is never tinted.
 
 ### Primary
 - **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. From there the code uses gold for what is yours, chosen or switched on:
@@ -337,7 +337,7 @@ Flat by default. Depth on the desk is tonal: `ground` is recessed, `panel` is th
 - **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a gold ring on an allocated passive's icon, a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
 - **Art shadow** (a `drop-shadow` filter in literal black): under item, gem and rune pictures only, to sit them in their slot. Its strength varies: `0 2px 3px` at 0.5 for gems and socketed runes, `0 3px 6px` at 0.55 in a gear slot, `0 4px 8px` at 0.6 in the item card's picture well.
 
-Dialogs dim the app with a `rgb(4 8 18 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.
+Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.
 
 ### Named Rules
 **The One Shadow Rule.** If it does not float over other content, it has no shadow, and what floats uses `--shadow-float`. Panels, cards, tiles and rows are separated by rules and tone.

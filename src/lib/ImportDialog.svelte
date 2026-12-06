@@ -136,7 +136,7 @@
     background: var(--panel); color: var(--ink); box-shadow: var(--shadow-float);
     width: min(560px, calc(100vw - 32px));
   }
-  dialog::backdrop { background: rgb(4 8 18 / 0.6); }
+  dialog::backdrop { background: rgb(8 8 10 / 0.6); }
   .sheet { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
   header { display: flex; align-items: center; justify-content: space-between; }
   h2 { margin: 0; font: italic 600 19px var(--serif); }

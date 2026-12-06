@@ -20,7 +20,7 @@ The gear at the top right opens the settings: light or dark panels, the interfac
 
 ## Themes
 
-**Panels** in Settings (the gear at the top right) switches between dark and light panels. The passive tree stays a night sky in both.
+**Panels** in Settings (the gear at the top right) switches between dark and light panels. The passive tree stays a charcoal night sky in both.
 
 ## Interface size and wide windows
 
