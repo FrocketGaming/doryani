@@ -167,7 +167,7 @@
   {/if}
   {#if mode === "swap"}
     {#if unspent}
-      <p class="note unspent">You have {plural(unspent)} still to spend. Spend {unspent === 1 ? "it" : "them"} before taking anything out: <button class="spend" onclick={() => (mode = "spend")} disabled={p?.running}>Spend points</button></p>
+      <p class="note unspent">You have {plural(unspent)} still to spend. <button class="spend" onclick={() => (mode = "spend")} disabled={p?.running}>Spend points</button> first.</p>
     {/if}
     <p class="note">{filter ? "Only passives the filter matches are taken out or put in." : "With no filter, any passive may be taken out, whatever else it gives you."} A passive that Path of Building's number doesn't count (flasks, regeneration, effects that need a condition) looks free to take out: press Keep on any you want.</p>
   {/if}

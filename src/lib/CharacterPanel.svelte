@@ -164,7 +164,7 @@
         </button>
         {#if mainOff}
           <p class="main-off">
-            {main.skill} is switched off, so this is what it would deal: Path of Building works out the main skill either way.
+            {main.skill} is switched off. This is what it would deal.
             <button onclick={() => { app.selectedSkill = main.group; app.tab = "skills"; }}>Open it on Skills</button>
           </p>
         {/if}
