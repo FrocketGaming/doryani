@@ -213,7 +213,7 @@
         {/each}
       </div>
     {/if}
-    <p class="lead">Pick a base to create and craft an item; it waits unequipped until you equip it. <strong>Compare</strong> on a row shows what it would do in your build first. Items you copied in game go to Compare too (<button class="link" onclick={onpaste}>paste now</button>).</p>
+    <p class="lead">Pick a base to create and craft an item; it waits unequipped until you equip it. <strong>Compare</strong> on a row shows what it would do in your build first. Items you copied in game go to Compare too <span class="together">(<button class="link" onclick={onpaste}>paste now</button>).</span></p>
     <div class="tools">
       <div class="seg" role="radiogroup" aria-label="Rarity">
         {#each ["Normal", "Magic", "Rare", "Unique"] as r}
@@ -319,6 +319,7 @@
 <style>
   .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); }
   header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
+  .together { white-space: nowrap; }
   .lead { margin: 4px 0 12px; color: var(--ink-2); }
   .link { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px; }
