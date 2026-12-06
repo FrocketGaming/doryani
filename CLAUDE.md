@@ -65,6 +65,11 @@ change shows in the app.
 - What the playtester liked and disliked is passed on to the owner as written. A dislike is the
   owner's to act on: it is not fixed in the same change unless the owner asks.
 - None of the agents fixes, commits, pushes or comments. Whoever made the change does those.
+- Each agent records its verdict for the proof gallery as it reports
+  (`node scripts/proof.mjs verdict <issues> <agent> <verdict>`), so that the owner sees it beside
+  the pictures. Nobody records a verdict for an agent, with one exception: where a change with
+  pictures has nothing for the playtester or the designer to do, whoever made the change records
+  "Not needed" for that agent, with the reason.
 - Their reports are where the pull request's "what was tested" and "what was not tested" come
   from.
 
@@ -78,7 +83,14 @@ alone. The report to the owner, and the pull request, carry all three of these:
 3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behaviour
    before it, where that can still be shown); for a feature or enhancement, a walk-through, one
    picture a step, in the order a player would do it. Give each picture's path, and show the
-   pictures themselves wherever they can be shown. The pictures are saved in the issue's proof
+   pictures themselves wherever they can be shown. Each picture has a note saying what it shows
+   and what to look for in it, and its theme, its window size, who took it and, for a fix, whether it
+   is before or after the change (`node scripts/proof.mjs note`): the gallery prints these above
+   the picture and marks a picture with no note, theme, window size or taker. Each issue with
+   pictures also says, in plain words for someone who has not read the issue, what the problem
+   was and what the fix is (`node scripts/proof.mjs about`, written by whoever made the change):
+   the gallery prints both above the issue's pictures, and the change cannot be accepted without
+   them. The pictures are saved in the issue's proof
    folder (`node scripts/proof.mjs dir <issue>`), where the owner reviews them in one page
    (`node scripts/proof.mjs open`) and deletes them when done; a change that closes several issues
    keeps each issue's pictures in that issue's folder.
@@ -116,11 +128,19 @@ report says that there are no pictures and why.
   mistake" in a commit body). Write "left open: #12", or put other words between ("the mistake
   that shut #12"). Give the reviewer the draft of the pull request's text with the change, so
   that it reads the draft and the commit messages for this before the pull request is opened.
-- A pull request is merged, without waiting to be asked, once everything required of it has
-  signed off: CI is green, the reviewer has answered "Done and working" (or "Done and working,
-  with corrections" and the corrections are made), and the playtester and the designer have passed
-  it where the change needs them (see Review). Anything short of that is not merged: it is
-  reported to the owner as it stands. The owner can hold any pull request back by saying so.
+- A pull request is ready once everything required of it has signed off: CI is green, the
+  reviewer has answered "Done and working" (or "Done and working, with corrections" and the
+  corrections are made), and the playtester and the designer have passed it where the change
+  needs them (see Review). Anything short of that is not merged: it is reported to the owner as
+  it stands. The owner can hold any pull request back by saying so.
+- A ready pull request with proof pictures is merged by the owner. It is reported to the owner
+  as ready; the owner looks through the pictures in the proof gallery
+  (`node scripts/proof.mjs open`) and accepts the change there, which merges the pull request,
+  or sends it back with a note (`node scripts/proof.mjs status` shows the note). Nobody else
+  merges it, unless the owner says to.
+- A ready pull request with no pictures is merged without waiting to be asked. Only a change
+  that touches no part of the app has none (see Review): a change that touches the app is not
+  ready until its pictures are taken, so it always goes to the owner.
 
 ## Releases
 

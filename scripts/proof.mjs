@@ -1,9 +1,16 @@
 // Keeps the pictures that prove a change in one place, a folder for each issue, and shows them
-// on one page so a change can be reviewed in one look and its pictures deleted afterwards.
+// on one page, a change at a time, with what state the change is in. The owner accepts a change
+// from that page, which merges its pull request, or sends it back with a note.
 //
 //   node scripts/proof.mjs dir <issue>                  print the issue's folder (made if needed)
 //   node scripts/proof.mjs add <issue> <file> ...       move pictures into the issue's folder
-//   node scripts/proof.mjs note <issue> <picture> <caption>   say what a picture shows
+//   node scripts/proof.mjs note <issue> <picture> <what it shows> --theme dark --window 1442x880 --by playtester
+//                                                       say what a picture shows and how it was taken
+//   node scripts/proof.mjs about <issue> --problem <what was wrong> --fix <what was done>
+//                                                       say what the issue was and what the change does
+//   node scripts/proof.mjs verdict <issue,issue> <agent> <verdict> [--note <why>]
+//                                                       record an agent's verdict on the change
+//   node scripts/proof.mjs status                       every change: its pull request and what it waits on
 //   node scripts/proof.mjs list                         every issue's folder, with counts and sizes
 //   node scripts/proof.mjs open [port]                  serve the gallery on this machine, open it
 //   node scripts/proof.mjs clear <issue>                delete the issue's pictures
@@ -13,8 +20,11 @@
 // Pictures are shown in the order of their names: name them as the steps of a walk-through
 // (01-open-import.png, 02-preview.png).
 //
-// The gallery listens on 127.0.0.1 only. Deleting from the page needs a token that is made when
-// the gallery starts and written into the page, so no other site open in the browser can delete.
+// The gallery listens on 127.0.0.1 only. Deleting, accepting and sending back need a token that is
+// made when the gallery starts and written into the page, so no other site open in the browser can
+// do them. The state of issues and pull requests is read from GitHub with `gh`, and accepting
+// merges with `gh`: DORYANI_PROOF_GH names another program (or a .mjs script) to ask instead,
+// which is how this is tested without merging anything.
 //
 // No dependencies.
 
@@ -29,13 +39,38 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(process.env.DORYANI_PROOF_DIR || path.join(mainCheckout(), "..", "doryani-proof"));
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
+const GH = process.env.DORYANI_PROOF_GH || "gh";
+const AGENTS = {
+  reviewer: { pass: ["Done and working", "Done and working, with corrections"], other: ["Not done", "Not verified"] },
+  playtester: { pass: ["It worked", "Not needed"], other: ["It partly worked", "It did not work", "Could not test"] },
+  designer: { pass: ["Good as it is", "Good, with things to improve", "Not needed"], other: ["Needs work"] },
+};
+const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(playtester|designer|reviewer|owner)$/ };
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
-const HELP = `Proof pictures: one folder an issue, one page to review them.
+const HELP = `Proof pictures: one folder an issue, one page to review and accept changes.
 
 dir <issue>                      print the issue's folder (made if it is not there): save pictures in it
 add <issue> <file> ...           move pictures that were saved elsewhere into the issue's folder
-note <issue> <picture> <caption> say what a picture shows; the gallery prints it under the picture
+note <issue> <picture> <what it shows> [--theme dark|light] [--window 1442x880]
+     [--stage before|after] [--by playtester|designer|reviewer|owner]
+                                 say what a picture shows, and what to look for in it; the gallery
+                                 prints this above the picture and marks a picture with no note,
+                                 theme, window size or taker
+about <issue> --problem <text> --fix <text>
+                                 say, in plain words for someone who has not read the issue,
+                                 what was wrong or wanted and what the change does about it; the
+                                 gallery prints both above the issue's pictures, and a change
+                                 cannot be accepted while an issue with pictures lacks them
+verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text>]
+     [--commit <sha>]
+                                 record an agent's verdict on the change those issues belong to,
+                                 with the commit it was given on (this checkout's, unless
+                                 --commit names it). "Not needed" (playtester, designer) says
+                                 the change has nothing for that agent, and needs a note saying
+                                 why
+status                           every change with pictures: its pull request, CI, the verdicts
+                                 and what it still waits on
 list                             every issue's folder, with how many pictures and how large
 open [port]                      serve the gallery on this machine and open it in the browser;
                                  it runs until it is stopped (Ctrl+C)
@@ -43,6 +78,10 @@ clear <issue>                    delete the issue's pictures
 
 An issue is its number (86), or any short name of letters, digits, dots and dashes: use a name
 (full-pass, no-issue) for pictures that belong to no issue.
+"Accept change" in the gallery merges the pull request. It is offered once the pull request is
+not a draft, CI is green, the reviewer, the playtester and the designer have each passed every
+issue the pull request closes, and each of those issues that has pictures says what the problem
+was and what the fix is.
 Pictures are kept in ${ROOT}
 (set DORYANI_PROOF_DIR to keep them elsewhere).`;
 
@@ -80,6 +119,57 @@ function pictureName(given) {
 /** Where a picture's caption is kept: beside it, under its whole name, so 01.png and 01.jpg differ. */
 function captionOf(file) {
   return `${file}.txt`;
+}
+
+/** Where a picture's details are kept: its theme, window size, stage and who took it. */
+function detailsOf(file) {
+  return `${file}.json`;
+}
+
+/** A JSON file's contents, or the fallback if it is not there or not JSON. */
+function readJson(file, fallback) {
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    return value && typeof value === "object" ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** A picture's details as read from its file: only the ones that are what `note` would have written. */
+function cleanDetails(raw) {
+  const details = {};
+  for (const [name, pattern] of Object.entries(DETAILS)) if (typeof raw[name] === "string" && pattern.test(raw[name])) details[name] = raw[name];
+  return details;
+}
+
+/** The verdicts recorded for one issue, by agent: only ones an agent can give. */
+function verdictsOf(key) {
+  const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "verdicts.json"), {}) : {};
+  const verdicts = {};
+  for (const [agent, rule] of Object.entries(AGENTS)) {
+    const v = raw[agent];
+    if (!v || typeof v !== "object" || ![...rule.pass, ...rule.other].includes(v.verdict)) continue;
+    verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "" };
+  }
+  return verdicts;
+}
+
+/** What an issue's folder says the problem was and what the fix is, or null where it says neither. */
+function aboutOf(key) {
+  const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "about.json"), {}) : {};
+  const about = { problem: typeof raw.problem === "string" ? raw.problem.trim() : "", fix: typeof raw.fix === "string" ? raw.fix.trim() : "" };
+  return about.problem || about.fix ? about : null;
+}
+
+/** What a picture still lacks of the details the owner reviews it by. */
+function lacking(picture) {
+  const missing = [];
+  if (!picture.caption) missing.push("what it shows");
+  if (!picture.details.theme) missing.push("theme");
+  if (!picture.details.window) missing.push("window size");
+  if (!picture.details.by) missing.push("who took it");
+  return missing;
 }
 
 /** True if the issue has a folder of its own: a real folder, not a link to somewhere else. */
@@ -133,7 +223,7 @@ function picturesOf(key) {
       } catch {
         // Gone since it was listed.
       }
-      return { name, size, caption };
+      return { name, size, caption, details: cleanDetails(readJson(detailsOf(file), {})) };
     });
 }
 
@@ -211,6 +301,7 @@ function removePicture(key, name) {
   if (!ownFolder(key) || !isPicture(file)) return false;
   fs.unlinkSync(file);
   fs.rmSync(captionOf(file), { force: true });
+  fs.rmSync(detailsOf(file), { force: true });
   return true;
 }
 
@@ -224,101 +315,395 @@ function words(name) {
   return name.replace(PICTURE, "").replace(/[-_]+/g, " ");
 }
 
-/** The titles and states of the repository's issues, from GitHub, if `gh` can be asked. */
-function fetchTitles(into, done) {
-  execFile("gh", ["issue", "list", "--state", "all", "--limit", "500", "--json", "number,title,state"], { cwd: REPO, timeout: 20000 }, (error, out) => {
-    try {
-      if (!error) for (const issue of JSON.parse(out)) into.set(String(issue.number), { title: issue.title, state: String(issue.state).toLowerCase() });
-    } catch {
-      // Not what was expected: the gallery shows numbers alone.
-    }
-    done();
+/** Asks GitHub through `gh` (or the program DORYANI_PROOF_GH names) and gives what it printed. */
+function gh(args) {
+  const [program, argv] = /\.[cm]?js$/i.test(GH) ? [process.execPath, [GH, ...args]] : [GH, args];
+  return new Promise((resolve, reject) => {
+    execFile(program, argv, { cwd: REPO, timeout: 60000, maxBuffer: 32 * 1024 * 1024 }, (error, out, err) => {
+      if (error) reject(new Error(error.killed ? "it did not answer within 60 seconds" : String(err || error.message).trim()));
+      else resolve(out);
+    });
   });
+}
+
+/** How a pull request's checks stand: "green", "running", "failed" or "none". */
+function ciOf(rollup) {
+  const checks = Array.isArray(rollup) ? rollup : [];
+  if (!checks.length) return "none";
+  const good = (c) => ["SUCCESS", "SKIPPED", "NEUTRAL"].includes(c.conclusion) || c.state === "SUCCESS";
+  const running = (c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING" || c.state === "EXPECTED";
+  if (checks.some((c) => !good(c) && !running(c))) return "failed";
+  return checks.some(running) ? "running" : "green";
+}
+
+/** The repository's issues and pull requests as GitHub has them now. `error` says why, if it could not be asked. */
+async function github() {
+  const hub = { issues: new Map(), prs: [], error: null };
+  try {
+    const [issueList, prList] = await Promise.all([
+      gh(["issue", "list", "--state", "all", "--limit", "500", "--json", "number,title,state,labels"]),
+      gh(["pr", "list", "--state", "all", "--limit", "100", "--json", "number,title,state,isDraft,isCrossRepository,url,headRefName,headRefOid,closingIssuesReferences,statusCheckRollup"]),
+    ]);
+    for (const issue of JSON.parse(issueList)) {
+      hub.issues.set(String(issue.number), { title: String(issue.title), state: String(issue.state).toLowerCase(), labels: (issue.labels ?? []).map((l) => String(l.name)) });
+    }
+    for (const pr of JSON.parse(prList)) {
+      hub.prs.push({
+        number: Number(pr.number),
+        title: String(pr.title),
+        state: String(pr.state).toUpperCase(),
+        draft: Boolean(pr.isDraft),
+        fork: Boolean(pr.isCrossRepository),
+        url: String(pr.url ?? ""),
+        branch: String(pr.headRefName ?? ""),
+        head: String(pr.headRefOid ?? ""),
+        issues: (pr.closingIssuesReferences ?? []).map((i) => String(i.number)),
+        ci: ciOf(pr.statusCheckRollup),
+      });
+    }
+  } catch (e) {
+    hub.error = String(e?.message ?? e).split("\n")[0];
+  }
+  return hub;
+}
+
+/** The note the owner sent a pull request back with, if any. */
+function sentBack(number) {
+  const back = readJson(path.join(ROOT, ".changes", `${number}.json`), null);
+  return back && typeof back.note === "string" && typeof back.head === "string" ? back : null;
+}
+
+/**
+ * The changes to show: each pull request that closes an issue with pictures, with every issue it
+ * closes, and then each issue with pictures that none of those closes. An issue that two pull
+ * requests close is shown under both, so that each is judged on all it closes. A folder that
+ * holds verdicts and no pictures brings nothing here: a change with no pictures is not the
+ * owner's to accept.
+ */
+function changes(hub) {
+  const folders = issues();
+  const byKey = new Map(folders.map((f) => [f.key, f]));
+  const pictured = (key) => (byKey.get(key)?.pictures.length ?? 0) > 0;
+  const shown = new Set();
+  const list = [];
+  const prs = hub.prs
+    .filter((pr) => pr.state === "OPEN" || pr.state === "MERGED")
+    .sort((a, b) => Number(b.state === "OPEN") - Number(a.state === "OPEN") || b.number - a.number);
+  for (const pr of prs) {
+    if (!pr.issues.some(pictured)) continue;
+    for (const key of pr.issues) shown.add(key);
+    list.push({ pr, issues: pr.issues.map((key) => ({ key, pictures: byKey.get(key)?.pictures ?? [], folder: byKey.has(key) })) });
+  }
+  for (const f of folders) if (!shown.has(f.key) && f.pictures.length) list.push({ pr: null, issues: [{ key: f.key, pictures: f.pictures, folder: true }] });
+  for (const change of list) {
+    change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
+    change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
+    change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : change.waits.length ? "waiting" : "ready";
+  }
+  const rank = { ready: 0, waiting: 1, none: 2, merged: 3 };
+  return list.sort((a, b) => rank[a.status] - rank[b.status]);
+}
+
+/** What an open pull request still waits on before the owner can accept it. Empty when it is ready. */
+function waitsOn(change) {
+  const { pr } = change;
+  const waits = [];
+  const hash = (key) => `#${key}`;
+  if (pr.draft) waits.push("The pull request is a draft.");
+  if (pr.ci === "running") waits.push("CI is still running.");
+  if (pr.ci === "failed") waits.push("CI failed.");
+  if (pr.ci === "none") waits.push("CI has not run.");
+  for (const [agent, rule] of Object.entries(AGENTS)) {
+    const none = [];
+    for (const issue of change.issues) {
+      const verdict = verdictsOf(issue.key)[agent]?.verdict;
+      if (!verdict) none.push(hash(issue.key));
+      else if (!rule.pass.includes(verdict)) waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}.`);
+    }
+    if (none.length) waits.push(`No ${agent} verdict is recorded for ${none.join(", ")}.`);
+  }
+  const untold = change.issues.filter((issue) => issue.pictures.length && !(aboutOf(issue.key)?.problem && aboutOf(issue.key)?.fix)).map((issue) => hash(issue.key));
+  if (untold.length) waits.push(`What the problem was and what the fix is has not been written for ${untold.join(", ")}.`);
+  const back = sentBack(pr.number);
+  if (back && back.head === pr.head) waits.push(`You sent it back: ${back.note}`);
+  return waits;
+}
+
+/** The agents whose verdict on an open pull request was given on another commit than its latest. */
+function staleIn(change) {
+  return Object.keys(AGENTS).filter((agent) => change.issues.some((issue) => {
+    const v = verdictsOf(issue.key)[agent];
+    return v && v.verdict !== "Not needed" && v.commit !== change.pr.head;
+  }));
+}
+
+/** "the reviewer", "the reviewer and the designer", "the reviewer, the playtester and the designer". */
+function named(agents) {
+  const the = agents.map((a) => `the ${a}`);
+  return the.length > 1 ? `${the.slice(0, -1).join(", ")} and ${the.at(-1)}` : the[0];
+}
+
+/** Each agent's verdict on a change, gathered over its issues: one entry for each different answer. */
+function verdictLines(change, agent) {
+  const groups = new Map();
+  for (const issue of change.issues) {
+    const v = verdictsOf(issue.key)[agent];
+    const id = v ? JSON.stringify([v.verdict, v.note ?? "", v.commit ?? ""]) : "";
+    if (!groups.has(id)) groups.set(id, { v, keys: [] });
+    groups.get(id).keys.push(issue.key);
+  }
+  return [...groups.values()];
 }
 
 const STYLE = `
 :root { color-scheme: dark; --ground: #0b0b0d; --panel: #131315; --panel-2: #1b1b1e; --rule: #232327; --edge: #66666c;
-  --ink: #ececee; --ink-2: #b9b9c0; --ink-3: #93939c; --gold: #d9b45a; --rose: #f0778f; --good: #7fd08f; }
+  --ink: #ececee; --ink-2: #b9b9c0; --ink-3: #93939c; --gold: #d9b45a; --rose: #f0778f; --good: #7fd08f; --warn: #e0a458; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-columns: 320px 1fr; min-height: 100vh; }
 nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 20px 14px; border-right: 1px solid var(--rule); background: var(--panel); }
 nav h1 { margin: 0 6px 4px; font: italic 600 22px Georgia, serif; }
-nav p { margin: 0 6px 16px; color: var(--ink-3); font-size: 12px; }
+nav p { margin: 0 6px 16px; color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+nav h3 { margin: 18px 6px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
 nav a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; border: 1px solid transparent; }
 nav a:hover, nav a:focus-visible { background: var(--panel-2); border-color: var(--edge); color: var(--ink); outline: none; }
 nav a b { color: var(--ink); font-weight: 600; }
 nav a small { display: block; color: var(--ink-3); font-size: 12px; }
-main { padding: 28px 36px 80px; min-width: 0; }
-section { margin-bottom: 56px; scroll-margin-top: 20px; }
-header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+main { padding: 28px 36px 80px; min-width: 0; max-width: 1500px; }
+section { margin-bottom: 64px; scroll-margin-top: 20px; }
+section > header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--rule); }
 h2 { margin: 0; font: italic 600 24px Georgia, serif; }
-h2 a { color: var(--gold); text-decoration: none; }
-.state { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
-.state.open { color: var(--good); }
+h2 a, h4 a, td a { color: var(--gold); text-decoration: none; }
+h2 a:hover, h4 a:hover, td a:hover { text-decoration: underline; }
+h4 { margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--edge); font: 600 11px/1.6 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.chip.ready, .chip.open, .chip.pass, .chip.green { color: var(--good); border-color: var(--good); }
+.chip.waiting, .chip.running { color: var(--warn); border-color: var(--warn); }
+.chip.fail, .chip.failed { color: var(--rose); border-color: var(--rose); }
+.chip.merged, .chip.closed, .chip.none { color: var(--ink-3); }
 .meta { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 16px; }
+th, td { text-align: left; vertical-align: baseline; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--rule); }
+th { width: 130px; color: var(--ink-3); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td .chip { margin-right: 8px; }
+td small, .waits small { color: var(--ink-3); }
+td small.old, .waits .old { color: var(--warn); }
+td .line + .line { margin-top: 4px; }
+.decide { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
+.decide .waits { flex: 1 1 320px; margin: 0; color: var(--ink-2); }
+.decide ul { margin: 4px 0 0; padding-left: 18px; }
 button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 5px; border: 1px solid var(--edge); background: none; color: var(--ink); cursor: pointer; }
 button:hover, button:focus-visible { border-color: var(--rose); color: var(--rose); outline: none; }
-figure { margin: 0 0 28px; }
-figure a { display: block; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--panel); }
-figure a:hover, figure a:focus-visible { border-color: var(--edge); outline: none; }
-img { display: block; width: 100%; height: auto; }
-figcaption { display: flex; align-items: baseline; gap: 12px; padding: 8px 2px 0; color: var(--ink-2); }
-figcaption .name { color: var(--ink); font-weight: 600; }
+button.accept { border-color: var(--gold); background: var(--gold); color: #17140a; font-weight: 600; padding: 8px 18px; }
+button.accept:hover, button.accept:focus-visible { background: #e6c675; border-color: #e6c675; color: #17140a; outline: 2px solid var(--ink-2); outline-offset: 2px; }
+button.back:hover, button.back:focus-visible { border-color: var(--ink); color: var(--ink); }
+button:disabled { opacity: 0.45; cursor: default; }
+figure { margin: 0 0 36px; }
+figcaption { padding: 0 2px 10px; }
+figcaption .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+figcaption .name { color: var(--ink); font-weight: 600; font-size: 15px; }
+figcaption .facts { color: var(--ink-3); font-size: 12px; }
 figcaption .size { margin-left: auto; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
 figcaption button { padding: 2px 8px; font-size: 12px; }
-.empty { color: var(--ink-3); padding: 60px 0; }
-.wide main { max-width: 1500px; }
+figcaption p { margin: 4px 0 0; color: var(--ink-2); max-width: 90ch; }
+figcaption p.lack, p.lack { color: var(--warn); font-size: 12px; }
+p.lack { margin: 0 0 20px; }
+dl.about { display: grid; grid-template-columns: 110px 1fr; gap: 6px 16px; margin: 0 0 24px; padding: 14px 16px; border: 1px solid var(--rule); border-left: 3px solid var(--gold); border-radius: 6px; background: var(--panel); max-width: 110ch; }
+dl.about dt { color: var(--ink-3); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding-top: 2px; }
+dl.about dd { margin: 0; color: var(--ink); font-size: 15px; }
+figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--panel); }
+figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
+img { display: block; width: 100%; height: auto; }
+.empty { color: var(--ink-3); padding: 12px 0; }
+.problem { padding: 10px 14px; margin-bottom: 24px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
 @media (max-width: 900px) { body { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); } }
 `;
 
 const SCRIPT = `
-async function remove(url, question) {
-  if (!confirm(question)) return;
-  const answer = await fetch(url, { method: "POST", headers: { "X-Proof-Token": TOKEN } });
-  if (answer.ok) location.reload();
-  else alert("Could not delete: " + (await answer.text()));
+async function act(button) {
+  let body = "";
+  if (button.dataset.prompt !== undefined) {
+    const note = prompt(button.dataset.prompt, "");
+    if (note === null) return;
+    if (!note.trim()) return alert("Say what should change, so it can be picked up.");
+    body = note;
+  } else if (!confirm(button.dataset.ask)) return;
+  button.disabled = true;
+  let answer;
+  try {
+    answer = await fetch(button.dataset.url, { method: "POST", headers: { "X-Proof-Token": TOKEN, "Content-Type": "text/plain" }, body });
+  } catch (e) {
+    button.disabled = false;
+    return alert("The gallery is not answering: is it still running?");
+  }
+  const said = await answer.text();
+  if (!answer.ok) {
+    button.disabled = false;
+    return alert(said);
+  }
+  if (button.dataset.done) alert(said);
+  location.reload();
 }
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
-  if (button) remove(button.dataset.url, button.dataset.ask);
+  if (button) act(button);
 });
 `;
 
+const STATUS = { ready: "Ready for you", waiting: "Not ready", none: "No pull request", merged: "Merged" };
+const REPO_URL = "https://github.com/FrocketGaming/doryani";
+
+/** "3 pictures", "1 picture". */
+function count(n, word) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** An issue's name on the page: "#86" for a number, the name itself otherwise. */
+function label(key) {
+  return /^\d+$/.test(key) ? `#${key}` : key;
+}
+
+/** One picture: what it shows and how it was taken above it, so it is read before it is looked at. */
+function figure(issue, p) {
+  const key = encodeURIComponent(issue.key);
+  const src = `/img/${key}/${encodeURIComponent(p.name)}`;
+  const step = /^(?:[a-z]+-)?(\d+)/i.exec(p.name);
+  const facts = [
+    step ? `Step ${Number(step[1])}` : "",
+    p.details.stage === "before" ? "Before the change" : p.details.stage === "after" ? "After the change" : "",
+    p.details.theme ? `${p.details.theme[0].toUpperCase()}${p.details.theme.slice(1)} theme` : "",
+    p.details.window ? `${p.details.window.replace("x", " x ")} window` : "",
+    p.details.by ? `taken by the ${p.details.by}` : "",
+  ].filter(Boolean);
+  const lack = lacking(p);
+  return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
+}
+
+/** One issue of a change: its heading, state and labels, then its pictures. */
+function issueBlock(issue, hub) {
+  const known = hub.issues.get(issue.key);
+  const key = encodeURIComponent(issue.key);
+  const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
+  const chips = known ? `<span class="chip ${esc(known.state)}">${esc(known.state)}</span>${known.labels.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}` : "";
+  const size = human(folderSize(path.join(ROOT, issue.key)));
+  const remove = issue.folder ? `<button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${count(issue.pictures.length, "picture")}, and its recorded verdicts)? The folder is removed from the disk.">Delete these pictures</button>` : "";
+  const about = aboutOf(issue.key);
+  const told = [
+    about?.problem ? `<dt>The problem</dt><dd>${esc(about.problem)}</dd>` : "",
+    about?.fix ? `<dt>The fix</dt><dd>${esc(about.fix)}</dd>` : "",
+  ].join("");
+  const untold = [about?.problem ? "" : "what the problem was", about?.fix ? "" : "what the fix is"].filter(Boolean);
+  const lack = issue.pictures.length && untold.length ? `<p class="lack">Not written for this issue: ${untold.join(" and ")}.</p>` : "";
+  const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
+  const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
+  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}`;
+}
+
+/** The table that says where a change stands: its pull request, CI and each agent's verdict. */
+function standing(change) {
+  const { pr } = change;
+  const ci = { green: "Passed", running: "Running", failed: "Failed", none: "Has not run" }[pr.ci];
+  const rows = [
+    `<tr><th>Pull request</th><td><a href="${esc(pr.url)}" target="_blank" rel="noopener">#${pr.number}</a> ${esc(pr.title)} <small>· branch ${esc(pr.branch)} · commit ${esc(pr.head.slice(0, 7))}</small></td></tr>`,
+    `<tr><th>CI</th><td><span class="chip ${pr.ci}">${ci}</span></td></tr>`,
+  ];
+  for (const [agent, rule] of Object.entries(AGENTS)) {
+    const lines = verdictLines(change, agent).map(({ v, keys }) => {
+      const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
+      if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
+      const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && v.commit !== pr.head ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
+      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${v.note ? ` ${esc(v.note)}` : ""}${stale}</div>`;
+    });
+    rows.push(`<tr><th>${agent[0].toUpperCase()}${agent.slice(1)}</th><td>${lines.join("")}</td></tr>`);
+  }
+  return `<table>${rows.join("")}</table>`;
+}
+
+/** The owner's decision on an open pull request: accept it, or send it back. */
+function decision(change) {
+  const { pr } = change;
+  const back = sentBack(pr.number);
+  const earlier = back && back.head !== pr.head ? `<small>Sent back earlier, before the latest commit: ${esc(back.note)}</small>` : "";
+  const sendBack = `<button class="back" data-url="/sendback/${pr.number}?head=${esc(pr.head)}" data-prompt="Send pull request #${pr.number} back. What should change?">Send back</button>`;
+  if (change.status === "ready") {
+    const old = change.stale.length ? `${named(change.stale)[0].toUpperCase()}${named(change.stale).slice(1)} gave ${change.stale.length > 1 ? "their verdicts" : "its verdict"} on an earlier commit than the latest (${pr.head.slice(0, 7)}), and ${change.stale.length > 1 ? "have" : "has"} not seen what changed since.` : "";
+    const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
+    return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
+  }
+  return `<div class="decide"><button class="accept" disabled>Accept change</button>${sendBack}<div class="waits">Not ready to accept:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${earlier}</div></div>`;
+}
+
 /** The whole gallery as one page. */
-function page(titles, token) {
-  const all = issues();
-  const total = all.reduce((sum, issue) => sum + folderSize(path.join(ROOT, issue.key)), 0);
-  const label = (key) => (/^\d+$/.test(key) ? `#${key}` : key);
-  const nav = all
-    .map((issue) => {
-      const known = titles.get(issue.key);
-      return `<a href="#i-${esc(issue.key)}"><b>${esc(label(issue.key))}</b> ${esc(known?.title ?? "")}<small>${issue.pictures.length} picture${issue.pictures.length === 1 ? "" : "s"} · ${human(folderSize(path.join(ROOT, issue.key)))}</small></a>`;
-    })
-    .join("");
+function page(hub, token) {
+  const all = changes(hub);
+  const folders = issues();
+  const total = folders.reduce((sum, issue) => sum + folderSize(path.join(ROOT, issue.key)), 0);
+  const anchor = (change) => (change.pr ? `pr-${change.pr.number}` : `c-${change.issues[0].key}`);
+  const heading = (change) => (change.pr ? change.pr.title : hub.issues.get(change.issues[0].key)?.title ?? "");
+  const pictures = (change) => change.issues.reduce((sum, issue) => sum + issue.pictures.length, 0);
+  let nav = "";
+  for (const status of Object.keys(STATUS)) {
+    const group = all.filter((change) => change.status === status);
+    if (!group.length) continue;
+    nav += `<h3>${STATUS[status]} · ${group.length}</h3>`;
+    nav += group
+      .map((change) => `<a href="#${esc(anchor(change))}"><b>${esc(change.issues.map((i) => label(i.key)).join(" "))}</b> ${esc(heading(change))}<small>${change.pr ? `pull request #${change.pr.number} · ` : ""}${count(pictures(change), "picture")}</small></a>`)
+      .join("");
+  }
   const sections = all
-    .map((issue) => {
-      const known = titles.get(issue.key);
-      const key = encodeURIComponent(issue.key);
-      const figures = issue.pictures
-        .map((p) => {
-          const src = `/img/${key}/${encodeURIComponent(p.name)}`;
-          return `<figure><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a><figcaption><span class="name">${esc(words(p.name))}</span><span>${esc(p.caption)}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></figcaption></figure>`;
-        })
-        .join("");
-      const title = /^\d+$/.test(issue.key) ? `<a href="https://github.com/FrocketGaming/doryani/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
-      const state = known ? `<span class="state ${esc(known.state)}">${esc(known.state)}</span>` : "";
-      return `<section id="i-${esc(issue.key)}"><header><h2>${title}</h2>${state}<span class="meta">${issue.pictures.length} picture${issue.pictures.length === 1 ? "" : "s"} · ${human(folderSize(path.join(ROOT, issue.key)))}</span><button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${issue.pictures.length} picture${issue.pictures.length === 1 ? "" : "s"})? The folder is removed from the disk.">Delete these pictures</button></header>${figures || '<p class="empty">No pictures in this folder.</p>'}</section>`;
+    .map((change) => {
+      const title = change.pr ? esc(change.pr.title) : esc(heading(change) || label(change.issues[0].key));
+      const top = `<header><h2>${title}</h2><span class="chip ${change.status}">${STATUS[change.status]}</span><span class="meta">${count(change.issues.length, "issue")} · ${count(pictures(change), "picture")}</span></header>`;
+      const state = change.pr ? standing(change) : '<p class="empty">No pull request closes this issue yet, so there is nothing to accept.</p>';
+      const decide = change.pr?.state === "OPEN" ? decision(change) : "";
+      return `<section id="${esc(anchor(change))}">${top}${state}${decide}${change.issues.map((issue) => issueBlock(issue, hub)).join("")}</section>`;
     })
     .join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doryani proof pictures</title><style>${STYLE}</style></head><body class="wide"><nav><h1>Proof pictures</h1><p>${all.length} issue${all.length === 1 ? "" : "s"} · ${human(total)}<br>${esc(ROOT)}</p>${nav}</nav><main>${sections || '<p class="empty">No pictures yet. Save them in the folder that <code>node scripts/proof.mjs dir &lt;issue&gt;</code> prints.</p>'}</main><script>const TOKEN = ${JSON.stringify(token)};${SCRIPT}</script></body></html>`;
+  const problem = hub.error ? `<p class="problem">GitHub could not be asked (${esc(hub.error)}), so issues show without their state and nothing can be accepted. Reload to try again.</p>` : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doryani proof pictures</title><style>${STYLE}</style></head><body><nav><h1>Proof pictures</h1><p>${count(all.length, "change")} · ${count(folders.length, "issue")} · ${human(total)}<br>${esc(ROOT)}</p>${nav}</nav><main>${problem}${sections || '<p class="empty">No pictures yet. Save them in the folder that <code>node scripts/proof.mjs dir &lt;issue&gt;</code> prints.</p>'}</main><script>const TOKEN = ${JSON.stringify(token)};${SCRIPT}</script></body></html>`;
+}
+
+/** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
+async function accept(number, head) {
+  const hub = await github();
+  if (hub.error) return [502, `GitHub could not be asked: ${hub.error}`];
+  const change = changes(hub).find((c) => c.pr?.number === number);
+  if (!change) return [404, `Pull request #${number} is not one of the changes shown here.`];
+  if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
+  if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
+  if (change.waits.length) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  try {
+    await gh(["pr", "merge", String(number), "--merge", "--match-head-commit", head]);
+  } catch (e) {
+    return [502, `GitHub would not merge it: ${e.message}`];
+  }
+  fs.rmSync(path.join(ROOT, ".changes", `${number}.json`), { force: true });
+  const name = change.pr.branch;
+  let branch;
+  if (change.pr.fork) branch = ` Its branch ${name} is in a fork and was left alone.`;
+  else if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name) || ["main", "master"].includes(name)) branch = ` Its branch ${name} was not deleted: delete it by hand if it should go.`;
+  else {
+    try {
+      await gh(["api", "-X", "DELETE", `repos/{owner}/{repo}/git/refs/heads/${name}`]);
+      branch = ` Its branch ${name} was deleted on GitHub.`;
+    } catch {
+      branch = ` Its branch ${name} could not be deleted on GitHub: delete it by hand.`;
+    }
+  }
+  return [200, `Merged pull request #${number}.${branch} The pictures stay until you delete them.`];
+}
+
+/** Records the owner's note on a pull request sent back, against the commit it was sent back at. */
+function sendBack(number, head, note) {
+  const dir = path.join(ROOT, ".changes");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${number}.json`), `${JSON.stringify({ note, head, at: new Date().toISOString() }, null, 2)}\n`);
 }
 
 /** Serves the gallery until the process is stopped. */
 function serve(port) {
   const token = crypto.randomBytes(24).toString("hex");
-  const titles = new Map();
   const headers = (type) => ({ "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY" });
-  const answer = (request, response) => {
+  const answer = async (request, response) => {
     const send = (status, type, body) => {
       response.writeHead(status, headers(type));
       response.end(body);
@@ -333,7 +718,7 @@ function serve(port) {
     } catch {
       return send(400, "text/plain", "Bad address.");
     }
-    if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(titles, token));
+    if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(await github(), token));
     if (request.method === "GET" && parts.length === 1 && parts[0] === "favicon.ico") return send(204, "text/plain", "");
     if (request.method === "GET" && parts[0] === "img" && parts.length === 3) {
       const [key, name] = [issueKey(parts[1]), pictureName(parts[2])];
@@ -356,33 +741,63 @@ function serve(port) {
       if (!name) return send(400, "text/plain", "Not a picture.");
       return removePicture(key, name) ? send(200, "text/plain", "Deleted.") : send(404, "text/plain", "Nothing to delete.");
     }
+    if (request.method === "POST" && (parts[0] === "accept" || parts[0] === "sendback") && parts.length === 2) {
+      if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
+      const number = Number(parts[1]);
+      const head = new URL(request.url, "http://x").searchParams.get("head") ?? "";
+      if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(head)) return send(400, "text/plain", "Not a pull request.");
+      if (parts[0] === "accept") {
+        const [status, said] = await accept(number, head);
+        return send(status, "text/plain; charset=utf-8", said);
+      }
+      let note = "";
+      for await (const chunk of request) {
+        note += chunk;
+        if (note.length > 4000) return send(413, "text/plain", "The note is too long.");
+      }
+      note = note.replace(/\s+/g, " ").trim();
+      if (!note) return send(400, "text/plain", "Say what should change.");
+      const hub = await github();
+      if (hub.error) return send(502, "text/plain; charset=utf-8", `GitHub could not be asked: ${hub.error}`);
+      const pr = hub.prs.find((p) => p.number === number);
+      if (!pr || pr.state !== "OPEN") return send(404, "text/plain", `Pull request #${number} is not open.`);
+      if (pr.head !== head) return send(409, "text/plain", "The pull request has a new commit since this page was loaded. Reload and look again.");
+      sendBack(number, head, note);
+      return send(200, "text/plain", "Sent back.");
+    }
     return send(404, "text/plain", "Not found.");
   };
   const server = http.createServer((request, response) => {
-    try {
-      answer(request, response);
-    } catch (e) {
+    answer(request, response).catch((e) => {
       // A file in use, a folder that cannot be removed: say so, and keep the gallery up.
       if (!response.headersSent) response.writeHead(500, headers("text/plain"));
       response.end(String(e?.message ?? e));
-    }
+    });
   });
   server.on("error", (e) => fail(e.code === "EADDRINUSE" ? `Port ${port} is taken: the gallery may already be open, or give another port.` : String(e)));
   server.listen(port, "127.0.0.1", () => {
     const url = `http://127.0.0.1:${server.address().port}/`;
     console.log(`Proof gallery: ${url}`);
     console.log(`Pictures are in ${ROOT}. Stop with Ctrl+C.`);
-    // The page is opened once the issues' titles are in, or after three seconds without them.
-    let opened = false;
-    const show = () => {
-      if (opened || process.env.DORYANI_PROOF_NO_BROWSER) return;
-      opened = true;
+    if (!process.env.DORYANI_PROOF_NO_BROWSER) {
       const opener = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
       spawn(opener[0], opener[1], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-    };
-    fetchTitles(titles, show);
-    setTimeout(show, 3000).unref();
+    }
   });
+}
+
+/** Splits a command's arguments into its `--name value` options and the rest. */
+function options(given, names) {
+  const rest = [];
+  const found = {};
+  for (let i = 0; i < given.length; i++) {
+    const name = /^--([a-z]+)$/.exec(given[i])?.[1];
+    if (name && names.includes(name)) {
+      if (given[i + 1] === undefined) fail(`--${name} needs a value.`);
+      found[name] = given[++i];
+    } else rest.push(given[i]);
+  }
+  return { rest, found };
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -416,15 +831,78 @@ else if (command === "dir") {
       fail(`Could not move "${file}": ${e.message}. The pictures before it were moved, the ones after it were not.`);
     }
     if (replaced) fs.rmSync(captionOf(to), { force: true });
-    console.log(`${to.replaceAll("\\", "/")}${replaced ? "  (replaced the picture of that name; its caption was removed)" : ""}`);
+    if (replaced) fs.rmSync(detailsOf(to), { force: true });
+    console.log(`${to.replaceAll("\\", "/")}${replaced ? "  (replaced the picture of that name; its note and details were removed)" : ""}`);
   }
 } else if (command === "note") {
-  const dir = folderOf(args[0]);
-  const name = pictureName(args[1]);
-  const caption = args.slice(2).join(" ").trim();
-  if (!name || !caption) fail("note needs the issue, the picture's file name and what it shows.");
+  const { rest, found } = options(args, ["theme", "window", "stage", "by"]);
+  const dir = folderOf(rest[0]);
+  const name = pictureName(rest[1]);
+  const caption = rest.slice(2).join(" ").trim();
+  if (!name || (!caption && !Object.keys(found).length)) fail("note needs the issue, the picture's file name and what it shows.");
   if (!ownFolder(path.basename(dir)) || !isPicture(path.join(dir, name))) fail(`${name} is not in ${dir}.`);
-  fs.writeFileSync(captionOf(path.join(dir, name)), `${caption}\n`);
+  const wrong = { theme: "--theme is dark or light.", window: "--window is the window's size, like 1442x880.", stage: "--stage is before or after.", by: "--by is playtester, designer, reviewer or owner." };
+  for (const [name, value] of Object.entries(found)) if (!DETAILS[name].test(value)) fail(wrong[name]);
+  const file = path.join(dir, name);
+  if (caption) fs.writeFileSync(captionOf(file), `${caption}\n`);
+  if (Object.keys(found).length) fs.writeFileSync(detailsOf(file), `${JSON.stringify({ ...cleanDetails(readJson(detailsOf(file), {})), ...found }, null, 2)}\n`);
+  const [picture] = picturesOf(path.basename(dir)).filter((p) => p.name === name);
+  const missing = picture ? lacking(picture) : [];
+  if (missing.length) console.log(`Still not given for ${name}: ${missing.join(", ")}.`);
+} else if (command === "about") {
+  const { rest, found } = options(args, ["problem", "fix"]);
+  const dir = folderOf(rest[0]);
+  const given = Object.fromEntries(Object.entries(found).map(([name, value]) => [name, value.replace(/\s+/g, " ").trim()]).filter(([, value]) => value));
+  if (rest.length !== 1 || !Object.keys(given).length) fail('about needs the issue, and --problem "<what was wrong or wanted>" or --fix "<what the change does>", or both.');
+  fs.mkdirSync(dir, { recursive: true });
+  if (!ownFolder(path.basename(dir))) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  const about = { ...(aboutOf(path.basename(dir)) ?? {}), ...given };
+  fs.writeFileSync(path.join(dir, "about.json"), `${JSON.stringify(about, null, 2)}\n`);
+  const missing = [about.problem ? "" : "--problem", about.fix ? "" : "--fix"].filter(Boolean);
+  if (missing.length) console.log(`Still not written for ${label(path.basename(dir))}: ${missing.join(" and ")}.`);
+} else if (command === "verdict") {
+  const { rest, found } = options(args, ["note", "commit"]);
+  const keys = String(rest[0] ?? "").split(",").filter(Boolean);
+  const agent = rest[1];
+  const rule = AGENTS[agent];
+  if (!keys.length || !rule) fail("verdict needs the issues (86 or 86,87), the agent (reviewer, playtester or designer) and its verdict.");
+  const allowed = [...rule.pass, ...rule.other];
+  const said = rest.slice(2).join(" ").trim().replace(/[.]$/, "");
+  const verdict = allowed.find((v) => v.toLowerCase() === said.toLowerCase());
+  if (!verdict) fail(`The ${agent}'s verdict is one of: ${allowed.join("; ")}.`);
+  if (verdict === "Not needed" && !found.note) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
+  let commit = found.commit;
+  if (!commit) {
+    try {
+      commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      commit = "";
+    }
+  }
+  const dirs = keys.map((key) => folderOf(key));
+  for (const dir of dirs) {
+    fs.mkdirSync(dir, { recursive: true });
+    if (!ownFolder(path.basename(dir))) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  }
+  for (const dir of dirs) {
+    const file = path.join(dir, "verdicts.json");
+    const entry = { verdict, commit, at: new Date().toISOString() };
+    if (found.note) entry.note = found.note;
+    fs.writeFileSync(file, `${JSON.stringify({ ...readJson(file, {}), [agent]: entry }, null, 2)}\n`);
+    console.log(`${label(path.basename(dir))}: ${agent} "${verdict}"${commit ? ` on ${commit.slice(0, 7)}` : ""}`);
+  }
+} else if (command === "status") {
+  const hub = await github();
+  if (hub.error) fail(`GitHub could not be asked: ${hub.error}`);
+  const all = changes(hub);
+  if (!all.length) console.log(`No pictures in ${ROOT}.`);
+  for (const change of all) {
+    const names = change.issues.map((i) => label(i.key)).join(" ");
+    console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
+    for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    const back = change.pr ? sentBack(change.pr.number) : null;
+    if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);
+  }
 } else if (command === "list") {
   const all = issues();
   if (!all.length) console.log(`No pictures in ${ROOT}.`);

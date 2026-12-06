@@ -1,5 +1,5 @@
 # Checks every push to main and every pull request: the Rust tests, the WebAssembly core,
-# and the frontend's types and build. The desktop shell (src-tauri) is built by the Release
+# the proof gallery script's check, and the frontend's types and build. The desktop shell (src-tauri) is built by the Release
 # workflow; tests that need a Path of Building checkout skip themselves when there is none.
 
 name: CI
@@ -36,6 +36,9 @@ jobs:
 
       - name: WebAssembly core (the frontend imports it)
         run: npm run wasm
+
+      - name: Proof gallery script
+        run: node scripts/proof.test.mjs
 
       - name: Frontend types
         run: npm run check

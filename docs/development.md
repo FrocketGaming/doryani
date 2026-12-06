@@ -99,13 +99,21 @@ The pictures that prove a change are kept outside the repository, in `doryani-pr
 ```sh
 node scripts/proof.mjs dir 86          # prints the folder for issue 86: save pictures in it
 node scripts/proof.mjs add 86 a.png    # or move pictures in that were saved elsewhere
-node scripts/proof.mjs note 86 01-build.png "The Build tab with the new outlines"
+node scripts/proof.mjs note 86 01-build.png "The Build tab: every control has a visible edge" --theme dark --window 1442x880 --stage after --by playtester
+node scripts/proof.mjs about 86 --problem "Control edges were too faint to see" --fix "Every control has an edge at 3:1 or better"
+node scripts/proof.mjs verdict 86,98 playtester "It worked"   # an agent's verdict on the change
+node scripts/proof.mjs status          # every change: its pull request and what it still waits on
 node scripts/proof.mjs open            # the gallery, in the browser, until stopped with Ctrl+C
 node scripts/proof.mjs list            # every issue's folder, how many pictures and how large
 node scripts/proof.mjs clear 86        # delete an issue's pictures
+node scripts/proof.test.mjs            # check the script itself, against a stand-in for gh
 ```
 
-The gallery shows each issue's pictures in the order of their names, with the issue's title from GitHub when `gh` is signed in. **Delete these pictures** removes an issue's folder from the disk; each picture has a **Delete** of its own. The gallery answers only on this machine, and deleting needs a token made when it starts, so no other page in the browser can delete.
+The gallery shows a change at a time: a pull request that closes an issue with pictures, with every issue it closes, sorted into **Ready for you**, **Not ready**, **No pull request** and **Merged**. For each it shows the pull request, CI and the reviewer's, playtester's and designer's recorded verdicts, then each issue with its state and labels, what the problem was and what the fix is (from `about`), and its pictures in the order of their names. A picture's note and details are printed above it, and a picture that lacks a note, theme, window size or taker is marked.
+
+**Accept change** merges the pull request and deletes its branch on GitHub (a branch in a fork is left alone). It is offered only when the pull request is not a draft, CI is green and all three agents have a passing verdict recorded for every issue the pull request closes ("Not needed", with a reason, counts for the playtester and the designer), and every one of those issues that has pictures has its problem and its fix written; otherwise the page lists what the change waits on. A verdict is recorded with the commit it was given on (`verdict --commit <sha>` names one other than the checkout's), and one given on another commit than the pull request's latest is marked, in its row and beside the button: it does not block accepting, since corrections and reworded commit messages move the commit after a pass, so read the mark. A folder that holds verdicts and no pictures brings nothing to the page. **Send back** records a note against an open pull request, which `status` prints, and holds it until a new commit is pushed. **Delete these pictures** removes an issue's folder from the disk, its recorded verdicts included; each picture has a **Delete** of its own.
+
+The state of issues and pull requests comes from GitHub through `gh`, asked again each time the page loads; without it the pictures still show and nothing can be accepted. The gallery answers only on this machine, and deleting, accepting and sending back need a token made when it starts, so no other page in the browser can do them. `DORYANI_PROOF_GH` names a program (or a `.mjs` script) to ask in place of `gh`, for trying the gallery without merging anything.
 
 ## Tracking changes
 
