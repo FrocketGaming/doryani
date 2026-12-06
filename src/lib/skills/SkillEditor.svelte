@@ -122,7 +122,7 @@
       {:else if dmg && dmg.kind !== "None"}
         <div class="fig">
           <span class="label">{dmg.headline?.label ?? "Hit DPS"}</span>
-          <strong>{Math.round(dmg.headline?.value ?? dmg.dps).toLocaleString("en-US")}</strong>
+          <strong>{(Math.round(dmg.headline?.value ?? dmg.dps) || 0).toLocaleString("en-US")}</strong>
           {#if dmg.dps > 0}<small>{Math.round(dmg.effectiveHit).toLocaleString("en-US")} per hit · {dmg.speed.toFixed(2)}/s · {dmg.critChance.toFixed(1)}% crit</small>{/if}
         </div>
       {/if}
