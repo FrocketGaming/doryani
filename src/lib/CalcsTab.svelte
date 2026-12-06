@@ -146,7 +146,7 @@
   <div class="main">
     <header class="top">
       <div>
-        <h2>Calculations{#if data?.skill}<span> · {data.skill}</span>{/if}</h2>
+        <h2>Calculations{#if data?.skill}{" "}<span>· {data.skill}</span>{/if}</h2>
         <p class="lead">Path of Building's calculations for your main skill. Underlined values have a breakdown: hover to see what they're made of, click to keep it open.</p>
       </div>
       {#if loading}<span class="busy">Updating…</span>{/if}

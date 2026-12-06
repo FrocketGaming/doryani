@@ -364,7 +364,7 @@
                 <span class="tier" class:best={tier === 1} title={tier ? `Tier ${tier}: T1 is the best tier this base can roll` : undefined}>{tier ? `T${tier}` : ""}</span>
                 <span class="text">{l.text}{#if local}<span class="local" title="Changes this item's own stats above; not added to your totals">Local</span>{/if}</span>
                 {#if q !== null}<span class="roll" title={range ?? undefined}><i style:width="{Math.round(q * 100)}%"></i></span>{:else}<span></span>{/if}
-                <span class="share">{#if sh}{sh.pct}%<small> of {sh.total}</small>{/if}</span>
+                <span class="share">{#if sh}{sh.pct}%{" "}<small>of {sh.total}</small>{/if}</span>
               </button>
               <button
                 class="rm"
