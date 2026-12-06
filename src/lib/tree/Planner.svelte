@@ -391,7 +391,7 @@
   .others li.down .d { color: var(--rose); }
   .note { margin: 0; font-size: var(--t-xs); color: var(--ink-3); }
   .note.bad { color: var(--rose); }
-  .note.unspent { font-size: var(--t-sm); color: var(--ink); }
+  .note.unspent { font-size: var(--t-sm); color: var(--ink-2); }
   .spend { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .key .k { font-weight: 700; margin-right: 2px; }
   .key .k.out { color: var(--rose); }

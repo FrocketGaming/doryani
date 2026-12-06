@@ -351,7 +351,7 @@
 
   .offence { margin-bottom: 6px; transition: opacity 150ms var(--ease-out); }
   .offence.held { opacity: 0.6; }
-  .main-off { margin: 4px 0 0; padding: 6px 8px; border: 1px dashed var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--ink-2); }
+  .main-off { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-2); }
   .main-off button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .fig.dps { width: 100%; }
   .fval.big { font-size: var(--t-xl); }

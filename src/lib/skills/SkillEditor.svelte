@@ -124,7 +124,7 @@
           <span class="label">{dmg.headline?.label ?? "Hit DPS"}</span>
           <strong>{(Math.round(dmg.headline?.value ?? dmg.dps) || 0).toLocaleString("en-US")}</strong>
           {#if dmg.dps > 0}<small>{Math.round(dmg.effectiveHit).toLocaleString("en-US")} per hit · {dmg.speed.toFixed(2)}/s · {dmg.critChance.toFixed(1)}% crit</small>{/if}
-          {#if !group.enabled}<small>Switched off: this is what it would deal.</small>{/if}
+          {#if !group.enabled}<small class="state">Switched off: this is what it would deal.</small>{/if}
         </div>
       {/if}
       <div class="fig">
@@ -262,7 +262,8 @@
   .fig { display: flex; flex-direction: column; gap: 2px; }
   .fig strong { font-size: var(--t-lg); font-weight: 600; }
   .fig small { font-size: var(--t-xs); color: var(--ink-3); }
-  .fig .why { font-size: var(--t-sm); max-width: 34ch; }
+  .fig .why { font-size: var(--t-sm); max-width: 34ch; color: var(--ink-2); }
+  .fig .state { color: var(--ink-2); }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
   /* The work on the left (header included), the gem's card on the right from the top; the card
      goes underneath when it's narrow, and out of the way of the list of supports to add. */
