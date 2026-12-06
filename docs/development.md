@@ -90,7 +90,7 @@ node scripts/drive-app.mjs errors      # console errors since the last look
 node scripts/drive-app.mjs stop        # closes the app, puts your builds back
 ```
 
-`help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
+Several steps can go in one call: put them in a file, one a line as they would be typed after `drive-app.mjs`, and `node scripts/drive-app.mjs run steps.txt` does them in order and stops at the first that fails (`wait 500` pauses between two). `help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
 
 ## Tracking changes
 

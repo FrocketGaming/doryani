@@ -4,6 +4,7 @@
 //
 //   node scripts/drive-app.mjs start            back up the app's data folders, start the app
 //   node scripts/drive-app.mjs <command> ...    one action or one look at the window (see `help`)
+//   node scripts/drive-app.mjs run <file>       several of those from a file, one a line
 //   node scripts/drive-app.mjs stop             close the app, put the data folders back
 //
 // The app keeps the player's own builds in %APPDATA%\dev.doryani.app and its webview's files in
@@ -51,6 +52,14 @@ size <width> <height>     resize the window
 paste <text | @file>      SCRIPTED: hands the page a paste, as Ctrl+V would with that on the clipboard
 select <target> <option>  SCRIPTED: picks an option of a <select> (its list is drawn by the system)
 eval <javascript>         SCRIPTED: for reading what the screen does not show; never to change the app
+wait <milliseconds>       pause, for something that calculates (0 to 60000)
+run <file>                several of the commands above from a file, one a line, in order. A line is
+                          what would follow "drive-app.mjs" on the command line: words split at spaces,
+                          "double" or 'single' quotes around anything with a space in it. The quotes
+                          themselves are dropped, so put a selector or a script that has double quotes
+                          in it inside single quotes. A line starting with # is a note. Each
+                          line is printed before its result, and the run stops at the first line that
+                          fails: the lines after it are not done. Not for start or stop.
 
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
 a tooltip; the whole of it if anything matches whole, a part otherwise. Or css=<selector>. Every
@@ -441,8 +450,68 @@ async function act(command, args) {
   }
 }
 
+/** A line of a `run` file as the words a shell would hand over: split at spaces outside quotes;
+ *  "double" and 'single' quotes keep spaces, and a quoted piece joins what touches it, so
+ *  "Add prefix"#2 is one word. The quotes are dropped. Inside double quotes a backslash before a
+ *  double quote or another backslash keeps that character; any other backslash stays as written,
+ *  so a Windows path survives. Inside single quotes nothing is special. Null for an open quote. */
+function words(line) {
+  const out = [];
+  let word = null;
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = "";
+      else if (c === "\\" && quote === '"' && (line[i + 1] === '"' || line[i + 1] === "\\")) word += line[++i];
+      else word += c;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      word ??= "";
+    } else if (/\s/.test(c)) {
+      if (word !== null) out.push(word);
+      word = null;
+    } else word = (word ?? "") + c;
+  }
+  if (quote) return null;
+  if (word !== null) out.push(word);
+  return out;
+}
+
+/** Pauses: the milliseconds asked for, which must be a number from 0 to 60000. */
+async function wait(ms) {
+  const n = Number(ms);
+  if (ms === undefined || ms === "" || !Number.isFinite(n) || n < 0 || n > 60000) fail(`wait needs milliseconds from 0 to 60000, not "${ms ?? ""}".`);
+  await sleep(n);
+}
+/** Runs the commands in a file one after another, so a walk-through of several steps is one
+ *  invocation. Each line is echoed before its result. A failing line ends the run there (fail()
+ *  exits), having said which line it was. */
+async function run(file) {
+  if (!file) fail("run needs a file of commands. See: node scripts/drive-app.mjs help");
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    fail(`Cannot read "${file}".`);
+  }
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  for (const [i, line] of lines.entries()) {
+    if (!line || line.startsWith("#")) continue;
+    console.log(`> ${i + 1}: ${line}`);
+    const split = words(line);
+    if (!split) fail(`Line ${i + 1}: a quote is opened and never closed.`);
+    const [step, ...rest] = split;
+    if (["start", "stop", "run", "help"].includes(step)) fail(`Line ${i + 1}: "${step}" cannot be used in a run file.`);
+    if (step === "wait") await wait(rest[0]);
+    else await act(step, rest);
+  }
+}
+
 const [command, ...args] = process.argv.slice(2);
 if (!command || command === "help") console.log(HELP.trim());
 else if (command === "start") await start();
 else if (command === "stop") await stop();
+else if (command === "run") await run(args[0]);
+else if (command === "wait") await wait(args[0]);
 else await act(command, args);
