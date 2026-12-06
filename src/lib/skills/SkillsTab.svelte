@@ -108,15 +108,21 @@
     <ul>
       {#each rows as { g, v } (g.id)}
         {@const gem = app.gemById.get(g.active.gem)}
+        {@const off = !g.enabled}
+        {@const main = g.id === app.view?.mainSkill}
+        {@const dps = dpsOf(g.id)}
         <li>
           <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality); }} onmouseleave={hideGemTip}>
             <span class="dot"><GemIcon {gem} size={30} /></span>
             <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
             <span class="meta">
-              {#if g.id === app.view?.mainSkill}<b class="mark">Main</b>{" · "}{/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dpsOf(g.id)) || 0).toLocaleString("en-US")} DPS</b>{" · "}{/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
-              {#if v?.spirit}· {v.spirit} spirit{:else if v?.manaCost}· {v.manaCost} mana{:else if v?.manaPerSecond}· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}
-              {#if setOnly(v)}· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span>{/if}
-              {#if !g.enabled}· off{/if}
+              {#if off}<span class="it"><b>Off</b></span>{/if}
+              {#if main}<span class="it">{#if off}{"· "}{/if}<b class="mark">Main</b></span>{/if}
+              {#if dps}<span class="it">{#if off || main}{"· "}{/if}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dps) || 0).toLocaleString("en-US")} DPS</b></span>{/if}
+              <span class="it">{#if off || main || dps}{"· "}{/if}Lv {g.active.level}</span>
+              <span class="it">· {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets</span>
+              {#if v?.spirit}<span class="it">· {v.spirit} spirit</span>{:else if v?.manaCost}<span class="it">· {v.manaCost} mana</span>{:else if v?.manaPerSecond}<span class="it">· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s</span>{/if}
+              {#if setOnly(v)}<span class="it">· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span></span>{/if}
             </span>
             {#if v && (v.supportOk.some((ok) => !ok) || v.supportDupe.some((d) => d))}<span class="flag" title="Has an incompatible or duplicated support"></span>
             {:else if g.enabled && g.supports.some((s) => app.lineageOver(s.gem))}<span class="flag" title="Has a Lineage support socketed in more skills than a build can hold"></span>{/if}
@@ -198,6 +204,9 @@
   .sock { font: 400 var(--t-sm) var(--sans); font-style: normal; color: var(--ink-2); }
   .meta { grid-column: 2; font-size: var(--t-xs); color: var(--ink-3); }
   .dps { color: var(--ink-2); font-weight: 600; }
+  /* One part of the line under a skill's name, with the separator before it: the line breaks
+     only between parts, and never ends on a separator. */
+  .it { white-space: nowrap; }
   .flag { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose); }
   .empty { padding: 10px 2px; color: var(--ink-3); font-size: var(--t-sm); line-height: 1.5; }
   .add {
@@ -233,7 +242,7 @@
     content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
     background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
   }
-  .switch.on i { background: var(--gold-dim); box-shadow: none; }
+  .switch.on i { background: var(--gold-dim); box-shadow: inset 0 0 0 1px var(--gold); }
   .switch.on i::after { transform: translateX(10px); background: var(--gold); }
   /* The "Main" marker in a list row. Not ".main": that is the editor's column, and everything in
      it would take this gold and this weight. */
