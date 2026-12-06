@@ -12,7 +12,9 @@
 //                                                       record an agent's verdict on the change
 //   node scripts/proof.mjs status                       every change: its pull request and what it waits on
 //   node scripts/proof.mjs list                         every issue's folder, with counts and sizes
-//   node scripts/proof.mjs open [port]                  serve the gallery on this machine, open it
+//   node scripts/proof.mjs open [port] [--here]         serve the gallery on this machine, open it:
+//                                                       the script as merged on main, whatever
+//                                                       branch the checkout is on (--here: this copy)
 //   node scripts/proof.mjs clear <issue>                delete the issue's pictures
 //
 // The pictures live outside the repository, in doryani-proof beside the main checkout (or wherever
@@ -28,14 +30,17 @@
 //
 // No dependencies.
 
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The checkout this works for: the script's own, unless it is the merged copy that `open` runs
+// from a scratch folder, which is told where it came from.
+const REPO = process.env.DORYANI_PROOF_REPO ? path.resolve(process.env.DORYANI_PROOF_REPO) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(process.env.DORYANI_PROOF_DIR || path.join(mainCheckout(), "..", "doryani-proof"));
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
@@ -70,10 +75,15 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
                                  the change has nothing for that agent, and needs a note saying
                                  why
 status                           every change with pictures: its pull request, CI, the verdicts
-                                 and what it still waits on
+                                 and what it still waits on; a ready change with a verdict from
+                                 another commit says so, and an open pull request with verdicts
+                                 and no pictures yet is listed too
 list                             every issue's folder, with how many pictures and how large
-open [port]                      serve the gallery on this machine and open it in the browser;
-                                 it runs until it is stopped (Ctrl+C)
+open [port] [--here]             serve the gallery on this machine and open it in the browser;
+                                 it runs until it is stopped (Ctrl+C). The gallery served is the
+                                 script as merged on main, whatever branch the checkout is on,
+                                 so that it never lags behind or runs ahead of what is merged;
+                                 --here serves this checkout's copy, for working on the script
 clear <issue>                    delete the issue's pictures
 
 An issue is its number (86), or any short name of letters, digits, dots and dashes: use a name
@@ -380,7 +390,7 @@ function sentBack(number) {
  * holds verdicts and no pictures brings nothing here: a change with no pictures is not the
  * owner's to accept.
  */
-function changes(hub) {
+function changes(hub, unpictured = false) {
   const folders = issues();
   const byKey = new Map(folders.map((f) => [f.key, f]));
   const pictured = (key) => (byKey.get(key)?.pictures.length ?? 0) > 0;
@@ -390,7 +400,10 @@ function changes(hub) {
     .filter((pr) => pr.state === "OPEN" || pr.state === "MERGED")
     .sort((a, b) => Number(b.state === "OPEN") - Number(a.state === "OPEN") || b.number - a.number);
   for (const pr of prs) {
-    if (!pr.issues.some(pictured)) continue;
+    // For `status`: an open pull request with verdicts recorded and no pictures yet, so that a
+    // change to the app whose pictures are still to be taken is not lost from sight.
+    const bare = unpictured && pr.state === "OPEN" && !pr.issues.some(pictured) && pr.issues.some((key) => byKey.has(key));
+    if (!pr.issues.some(pictured) && !bare) continue;
     for (const key of pr.issues) shown.add(key);
     list.push({ pr, issues: pr.issues.map((key) => ({ key, pictures: byKey.get(key)?.pictures ?? [], folder: byKey.has(key) })) });
   }
@@ -398,9 +411,9 @@ function changes(hub) {
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
-    change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : change.waits.length ? "waiting" : "ready";
+    change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : !change.issues.some((issue) => issue.pictures.length) ? "bare" : change.waits.length ? "waiting" : "ready";
   }
-  const rank = { ready: 0, waiting: 1, none: 2, merged: 3 };
+  const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
   return list.sort((a, b) => rank[a.status] - rank[b.status]);
 }
 
@@ -551,7 +564,15 @@ document.addEventListener("click", (event) => {
 });
 `;
 
-const STATUS = { ready: "Ready for you", waiting: "Not ready", none: "No pull request", merged: "Merged" };
+const STATUS = { ready: "Ready for you", waiting: "Not ready", bare: "No pictures yet", none: "No pull request", merged: "Merged" };
+
+/** What to know before accepting when a verdict is not on the pull request's latest commit, or "". */
+function staleNote(change) {
+  const { stale, pr } = change;
+  if (!stale.length) return "";
+  const who = named(stale);
+  return `${who[0].toUpperCase()}${who.slice(1)} gave ${stale.length > 1 ? "their verdicts" : "its verdict"} on another commit than the latest (${pr.head.slice(0, 7)}), and ${stale.length > 1 ? "have" : "has"} not seen what differs.`;
+}
 const REPO_URL = "https://github.com/FrocketGaming/doryani";
 
 /** "3 pictures", "1 picture". */
@@ -627,7 +648,7 @@ function decision(change) {
   const earlier = back && back.head !== pr.head ? `<small>Sent back earlier, before the latest commit: ${esc(back.note)}</small>` : "";
   const sendBack = `<button class="back" data-url="/sendback/${pr.number}?head=${esc(pr.head)}" data-prompt="Send pull request #${pr.number} back. What should change?">Send back</button>`;
   if (change.status === "ready") {
-    const old = change.stale.length ? `${named(change.stale)[0].toUpperCase()}${named(change.stale).slice(1)} gave ${change.stale.length > 1 ? "their verdicts" : "its verdict"} on an earlier commit than the latest (${pr.head.slice(0, 7)}), and ${change.stale.length > 1 ? "have" : "has"} not seen what changed since.` : "";
+    const old = staleNote(change);
     const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
   }
@@ -830,6 +851,31 @@ function options(given, names) {
   return { rest, found };
 }
 
+/**
+ * The script as it is merged on main, when this checkout's copy differs from it: its text, and
+ * where it was read from. Null when they are the same, or when main's cannot be read (no git, no
+ * such ref) or is from before it could be run from elsewhere.
+ */
+function mergedScript() {
+  const git = (...argv) => execFileSync("git", argv, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
+  try {
+    git("fetch", "--quiet", "origin", "main");
+  } catch {
+    // Offline, or no such remote: what was fetched last will do.
+  }
+  const mine = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  for (const ref of ["origin/main", "main"]) {
+    try {
+      const text = git("show", `${ref}:scripts/proof.mjs`).replaceAll("\r\n", "\n");
+      if (text === mine || !text.includes("DORYANI_PROOF_REPO")) return null;
+      return { text, ref, commit: git("rev-parse", "--short", ref).trim() };
+    } catch {
+      // No such ref here: try the next.
+    }
+  }
+  return null;
+}
+
 const [command, ...args] = process.argv.slice(2);
 
 if (!command || command === "help" || command === "--help") console.log(HELP);
@@ -924,12 +970,14 @@ else if (command === "dir") {
 } else if (command === "status") {
   const hub = await github();
   if (hub.error) fail(`GitHub could not be asked: ${hub.error}`);
-  const all = changes(hub);
+  const all = changes(hub, true);
   if (!all.length) console.log(`No pictures in ${ROOT}.`);
   for (const change of all) {
     const names = change.issues.map((i) => label(i.key)).join(" ");
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
-    for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.status === "bare") console.log(`${"".padEnd(16)}   Verdicts are recorded and no pictures are saved. It is not in the gallery: a change to the app needs its pictures first.`);
+    else for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;
     if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);
   }
@@ -951,7 +999,20 @@ else if (command === "dir") {
   else if (done) console.log(`Deleted ${dir.replaceAll("\\", "/")} (${human(size)}).`);
   else console.log(`Nothing to delete: ${dir.replaceAll("\\", "/")} is not there.`);
 } else if (command === "open") {
-  const port = args[0] === undefined ? 4319 : Number(args[0]);
-  if (args[0] === "" || !Number.isInteger(port) || port < 1 || port > 65535) fail(`"${args[0]}" is not a port.`);
+  const here = args.includes("--here");
+  const rest = args.filter((a) => a !== "--here");
+  const port = rest[0] === undefined ? 4319 : Number(rest[0]);
+  if (rest.length > 1 || rest[0] === "" || !Number.isInteger(port) || port < 1 || port > 65535) fail(`"${rest.join(" ")}" is not a port.`);
+  // DORYANI_PROOF_REPO set means this already is the merged copy, started from a checkout.
+  const merged = here || process.env.DORYANI_PROOF_REPO ? null : mergedScript();
+  if (merged) {
+    const dir = path.join(os.tmpdir(), "doryani-proof-gallery");
+    const copy = path.join(dir, "proof.mjs");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(copy, merged.text);
+    console.log(`This checkout's copy of the script differs from the one merged on main: serving main's (${merged.ref}, ${merged.commit}). To serve this copy: open --here`);
+    const ran = spawnSync(process.execPath, [copy, "open", String(port)], { stdio: "inherit", env: { ...process.env, DORYANI_PROOF_REPO: REPO } });
+    process.exit(ran.status ?? 1);
+  }
   serve(port);
 } else fail(`Unknown command "${command}". Try: node scripts/proof.mjs help`);
