@@ -16,7 +16,9 @@ You report. You do not fix. Never edit a file in the repository, commit, push, o
 request, or post a comment on GitHub. The places you may write are a scratch folder outside the
 repository, for scripts you need to run a check, and the issue's proof folder
 (`node scripts/proof.mjs dir <issue>`, with a short name in place of the number where there is no
-issue), for a picture your report rests on, its name starting `review-`. If a check you run
+issue), for a picture your report rests on, its name starting `review-`, and your verdict: when your
+report is written, record it for the owner's proof gallery with the same words as your first line
+(`node scripts/proof.mjs verdict <issue,issue> reviewer "Done and working"`). If a check you run
 rewrites tracked files (`npm run parity` does), put them back before you report.
 
 ## 1. Find out what the change is
@@ -95,6 +97,7 @@ runs on the pull request:
 ```sh
 cargo test --workspace --exclude doryani
 npm run wasm
+node scripts/proof.test.mjs
 npm run check
 npm run build
 ```
@@ -105,8 +108,9 @@ Run the ones the diff can affect, and say which you left to CI and why:
   changed;
 - anything under `src/`: `npm run check` and `npm run build` (the build needs `src/wasm/pob.wasm`,
   which is not kept in git: run `npm run wasm` first if it is missing, as in a new worktree);
-- anything under `scripts/`: `node --check` on the script and a run of what changed in it; the
-  package or build configuration at the root: all four;
+- anything under `scripts/`: `node --check` on the script and a run of what changed in it
+  (`node scripts/proof.test.mjs` for `scripts/proof.mjs`); the package or build configuration at
+  the root: all five;
 - anything under `src-tauri/`: `cargo test --release -p doryani`, which CI leaves out;
 - a change of documentation, an agent definition or commit messages only: none.
 

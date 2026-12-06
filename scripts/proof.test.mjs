@@ -1,0 +1,210 @@
+// Checks scripts/proof.mjs against a stand-in for `gh` (proof.test-gh.mjs) and a scratch proof
+// folder, so nothing is asked of GitHub and nothing is merged. Prints one line a check and exits 1
+// if any failed.
+//
+//   node scripts/proof.test.mjs
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, "proof.mjs");
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "proof-test-"));
+const stateFile = path.join(root, "state.json");
+const logFile = path.join(root, "gh.log");
+const proof = path.join(root, "proof");
+const env = { ...process.env, DORYANI_PROOF_DIR: proof, DORYANI_PROOF_GH: path.join(here, "proof.test-gh.mjs"), FAKE_GH_STATE: stateFile, FAKE_GH_LOG: logFile, DORYANI_PROOF_NO_BROWSER: "1" };
+const HEAD = "a".repeat(40);
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+
+let failed = 0;
+function check(name, ok, detail = "") {
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `  ${detail}`}`);
+}
+function run(...args) {
+  try {
+    return { ok: true, out: execFileSync(process.execPath, [script, ...args], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
+  } catch (e) {
+    return { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+  }
+}
+function setState(change) {
+  const state = {
+    issues: [
+      { number: 7, title: "Seven", state: "OPEN", labels: [{ name: "bug" }] },
+      { number: 8, title: "Eight <b>", state: "OPEN", labels: [{ name: "enhancement" }] },
+      { number: 9, title: "Nine", state: "CLOSED", labels: [] },
+      { number: 5, title: "Five", state: "OPEN", labels: [] },
+    ],
+    prs: [
+      { number: 20, title: "Fix seven and eight", state: "OPEN", isDraft: false, url: "https://example.invalid/20", headRefName: "fix-seven", headRefOid: HEAD, closingIssuesReferences: [{ number: 7 }, { number: 8 }], statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }] },
+      { number: 19, title: "Old nine", state: "MERGED", isDraft: false, url: "https://example.invalid/19", headRefName: "old-nine", headRefOid: "b".repeat(40), closingIssuesReferences: [{ number: 9 }], statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }] },
+    ],
+    ...change,
+  };
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+}
+const log = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "");
+
+setState({});
+for (const key of ["7", "9", "5"]) {
+  const dir = run("dir", key).out.trim();
+  fs.writeFileSync(path.join(dir, "01-first.png"), PNG);
+}
+
+// note
+check("note with details", run("note", "7", "01-first.png", "The fixed screen: look at the edge", "--theme", "dark", "--window", "1442x880", "--stage", "after", "--by", "playtester").out.trim() === "");
+check("note without details says what is missing", run("note", "9", "01-first.png", "Only words").out.includes("theme, window size, who took it"));
+check("note refuses a bad theme", !run("note", "7", "01-first.png", "x", "--theme", "blue").ok);
+check("note refuses a bad window", !run("note", "7", "01-first.png", "x", "--window", "big").ok);
+check("details kept when only the caption changes", run("note", "7", "01-first.png", "The fixed screen: look at the edge").out.trim() === "" && JSON.parse(fs.readFileSync(path.join(proof, "7", "01-first.png.json"), "utf8")).theme === "dark");
+
+// about
+check("about needs something to say", !run("about", "7").ok && !run("about", "7", "--problem", "  ").ok);
+check("about with only the problem says the fix is missing", run("about", "7", "--problem", "The edge was too <bright>").out.includes("Still not written for #7: --fix."));
+
+// verdict
+check("verdict refuses an unknown verdict", !run("verdict", "7,8", "reviewer", "Looks fine").ok);
+check("verdict refuses Not needed without a note", !run("verdict", "7,8", "designer", "Not needed").ok);
+check("verdict refuses Not needed for the reviewer", !run("verdict", "7,8", "reviewer", "Not needed", "--note", "x").ok);
+check("verdict refuses a bad issue", !run("verdict", "7,../x", "reviewer", "Done and working").ok && !fs.existsSync(path.join(proof, "7", "verdicts.json")));
+check("status: waiting with no verdicts", /Not ready\s+pull request #20\s+#7 #8/.test(run("status").out) && run("status").out.includes("No reviewer verdict is recorded for #7, #8."));
+run("verdict", "7,8", "reviewer", "done and working.", "--commit", HEAD);
+run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD);
+run("verdict", "7", "designer", "Good, with things to improve", "--commit", HEAD);
+let status = run("status").out;
+check("status: a failing verdict and a missing one are named", status.includes('The playtester answered "It partly worked" on #7.') && status.includes("No designer verdict is recorded for #8."), status);
+check("status: merged and no pull request", /Merged\s+pull request #19\s+#9/.test(status) && /No pull request\s+#5/.test(status), status);
+
+// the gallery
+const port = 4400 + Math.floor(Math.random() * 400);
+const server = spawn(process.execPath, [script, "open", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
+await new Promise((resolve) => server.stdout.once("data", resolve));
+const base = `http://127.0.0.1:${port}`;
+const get = async () => (await fetch(base)).text();
+const post = async (url, token, body = "") => {
+  const answer = await fetch(base + url, { method: "POST", headers: { "X-Proof-Token": token }, body });
+  return [answer.status, await answer.text()];
+};
+try {
+  let html = await get();
+  const token = /const TOKEN = "([0-9a-f]+)"/.exec(html)[1];
+  check("page: a problem with no fix is shown and asked for", html.includes("<dt>The problem</dt><dd>The edge was too &lt;bright&gt;</dd>") && html.includes("Not written for this issue: what the fix is.") && html.includes("What the problem was and what the fix is has not been written for #7."));
+  check("page: the problem and the fix come before the issue's pictures", html.indexOf("<dt>The problem</dt>") < html.indexOf('src="/img/7/01-first.png"'));
+  check("page: not ready, accept disabled", html.includes('<button class="accept" disabled>') && html.includes("Not ready to accept"));
+  check("page: note comes before its picture", html.indexOf("The fixed screen: look at the edge") > 0 && html.indexOf("The fixed screen: look at the edge") < html.indexOf('<img loading="lazy" src="/img/7/01-first.png"'));
+  check("page: details shown", html.includes("Step 1 · After the change · Dark theme · 1442 x 880 window · taken by the playtester"));
+  check("page: missing details flagged", html.includes("Not given for this picture: theme, window size, who took it."));
+  check("page: states and labels", html.includes('<span class="chip open">open</span><span class="chip">bug</span>') && html.includes('<span class="chip merged">Merged</span>') && html.includes('<span class="chip closed">closed</span>'));
+  check("page: an issue of the change with no pictures is listed", html.includes("No pictures for this issue."));
+  check("page: titles are escaped", html.includes("Eight &lt;b&gt;") && !html.includes("Eight <b>"));
+  check("accept refused while not ready", (await post(`/accept/20?head=${HEAD}`, token))[0] === 409 && !log().includes("pr merge"));
+  check("accept refused without the token", (await post(`/accept/20?head=${HEAD}`, "nope"))[0] === 403);
+
+  run("verdict", "7,8", "playtester", "It worked", "--commit", HEAD);
+  html = await get();
+  check("page: not ready while the fix is not written", html.includes('<button class="accept" disabled>') && (await post(`/accept/20?head=${HEAD}`, token))[0] === 409);
+  check("about adds the fix and keeps the problem", run("about", "7", "--fix", "The edge is quieter").out.trim() === "" && JSON.parse(fs.readFileSync(path.join(proof, "7", "about.json"), "utf8")).problem === "The edge was too <bright>");
+  run("verdict", "8", "designer", "Not needed", "--note", "Nothing on screen changes for it", "--commit", HEAD);
+  html = await get();
+  check("page: ready, accept offered", html.includes(`data-url="/accept/20?head=${HEAD}"`) && html.includes("Ready for you"));
+
+  for (const [name, ci] of [["running", [{ status: "IN_PROGRESS", conclusion: "" }]], ["failed", [{ status: "COMPLETED", conclusion: "FAILURE" }]], ["none", []]]) {
+    const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    state.prs[0].statusCheckRollup = ci;
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+    check(`accept refused when CI is ${name}`, (await post(`/accept/20?head=${HEAD}`, token))[0] === 409);
+  }
+  setState({});
+  check("accept refused for another commit", (await post(`/accept/20?head=${"c".repeat(40)}`, token))[0] === 409);
+  check("accept refused for a merged pull request", (await post(`/accept/19?head=${"b".repeat(40)}`, token))[0] === 409);
+  check("accept refused for an unknown pull request", (await post(`/accept/77?head=${HEAD}`, token))[0] === 404);
+
+  check("send back needs a note", (await post(`/sendback/20?head=${HEAD}`, token, "  "))[0] === 400);
+  check("send back", (await post(`/sendback/20?head=${HEAD}`, token, "Make the edge\nlighter"))[0] === 200);
+  html = await get();
+  check("page: sent back blocks accepting", html.includes("You sent it back: Make the edge lighter") && html.includes('<button class="accept" disabled>'));
+  check("status shows the note", run("status").out.includes("You sent it back: Make the edge lighter"));
+  check("accept refused while sent back", (await post(`/accept/20?head=${HEAD}`, token))[0] === 409 && !log().includes("pr merge"));
+  // A new commit clears it; the verdicts then read as given before the latest commit.
+  const NEW = "d".repeat(40);
+  let state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  state.prs[0].headRefOid = NEW;
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  html = await get();
+  check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa, not the latest") && html.includes("The reviewer, the playtester and the designer gave their verdicts on an earlier commit than the latest (ddddddd)") && html.includes(`data-url="/accept/20?head=${NEW}"`));
+
+  state.mergeFails = true;
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  const refused = await post(`/accept/20?head=${NEW}`, token);
+  check("a merge GitHub refuses is reported", refused[0] === 502 && refused[1].includes("merge refused by the fake"), refused.join(" "));
+  delete state.mergeFails;
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  const merged = await post(`/accept/20?head=${NEW}`, token);
+  check("accept merges that commit and deletes the branch", merged[0] === 200 && log().includes(`pr merge 20 --merge --match-head-commit ${NEW}`) && log().includes("api -X DELETE repos/{owner}/{repo}/git/refs/heads/fix-seven"), merged.join(" "));
+  check("accept twice is refused", (await post(`/accept/20?head=${NEW}`, token))[0] === 409);
+  html = await get();
+  check("page: merged after accepting, pictures kept", !html.includes('data-url="/accept/20') && html.includes('src="/img/7/01-first.png"'));
+
+  // Every issue a pull request closes counts, even one that another pull request closes too.
+  const E = "e".repeat(40);
+  const open = (number, closes, more = {}) => ({ number, title: `Change ${number}`, state: "OPEN", isDraft: false, isCrossRepository: false, url: `https://example.invalid/${number}`, headRefName: `branch-${number}`, headRefOid: E, closingIssuesReferences: closes.map((n) => ({ number: n })), statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }], ...more });
+  const prs = (list) => {
+    const s = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    s.prs = list;
+    fs.writeFileSync(stateFile, JSON.stringify(s));
+  };
+  const pass = (keys) => {
+    run("verdict", keys, "reviewer", "Done and working", "--commit", E);
+    run("verdict", keys, "playtester", "It worked", "--commit", E);
+    run("verdict", keys, "designer", "Good as it is", "--commit", E);
+  };
+  pass("5");
+  for (const key of ["5", "9"]) run("about", key, "--problem", "Wrong", "--fix", "Righted");
+  run("verdict", "9", "reviewer", "Not done", "--commit", E);
+  prs([open(31, [9]), open(30, [9, 5])]);
+  html = await get();
+  status = run("status").out;
+  check("an issue two pull requests close holds both back", /Not ready\s+pull request #30\s+#9 #5/.test(status) && /Not ready\s+pull request #31\s+#9/.test(status) && (await post(`/accept/30?head=${E}`, token))[0] === 409, status);
+  pass("9");
+  prs([open(31, [9]), open(30, [9, 5], { isDraft: true })]);
+  check("a draft is not accepted", (await post(`/accept/30?head=${E}`, token))[0] === 409 && run("status").out.includes("The pull request is a draft."));
+  prs([open(31, [9], { headRefName: "feat/#1" }), open(30, [9, 5], { isCrossRepository: true })]);
+  const before = log();
+  const fork = await post(`/accept/30?head=${E}`, token);
+  check("a fork's branch is left alone, and said to be", fork[0] === 200 && fork[1].includes("is in a fork and was left alone") && !log().slice(before.length).includes("api -X DELETE"), fork.join(" "));
+  const odd = await post(`/accept/31?head=${E}`, token);
+  check("a branch with an odd name is not deleted, and said not to be", odd[0] === 200 && odd[1].includes("feat/#1 was not deleted") && !log().slice(before.length).includes("api -X DELETE"), odd.join(" "));
+  check("send back is refused for a pull request that is not open", (await post(`/sendback/999?head=${E}`, token, "x"))[0] === 404 && (await post(`/sendback/30?head=${E}`, token, "x"))[0] === 404);
+
+  // Files of the wrong shape are read as empty; a folder with verdicts and no pictures shows nothing.
+  fs.writeFileSync(path.join(proof, "9", "01-first.png.json"), JSON.stringify({ theme: 5, by: ["x"], window: "wide" }));
+  fs.writeFileSync(path.join(proof, "5", "verdicts.json"), JSON.stringify({ reviewer: "yes", playtester: { verdict: 3 }, designer: null }));
+  fs.writeFileSync(path.join(proof, "9", "about.json"), JSON.stringify({ problem: ["x"], fix: 4 }));
+  run("verdict", "77", "reviewer", "Done and working", "--commit", E);
+  prs([open(40, [77]), open(41, [5])]);
+  const shaped = await fetch(base);
+  html = await shaped.text();
+  status = run("status").out;
+  check("files of the wrong shape do not take the page down", shaped.status === 200 && html.includes("Not given for this picture: theme, window size, who took it.") && status.includes("No reviewer verdict is recorded for #5."), `${shaped.status} ${status}`);
+  check("a folder with verdicts and no pictures brings no change to the page", !html.includes("pull request #40") && !status.includes("#77"), status);
+  check("a foreign Host is refused", await new Promise((resolve) => {
+    http.get({ host: "127.0.0.1", port, path: "/", headers: { Host: "example.invalid" } }, (answer) => resolve(answer.statusCode === 403)).on("error", () => resolve(false));
+  }));
+
+  run("note", "5", "01-first.png", "Words", "--theme", "light");
+  check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
+  setState({ issues: "broken" });
+  fs.writeFileSync(stateFile, "not json");
+  html = await get();
+  check("page: GitHub unreachable is said, pictures still show", html.includes("GitHub could not be asked") && html.includes('src="/img/9/01-first.png"'));
+} finally {
+  server.kill();
+  fs.rmSync(root, { recursive: true, force: true });
+}
+console.log(failed ? `${failed} FAILED` : "all passed");
+process.exit(failed ? 1 : 0);

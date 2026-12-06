@@ -121,8 +121,17 @@ who never opened the app could follow it. Name the files in order (`01-open-impo
 
 The proof pictures of a change go in the issue's proof folder, which
 `node scripts/proof.mjs dir <issue>` prints (it is outside the repository): name them in the order
-of the walk-through, and say what each shows with `node scripts/proof.mjs note <issue> <picture>
-<caption>`. The owner reviews them in one page and deletes them from there. Where one run covers
+of the walk-through, and give each its details:
+`node scripts/proof.mjs note <issue> <picture> "<what it shows>" --theme dark --window 1442x880 --by playtester`
+(add `--stage before` or `--stage after` for a fix). The owner reads the note above the picture
+before looking at it, and accepts or sends back the change on the pictures alone: say what the
+picture shows and what to look for in it ("The planner with 4 points free: the note under the
+mode buttons is one line of plain gray text, and 'Spend points' is underlined"), not the file's
+name again. The command tells you what a picture still lacks. The owner reviews them in one page
+and deletes them from there.
+
+When your report is written, record its verdict for that page, with the same words as your first
+line: `node scripts/proof.mjs verdict <issue,issue> playtester "It worked"`. Where one run covers
 several issues, each issue's pictures go in its own folder; where there is no issue, give a short
 name in place of the number, such as `full-pass`. Pictures you take only to find your way stay in
 your scratch folder.

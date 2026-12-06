@@ -106,9 +106,13 @@ You review the built desktop app, because that is what players see, with
    them with the Read tool. Save the pictures your report rests on in the issue's proof folder:
    `node scripts/proof.mjs dir <issue>` prints it (for a pass with no issue, give a short name in
    place of the number, such as `full-pass`). Start their names with `design-` so they sit apart
-   from the playtester's, and say what each shows with
-   `node scripts/proof.mjs note <issue> <picture> <caption>`. Pictures you take only to find your
-   way stay in your scratch folder. A picture is twice the page's size on this machine; positions
+   from the playtester's, and give each its details:
+   `node scripts/proof.mjs note <issue> <picture> "<what it shows>" --theme dark --window 1442x880 --by designer`.
+   The owner reads the note above the picture before looking at it, so say what the picture shows
+   and what to look for in it; the command tells you what a picture still lacks. Pictures you
+   take only to find your way stay in your scratch folder. When your report is written, record its
+   verdict for the owner's page, with the same words as your first line:
+   `node scripts/proof.mjs verdict <issue,issue> designer "Good, with things to improve"`. A picture is twice the page's size on this machine; positions
    from `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
    and its pictures in a file and do them in one call with `run <file>`.
 5. Take each changed screen in the views the change can affect, and no others:
