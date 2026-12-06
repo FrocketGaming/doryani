@@ -99,6 +99,8 @@ You review the built desktop app, because that is what players see, with
    is checked out, build it: `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`.
 2. `node scripts/drive-app.mjs start`. It copies the owner's builds aside and refuses to start
    while another Doryani is running: if it refuses, stop and report, do not close the other one.
+   Never `start dev`: that is the development copy, for whoever is making a change, and your
+   verdict and pictures are of the built app.
 3. Import a character from `examples/` (click **Import**, click the box,
    `paste @examples/<file>.txt`, import) so the screens are full, not empty. Leave the owner's own
    builds alone.

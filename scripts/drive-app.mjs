@@ -3,6 +3,10 @@
 // open, and sends real mouse and keyboard input through that port (the Chrome DevTools Protocol).
 //
 //   node scripts/drive-app.mjs start            back up the app's data folders, start the app
+//   node scripts/drive-app.mjs build-dev        build the development copy of the app (once, and
+//                                               again after the Rust code changes)
+//   node scripts/drive-app.mjs start dev        the same as start, with the development copy:
+//                                               it shows src/ as it is saved, with no rebuild
 //   node scripts/drive-app.mjs <command> ...    one action or one look at the window (see `help`)
 //   node scripts/drive-app.mjs run <file>       several of those from a file, one a line
 //   node scripts/drive-app.mjs stop             close the app, put the data folders back
@@ -12,6 +16,13 @@
 // aside first and `stop` puts the copies back: whatever a test run did to the build list is gone
 // afterwards. A run that is never stopped leaves the test's builds in place and the copies in the
 // state folder `start` prints; `stop` still works later.
+//
+// The development copy is for going round on a fix: it is the same app, built into target/dev so
+// that it never replaces the built app, and it loads its pages from a Vite server that `start dev`
+// runs and `stop` ends, so a saved change to src/ shows at once. It is not what people run: its
+// page has another address, so it does not see the built app's saved theme and panel sizes. What a
+// change is reported done on is still seen in the built app: `shot` will not save a picture from
+// the development copy into the proof folder.
 //
 // Needs Node 22 or newer (global fetch and WebSocket). No dependencies.
 
@@ -24,6 +35,13 @@ import { fileURLToPath } from "node:url";
 const PORT = Number(process.env.DORYANI_DEBUG_PORT ?? 9333);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXE = path.join(ROOT, "target", "release", "doryani.exe");
+const DEV_TARGET = path.join(ROOT, "target", "dev");
+const DEV_EXE = path.join(DEV_TARGET, "release", "doryani.exe");
+const DEV_URL = "http://localhost:1420/";
+/** Written when build-dev succeeds: when, so that start dev can tell a later change to the sources. */
+const DEV_STAMP = path.join(DEV_TARGET, "doryani-dev-built.json");
+/** Where proof pictures are kept (scripts/proof.mjs): beside the main checkout, or where this points. */
+const PROOF_DIR = process.env.DORYANI_PROOF_DIR ? path.resolve(process.env.DORYANI_PROOF_DIR) : null;
 const STATE_DIR = path.join(os.tmpdir(), "doryani-drive");
 const STATE = path.join(STATE_DIR, "state.json");
 const APP = "dev.doryani.app";
@@ -34,6 +52,10 @@ const FOLDERS = ["APPDATA", "LOCALAPPDATA"]
 
 const HELP = `
 start                     back up the data folders and start the built app
+build-dev                 build the development copy (target/dev): once, and after Rust changes
+start dev                 back up the data folders and start the development copy, which shows
+                          src/ as it is saved. For going round on a fix: proof pictures are taken
+                          from the built app, and shot refuses the proof folder in this mode
 stop                      close the app and put the data folders back
 text [target]             the text on screen (of one element, with a target)
 find <target>             every element a target matches, with its place in the window
@@ -102,11 +124,110 @@ async function pageSocket() {
   return page.webSocketDebuggerUrl;
 }
 
-async function start() {
+/** The newest change time of the files under these folders and files. */
+function newest(...places) {
+  let latest = 0;
+  for (const place of places) {
+    let entry;
+    try {
+      entry = fs.statSync(place);
+    } catch {
+      continue;
+    }
+    if (entry.isDirectory()) {
+      for (const name of fs.readdirSync(place)) if (name !== "target" && name !== "node_modules") latest = Math.max(latest, newest(path.join(place, name)));
+    } else latest = Math.max(latest, entry.mtimeMs);
+  }
+  return latest;
+}
+
+/**
+ * What the development copy is built from, apart from src/, which it loads as it runs: the Rust
+ * code, and the game data and example builds compiled into it. More than it strictly needs (a
+ * crate's tests, crates the app does not use), which costs only a build-dev that has little to do.
+ * src-tauri/gen is written by the build itself, so it is left out.
+ */
+const BUILT_FROM = [
+  ...["src", "Cargo.toml", "build.rs", "tauri.conf.json", "capabilities", "icons", "pob"].map((name) => path.join(ROOT, "src-tauri", name)),
+  ...["crates", "data", path.join("parity", "builds"), "Cargo.toml", "Cargo.lock"].map((name) => path.join(ROOT, name)),
+];
+
+/** When build-dev last succeeded, or 0 if it never did. */
+function devBuiltAt() {
+  try {
+    const at = JSON.parse(fs.readFileSync(DEV_STAMP, "utf8")).at;
+    return typeof at === "number" && fs.existsSync(DEV_EXE) ? at : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A process's command line, or "" if it is gone or cannot be read. */
+function commandLine(pid) {
+  try {
+    return execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** Whether the Vite server answers. */
+async function serving() {
+  try {
+    return (await fetch(DEV_URL)).ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends the Vite server this run started, and what it started. Only if the process with that id is
+ * still a Vite server: the id may have passed to some other node program since.
+ */
+function endVite(pid) {
+  if (!pid || !running(`PID eq ${pid}`, "IMAGENAME eq node.exe") || !/vite/i.test(commandLine(pid))) return;
+  try {
+    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+  } catch {
+    // Gone between the check and the kill.
+  }
+}
+
+/** Builds the development copy: the app without its pages built in, in a folder of its own. */
+function buildDev() {
+  const env = { ...process.env, CARGO_TARGET_DIR: DEV_TARGET };
+  // The vendored LuaJIT build runs a helper from the current folder; some shells forbid that.
+  delete env.NoDefaultCurrentDirectoryInExePath;
+  console.log(`Building the development copy into ${DEV_TARGET} (several minutes the first time).`);
+  // The time the build began, not when it ended: a file saved while it runs may not be in it.
+  const began = Date.now();
+  try {
+    execFileSync("cargo", ["build", "--release", "-p", "doryani"], { cwd: ROOT, env, stdio: "inherit" });
+  } catch {
+    fail("The development copy did not build.");
+  }
+  // The built app's copy of Path of Building, so both run the same one.
+  const pob = path.join(ROOT, "target", "release", "pob");
+  const devPob = path.join(DEV_TARGET, "release", "pob");
+  if (fs.existsSync(pob) && !fs.existsSync(devPob)) fs.cpSync(pob, devPob, { recursive: true });
+  fs.writeFileSync(DEV_STAMP, JSON.stringify({ at: began }));
+  console.log(`Built ${DEV_EXE}. Start it with: node scripts/drive-app.mjs start dev`);
+}
+
+async function start(mode) {
+  const dev = mode === "dev";
+  if (mode !== undefined && !dev) fail(`start takes nothing, or "dev", not "${mode}".`);
+  const exe = dev ? DEV_EXE : EXE;
   if (process.platform !== "win32") fail("drive-app runs the Windows desktop app.");
   if (fs.existsSync(STATE)) fail(`A run is already open (${STATE}). Finish it with: node scripts/drive-app.mjs stop`);
   if (running(DORYANI)) fail("Doryani is already running. Close it first: a test run must not share its data folder.");
-  if (!fs.existsSync(EXE)) fail(`No built app at ${EXE}. Build it with: npx tauri build --no-bundle`);
+  if (!dev && !fs.existsSync(EXE)) fail(`No built app at ${EXE}. Build it with: npx tauri build --no-bundle`);
+  if (dev) {
+    if (!devBuiltAt()) fail(`No development copy at ${DEV_EXE}. Build it with: node scripts/drive-app.mjs build-dev`);
+    if (newest(...BUILT_FROM) > devBuiltAt()) fail("The Rust code or the game data changed since the development copy was built, so it could show the old behavior. Build it again (quick when little changed): node scripts/drive-app.mjs build-dev");
+    if (!fs.existsSync(path.join(ROOT, "src", "wasm", "pob.wasm"))) fail("src/wasm/pob.wasm is missing. Build it with: npm run wasm");
+    if (await serving()) fail(`Something already answers on ${DEV_URL}. Stop it first: the development copy must load this checkout's pages from a server this run starts.`);
+  }
   for (const f of FOLDERS) {
     // The app renames this older folder into place when it starts; a test run must not cause that.
     const old = path.join(f.base, "dev.pobv2.app");
@@ -119,17 +240,50 @@ async function start() {
     existed.push(fs.existsSync(f.live));
     if (fs.existsSync(f.live)) fs.cpSync(f.live, f.copy, { recursive: true });
   }
-  const child = spawn(EXE, [], {
-    cwd: ROOT,
-    detached: true,
-    stdio: "ignore",
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  let vite = null;
+  // Until the run is recorded, nothing but this process knows about the Vite server: end it on any
+  // way out (a failure, an interruption), so that none is left answering with no run to stop.
+  let recorded = false;
+  process.on("exit", () => {
+    if (!recorded) endVite(vite);
   });
+  process.on("SIGINT", () => process.exit(130));
+  if (dev) {
+    // TAURI_ENV_PLATFORM tells the Vite config that the desktop app is the client, so it does not
+    // start an engine of its own.
+    const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js")], {
+      cwd: ROOT,
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, TAURI_ENV_PLATFORM: "windows" },
+    });
+    let exited = false;
+    server.on("error", () => (exited = true));
+    server.on("exit", () => (exited = true));
+    server.unref();
+    vite = server.pid ?? null;
+    for (let waited = 0; !(await serving()); waited += 500) {
+      if (waited > 60_000 || !vite || exited) fail(`The Vite server ${exited || !vite ? "stopped as soon as it started" : `never answered on ${DEV_URL}`}. The app was not started. Try it by hand: npm run dev:ui`);
+      await sleep(500);
+    }
+  }
+  let child;
+  try {
+    child = spawn(exe, [], {
+      cwd: ROOT,
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+    });
+  } catch (e) {
+    fail(`Couldn't start ${exe}: ${e.message}`);
+  }
   child.on("error", () => {});
   // Nothing was changed yet: without a process there is no run to stop.
-  if (!child.pid) fail(`Couldn't start ${EXE}.`);
+  if (!child.pid) fail(`Couldn't start ${exe}.`);
   child.unref();
-  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, existed, started: new Date().toISOString() }));
+  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, vite, mode: dev ? "dev" : "built", existed, started: new Date().toISOString() }));
+  recorded = true;
   for (let waited = 0; ; waited += 500) {
     try {
       await pageSocket();
@@ -139,15 +293,31 @@ async function start() {
       await sleep(500);
     }
   }
+  // The development copy opens blank and then loads its page from the Vite server: it is started
+  // when that page is up, so that the next command finds the app and not an empty window.
+  for (let waited = 0; dev; waited += 500) {
+    const page = await connect();
+    let up = false;
+    try {
+      up = (await page.evaluate(`location.href.startsWith(${JSON.stringify(DEV_URL)}) && document.readyState === "complete" && document.body.innerText.trim().length > 0`)) === true;
+    } catch {
+      // Between pages: look again.
+    }
+    page.close();
+    if (up) break;
+    if (waited > 60_000) fail(`The development copy started (pid ${child.pid}) but never showed its page from ${DEV_URL}. Run stop to clean up.`);
+    await sleep(500);
+  }
   // Start keeping console errors now, not at the first command.
   (await connect()).close();
-  console.log(`Started Doryani (pid ${child.pid}). Its data folders are copied in ${path.join(STATE_DIR, "backup")}.`);
+  console.log(`Started ${dev ? "the development copy of Doryani" : "Doryani"} (pid ${child.pid}). Its data folders are copied in ${path.join(STATE_DIR, "backup")}.`);
+  if (dev) console.log("DEVELOPMENT COPY: it shows src/ as it is saved. What you see here is not proof of done; take proof pictures from the built app.");
   console.log("A window is open on the screen. Finish with: node scripts/drive-app.mjs stop");
 }
 
 async function stop() {
   if (!fs.existsSync(STATE)) fail("No run is open.");
-  const { pid, existed } = JSON.parse(fs.readFileSync(STATE, "utf8"));
+  const { pid, existed, vite } = JSON.parse(fs.readFileSync(STATE, "utf8"));
   // The saved id may have passed to some other program since: only a Doryani with it is ours.
   const ours = () => running(`PID eq ${pid}`, DORYANI);
   if (ours()) {
@@ -161,6 +331,7 @@ async function stop() {
     if (waited > 15_000) fail(`The app (pid ${pid}) would not close. Nothing was put back; close it and run stop again.`);
     await sleep(250);
   }
+  endVite(vite);
   // A Doryani this run didn't start (the app restarted itself, or someone opened it) is using the
   // folders: putting them back under it would be overwritten by its next save.
   if (running(DORYANI)) fail("Another Doryani is running. Nothing was put back; close it and run stop again.");
@@ -180,6 +351,22 @@ async function stop() {
   }
   fs.rmSync(STATE);
   console.log(`Closed Doryani and put its data folders back. The copies stay in ${path.join(STATE_DIR, "backup")} until the next start.`);
+}
+
+/** Which copy of the app the open run started: "built" or "dev". */
+function mode() {
+  try {
+    return JSON.parse(fs.readFileSync(STATE, "utf8")).mode === "dev" ? "dev" : "built";
+  } catch {
+    return "built";
+  }
+}
+
+/** Whether a file would be saved among the proof pictures. */
+function proofPath(file) {
+  const inside = (dir) => !path.relative(dir, file).startsWith("..") && !path.isAbsolute(path.relative(dir, file));
+  if (PROOF_DIR) return inside(PROOF_DIR);
+  return file.split(path.sep).some((part) => part.toLowerCase() === "doryani-proof");
 }
 
 /** One connection to the app's page. */
@@ -390,6 +577,7 @@ async function act(command, args) {
       need(1);
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       const file = path.resolve(args[0]);
+      if (mode() === "dev" && proofPath(file)) fail(`${file} is in the proof folder, and this is the development copy. Proof pictures are taken from the built app: stop, build it, and start without "dev".`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data, "base64"));
       console.log(file);
@@ -502,7 +690,7 @@ async function run(file) {
     const split = words(line);
     if (!split) fail(`Line ${i + 1}: a quote is opened and never closed.`);
     const [step, ...rest] = split;
-    if (["start", "stop", "run", "help"].includes(step)) fail(`Line ${i + 1}: "${step}" cannot be used in a run file.`);
+    if (["start", "stop", "run", "help", "build-dev"].includes(step)) fail(`Line ${i + 1}: "${step}" cannot be used in a run file.`);
     if (step === "wait") await wait(rest[0]);
     else await act(step, rest);
   }
@@ -510,7 +698,8 @@ async function run(file) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!command || command === "help") console.log(HELP.trim());
-else if (command === "start") await start();
+else if (command === "start") await start(args[0]);
+else if (command === "build-dev") buildDev();
 else if (command === "stop") await stop();
 else if (command === "run") await run(args[0]);
 else if (command === "wait") await wait(args[0]);

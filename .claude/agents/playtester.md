@@ -45,6 +45,8 @@ core as WebAssembly in a browser, lacks the desktop-only features, and is slower
 2. **Start it** with `node scripts/drive-app.mjs start`. This copies the app's two data folders
    aside (they hold the owner's own builds), then opens the app with its debugging port on. It
    refuses to start while another Doryani is running: if so, stop and report, do not close it.
+   Never `start dev`: that is the development copy, for whoever is making a change, and your
+   verdict and pictures are of the built app.
 3. **Always finish** with `node scripts/drive-app.mjs stop`, even when the run went wrong. It
    closes the app and puts the owner's data back, so nothing you did to the build list survives.
    Read its last line: if it does not say the folders were put back, say so at the top of your

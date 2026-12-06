@@ -41,6 +41,11 @@ change shows in the app.
 
 - Review goes a pull request at a time: one fix or feature, or a few small ones that share a
   screen. A batch of many changes is split before it is reviewed, not after.
+- Whoever makes a change to `src/` looks at it in the app before sending it to review, and
+  again after each fix. The development copy of the app shows a saved change at once, with no
+  rebuild (`node scripts/drive-app.mjs build-dev` once, then `start dev`). It is for that and
+  nothing else: the reviewer, the playtester and the designer use the built app, built from the
+  commit under review, and every verdict and proof picture comes from the built app.
 - A problem the reviewer or the playtester finds in the change is fixed, and both run again on the
   fix: on what the fix changed and what sits beside it, not on the whole change again. Tell them
   what changed since their last run.
