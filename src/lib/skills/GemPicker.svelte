@@ -96,7 +96,7 @@
         <tr><td colspan="5" class="empty">No skills match.</td></tr>
       {/each}
       {#if hidden}
-        <tr><td colspan="5" class="empty more">{hidden} more above tier {maxTier}. <button onclick={() => (maxTier = 0)}>Show every tier</button></td></tr>
+        <tr><td colspan="5" class="empty more"><div><span>{hidden} more above tier {maxTier}.</span><button onclick={() => (maxTier = 0)}>Show every tier</button></div></td></tr>
       {/if}
     </tbody>
   </table>
@@ -153,9 +153,10 @@
   .empty { padding: 18px 24px; color: var(--ink-2); }
   .hid { align-self: center; color: var(--ink-3); font-size: var(--t-sm); white-space: nowrap; }
   .more { color: var(--ink-3); font-size: var(--t-sm); }
+  .more div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .more button {
-    margin-left: 10px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
-    background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+    flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
   }
   .more button:hover { border-color: var(--ink-3); }
 </style>
