@@ -5,14 +5,16 @@
   import { app } from "./state.svelte";
   import Explained from "./Explained.svelte";
   import { checkup, findings, type Finding } from "./buildcheck.svelte";
+  import { planner } from "./tree/plan.svelte";
 
   // Gem names, wherever the panel is first shown.
   onMount(() => void app.loadSkillData());
 
   const found = $derived(findings());
   const pob = $derived(!!app.view?.engine);
-  /** The heat map and the planner keep Path of Building busy: scoring waits for them. */
-  const paused = $derived(app.heatmap || app.planning);
+  /** The heat map, and the planner while it plans, keep Path of Building busy: scoring waits for
+   *  them. The Plan switch left on with nothing planning holds nothing up. */
+  const paused = $derived(app.heatmap || (app.planning && !!planner.plan?.running));
 
   // Score upgrades for the build Path of Building has, while the list is open.
   $effect(() => {
