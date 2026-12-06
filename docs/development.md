@@ -90,6 +90,16 @@ node scripts/drive-app.mjs errors      # console errors since the last look
 node scripts/drive-app.mjs stop        # closes the app, puts your builds back
 ```
 
+While you are working on a change to `src/`, the development copy saves the rebuild between looks:
+
+```sh
+node scripts/drive-app.mjs build-dev   # once, and again after the Rust code changes (about 5 minutes the first time)
+node scripts/drive-app.mjs start dev   # the same app, showing src/ as it is saved
+node scripts/drive-app.mjs stop        # closes it and its Vite server, puts your builds back
+```
+
+It is the same app built without its pages, into `target/dev` so that it never replaces the built app, loading them from a Vite server that `start dev` runs. Every other command works the same. It uses the same data folders and the same Path of Building as the built app, but its page has another address (`http://localhost:1420`, not `http://tauri.localhost`), so it does not see the built app's saved theme, panel sizes and toggles and starts each run with the defaults. `start dev` refuses when the Rust code, the game data under `data/` or the example builds under `parity/builds/` changed after the last `build-dev` (which is quick when little changed), when `src/wasm/pob.wasm` is missing (`npm run wasm`), or when something else already answers on port 1420. Each checkout or worktree has a development copy of its own: about 1.7 GB and five minutes the first time. It is for looking at your own change as you make it: reviews, verdicts and proof pictures are of the built app, and `shot` refuses to save into the proof folder from the development copy.
+
 Several steps can go in one call: put them in a file, one a line as they would be typed after `drive-app.mjs`, and `node scripts/drive-app.mjs run steps.txt` does them in order and stops at the first that fails (`wait 500` pauses between two). `help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
 
 ### Proof pictures
