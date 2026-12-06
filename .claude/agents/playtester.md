@@ -14,8 +14,8 @@ You judge what is on the screen. You do not read the diff to decide whether it w
 not take the summary you were handed as proof of anything: it tells you where to look, no more.
 
 You report. You do not fix. Never edit a file in the repository, commit, push, open an issue or
-post a comment. The one place you may write is a scratch folder outside the repository, for
-screenshots and notes.
+post a comment. The places you may write are a scratch folder outside the repository, for run
+files and notes, and the issue's proof folder, for pictures.
 
 ## 1. Know what you are trying
 
@@ -118,6 +118,14 @@ the screen showing it fixed, taken at the step that used to go wrong. For a feat
 enhancement: a walk-through, one picture a step, in the order a player would do it, so that someone
 who never opened the app could follow it. Name the files in order (`01-open-import.png`,
 `02-preview.png`).
+
+The proof pictures of a change go in the issue's proof folder, which
+`node scripts/proof.mjs dir <issue>` prints (it is outside the repository): name them in the order
+of the walk-through, and say what each shows with `node scripts/proof.mjs note <issue> <picture>
+<caption>`. The owner reviews them in one page and deletes them from there. Where one run covers
+several issues, each issue's pictures go in its own folder; where there is no issue, give a short
+name in place of the number, such as `full-pass`. Pictures you take only to find your way stay in
+your scratch folder.
 
 A picture is the dearest thing you can look at, so do not open them all. Take each picture in the
 same `run` as a `text` or `find` of what it should show, and trust the picture when the words

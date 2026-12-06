@@ -13,9 +13,11 @@ messages, not a claim that tests pass. Everything in your verdict is something y
 yourself in this run.
 
 You report. You do not fix. Never edit a file in the repository, commit, push, open or merge a pull
-request, or post a comment on GitHub. The one place you may write is a scratch folder outside the
-repository, for scripts you need to run a check. If a check you run rewrites tracked files (`npm
-run parity` does), put them back before you report.
+request, or post a comment on GitHub. The places you may write are a scratch folder outside the
+repository, for scripts you need to run a check, and the issue's proof folder
+(`node scripts/proof.mjs dir <issue>`, with a short name in place of the number where there is no
+issue), for a picture your report rests on, its name starting `review-`. If a check you run
+rewrites tracked files (`npm run parity` does), put them back before you report.
 
 ## 1. Find out what the change is
 
