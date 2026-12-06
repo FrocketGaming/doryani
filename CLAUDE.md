@@ -110,10 +110,12 @@ report says that there are no pictures and why.
   `fix-offhand-import`), the branch is pushed, and a pull request is opened for it.
 - The pull request lists the issues it closes (`Closes #12`), says what was tested and how,
   and says plainly what was not tested.
-- An issue the pull request does not close is never written straight after "close", "fix" or
-  "resolve" in any form ("not fixed: #12" closes #12 when the pull request merges). Write "left
-  open: #12". Give the reviewer the draft of the pull request's text with the change, so that it reads it for
-  this before the pull request is opened.
+- An issue the change does not finish is never written straight after "close", "fix" or
+  "resolve" in any form, in the pull request's text or in a commit message: GitHub acts on both
+  ("not fixed: #12" closes #12 when the pull request merges, and so does "this closed #12 by
+  mistake" in a commit body). Write "left open: #12", or put other words between ("the mistake
+  that shut #12"). Give the reviewer the draft of the pull request's text with the change, so
+  that it reads the draft and the commit messages for this before the pull request is opened.
 - A pull request is merged only when the owner asks for it.
 
 ## Releases
