@@ -236,11 +236,13 @@
   .chip input[type="number"] { width: 44px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
   .chip:focus-within { border-color: var(--ink-3); }
   .chip.toggle { cursor: pointer; }
+  .chip.toggle:focus-within { border-color: var(--rule-strong); }
+  .chip.toggle:has(input:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
   .chip.toggle input { position: absolute; opacity: 0; pointer-events: none; }
   .chip.toggle.on { color: var(--ink); }
   .sets { display: inline-flex; gap: 2px; }
   .chip.set { cursor: pointer; color: var(--ink-3); }
-  .chip.set.on { color: var(--ink); border-color: var(--ink-3); }
+  .chip.set.on { color: var(--ink); border-color: var(--ink-3); background: var(--panel-3); }
   .chip.set:disabled { cursor: default; }
   .chip.set:disabled:not(.on) { opacity: 0.5; }
   /* On the tag line, at its far end: out of the way of the controls, which get the full width. */
