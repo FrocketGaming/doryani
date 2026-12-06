@@ -94,14 +94,17 @@
     <div class="heat" class:on={app.heatmap}>
       <button
         class="switch"
+        id="heat-switch"
         role="switch"
         aria-checked={app.heatmap}
         disabled={!pob && !app.heatmap}
         title={pob ? "Path of Building ranks every passive on the tree by what it adds" : "Needs Path of Building's engine"}
         onclick={() => app.setHeatmap(!app.heatmap)}
       ><i></i></button>
-      <span class="heat-label">Heatmap</span>
-      <span class="heat-hint">{app.heatmap ? "Passives ranked by Path of Building" : "Rank passives by what they add"}</span>
+      <label class="heat-text" for="heat-switch">
+        <span class="heat-label">Heatmap</span>
+        <span class="heat-hint">{app.heatmap ? "Passives ranked by Path of Building" : "Rank passives by what they add"}</span>
+      </label>
     </div>
     {#if app.heatmap}
       <div class="heat-panel"><PowerList /></div>
@@ -110,6 +113,7 @@
     <div class="heat" class:on={app.planning}>
       <button
         class="switch"
+        id="plan-switch"
         role="switch"
         aria-checked={app.planning}
         aria-label="Plan passives"
@@ -117,8 +121,10 @@
         title={pob ? "Path of Building works out which passives to take next, in order" : "Needs Path of Building's engine"}
         onclick={() => app.setPlanning(!app.planning)}
       ><i></i></button>
-      <span class="heat-label">Plan</span>
-      <span class="heat-hint">{app.planning ? "Passives planned with Path of Building" : "Plan where your next points go"}</span>
+      <label class="heat-text" for="plan-switch">
+        <span class="heat-label">Plan</span>
+        <span class="heat-hint">{app.planning ? "Passives planned with Path of Building" : "Plan where your next points go"}</span>
+      </label>
     </div>
     {#if app.planning}
       <div class="heat-panel"><Planner /></div>
@@ -300,6 +306,10 @@
   .about { margin: 0 0 6px; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
   .character { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); }
   .heat { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  /* The words work the switch too: a label for it, so the whole row is the target. */
+  .heat-text { display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
+  .switch:disabled + .heat-text { cursor: default; }
+  .switch::after { content: ""; position: absolute; inset: -5px; }
   .heat-label { font-weight: 600; font-size: var(--t-sm); color: var(--ink); }
   .heat-hint { font-size: var(--t-xs); color: var(--ink-3); }
   .switch {

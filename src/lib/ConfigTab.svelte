@@ -168,7 +168,7 @@
   .opt:hover { background: var(--panel-2); }
   .opt.changed { border-left-color: var(--gold); }
   .opt:has(.check) { grid-template-columns: 1fr 22px; }
-  .check { display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
   .olabel { font-size: var(--t-sm); color: var(--ink); }
   .changed .olabel, .changed .check span { color: var(--gold); }
   .num {

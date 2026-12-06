@@ -122,13 +122,13 @@
 </div>
 
 <style>
-  .frame { position: relative; width: 100%; margin-top: 14px; }
+  .frame { position: relative; width: 100%; margin-top: 16px; }
 
-  .sets { position: absolute; top: -14px; display: flex; gap: 2px; }
+  .sets { position: absolute; top: -16px; display: flex; gap: 2px; }
   .sets.left { left: 0; }
   .sets.right { right: 0; }
   .sets button {
-    min-width: 26px; height: 22px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink-3); font: 600 var(--t-xs) var(--serif); cursor: pointer;
   }
   .sets button:hover { color: var(--ink); }

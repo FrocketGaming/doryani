@@ -311,7 +311,7 @@
   .field select option { background: var(--panel-2); }
   .level input { width: 58px; }
   .auto {
-    height: 22px; padding: 0 7px; margin-left: -4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    height: 24px; padding: 0 7px; margin-left: -4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: transparent; color: var(--ink-3); font-size: var(--t-xs); cursor: pointer;
   }
   .auto:hover { color: var(--ink); }
