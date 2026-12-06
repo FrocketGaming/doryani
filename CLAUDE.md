@@ -116,7 +116,11 @@ report says that there are no pictures and why.
   mistake" in a commit body). Write "left open: #12", or put other words between ("the mistake
   that shut #12"). Give the reviewer the draft of the pull request's text with the change, so
   that it reads the draft and the commit messages for this before the pull request is opened.
-- A pull request is merged only when the owner asks for it.
+- A pull request is merged, without waiting to be asked, once everything required of it has
+  signed off: CI is green, the reviewer has answered "Done and working" (or "Done and working,
+  with corrections" and the corrections are made), and the playtester and the designer have passed
+  it where the change needs them (see Review). Anything short of that is not merged: it is
+  reported to the owner as it stands. The owner can hold any pull request back by saying so.
 
 ## Releases
 
