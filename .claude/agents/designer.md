@@ -114,7 +114,10 @@ You review the built desktop app, because that is what players see, with
    and what to look for in it; the command tells you what a picture still lacks. Pictures you
    take only to find your way stay in your scratch folder. When your report is written, record its
    verdict for the owner's page, with the same words as your first line:
-   `node scripts/proof.mjs verdict <issue,issue> designer "Good, with things to improve"`. A picture is twice the page's size on this machine; positions
+   `node scripts/proof.mjs verdict <issue,issue> designer "Good, with things to improve"`. Any verdict
+   but "Good as it is" needs `--note`: in plain words, the defects (for "Needs work") or what is to
+   improve, naming the picture that shows each. The owner reads it beside the verdict, and the
+   command refuses the verdict without it. A picture is twice the page's size on this machine; positions
    from `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
    and its pictures in a file and do them in one call with `run <file>`.
 5. Take each changed screen in the views the change can affect, and no others:
@@ -167,6 +170,20 @@ Then:
    the app's own personality, without getting in the way?
 6. **Quality of life:** up to three ideas that would save the player steps or thought around this
    change. Say what the player does today and what they would do instead.
+
+Put each suggestion and each quality-of-life idea in the gallery's Feedback list too, where the
+owner ticks the ones to build. The owner cannot picture a suggestion from words, so each one needs
+its picture:
+`node scripts/proof.mjs feedback <issue> designer <do|consider|polish|idea> "<the suggestion in a
+sentence or two>" --picture <file>`. The picture is the spot as it is today: one of the issue's
+pictures (give its name, and it is copied) or one you took during this run (give its path, and it
+is moved in). Take it while you are already looking at the spot, never in a run of its own. Where
+a suggestion is purely visual (a color, an edge, a fill, spacing, a word) and worth deciding on,
+add `--mockup <file>`: a picture of how it would look, made by restyling the running app for the
+picture alone (`eval` a `<style>` element with an id into the page, take the picture, remove the
+element), never by changing the code. The gallery labels it as a mock-up that is not built. Where
+the suggestion is about a tool rather than the screen, give `--output "<what it printed>"`; where
+nothing can be pictured, `--why "<why>"`.
 7. **Seen in passing:** old problems outside the change, one line each.
 8. **Left as found:** that the theme and size were put back, that `stop` ran, and its last line.
 

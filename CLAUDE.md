@@ -137,7 +137,9 @@ report says that there are no pictures and why.
   reviewer has answered "Done and working" (or "Done and working, with corrections" and the
   corrections are made), and the playtester and the designer have passed it where the change
   needs them (see Review). Anything short of that is not merged: it is reported to the owner as
-  it stands. The owner can hold any pull request back by saying so.
+  it stands. The owner can hold any pull request back by saying so. Where all that is short is
+  the playtester's "It partly worked", the owner may accept the change with that limitation
+  ("Accept with this limitation" in the proof gallery, or by saying so).
 - A ready pull request with proof pictures is merged by the owner. It is reported to the owner
   as ready; the owner looks through the pictures in the proof gallery
   (`node scripts/proof.mjs open`) and accepts the change there, which merges the pull request,

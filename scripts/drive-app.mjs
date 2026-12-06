@@ -73,7 +73,8 @@ errors                    console errors and uncaught exceptions since the last 
 size <width> <height>     resize the window
 paste <text | @file>      SCRIPTED: hands the page a paste, as Ctrl+V would with that on the clipboard
 select <target> <option>  SCRIPTED: picks an option of a <select> (its list is drawn by the system)
-eval <javascript>         SCRIPTED: for reading what the screen does not show; never to change the app
+eval <javascript>         SCRIPTED: for reading what the screen does not show; never to change the app,
+                          but for a designer's mock-up style (see .claude/agents/designer.md)
 wait <milliseconds>       pause, for something that calculates (0 to 60000)
 run <file>                several of the commands above from a file, one a line, in order. A line is
                           what would follow "drive-app.mjs" on the command line: words split at spaces,

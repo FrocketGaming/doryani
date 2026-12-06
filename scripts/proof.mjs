@@ -50,6 +50,14 @@ const AGENTS = {
   playtester: { pass: ["It worked", "Not needed"], other: ["It partly worked", "It did not work", "Could not test"] },
   designer: { pass: ["Good as it is", "Good, with things to improve", "Not needed"], other: ["Needs work"] },
 };
+// The verdicts that pass with nothing to say: any other needs a note saying what fell short and
+// where it shows, so that the owner reads the reason beside it in the gallery.
+const CLEAN = ["Done and working", "It worked", "Good as it is"];
+// The feedback each agent gives, by kind, as `feedback` takes it and the gallery labels it.
+const FEEDBACK = {
+  designer: { do: "Do", consider: "Consider", polish: "Polish", idea: "Idea" },
+  playtester: { dislike: "Dislike", question: "Question", other: "Other" },
+};
 const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(playtester|designer|reviewer|owner)$/ };
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
@@ -71,9 +79,26 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
      [--commit <sha>]
                                  record an agent's verdict on the change those issues belong to,
                                  with the commit it was given on (this checkout's, unless
-                                 --commit names it). "Not needed" (playtester, designer) says
-                                 the change has nothing for that agent, and needs a note saying
-                                 why
+                                 --commit names it). Any verdict but a clean pass ("Done and
+                                 working", "It worked", "Good as it is") needs a note: what fell
+                                 short or is to improve, and where it shows (name the picture),
+                                 in plain words for someone who has not read the issue; for
+                                 "Not needed", why the change has nothing for that agent
+feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mockup <file>]
+     [--output <text>] [--why <text>]
+                                 record one suggestion, idea, dislike or question for the
+                                 gallery's Feedback list, where the owner ticks the ones to
+                                 build. Kinds: designer do, consider, polish, idea; playtester
+                                 dislike, question, other. --picture is the spot as it is today
+                                 (a file, moved in, or the name of one of the issue's pictures,
+                                 copied); --mockup (designer) how a purely visual suggestion
+                                 would look, made by restyling the running app, never the code,
+                                 and shown as a mock-up that is not built; --output the text a
+                                 tool printed, where the feedback is about a tool; --why, where
+                                 nothing can be pictured. One of --picture, --output or --why is
+                                 needed
+feedback <issue>                 the issue's feedback, ticked ones marked [x]
+picked                           every feedback item the owner has ticked, in every issue
 status                           every change with pictures: its pull request, CI, the verdicts
                                  and what it still waits on; a ready change with a verdict from
                                  another commit says so, and an open pull request with verdicts
@@ -91,7 +116,8 @@ An issue is its number (86), or any short name of letters, digits, dots and dash
 "Accept change" in the gallery merges the pull request. It is offered once the pull request is
 not a draft, CI is green, the reviewer, the playtester and the designer have each passed every
 issue the pull request closes, and each of those issues that has pictures says what the problem
-was and what the fix is.
+was and what the fix is. Where the only thing short is the playtester's "It partly worked", the
+gallery shows what fell short and offers "Accept with this limitation" in its place.
 Pictures are kept in ${ROOT}
 (set DORYANI_PROOF_DIR to keep them elsewhere).`;
 
@@ -163,6 +189,54 @@ function verdictsOf(key) {
     verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "" };
   }
   return verdicts;
+}
+
+/** Where an issue's feedback list is kept. */
+function feedbackFile(key) {
+  return path.join(ROOT, key, "feedback.json");
+}
+
+/** Where an issue's feedback pictures are kept: a folder of their own, apart from the proof pictures. */
+function feedbackDir(key) {
+  return path.join(ROOT, key, "feedback");
+}
+
+/** An issue's feedback items, as `feedback` wrote them: anything of another shape is left out. */
+function feedbackOf(key) {
+  const raw = ownFolder(key) ? readJson(feedbackFile(key), []) : [];
+  if (!Array.isArray(raw)) return [];
+  const text = (value) => (typeof value === "string" ? value : "");
+  return raw
+    .filter((f) => f && typeof f === "object" && Number.isInteger(f.id) && FEEDBACK[f.agent]?.[f.kind] && typeof f.text === "string")
+    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true }));
+}
+
+/** Ticks or unticks one feedback item. False if the issue has no such item. */
+function pick(key, id, on) {
+  if (!ownFolder(key)) return false;
+  const raw = readJson(feedbackFile(key), []);
+  const item = Array.isArray(raw) ? raw.find((f) => f && f.id === id) : null;
+  if (!item) return false;
+  item.picked = on;
+  fs.writeFileSync(feedbackFile(key), `${JSON.stringify(raw, null, 2)}\n`);
+  return true;
+}
+
+/**
+ * Deletes everything of an issue's folder but its feedback, which the owner keeps until they
+ * delete it: how many files and folders went. Null if there was no feedback to keep, and nothing
+ * was deleted.
+ */
+function clearAllButFeedback(key) {
+  if (!feedbackOf(key).length) return null;
+  const dir = path.join(ROOT, key);
+  let gone = 0;
+  for (const name of fs.readdirSync(dir)) {
+    if (name === "feedback.json" || name === "feedback") continue;
+    fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    gone++;
+  }
+  return gone;
 }
 
 /** What an issue's folder says the problem was and what the fix is, or null where it says neither. */
@@ -247,7 +321,7 @@ function issues() {
   }
   return names
     .filter((d) => d.isDirectory() && issueKey(d.name) && ownFolder(d.name))
-    .map((d) => ({ key: d.name, pictures: picturesOf(d.name) }))
+    .map((d) => ({ key: d.name, pictures: picturesOf(d.name), feedback: feedbackOf(d.name) }))
     .sort((a, b) => {
       const [x, y] = [Number(a.key), Number(b.key)];
       if (Number.isInteger(x) && Number.isInteger(y)) return y - x;
@@ -269,7 +343,8 @@ function folderSize(dir) {
   try {
     for (const name of fs.readdirSync(dir)) {
       try {
-        total += fs.lstatSync(path.join(dir, name)).size;
+        const entry = fs.lstatSync(path.join(dir, name));
+        total += entry.isDirectory() ? folderSize(path.join(dir, name)) : entry.size;
       } catch {
         // Gone since it was listed.
       }
@@ -394,6 +469,8 @@ function changes(hub, unpictured = false) {
   const folders = issues();
   const byKey = new Map(folders.map((f) => [f.key, f]));
   const pictured = (key) => (byKey.get(key)?.pictures.length ?? 0) > 0;
+  // An issue with feedback is shown though it has no pictures: the owner keeps it until they delete it.
+  const kept = (key) => pictured(key) || (byKey.get(key)?.feedback.length ?? 0) > 0;
   const shown = new Set();
   const list = [];
   const prs = hub.prs
@@ -403,15 +480,18 @@ function changes(hub, unpictured = false) {
     // For `status`: an open pull request with verdicts recorded and no pictures yet, so that a
     // change to the app whose pictures are still to be taken is not lost from sight.
     const bare = unpictured && pr.state === "OPEN" && !pr.issues.some(pictured) && pr.issues.some((key) => byKey.has(key));
-    if (!pr.issues.some(pictured) && !bare) continue;
+    if (!pr.issues.some(kept) && !bare) continue;
     for (const key of pr.issues) shown.add(key);
     list.push({ pr, issues: pr.issues.map((key) => ({ key, pictures: byKey.get(key)?.pictures ?? [], folder: byKey.has(key) })) });
   }
-  for (const f of folders) if (!shown.has(f.key) && f.pictures.length) list.push({ pr: null, issues: [{ key: f.key, pictures: f.pictures, folder: true }] });
+  for (const f of folders) if (!shown.has(f.key) && (f.pictures.length || f.feedback.length)) list.push({ pr: null, issues: [{ key: f.key, pictures: f.pictures, folder: true }] });
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
     change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : !change.issues.some((issue) => issue.pictures.length) ? "bare" : change.waits.length ? "waiting" : "ready";
+    // Shown for its feedback alone, a change with no pictures is still not the owner's to accept.
+    if (change.status === "bare") change.waits.push("No proof pictures are saved for it yet: a change to the app needs its pictures first.");
+    change.limited = change.status === "waiting" ? onlyPartly(change) : false;
   }
   const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
   return list.sort((a, b) => rank[a.status] - rank[b.status]);
@@ -431,7 +511,10 @@ function waitsOn(change) {
     for (const issue of change.issues) {
       const verdict = verdictsOf(issue.key)[agent]?.verdict;
       if (!verdict) none.push(hash(issue.key));
-      else if (!rule.pass.includes(verdict)) waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}.`);
+      else if (!rule.pass.includes(verdict)) {
+        const note = verdictsOf(issue.key)[agent].note.replace(/\s+/g, " ").trim();
+        waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}${note ? `: ${note}` : "."}`);
+      }
     }
     if (none.length) waits.push(`No ${agent} verdict is recorded for ${none.join(", ")}.`);
   }
@@ -440,6 +523,17 @@ function waitsOn(change) {
   const back = sentBack(pr.number);
   if (back && back.head === pr.head) waits.push(`You sent it back: ${back.note}`);
   return waits;
+}
+
+/**
+ * True when all that holds an open pull request back is the playtester's "It partly worked" on
+ * one or more of its issues: the owner may read what fell short and accept it with that limitation.
+ */
+function onlyPartly(change) {
+  const partly = change.issues
+    .filter((issue) => verdictsOf(issue.key).playtester?.verdict === "It partly worked")
+    .map((issue) => `The playtester answered "It partly worked" on #${issue.key}`);
+  return change.waits.length > 0 && change.waits.every((wait) => partly.some((start) => wait === `${start}.` || wait.startsWith(`${start}: `)));
 }
 
 /** The agents whose verdict on an open pull request was given on another commit than its latest. */
@@ -502,7 +596,8 @@ th { width: 130px; color: var(--ink-3); font-weight: 600; font-size: 12px; white
 td .chip { margin-right: 8px; }
 td small, .waits small { color: var(--ink-3); }
 td small.old, .waits .old { color: var(--warn); }
-td .line + .line { margin-top: 4px; }
+td .line + .line { margin-top: 8px; }
+td p.why { margin: 4px 0 0; color: var(--ink-2); max-width: 100ch; }
 .decide { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
 .decide .waits { flex: 1 1 320px; margin: 0; color: var(--ink-2); }
 .decide ul { margin: 4px 0 0; padding-left: 18px; }
@@ -529,6 +624,25 @@ figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; 
 figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
+.fb { margin: 8px 0 40px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.fb h5 { margin: 0 0 4px; font: italic 600 18px Georgia, serif; }
+.fb h5 small { margin-left: 10px; font: 400 12px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
+.fb h6 { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+ul.feedback { list-style: none; margin: 0 0 12px; padding: 0; }
+ul.feedback li { padding: 12px 0; border-top: 1px solid var(--rule); }
+ul.feedback label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; max-width: 110ch; }
+ul.feedback label .chip { flex: none; }
+ul.feedback input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--gold); transform: translateY(4px); cursor: pointer; }
+ul.feedback input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+ul.feedback li.picked .text { color: var(--gold); }
+ul.feedback pre { margin: 8px 0 0 28px; padding: 10px 12px; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--ink-2); }
+ul.feedback p.nopic { margin: 6px 0 0 28px; color: var(--ink-3); font-size: 12px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 10px 0 0 28px; max-width: 760px; }
+.shots:has(figure + figure) { max-width: none; }
+.shots figure { margin: 0; }
+.shots figcaption { padding: 0 0 4px; font-size: 12px; color: var(--ink-3); }
+.shots figure.mock figcaption { color: var(--warn); font-weight: 600; }
+.shots figure.mock > a { border: 2px dashed var(--warn); }
 .problem { padding: 10px 14px; margin-bottom: 24px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
 @media (max-width: 900px) { body { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); } }
 `;
@@ -558,6 +672,25 @@ async function act(button) {
   if (button.dataset.done) alert(said);
   location.reload();
 }
+document.addEventListener("change", async (event) => {
+  const box = event.target.closest("input[data-pick]");
+  if (!box) return;
+  box.disabled = true;
+  try {
+    const answer = await fetch(box.dataset.pick, { method: "POST", headers: { "X-Proof-Token": TOKEN, "Content-Type": "text/plain" }, body: box.checked ? "1" : "0" });
+    if (!answer.ok) {
+      box.checked = !box.checked;
+      alert(await answer.text());
+    }
+  } catch (e) {
+    box.checked = !box.checked;
+    alert("The gallery is not answering: is it still running?");
+  }
+  box.disabled = false;
+  box.closest("li").classList.toggle("picked", box.checked);
+  const list = box.closest(".fb");
+  list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+});
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
   if (button) act(button);
@@ -601,14 +734,31 @@ function figure(issue, p) {
   return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
-/** One issue of a change: its heading, state and labels, then its pictures. */
+/** An issue's Feedback list: each item on a line of its own, with a box to tick it and its pictures. */
+function feedbackBlock(key, items) {
+  const k = encodeURIComponent(key);
+  const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
+  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}" alt="${esc(alt)}"></a></figure>`;
+  const item = (f) => {
+    const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
+    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
+  };
+  const part = (agent, title) => {
+    const mine = items.filter((f) => f.agent === agent);
+    return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
+  };
+  const ticked = items.filter((f) => f.picked).length;
+  return `<div class="fb"><h5>Feedback<small>Tick what you want built: <span class="count">${ticked} ticked</span></small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
+}
+
+/** One issue of a change: its heading, state and labels, then its pictures, then its feedback. */
 function issueBlock(issue, hub) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
   const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
   const chips = known ? `<span class="chip ${esc(known.state)}">${esc(known.state)}</span>${known.labels.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}` : "";
   const size = human(folderSize(path.join(ROOT, issue.key)));
-  const remove = issue.folder ? `<button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${count(issue.pictures.length, "picture")}, and its recorded verdicts)? The folder is removed from the disk.">Delete these pictures</button>` : "";
+  const remove = issue.folder ? `<button data-url="/delete/${key}" data-ask="Delete everything kept for ${esc(label(issue.key))} (${count(issue.pictures.length, "picture")}, its recorded verdicts and its feedback)? The folder is removed from the disk.">Delete these pictures</button>` : "";
   const about = aboutOf(issue.key);
   const told = [
     about?.problem ? `<dt>The problem</dt><dd>${esc(about.problem)}</dd>` : "",
@@ -618,7 +768,9 @@ function issueBlock(issue, hub) {
   const lack = issue.pictures.length && untold.length ? `<p class="lack">Not written for this issue: ${untold.join(" and ")}.</p>` : "";
   const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
-  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}`;
+  const items = feedbackOf(issue.key);
+  const feedback = items.length ? feedbackBlock(issue.key, items) : "";
+  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}${feedback}`;
 }
 
 /** The table that says where a change stands: its pull request, CI and each agent's verdict. */
@@ -634,7 +786,9 @@ function standing(change) {
       const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
       const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && v.commit !== pr.head ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
-      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${v.note ? ` ${esc(v.note)}` : ""}${stale}</div>`;
+      const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
+      const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
+      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${why}</div>`;
     });
     rows.push(`<tr><th>${agent[0].toUpperCase()}${agent.slice(1)}</th><td>${lines.join("")}</td></tr>`);
   }
@@ -652,6 +806,11 @@ function decision(change) {
     const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
   }
+  if (change.limited) {
+    const old = staleNote(change);
+    const limits = change.waits.join("\n");
+    return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}&amp;limited=1" data-ask="Accept this change with its limitation?\n\n${esc(limits)}\n\nPull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept with this limitation</button>${sendBack}<div class="waits">Everything else has passed; only the playtester found it short of the issue:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>If you are fine with that, accept it with this limitation; otherwise send it back. ${old ? `<span class="old">${esc(old)}</span> ` : ""}${earlier}</div></div>`;
+  }
   return `<div class="decide"><button class="accept" disabled>Accept change</button>${sendBack}<div class="waits">Not ready to accept:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${earlier}</div></div>`;
 }
 
@@ -667,7 +826,7 @@ function page(hub, token) {
   for (const status of Object.keys(STATUS)) {
     const group = all.filter((change) => change.status === status);
     if (!group.length) continue;
-    const sweep = status === "merged" ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their folders are removed from the disk. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
+    const sweep = status === "merged" && group.some((change) => pictures(change)) ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their pictures and verdicts are removed from the disk; their feedback is kept until you delete it with the issue's own button. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
     nav += `<h3><span>${STATUS[status]} · ${group.length}</span>${sweep}</h3>`;
     nav += group
       .map((change) => `<a href="#${esc(anchor(change))}"><b>${esc(change.issues.map((i) => label(i.key)).join(" "))}</b> ${esc(heading(change))}<small>${change.pr ? `pull request #${change.pr.number} · ` : ""}${count(pictures(change), "picture")}</small></a>`)
@@ -687,14 +846,14 @@ function page(hub, token) {
 }
 
 /** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
-async function accept(number, head) {
+async function accept(number, head, limited = false) {
   const hub = await github();
   if (hub.error) return [502, `GitHub could not be asked: ${hub.error}`];
   const change = changes(hub).find((c) => c.pr?.number === number);
   if (!change) return [404, `Pull request #${number} is not one of the changes shown here.`];
   if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
   if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
-  if (change.waits.length) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  if (change.status === "bare" || (change.waits.length && !(limited && change.limited))) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
   try {
     await gh(["pr", "merge", String(number), "--merge", "--match-head-commit", head]);
   } catch (e) {
@@ -727,15 +886,26 @@ async function deleteMerged() {
   const kept = new Set(all.filter((change) => change.status !== "merged").flatMap((change) => change.issues.map((issue) => issue.key)));
   let gone = 0;
   let stayed = 0;
+  let noted = 0;
   for (const change of all.filter((c) => c.status === "merged")) {
     for (const issue of change.issues) {
       if (!issue.folder) continue;
-      if (kept.has(issue.key)) stayed++;
-      else if (clear(issue.key)) gone++;
+      if (kept.has(issue.key)) {
+        stayed++;
+        continue;
+      }
+      const left = clearAllButFeedback(issue.key);
+      if (left === null) {
+        if (clear(issue.key)) gone++;
+      } else if (left > 0) {
+        gone++;
+        noted++;
+      }
     }
     fs.rmSync(path.join(ROOT, ".changes", `${change.pr.number}.json`), { force: true });
   }
-  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}`];
+  const feedbackKept = noted ? ` Kept the feedback of ${count(noted, "issue")}: delete it with that issue's own button when you are done with it.` : "";
+  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}${feedbackKept}`];
 }
 
 /** Records the owner's note on a pull request sent back, against the commit it was sent back at. */
@@ -766,9 +936,9 @@ function serve(port) {
     }
     if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(await github(), token));
     if (request.method === "GET" && parts.length === 1 && parts[0] === "favicon.ico") return send(204, "text/plain", "");
-    if (request.method === "GET" && parts[0] === "img" && parts.length === 3) {
+    if (request.method === "GET" && (parts[0] === "img" || parts[0] === "fb") && parts.length === 3) {
       const [key, name] = [issueKey(parts[1]), pictureName(parts[2])];
-      const file = key && name && ownFolder(key) ? path.join(ROOT, key, name) : null;
+      const file = key && name && ownFolder(key) ? path.join(parts[0] === "fb" ? feedbackDir(key) : path.join(ROOT, key), name) : null;
       if (!file || !isPicture(file)) return send(404, "text/plain", "No such picture.");
       const stream = fs.createReadStream(file);
       stream.on("error", () => (response.headersSent ? response.destroy() : send(500, "text/plain", "Could not read the picture.")));
@@ -787,6 +957,18 @@ function serve(port) {
       if (!name) return send(400, "text/plain", "Not a picture.");
       return removePicture(key, name) ? send(200, "text/plain", "Deleted.") : send(404, "text/plain", "Nothing to delete.");
     }
+    if (request.method === "POST" && parts[0] === "pick" && parts.length === 3) {
+      if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
+      const [key, id] = [issueKey(parts[1]), Number(parts[2])];
+      if (!key || !Number.isInteger(id)) return send(400, "text/plain", "Not a feedback item.");
+      let body = "";
+      for await (const chunk of request) {
+        body += chunk;
+        if (body.length > 10) return send(400, "text/plain", "Send 1 or 0.");
+      }
+      if (body !== "1" && body !== "0") return send(400, "text/plain", "Send 1 or 0.");
+      return pick(key, id, body === "1") ? send(200, "text/plain", body === "1" ? "Ticked." : "Unticked.") : send(404, "text/plain", "No such feedback item.");
+    }
     if (request.method === "POST" && parts.length === 1 && parts[0] === "delete-merged") {
       if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
       const [status, said] = await deleteMerged();
@@ -798,7 +980,8 @@ function serve(port) {
       const head = new URL(request.url, "http://x").searchParams.get("head") ?? "";
       if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(head)) return send(400, "text/plain", "Not a pull request.");
       if (parts[0] === "accept") {
-        const [status, said] = await accept(number, head);
+        const limited = new URL(request.url, "http://x").searchParams.get("limited") === "1";
+        const [status, said] = await accept(number, head, limited);
         return send(status, "text/plain; charset=utf-8", said);
       }
       let note = "";
@@ -946,7 +1129,8 @@ else if (command === "dir") {
   const said = rest.slice(2).join(" ").trim().replace(/[.]$/, "");
   const verdict = allowed.find((v) => v.toLowerCase() === said.toLowerCase());
   if (!verdict) fail(`The ${agent}'s verdict is one of: ${allowed.join("; ")}.`);
-  if (verdict === "Not needed" && !found.note) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
+  if (verdict === "Not needed" && !found.note?.trim()) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
+  if (!CLEAN.includes(verdict) && !found.note?.trim()) fail(`"${verdict}" needs --note: what fell short or is to improve, and where it shows (name the picture), in plain words for the owner, who reads it beside the verdict.`);
   let commit = found.commit;
   if (!commit) {
     try {
@@ -967,6 +1151,80 @@ else if (command === "dir") {
     fs.writeFileSync(file, `${JSON.stringify({ ...readJson(file, {}), [agent]: entry }, null, 2)}\n`);
     console.log(`${label(path.basename(dir))}: ${agent} "${verdict}"${commit ? ` on ${commit.slice(0, 7)}` : ""}`);
   }
+} else if (command === "feedback") {
+  const { rest, found } = options(args, ["picture", "mockup", "output", "why"]);
+  const dir = folderOf(rest[0]);
+  const key = path.basename(dir);
+  if (rest.length === 1 && !Object.keys(found).length) {
+    const items = feedbackOf(key);
+    if (!items.length) console.log(`No feedback for ${label(key)}.`);
+    for (const f of items) console.log(`[${f.picked ? "x" : " "}] ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+    process.exit(0);
+  }
+  const [, agent, kind] = rest;
+  const text = rest.slice(3).join(" ").replace(/\s+/g, " ").trim();
+  const kinds = FEEDBACK[agent];
+  if (!kinds) fail("feedback needs the issue, the agent (designer or playtester), the kind and the text.");
+  if (!kinds[kind]) fail(`The ${agent}'s feedback is one of: ${Object.keys(kinds).join(", ")}.`);
+  if (!text) fail("Say what the feedback is.");
+  if (found.mockup && agent !== "designer") fail("Only the designer makes mock-ups.");
+  if (!found.picture && !found.output?.trim() && !found.why?.trim()) fail("Give a picture of the spot as it is today (--picture), or the output the feedback is about (--output), or say why nothing can be pictured (--why).");
+  fs.mkdirSync(dir, { recursive: true });
+  if (!ownFolder(key)) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  // A picture is one of the issue's own pictures (its name, or its path), copied, or a file from
+  // elsewhere, moved in. Every picture is checked before any is copied or moved, so that a
+  // failed command leaves every file where it was.
+  const same = (a, b) => fs.readFileSync(a).equals(fs.readFileSync(b));
+  const plan = (given) => {
+    const name = pictureName(path.basename(given));
+    if (!name) fail(`${given} is not a picture (.png, .jpg, .gif or .webp).`);
+    const to = path.join(feedbackDir(key), name);
+    const own = path.join(dir, name);
+    const ofIssue = given === name || path.resolve(given) === path.resolve(own);
+    if (ofIssue && isPicture(own)) {
+      if (isPicture(to) && !same(own, to)) fail(`There is already another feedback picture named ${name} for ${label(key)}: give the file another name.`);
+      return { name, from: own, copy: true };
+    }
+    if (given === name && isPicture(to)) return { name, from: to, copy: true };
+    if (!isPicture(given)) fail(`No picture at ${given}.`);
+    if (isPicture(to)) fail(`There is already a feedback picture named ${name} for ${label(key)}: give the file another name.`);
+    return { name, from: given, copy: false };
+  };
+  const plans = [found.picture, found.mockup].map((given) => (given ? plan(given) : null));
+  if (plans[0] && plans[1] && plans[0].name === plans[1].name && path.resolve(plans[0].from) !== path.resolve(plans[1].from)) fail("The picture and the mock-up need different names.");
+  fs.mkdirSync(feedbackDir(key), { recursive: true });
+  for (const p of plans) {
+    if (!p) continue;
+    const to = path.join(feedbackDir(key), p.name);
+    if (path.resolve(p.from) === path.resolve(to) || isPicture(to)) continue;
+    if (p.copy) fs.copyFileSync(p.from, to);
+    else move(p.from, to);
+  }
+  const picture = plans[0]?.name ?? "";
+  const mockup = plans[1]?.name ?? "";
+  const file = feedbackFile(key);
+  const raw = readJson(file, []);
+  const list = Array.isArray(raw) ? raw : [];
+  const id = list.reduce((top, f) => Math.max(top, Number.isInteger(f?.id) ? f.id : 0), 0) + 1;
+  const entry = { id, agent, kind, text, at: new Date().toISOString() };
+  if (picture) entry.picture = picture;
+  if (mockup) entry.mockup = mockup;
+  if (found.output?.trim()) entry.output = found.output.replace(/\s+$/, "");
+  if (found.why?.trim()) entry.why = found.why.trim();
+  list.push(entry);
+  fs.writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
+  console.log(`${label(key)}: feedback ${id} (${agent}, ${kind})`);
+} else if (command === "picked") {
+  let any = false;
+  for (const issue of issues()) {
+    for (const f of issue.feedback.filter((item) => item.picked)) {
+      any = true;
+      console.log(`${label(issue.key).padEnd(6)} ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+      if (f.picture) console.log(`${"".padEnd(10)}today: ${path.join(feedbackDir(issue.key), f.picture)}`);
+      if (f.mockup) console.log(`${"".padEnd(10)}mock-up: ${path.join(feedbackDir(issue.key), f.mockup)}`);
+    }
+  }
+  if (!any) console.log("Nothing is ticked.");
 } else if (command === "status") {
   const hub = await github();
   if (hub.error) fail(`GitHub could not be asked: ${hub.error}`);
@@ -975,8 +1233,8 @@ else if (command === "dir") {
   for (const change of all) {
     const names = change.issues.map((i) => label(i.key)).join(" ");
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
-    if (change.status === "bare") console.log(`${"".padEnd(16)}   Verdicts are recorded and no pictures are saved. It is not in the gallery: a change to the app needs its pictures first.`);
-    else for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    if (change.limited) console.log(`${"".padEnd(16)}   Only this holds it back: you can accept it with this limitation in the gallery.`);
     if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;
     if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);

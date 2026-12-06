@@ -133,7 +133,10 @@ name again. The command tells you what a picture still lacks. The owner reviews 
 and deletes them from there.
 
 When your report is written, record its verdict for that page, with the same words as your first
-line: `node scripts/proof.mjs verdict <issue,issue> playtester "It worked"`. Where one run covers
+line: `node scripts/proof.mjs verdict <issue,issue> playtester "It worked"`. Any other verdict
+needs `--note`: in two or three plain sentences for someone who has not read the issue, what
+worked, what fell short and where it shows (name the picture). The owner reads it beside the
+verdict in the gallery, and the command refuses the verdict without it. Where one run covers
 several issues, each issue's pictures go in its own folder; where there is no issue, give a short
 name in place of the number, such as `full-pass`. Pictures you take only to find your way stay in
 your scratch folder.
@@ -203,6 +206,15 @@ Then:
    yours, and keep it apart from the problems.
 7. **Not tried:** everything in the change you did not exercise, and why. Stated plainly.
 8. **Left as found:** that `stop` ran and what its last line said.
+
+Put each dislike and each question in the gallery's Feedback list too, where the owner reads it
+beside a picture and ticks what to act on:
+`node scripts/proof.mjs feedback <issue> playtester <dislike|question> "<it in a sentence or two>"
+--picture <file>`. The picture is the spot as it is: one of the issue's pictures (give its name,
+and it is copied) or one taken during this run (give its path, and it is moved in); take it while
+you are at the spot, never in a run of its own. Where the dislike is about a tool (the app driver,
+the gallery, a command's output), give `--output "<what it printed>"` instead; where nothing can
+be pictured, `--why "<why>"`.
 
 Liked and Disliked are honest or they are worthless. If nothing stood out, write "Nothing stood
 out". Do not invent praise to soften a failure, and do not invent complaints to look thorough.

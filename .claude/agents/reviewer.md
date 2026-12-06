@@ -18,7 +18,9 @@ repository, for scripts you need to run a check, and the issue's proof folder
 (`node scripts/proof.mjs dir <issue>`, with a short name in place of the number where there is no
 issue), for a picture your report rests on, its name starting `review-`, and your verdict: when your
 report is written, record it for the owner's proof gallery with the same words as your first line
-(`node scripts/proof.mjs verdict <issue,issue> reviewer "Done and working"`). If a check you run
+(`node scripts/proof.mjs verdict <issue,issue> reviewer "Done and working"`). Any other verdict
+needs `--note "<what is wrong or to correct, in plain words>"`: the owner reads it beside the
+verdict, and the command refuses the verdict without it. If a check you run
 rewrites tracked files (`npm run parity` does), put them back before you report.
 
 ## 1. Find out what the change is

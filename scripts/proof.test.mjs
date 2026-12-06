@@ -74,10 +74,11 @@ check("verdict refuses Not needed for the reviewer", !run("verdict", "7,8", "rev
 check("verdict refuses a bad issue", !run("verdict", "7,../x", "reviewer", "Done and working").ok && !fs.existsSync(path.join(proof, "7", "verdicts.json")));
 check("status: waiting with no verdicts", /Not ready\s+pull request #20\s+#7 #8/.test(run("status").out) && run("status").out.includes("No reviewer verdict is recorded for #7, #8."));
 run("verdict", "7,8", "reviewer", "done and working.", "--commit", HEAD);
-run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD);
-run("verdict", "7", "designer", "Good, with things to improve", "--commit", HEAD);
+check("verdict refuses a verdict short of a clean pass without a note", !run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD).ok && !run("verdict", "7", "designer", "Good, with things to improve", "--note", " ").ok);
+run("verdict", "7,8", "playtester", "It partly worked", "--commit", HEAD, "--note", "The name still lies on gold <b>.\nOnly at the far zoom (picture 04).");
+run("verdict", "7", "designer", "Good, with things to improve", "--commit", HEAD, "--note", "Keep names put while zooming.");
 let status = run("status").out;
-check("status: a failing verdict and a missing one are named", status.includes('The playtester answered "It partly worked" on #7.') && status.includes("No designer verdict is recorded for #8."), status);
+check("status: a failing verdict and a missing one are named", status.includes('The playtester answered "It partly worked" on #7: The name still lies on gold <b>. Only at the far zoom (picture 04).') && status.includes("No designer verdict is recorded for #8."), status);
 check("status: merged and no pull request", /Merged\s+pull request #19\s+#9/.test(status) && /No pull request\s+#5/.test(status), status);
 
 // the gallery
@@ -95,6 +96,7 @@ try {
   const token = /const TOKEN = "([0-9a-f]+)"/.exec(html)[1];
   check("page: a problem with no fix is shown and asked for", html.includes("<dt>The problem</dt><dd>The edge was too &lt;bright&gt;</dd>") && html.includes("Not written for this issue: what the fix is.") && html.includes("What the problem was and what the fix is has not been written for #7."));
   check("page: the problem and the fix come before the issue's pictures", html.indexOf("<dt>The problem</dt>") < html.indexOf('src="/img/7/01-first.png"'));
+  check("page: a verdict's note shows line by line under it, escaped", html.includes('<p class="why">The name still lies on gold &lt;b&gt;.</p><p class="why">Only at the far zoom (picture 04).</p>'));
   check("page: not ready, accept disabled", html.includes('<button class="accept" disabled>') && html.includes("Not ready to accept"));
   check("page: note comes before its picture", html.indexOf("The fixed screen: look at the edge") > 0 && html.indexOf("The fixed screen: look at the edge") < html.indexOf('<img loading="lazy" src="/img/7/01-first.png"'));
   check("page: details shown", html.includes("Step 1 · After the change · Dark theme · 1442 x 880 window · taken by the playtester"));
@@ -112,6 +114,18 @@ try {
   run("verdict", "8", "designer", "Not needed", "--note", "Nothing on screen changes for it", "--commit", HEAD);
   html = await get();
   check("page: ready, accept offered", html.includes(`data-url="/accept/20?head=${HEAD}"`) && html.includes("Ready for you"));
+  run("verdict", "7", "playtester", "It partly worked", "--note", "Clear only from two steps in (picture 04).", "--commit", HEAD);
+  html = await get();
+  let held = run("status").out;
+  check("page: held back only by It partly worked, accepting with the limitation is offered", html.includes(`data-url="/accept/20?head=${HEAD}&amp;limited=1"`) && html.includes("Accept with this limitation") && html.includes("Clear only from two steps in (picture 04).") && held.includes("you can accept it with this limitation in the gallery"), held);
+  check("accept without the limitation is refused", (await post(`/accept/20?head=${HEAD}`, token))[0] === 409 && !log().includes("pr merge"));
+  const failing = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  failing.prs[0].statusCheckRollup = [{ status: "COMPLETED", conclusion: "FAILURE" }];
+  fs.writeFileSync(stateFile, JSON.stringify(failing));
+  html = await get();
+  check("the limitation is not offered while anything else holds it back", !html.includes("Accept with this limitation") && (await post(`/accept/20?head=${HEAD}&limited=1`, token))[0] === 409 && !log().includes("pr merge"));
+  setState({});
+  run("verdict", "7", "playtester", "It worked", "--commit", HEAD);
 
   for (const [name, ci] of [["running", [{ status: "IN_PROGRESS", conclusion: "" }]], ["failed", [{ status: "COMPLETED", conclusion: "FAILURE" }]], ["none", []]]) {
     const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
@@ -165,7 +179,7 @@ try {
   };
   pass("5");
   for (const key of ["5", "9"]) run("about", key, "--problem", "Wrong", "--fix", "Righted");
-  run("verdict", "9", "reviewer", "Not done", "--commit", E);
+  run("verdict", "9", "reviewer", "Not done", "--commit", E, "--note", "The fix is missing.");
   prs([open(31, [9]), open(30, [9, 5])]);
   html = await get();
   status = run("status").out;
@@ -179,6 +193,11 @@ try {
   check("a fork's branch is left alone, and said to be", fork[0] === 200 && fork[1].includes("is in a fork and was left alone") && !log().slice(before.length).includes("api -X DELETE"), fork.join(" "));
   const odd = await post(`/accept/31?head=${E}`, token);
   check("a branch with an odd name is not deleted, and said not to be", odd[0] === 200 && odd[1].includes("feat/#1 was not deleted") && !log().slice(before.length).includes("api -X DELETE"), odd.join(" "));
+  run("verdict", "5", "playtester", "It partly worked", "--note", "Short at the far zoom.", "--commit", E);
+  prs([open(32, [5])]);
+  const limited = await post(`/accept/32?head=${E}&limited=1`, token);
+  check("accept with the limitation merges", limited[0] === 200 && log().includes(`pr merge 32 --merge --match-head-commit ${E}`), limited.join(" "));
+  run("verdict", "5", "playtester", "It worked", "--commit", E);
   check("send back is refused for a pull request that is not open", (await post(`/sendback/999?head=${E}`, token, "x"))[0] === 404 && (await post(`/sendback/30?head=${E}`, token, "x"))[0] === 404);
 
   // Files of the wrong shape are read as empty; a folder with verdicts and no pictures shows nothing.
@@ -192,20 +211,44 @@ try {
   status = run("status").out;
   check("files of the wrong shape do not take the page down", shaped.status === 200 && html.includes("Not given for this picture: theme, window size, who took it.") && status.includes("No reviewer verdict is recorded for #5."), `${shaped.status} ${status}`);
   check("a folder with verdicts and no pictures brings no change to the page, and status says its pictures are missing", !html.includes("pull request #40") && /No pictures yet\s+pull request #40\s+#77/.test(status) && (await post(`/accept/40?head=${E}`, token))[0] === 404, status);
+  run("feedback", "77", "playtester", "dislike", "Only feedback here", "--why", "It is about a sound");
+  html = await get();
+  status = run("status").out;
+  check("a change shown for its feedback alone is not accepted, and says why", html.includes("pull request #40") && html.includes("No proof pictures are saved for it yet") && html.includes('<button class="accept" disabled>') && (await post(`/accept/40?head=${E}`, token))[0] === 409 && !log().includes("pr merge 40") && status.includes("No proof pictures are saved for it yet") && !status.includes("Verdicts are recorded and no pictures"), status);
   check("a foreign Host is refused", await new Promise((resolve) => {
     http.get({ host: "127.0.0.1", port, path: "/", headers: { Host: "example.invalid" } }, (answer) => resolve(answer.statusCode === 403)).on("error", () => resolve(false));
   }));
 
   run("note", "5", "01-first.png", "Words", "--theme", "light");
+  // Feedback: each item a line with a box to tick, its pictures kept apart from the proof pictures.
+  const loose = path.join(root, "today.png");
+  fs.writeFileSync(loose, PNG);
+  check("feedback refuses an unknown kind, a mock-up from the playtester and an item with nothing to show", !run("feedback", "7", "designer", "dislike", "Words", "--why", "x").ok && !run("feedback", "7", "playtester", "dislike", "Words", "--mockup", loose).ok && !run("feedback", "7", "designer", "consider", "Words").ok && !fs.existsSync(path.join(proof, "7", "feedback.json")));
+  check("feedback moves a picture into the issue's feedback folder", run("feedback", "7", "designer", "consider", "Keep names put <i>", "--picture", loose).out.trim() === "#7: feedback 1 (designer, consider)" && fs.existsSync(path.join(proof, "7", "feedback", "today.png")) && !fs.existsSync(loose));
+  check("feedback copies one of the issue's own pictures, and takes output or a reason", run("feedback", "7", "designer", "polish", "Lighter edge", "--picture", "today.png", "--mockup", "01-first.png").ok && fs.existsSync(path.join(proof, "7", "01-first.png")) && fs.existsSync(path.join(proof, "7", "feedback", "01-first.png")) && run("feedback", "7", "playtester", "dislike", "Too long", "--output", "line one\nline <two>").ok && run("feedback", "7", "playtester", "question", "Why?", "--why", "It is about timing").ok);
+  html = await get();
+  check("page: the feedback list, each item with a box, its pictures and a marked mock-up", html.includes('data-pick="/pick/7/1"') && html.includes("Keep names put &lt;i&gt;") && html.includes('src="/fb/7/today.png"') && html.includes("Mock-up: not built, not proof") && html.includes("<pre>line one\nline &lt;two&gt;</pre>") && html.includes("No picture: It is about timing") && !html.includes('src="/img/7/today.png"'));
+  check("feedback pictures are served", (await fetch(`${base}/fb/7/today.png`)).status === 200 && (await fetch(`${base}/fb/7/none.png`)).status === 404);
+  check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
+  const ticked = await post("/pick/7/2", token, "1");
+  check("ticking an item is kept, and picked lists it", ticked[0] === 200 && /\[x\]\s+2\s+designer polish: Lighter edge/.test(run("feedback", "7").out) && run("picked").out.includes("polish: Lighter edge") && run("picked").out.includes(path.join(proof, "7", "feedback", "today.png")) && (await get()).includes('<li class="picked">'), run("picked").out);
+  const stray = path.join(root, "stray.png");
+  fs.writeFileSync(stray, PNG);
+  check("a failed feedback command moves nothing", !run("feedback", "7", "designer", "polish", "Words", "--picture", stray, "--mockup", path.join(root, "missing.png")).ok && fs.existsSync(stray) && !fs.existsSync(path.join(proof, "7", "feedback", "stray.png")));
+  check("a full path to one of the issue's own pictures copies it, and leaves it among the proof pictures", run("feedback", "7", "designer", "polish", "Words", "--picture", path.join(proof, "7", "01-first.png")).ok && fs.existsSync(path.join(proof, "7", "01-first.png")) && fs.existsSync(path.join(proof, "7", "feedback", "01-first.png")));
+  check("unticking it", (await post("/pick/7/2", token, "0"))[0] === 200 && run("picked").out.includes("Nothing is ticked."));
   // Delete all merged: merged changes go, an issue an open pull request also closes stays.
   for (const key of ["60", "61", "62"]) {
     fs.writeFileSync(path.join(run("dir", key).out.trim(), "01-first.png"), PNG);
   }
+  run("feedback", "60", "playtester", "dislike", "Kept after merging", "--why", "It is about a sound");
   prs([open(70, [60, 61], { state: "MERGED" }), open(71, [61]), open(72, [62])]);
   check("delete all merged needs the token", (await post("/delete-merged", "nope"))[0] === 403 && fs.existsSync(path.join(proof, "60")));
   html = await get();
   const swept = await post("/delete-merged", token);
-  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && !fs.existsSync(path.join(proof, "60")) && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && swept[1].includes("Kept the feedback of 1 issue") && !fs.existsSync(path.join(proof, "60", "01-first.png")) && fs.existsSync(path.join(proof, "60", "feedback.json")) && (await get()).includes('data-pick="/pick/60/1"') && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  const again = await post("/delete-merged", token);
+  check("delete all merged a second time deletes nothing and says so", again[0] === 200 && again[1].startsWith("Deleted the pictures of 0 merged issues.") && !again[1].includes("Kept the feedback") && fs.existsSync(path.join(proof, "60", "feedback.json")), again.join(" "));
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
