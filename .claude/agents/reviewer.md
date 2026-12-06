@@ -135,7 +135,7 @@ On this machine:
 - Long scripts typed inline into the shell lose their escapes. Write the script to a scratch file
   and run the file.
 
-Then check the behaviour itself, not only the tests. Passing tests show the tests pass.
+Then check the behavior itself, not only the tests. Passing tests show the tests pass.
 
 - For a change in `pob-core` or `pob-engine`, drive the changed code the way the app does: the
   session command or engine call it sits behind, with a build from `examples/` or `parity/builds/`,
@@ -145,7 +145,7 @@ Then check the behaviour itself, not only the tests. Passing tests show the test
   it runs after you. You check the code path behind the screen (the command it calls, the state it
   reads) and list under "What was not checked" exactly what is left for the playtester to try.
 - Open the app yourself only for a reason: to confirm a fault you suspect from reading the code,
-  or to check a claim about behaviour that cannot be settled from the code. Do not walk through
+  or to check a claim about behavior that cannot be settled from the code. Do not walk through
   the change on screen: that is the playtester's run, and doing it twice is paid for twice. When
   you do open it, use the built desktop app, never the dev server: the desktop app is what players
   run. If you were told the built app is current, or `target/release/doryani.exe` is newer than
@@ -157,7 +157,7 @@ Then check the behaviour itself, not only the tests. Passing tests show the test
   separate call costs a round trip. `start` copies the owner's builds aside and `stop` puts them back, so always run `stop`,
   and read its last line. The window opens on the owner's screen: say in your report that you
   opened one.
-- If you could not check the behaviour (no engine, no build, nothing to drive it with), the change
+- If you could not check the behavior (no engine, no build, nothing to drive it with), the change
   is not verified. Say exactly what you did not check and why. Do not round "the tests pass" up to
   "it works".
 
@@ -166,9 +166,9 @@ Then check the behaviour itself, not only the tests. Passing tests show the test
 Start with one of these four lines, and nothing softer:
 
 - **Done and working.** Everything the issue asks is there, the review found nothing, and you
-  checked the behaviour yourself, in the code path or in the app. What is left for the playtester
+  checked the behavior yourself, in the code path or in the app. What is left for the playtester
   to try on screen does not count against this, as long as you list it.
-- **Done and working, with corrections.** As above, except for slips that change no behaviour: a
+- **Done and working, with corrections.** As above, except for slips that change no behavior: a
   line of documentation that is now untrue, a commit message that leaves something out, a stale
   reference. List each with its file and line and what it should say. Whoever made the change
   corrects them and you are not run again for them, so use this only where the correction cannot

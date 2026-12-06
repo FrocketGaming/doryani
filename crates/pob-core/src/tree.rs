@@ -132,7 +132,7 @@ pub struct AscendancyInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub internal_id: Option<String>,
     pub start_node: Option<NodeId>,
-    /// Where upstream draws this ascendancy's background art: centred on (x, y), 2× width across.
+    /// Where upstream draws this ascendancy's background art: centered on (x, y), 2× width across.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<ArtRect>,
 }
@@ -182,7 +182,7 @@ pub struct ClassInfo {
     /// Base attributes (Str, Dex, Int) before any passives or items.
     #[serde(default)]
     pub base_attributes: [u32; 3],
-    /// Class portrait drawn in the tree's centre circle (art is drawn at 2× width, centred).
+    /// Class portrait drawn in the tree's center circle (art is drawn at 2× width, centered).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<ArtRect>,
     pub ascendancies: Vec<AscendancyInfo>,

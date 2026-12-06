@@ -179,7 +179,7 @@
             {#if i === firstGear}
               <li class="heading">
                 <p class="title"><span>Suggested gear</span></p>
-                <p class="detail">Each slot gets a stand-in for what to look for, equipped so the build's numbers include it and shown in <span class="sug">this colour</span> on the Items tab: it is a suggestion, not gear you own. It is a rare of the plain base that does most at this character's level, with the mods that add the most to {defence ? "damage, with survivability counted at half" : "damage"} at a middle roll of the best tier this level can have. Uniques listed would do more than it, at middle rolls, and this level can wear them.</p>
+                <p class="detail">Each slot gets a stand-in for what to look for, equipped so the build's numbers include it and shown in <span class="sug">this color</span> on the Items tab: it is a suggestion, not gear you own. It is a rare of the plain base that does most at this character's level, with the mods that add the most to {defence ? "damage, with survivability counted at half" : "damage"} at a middle roll of the best tier this level can have. Uniques listed would do more than it, at middle rolls, and this level can wear them.</p>
               </li>
             {/if}
             <li class={s.kind}>
@@ -280,7 +280,7 @@
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   /* ".hint.wide", not ".wide": the dialog is ".wide" too while a skill is being chosen, and this
-     margin would take the place of the one that centres it. */
+     margin would take the place of the one that centers it. */
   .check, .hint.wide { grid-column: 1 / -1; }
   .hint.wide { margin: -4px 0 0; line-height: 1.45; }
   .label { font-size: var(--t-xs); color: var(--ink-3); }

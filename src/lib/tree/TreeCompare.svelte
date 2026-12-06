@@ -75,7 +75,7 @@
         <div><dt><i class="dot theirs"></i>Only theirs</dt><dd>{d.onlyTheirs.length}</dd></div>
       </dl>
       {#if d.otherSet.length}
-        <p class="note">{d.otherSet.length} you both have {d.otherSet.length === 1 ? "is" : "are"} in a different weapon set (dashed ring in their set's colour).</p>
+        <p class="note">{d.otherSet.length} you both have {d.otherSet.length === 1 ? "is" : "are"} in a different weapon set (dashed ring in their set's color).</p>
       {/if}
       {#if !d.onlyMine.length && !d.onlyTheirs.length && !d.otherSet.length}
         <p class="note">Same passives as yours.</p>

@@ -12,12 +12,12 @@ export function skillUnmet(view: Pick<GroupView, "levelReq" | "requirements">, a
 }
 
 /** What the support gems need together that the character lacks ("25 Str for 5 red supports
- *  (you have 7)"); empty when met. Each support in an enabled skill needs 5 of its colour's
+ *  (you have 7)"); empty when met. Each support in an enabled skill needs 5 of its color's
  *  attribute, added up over the build. */
 export function supportUnmet(view: Pick<BuildView, "supportReq" | "calc">): string[] {
-  const COLOURS = ["red", "green", "blue"];
+  const COLORS = ["red", "green", "blue"];
   return (view.supportReq ?? []).flatMap((need, i) => {
     const have = view.calc.stats[NAMES[i]]?.value ?? 0;
-    return need > have ? [`${need} ${NAMES[i]} for ${need / 5} ${COLOURS[i]} support${need > 5 ? "s" : ""} (you have ${have})`] : [];
+    return need > have ? [`${need} ${NAMES[i]} for ${need / 5} ${COLORS[i]} support${need > 5 ? "s" : ""} (you have ${have})`] : [];
   });
 }

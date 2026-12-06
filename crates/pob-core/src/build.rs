@@ -393,12 +393,12 @@ impl Build {
                 let t = line.text.trim().to_lowercase();
                 let Some(rest) = t.strip_prefix("passives in radius ") else { continue };
                 let Some(of) = rest.strip_suffix("can be allocated").or_else(|| rest.strip_suffix("can be allocated without being connected to your tree")) else { continue };
-                let centre = match of.trim().strip_prefix("of ") {
+                let center = match of.trim().strip_prefix("of ") {
                     Some(name) => tree.data.nodes.iter().find(|n| n.kind == NodeKind::Keystone && n.name.eq_ignore_ascii_case(name.trim())),
                     None if of.trim().is_empty() => tree.node(*socket),
                     None => None,
                 };
-                let Some(c) = centre else { continue };
+                let Some(c) = center else { continue };
                 for n in &tree.data.nodes {
                     let d = ((n.x - c.x).powi(2) + (n.y - c.y).powi(2)).sqrt();
                     let inside = n.id != c.id && d <= area.outer && d >= area.inner;
@@ -724,7 +724,7 @@ impl Build {
         Ok((b, conv))
     }
 
-    /// Click behaviour: allocate along the shortest path, or deallocate (with orphans).
+    /// Click behavior: allocate along the shortest path, or deallocate (with orphans).
     pub fn toggle(&mut self, tree: &Tree, target: NodeId) -> Result<(), BuildError> {
         self.toggle_in(tree, target, 0)
     }

@@ -11,7 +11,7 @@
 //! A modifier applies when the skill has every flag it requires. Conditional modifiers
 //! (charges, "while…", enemy state) are counted, not applied, until configuration exists.
 //!
-//! Not modelled yet (reported in `notes`): accuracy/hit chance, enemy resistances and
+//! Not modeled yet (reported in `notes`): accuracy/hit chance, enemy resistances and
 //! armour, damage conversion and "gain as extra", damage over time and ailments.
 
 use crate::build::Build;
@@ -435,7 +435,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     for m in mods.iter().filter(|m| interesting(&m.name)) {
         out.factors.push(Factor { stat: m.name.clone(), kind: m.kind, value: m.value, source: m.source.clone() });
     }
-    out.notes.push("Enemy resistances, accuracy, conversion and damage over time aren't modelled yet.".into());
+    out.notes.push("Enemy resistances, accuracy, conversion and damage over time aren't modeled yet.".into());
     out
 }
 

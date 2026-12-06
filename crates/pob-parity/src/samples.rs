@@ -44,7 +44,7 @@ fn attributes(b: &Build) -> Result<([f64; 3], [f64; 3]), String> {
             need[i] = need[i].max(v["items"][id.to_string()]["req"][*req].as_f64().unwrap_or(0.0));
         }
     }
-    // Each support gem needs 5 of its colour's attribute, added up over the build's enabled skills
+    // Each support gem needs 5 of its color's attribute, added up over the build's enabled skills
     // (Path of Building's "Strength Support Gems" requirement).
     let mut supports = [0.0f64; 3];
     for g in b.skills.groups.iter().filter(|g| g.enabled) {

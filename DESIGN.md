@@ -212,9 +212,9 @@ components:
 This file records the system as the shipped code uses it. The source of truth is `src/app.css` (the tokens) and the components under `src/lib/`. It was written after the app, from the code, so the app does not follow every rule here: the places where it does not are listed at the end under Known departures.
 
 What is the code's and what is this document's:
-- From the code: every colour, size, radius, shadow and easing value; the token names (`gold`, `panel-2`, `r-sm`, `t-sm` and so on); the name "Night Sky Atlas"; and the meanings in the comments of `src/app.css` (gold is allocated stars, amber is under the eye, rose is over budget or removal, `good` is a change for the better, rarity and gem colours are game semantics).
-- This document's own words, not found in the code: the descriptive colour names (Constellation Gold, Eyepiece Amber and the rest), the rule names (The Under the Eye Rule and the rest), the type role names (display, headline, title, figure, body, label), the component names (ghost button, figure tile, stat row and the rest) and the keys under `spacing` and `components` in the frontmatter.
-- Colour keys ending in `-light` are the same token's value under `[data-theme="light"]`; in code both themes share one custom property name (`--gold`, not `--gold-light`).
+- From the code: every color, size, radius, shadow and easing value; the token names (`gold`, `panel-2`, `r-sm`, `t-sm` and so on); the name "Night Sky Atlas"; and the meanings in the comments of `src/app.css` (gold is allocated stars, amber is under the eye, rose is over budget or removal, `good` is a change for the better, rarity and gem colors are game semantics).
+- This document's own words, not found in the code: the descriptive color names (Constellation Gold, Eyepiece Amber and the rest), the rule names (The Under the Eye Rule and the rest), the type role names (display, headline, title, figure, body, label), the component names (ghost button, figure tile, stat row and the rest) and the keys under `spacing` and `components` in the frontmatter.
+- Color keys ending in `-light` are the same token's value under `[data-theme="light"]`; in code both themes share one custom property name (`--gold`, not `--gold-light`).
 - The code has no spacing tokens. The `spacing` block lists the pixel steps the code reuses for gaps and padding, keyed by their own number.
 - A frontmatter component entry gives the most common form of that component. Where sizes differ between places, the Components section gives the range and says which place has which.
 
@@ -224,12 +224,12 @@ What is the code's and what is this document's:
 
 The name is the code's own: `src/app.css` opens with it. The passive tree is a star chart on a near-black sky, and the rest of the app is the desk around the chart: flat panels of figures, lists and cards, ruled with thin lines like the margins of an atlas. Passives you have taken are gold stars: your constellation. Whatever is under the pointer, being previewed or being traced to its sources glows amber. Names of things (passives, items, gems, builds) are set in an italic serif, as star names are on a chart; everything else is a quiet sans with tabular figures.
 
-It is a dense working tool for players who plan builds: the same numbers as Path of Building, shown with where each one comes from. Density is high: body text is 13.5px, and controls run from 22px to 36px tall, most of them 26px to 32px. Colour is spent on meaning, not decoration: most of any screen is ink on panel.
+It is a dense working tool for players who plan builds: the same numbers as Path of Building, shown with where each one comes from. Density is high: body text is 13.5px, and controls run from 22px to 36px tall, most of them 26px to 32px. Color is spent on meaning, not decoration: most of any screen is ink on panel.
 
-Dark is the default. The light theme lights the panels (a lit desk) while the passive tree stays a night sky: the tree's stage carries `.night`, which puts the dark colours back for everything inside it, including the search box, controls and tooltips that float over the tree.
+Dark is the default. The light theme lights the panels (a lit desk) while the passive tree stays a night sky: the tree's stage carries `.night`, which puts the dark colors back for everything inside it, including the search box, controls and tooltips that float over the tree.
 
 **Key Characteristics:**
-- A dark star chart at the centre, flat ruled panels around it.
+- A dark star chart at the center, flat ruled panels around it.
 - Gold is yours or chosen, amber is under the eye, rose is loss: accents carry meaning.
 - Italic serif for names, sans for everything else, tabular figures throughout.
 - Compact controls on a 5px radius; 8px for things that float and for large cards.
@@ -238,7 +238,7 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 
 ## Colors
 
-A charcoal night with neutral grey ink, and a small set of accents with stated meanings. The dark surfaces, rules and inks are near-neutral greys (a trace of cool, no blue), so colour on screen always means something: a surface is never tinted.
+A charcoal night with neutral gray ink, and a small set of accents with stated meanings. The dark surfaces, rules and inks are near-neutral grays (a trace of cool, no blue), so color on screen always means something: a surface is never tinted.
 
 ### Primary
 - **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. `gold-dim` is for tracks, borders and fills only: it is under 4.5:1 on the panels in both themes, so gold text and marks are always `gold`. From there the code uses gold for what is yours, chosen or switched on:
@@ -263,7 +263,7 @@ A charcoal night with neutral grey ink, and a small set of accents with stated m
   - The game's "Corrupted" status: the Corrupted line in an item tooltip and the Corrupted chip when on.
 - **Better Green** (`good`): a change for the better to one of your figures: deltas beside figures in the Character panel, compare tables, the item card's edit effect, the passive tooltip's gain list. It appears nowhere else. Its opposite is always rose.
 - **Other Build Blue** (`theirs`): the other build in a comparison (tree compare, Compare builds): their passives, their name, their chips.
-- **Weapon set colours** (`set1` violet, `set2` teal; `theirs-set1`, `theirs-set2` for the compared build): passives allocated to weapon set I or II on the tree, their budget meters and the tree's allocation mode switch.
+- **Weapon set colors** (`set1` violet, `set2` teal; `theirs-set1`, `theirs-set2` for the compared build): passives allocated to weapon set I or II on the tree, their budget meters and the tree's allocation mode switch.
 
 ### Neutral
 - **Sky** (`ground`): the tree's sky and the app background. Also the recessed tone inside panels: inputs, figure tiles, list items, most segmented tracks.
@@ -274,20 +274,20 @@ A charcoal night with neutral grey ink, and a small set of accents with stated m
 - **Ink** (`ink`), **Second Ink** (`ink-2`), **Third Ink** (`ink-3`): values, names and primary text; secondary text and resting button labels; labels, hints, units and placeholders. Borders step to `ink-3` on focus or selection.
 - **Float** (`float-bg`): the slightly translucent fill of controls that sit on the tree (search, mode switch, zoom).
 
-### Game colours
+### Game colors
 These come from the game and are not interface accents.
-- **Rarity** (`r-normal`, `r-magic`, `r-rare`, `r-unique`): the colour of an item's name wherever it is shown, of a jewel's name in the passive tooltip, and of the swatch in each segment of the Create item rarity control. `r-suggested` marks stand-in gear proposed by the guided start (name, slot border, note border) so it is not taken for owned gear.
-- **Gem colours** (`g-1` strength, `g-2` dexterity, `g-3` intelligence, `g-0` none): a gem's name and its dot or ring.
-- `r-magic` is also the game's blue for the game's own stat text: the stat lines of a gem or support (gem card, support picker, the skill editor's support rows), an anoint's lines, and mod text in the trade search. It also marks a jewel: the dot standing in for a jewel that has no picture, and the dashed border of a jewel socket on a gear slot. The comment in `src/app.css` says rarity colours are "used only on item names and the rarity chip"; the code goes further, as listed here.
+- **Rarity** (`r-normal`, `r-magic`, `r-rare`, `r-unique`): the color of an item's name wherever it is shown, of a jewel's name in the passive tooltip, and of the swatch in each segment of the Create item rarity control. `r-suggested` marks stand-in gear proposed by the guided start (name, slot border, note border) so it is not taken for owned gear.
+- **Gem colors** (`g-1` strength, `g-2` dexterity, `g-3` intelligence, `g-0` none): a gem's name and its dot or ring.
+- `r-magic` is also the game's blue for the game's own stat text: the stat lines of a gem or support (gem card, support picker, the skill editor's support rows), an anoint's lines, and mod text in the trade search. It also marks a jewel: the dot standing in for a jewel that has no picture, and the dashed border of a jewel socket on a gear slot. The comment in `src/app.css` says rarity colors are "used only on item names and the rarity chip"; the code goes further, as listed here.
 
 ### Named Rules
 **The Under the Eye Rule.** Amber is for what is hovered, previewed, traced or pinned, and for what that preview would add. Apart from the caution note, nothing new should be amber at rest.
 
-**The Gold Name Rule.** A serif name is gold when it names a passive in a list (a stat line's sources, "Get more" candidates, the heatmap list, the planner, the anoint picker), the passive in a tooltip once allocated, or the current build. Item names take their rarity colour, gem names their gem colour, the other build's names `theirs`. Any other name is ink.
+**The Gold Name Rule.** A serif name is gold when it names a passive in a list (a stat line's sources, "Get more" candidates, the heatmap list, the planner, the anoint picker), the passive in a tooltip once allocated, or the current build. Item names take their rarity color, gem names their gem color, the other build's names `theirs`. Any other name is ink.
 
 **The Better and Worse Rule.** There are two cases in the code, and both end in rose. A change to one of your own figures, shown as a delta beside it or in a comparison, is `good` when better and `rose` when worse. The gain a candidate offers in a ranked list (a support, an anoint, a passive in the heatmap list or the planner, a mod in the trade search, the "power" line in the passive tooltip) is `gold`, and `rose` when it is a loss.
 
-**The Game Colours Rule.** Rarity and gem colours belong to game objects: names, dots, sockets and the game's own stat text. New work does not use them as interface accents.
+**The Game Colors Rule.** Rarity and gem colors belong to game objects: names, dots, sockets and the game's own stat text. New work does not use them as interface accents.
 
 ## Typography
 
@@ -300,7 +300,7 @@ These come from the game and are not interface accents.
 ### Hierarchy
 The role names are this document's. Sans sizes come from five tokens (`--t-xs` 11px, `--t-sm` 12.5px, `--t-md` 13.5px, `--t-lg` 16px, `--t-xl` 20px). Serif sizes are mostly raw pixels: 12, 13, 14, 15, 16, 17, 18, 19 and 26px all occur, and three serif uses take a token size (11px for a gear slot's item name when there is no picture, 12.5px for a gem's description, 20px for the three tab headings).
 
-- **Display** (serif italic 600, 26px, line height 1.2): the name of the one thing being edited: the item on the item card, the skill in the skill editor. Coloured by rarity or gem colour.
+- **Display** (serif italic 600, 26px, line height 1.2): the name of the one thing being edited: the item on the item card, the skill in the skill editor. Colored by rarity or gem color.
 - **Headline** (serif italic 600, 19px): dialog titles (no line height declared) and the name at the head of the gem card and the support picker (line height 1.2). Nearby sizes in the same role: 18px (the class in the import summary, a side's name in Compare builds), 17px (passive and item tooltip titles, the build name field, an empty state's title), 16px (a compare entry's name).
 - **Title** (serif italic 600, 15px): names in lists on the main tabs (skills, supports, uniques, anoints). Line height varies from none declared to 1.3. In the side panels and menus the same style runs at 13px or 14px.
 - **Figure** (sans 600, 16px): the headline numbers in figure tiles; 20px for the single main figure (DPS). The Stat index heading is also sans 600 at 16px.
@@ -308,10 +308,10 @@ The role names are this document's. Sans sizes come from five tokens (`--t-xs` 1
 - **Small body** (sans 400 or 600, 12.5px): the most used size: buttons, chips, secondary lines, table cells.
 - **Label** (sans 600, 11px, uppercase, `ink-3`): the `.label` class in `src/app.css` has 0.08em tracking and heads regions in panels ("Character", "Gear", "Jewels", a stat category) and columns. Components also write their own uppercase 11px labels, and their tracking varies: about nine at 0.08em, twelve at 0.06em (the label over a figure in a figure tile, tags, the rarity control) and three at 0.04em (Calcs card heads at 12.5px, item tooltip group heads). A count beside a label drops to weight 500 with no tracking. The same 11px size without uppercase is used for hints and units.
 
-Serif weight: names are 600. Weight 400 is used for the game's own prose (flavour text, a gem's description), the loading line, the list in the tree update notice and the small anoint name in the mod picker. Star names drawn on the tree's canvas are serif italic at 12px weight 450, or 14px weight 600 for the larger stars.
+Serif weight: names are 600. Weight 400 is used for the game's own prose (flavor text, a gem's description), the loading line, the list in the tree update notice and the small anoint name in the mod picker. Star names drawn on the tree's canvas are serif italic at 12px weight 450, or 14px weight 600 for the larger stars.
 
 ### Named Rules
-**The Names in Italic Rule.** The serif is for names and for the game's own voice, always italic: names of passives, items, gems, supports, jewels, builds and loadouts; dialog and card titles; flavour text and gem descriptions; the loading line and an empty state's title. Interface words (buttons, labels, figures, tabs, hints) are not serif.
+**The Names in Italic Rule.** The serif is for names and for the game's own voice, always italic: names of passives, items, gems, supports, jewels, builds and loadouts; dialog and card titles; flavor text and gem descriptions; the loading line and an empty state's title. Interface words (buttons, labels, figures, tabs, hints) are not serif.
 
 **The Upright Exceptions.** Two things are serif but not declared italic: the page heading of the Config, Calcs and Compare builds tabs (600, 20px) and the weapon set I and II buttons on the gear frame (600, 11px), whose Roman numerals are set in the serif. Do not extend upright serif beyond these.
 
@@ -323,8 +323,8 @@ Regions are divided by a 1px `rule` line, not by gaps or shadows. Inside a regio
 
 Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments and for the smallest buttons (the weapon set buttons, the level Auto toggle); 22px for one in-row reset button on Config. A new control is at least 24px on its short side.
 
-Width behaviour:
-- Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centred. The tree and Calcs use all the width; Config uses what the stat index leaves.
+Width behavior:
+- Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centered. The tree and Calcs use all the width; Config uses what the stat index leaves.
 - At 1500px and under, top bar buttons keep their icons and drop their words. Compare builds stacks its two columns at 1400px and under.
 - The gear and skills panel starts folded when the window is under 1500px wide and no choice has been saved; after that the saved choice wins.
 - Three parts respond to their own width with container queries, not the window's: the gear and skills panel (two columns from 640px), the item card (compact at 640px and under) and the skill editor (the gem card drops under the skill at 820px and under).
@@ -348,11 +348,11 @@ Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in bot
 
 Small, even corners. Controls, tiles, rows, chips and inset boxes take the 5px radius (`r-sm`, by far the most used); floating surfaces and large cards (menus, tooltips, dialogs, toasts, the tree's floating controls, the item picture well, Calcs and compare cards) take 8px (`r-md`). Segments inside the Settings and tree segmented controls, and `kbd` in the compare view, are 3px. Circles are for the game's round things: passive icons, sockets, gem dots, status dots and switch knobs. Switch tracks and small count badges are fully rounded.
 
-Borders are 1px and solid on controls, cards and surfaces. A dashed border means empty or unavailable: an empty socket, an empty jewel slot, a blocked gear slot, the "add a mod" button. Socket rings are 1.5px. Gear slots, the item picture well and the gem well are filled with a soft radial gradient from a lighter centre to a darker edge, as a lit recess for the art.
+Borders are 1px and solid on controls, cards and surfaces. A dashed border means empty or unavailable: an empty socket, an empty jewel slot, a blocked gear slot, the "add a mod" button. Socket rings are 1.5px. Gear slots, the item picture well and the gem well are filled with a soft radial gradient from a lighter center to a darker edge, as a lit recess for the art.
 
 Bars are thin: 4px with a 2px radius for budget meters and roll bars, a 2px line for the progress under the planner and heatmap list, 6px with a 3px radius for the Game data progress bar.
 
-Motion is short and quiet. Most state changes (colour, background, border, opacity) run at 120ms, some at 140ms or 150ms; transforms (chevrons, switch knobs, meter fills) run at 120ms to 200ms. The easing is `--ease-out`, `cubic-bezier(0.16, 1, 0.3, 1)`, with three exceptions listed under Known departures. Passive and item tooltips enter in 120ms with a fade and a 3px move (the passive tooltip rises, the item tooltip slides in from the side). `prefers-reduced-motion` sets every duration to zero.
+Motion is short and quiet. Most state changes (color, background, border, opacity) run at 120ms, some at 140ms or 150ms; transforms (chevrons, switch knobs, meter fills) run at 120ms to 200ms. The easing is `--ease-out`, `cubic-bezier(0.16, 1, 0.3, 1)`, with three exceptions listed under Known departures. Passive and item tooltips enter in 120ms with a fade and a 3px move (the passive tooltip rises, the item tooltip slides in from the side). `prefers-reduced-motion` sets every duration to zero.
 
 ## Components
 
@@ -364,7 +364,7 @@ Quiet outlines that only fill when they mean something.
 - **Ghost (the default):** transparent, `ink-2` text. Hover: `panel-2` background, `ink` text. Heights: 32px in the top bar and dialog footers, 30px in tabs (item card actions, the support picker's back button), 26px to 28px in rows and floating bars. On or selected: inside a tab, `panel-3` background, `ink` text, `ink-3` border; in the top bar, `panel-2` background and `ink` text with no border change.
 - **Filled primary:** `gold` fill and border, `ground` text, weight 600, no hover state. It confirms the surface's one action: the footer of the import dialog and of the guided start (32px tall, 0 14px, beside a ghost button), and the guided start's review bar (28px, 0 12px, beside two ghosts). In Game data it sits in the body, beside the line it acts on ("Sync", "Restart now"), and that dialog's footer has ghosts only.
 - **Outlined main action:** three tool panels mark their main action with gold on an outline instead of a fill, each differently: the planner ("Plan", "Take all": gold border and text on `panel-3`), the trade search ("Open trade site": `gold-dim` border, gold text) and Compare builds ("Compare": gold border, `ink` text on `panel-2`, 36px). See Known departures.
-- **Icon button:** a borderless square with a Lucide line icon in `ink-2` or `ink-3`. Sizes run from 20px to 32px: 26px is the usual one in panels and on the tree's popovers, 28px for a dialog's close button and a build's delete button, 30px for the tree's zoom buttons, 24px and 22px for the smallest in-row ones, 20px for a clear button inside a field (some of these are a text `×`, not a Lucide icon: see Known departures). The 32px settings gear has a `rule-strong` border like a ghost button. Hover: `ink` icon on `panel-3` in panels and on the tree, on `panel-2` in dialogs, the top bar and the compare views; the 20px ones change colour only.
+- **Icon button:** a borderless square with a Lucide line icon in `ink-2` or `ink-3`. Sizes run from 20px to 32px: 26px is the usual one in panels and on the tree's popovers, 28px for a dialog's close button and a build's delete button, 30px for the tree's zoom buttons, 24px and 22px for the smallest in-row ones, 20px for a clear button inside a field (some of these are a text `×`, not a Lucide icon: see Known departures). The 32px settings gear has a `rule-strong` border like a ghost button. Hover: `ink` icon on `panel-3` in panels and on the tree, on `panel-2` in dialogs, the top bar and the compare views; the 20px ones change color only.
 - **Preview-and-apply:** a ghost button whose click applies what hovering it previews (Take, Add support, a mod tier, a check-up action) turns its border and text `amber` on hover, with `amber-wash` behind where it has a fill.
 - **Destructive:** a delete icon turns `rose` on `rose-wash` on hover. A destructive button that needs a second click is "armed": `rose` border and text on `rose-wash`.
 - **Add:** a dashed ghost button that turns solid on hover.
@@ -373,10 +373,10 @@ Quiet outlines that only fill when they mean something.
 
 ### Switches and segments
 - **Switch:** a 30px by 17px pill, `ground` track with a `rule-strong` border, 11px `ink-3` knob. On: `gold-dim` track, `gold` border and knob, knob slides 13px. Used in Settings and the Character panel. The Skills tab has a smaller one: 24px by 14px, a `ground` track with a `rule-strong` edge, a 10px knob that slides 10px, and the same `gold-dim` track, `gold` edge and `gold` knob when on.
-- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the colour it allocates in (gold, `set1`, `set2`) instead of `panel-3`.
+- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the color it allocates in (gold, `set1`, `set2`) instead of `panel-3`.
 
 ### Chips
-- **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-colour filter carries an 8px dot in its gem colour. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control.
+- **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-color filter carries an 8px dot in its gem color. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control.
 - **Value chip (item card):** 26px tall on `ground`, with an `ink-3` label and an `ink` value. The Corrupted toggle turns `rose` on `rose-wash` when on.
 - **Tag:** a small bordered uppercase tag (11px, 600, 0.06em, `ink-3`) marks a property of a row ("local", "soon").
 - Small fully rounded chips also exist in the tree's side tools and the compare views; see Known departures.
@@ -394,7 +394,7 @@ Quiet outlines that only fill when they mean something.
 - **Heights:** 36px for search fields at the head of a picker or tab (gem picker, mod picker, anoint picker, the paste field in Compare builds); 30px for the support picker's search, which shares a row with 30px filter chips, and the item card's text edit; 34px for the guided start's fields; 28px for the select in Settings; 26px for number fields in Config.
 - **Focus:** the border steps to `ink-3`; the inner input has no outline of its own. Two dialogs step to `gold-dim` instead (see Known departures).
 - **Edit in place:** a name that can be renamed (the build name at 32px, an item's name) looks like text: transparent border and background. Hover shows a `rule-strong` border; focus shows an `ink-3` border on `ground`.
-- **Labelled field (top bar):** 36px, `panel-2`, `rule` border, a small label over a 13.5px weight 600 value.
+- **Labeled field (top bar):** 36px, `panel-2`, `rule` border, a small label over a 13.5px weight 600 value.
 - **Error:** a line of `rose` text at 12.5px.
 
 ### Navigation
@@ -405,18 +405,18 @@ Quiet outlines that only fill when they mean something.
 ### Menus, tooltips and dialogs
 - **Menu:** `panel-2`, `rule-strong` border, 8px radius, 6px padding, the float shadow. Widths run from 280px to 340px: 300px for the build list, 320px for loadouts, 340px for Export and Settings, 280px for the tree compare's build menu; the tree's context menu is at least 200px. A menu opens 6px under its button and may begin with a `.label`. Rows are full-width, 5px radius, `panel-3` on hover; a row can be a bold 12.5px title over an 11px `ink-3` description.
 - **Tooltip:** `panel-2`, `rule-strong` border, 8px radius, the float shadow, never interactive. Four exist:
-  - Passive tooltip: 12px by 14px padding, at most 340px wide, a serif italic 17px title, then sections divided by a 1px `rule-mid` top line: what it does, what a click would change (`good` and `rose` lists under an `amber` or `rose` label), flavour text in serif italic `ink-3`. Enters with a 3px rise.
-  - Item tooltip: 320px wide, 12px by 14px padding, a serif italic 17px title in the rarity colour. Enters with a 3px slide from the side.
-  - Gem tooltip: 340px wide, 12px by 14px padding, holding the gem card (serif italic 19px title in the gem colour). No entrance animation.
+  - Passive tooltip: 12px by 14px padding, at most 340px wide, a serif italic 17px title, then sections divided by a 1px `rule-mid` top line: what it does, what a click would change (`good` and `rose` lists under an `amber` or `rose` label), flavor text in serif italic `ink-3`. Enters with a 3px rise.
+  - Item tooltip: 320px wide, 12px by 14px padding, a serif italic 17px title in the rarity color. Enters with a 3px slide from the side.
+  - Gem tooltip: 340px wide, 12px by 14px padding, holding the gem card (serif italic 19px title in the gem color). No entrance animation.
   - Term tooltip: 10px by 12px padding, a sans 12.5px weight 600 title, 11px text, the "Yours:" line in gold.
 - **Dialog:** `panel`, `rule-strong` border, 8px radius, float shadow, 18px by 20px padding, a serif italic 19px title with a 28px close icon button, 32px footer buttons. Widths: 560px for Import (14px between blocks), 600px for Game data (16px between blocks) and the guided start, 980px for the guided start's wide step. Never wider than the window less 32px.
-- **Toast:** fixed at the bottom centre, `panel-2`, 8px radius, float shadow. An error has a `rose` border; a note has a `rule-strong` border and may carry one small button.
+- **Toast:** fixed at the bottom center, `panel-2`, 8px radius, float shadow. An error has a `rose` border; a note has a `rule-strong` border and may carry one small button.
 
 ### Stat row (signature)
 One line of the stat index: value (right-aligned, weight 600), text, a count in `ink-3`, a chevron. Hovering it washes the row in `amber-wash`, turns its value `amber` and lights its sources on the tree and gear. Clicked open, it lists its sources: each a serif italic name (gold for a passive, ink for an item) under an uppercase slot label. A pinned row keeps a 12% amber tint.
 
 ### Gear slot (signature)
-A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill from `panel-2` at the centre to `ground`, the item's picture inset with an art shadow. It follows the theme: a dark recess in the dark theme, a light one in the light theme, like the item card's picture well. Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, greyed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity colour. Sockets are 28px circles over the art with a 1.5px ring.
+A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill from `panel-2` at the center to `ground`, the item's picture inset with an art shadow. It follows the theme: a dark recess in the dark theme, a light one in the light theme, like the item card's picture well. Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, grayed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity color. Sockets are 28px circles over the art with a 1.5px ring.
 
 ### Budget meter (signature)
 Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set1`, `set2`). A preview adds an `amber` ghost segment and an amber `+n`; a removal shows a `rose` segment; over budget turns the figure and the ghost `rose`.
@@ -429,11 +429,11 @@ Controls that sit on the sky use `float-bg` and the 8px radius, 14px in from the
 These are for new work. Existing screens that do otherwise are listed under Known departures.
 
 ### Do:
-- **Do** take surface, text, border and accent colours from the tokens in `src/app.css`, so a screen works in both themes; check a new screen in light as well as dark.
+- **Do** take surface, text, border and accent colors from the tokens in `src/app.css`, so a screen works in both themes; check a new screen in light as well as dark.
 - **Do** keep amber for what is hovered, previewed, traced or pinned, and for a caution note.
 - **Do** keep gold for what is allocated, chosen, switched on or yours, and for a candidate's gain in a ranked list.
 - **Do** show a change to one of your figures in `good` when better and `rose` when worse, with the sign.
-- **Do** set the name of a passive, item, gem, support, jewel or build in serif italic 600, coloured by The Gold Name Rule; set interface words in the sans.
+- **Do** set the name of a passive, item, gem, support, jewel or build in serif italic 600, colored by The Gold Name Rule; set interface words in the sans.
 - **Do** use `.label` (11px, 600, 0.08em, uppercase, `ink-3`) for the heading of a region inside a panel and for column heads.
 - **Do** separate regions with a 1px `rule` line and step tone (`ground`, `panel`, `panel-2`, `panel-3`) for depth.
 - **Do** give controls the 5px radius and a 1px `rule-strong` border; give floating surfaces the 8px radius, a 1px border and `--shadow-float`.
@@ -445,12 +445,12 @@ These are for new work. Existing screens that do otherwise are listed under Know
 ### Don't:
 - **Don't** use amber for decoration or for a heading, and don't leave it on something that is not hovered, previewed, traced, pinned or a caution note.
 - **Don't** use gold for the main tab bar's active tab, for ordinary button hover or as a general highlight.
-- **Don't** use rarity or gem colours for anything but game objects and the game's own text.
+- **Don't** use rarity or gem colors for anything but game objects and the game's own text.
 - **Don't** use `rose` for emphasis; it means removal, over budget, unmet, worse, error or the game's Corrupted status.
 - **Don't** set buttons, labels, figures or hints in the serif, and don't extend upright serif beyond the three tab headings and the weapon set buttons.
 - **Don't** add shadows to panels, cards, tiles or rows, and don't add another shadow style.
-- **Don't** write a literal colour for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's socket colours are listed under Known departures.)
-- **Don't** add new radii, fully rounded chips, coloured left stripes or font sizes outside the tokens for ordinary controls and cards.
+- **Don't** write a literal color for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's socket colors are listed under Known departures.)
+- **Don't** add new radii, fully rounded chips, colored left stripes or font sizes outside the tokens for ordinary controls and cards.
 - **Don't** put a `.label` above a serif title as an ornament; it heads a region or a column.
 - **Don't** use text characters as icons; icons are Lucide line icons or the app's own SVG glyphs.
 
@@ -488,19 +488,19 @@ The app was built before these rules were written down, and in the places below 
 - `StartReview.svelte:33`: the review bar's buttons are 28px with 0 12px, against 32px with 0 14px in dialog footers.
 - No filled primary has a hover state.
 
-**Game colours as interface accents (The Game Colours Rule)**
+**Game colors as interface accents (The Game Colors Rule)**
 - `CalcsTab.svelte:235`: `r-magic` is the 2px left stripe on defence card heads.
-- `items/CompareView.svelte:106`: a compare entry has a 2px left stripe in the item's rarity colour.
+- `items/CompareView.svelte:106`: a compare entry has a 2px left stripe in the item's rarity color.
 
-**Coloured left stripes and border widths**
-- 2px coloured left borders appear in four places and nowhere else: Calcs card heads (`CalcsTab.svelte:232-235`), changed Config options (`ConfigTab.svelte:156-159`), the pinned card in Compare builds (`VersusTab.svelte:577`) and compare entries (`items/CompareView.svelte:106`).
+**Colored left stripes and border widths**
+- 2px colored left borders appear in four places and nowhere else: Calcs card heads (`CalcsTab.svelte:232-235`), changed Config options (`ConfigTab.svelte:156-159`), the pinned card in Compare builds (`VersusTab.svelte:577`) and compare entries (`items/CompareView.svelte:106`).
 
 **Shadows (The One Shadow Rule)**
 - `items/ItemCard.svelte:487`: the sticky comparison strip casts its own blurred shadow (`0 6px 12px -8px`).
 - `items/GearFrame.svelte:178`: sockets over a gear slot have a blurred drop shadow.
 - `items/GearFrame.svelte:157`: a suggested slot has an 18px inset glow in `r-suggested`.
 
-**Literal colours**
+**Literal colors**
 - `items/GearFrame.svelte`: the socket ring, socket fill and socket shadow over a gear slot are literal dark values, so sockets are dark discs in both themes.
 
 **Radii and pill shapes**

@@ -272,7 +272,7 @@ pub fn parse_pob_item(items: &Items, raw: &str, id: u32) -> Result<Item, ItemErr
 }
 
 /// Gem attributes Doryani models itself (identity, level, quality); the rest is kept for export.
-const GEM_MODELLED: &[&str] = &["skillId", "gemId", "nameSpec", "level", "quality"];
+const GEM_MODELED: &[&str] = &["skillId", "gemId", "nameSpec", "level", "quality"];
 
 /// An element's attributes, except the listed ones and those equal to the exporter's defaults.
 fn extra_attrs(n: roxmltree::Node<'_, '_>, skip: &[&str], defaults: &[(&str, &str)]) -> std::collections::BTreeMap<String, String> {
@@ -810,11 +810,11 @@ fn import_with(
             for e in &gem_els {
                 match find(*e) {
                     Some(def) if !def.support && active.is_none() => {
-                        active = Some(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
+                        active = Some(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
                     }
                     Some(def) if def.support => {
                         if supports.len() < MAX_SUPPORTS {
-                            supports.push(GemSlot { gem: def.id.clone(), level: level(*e).max(1), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
+                            supports.push(GemSlot { gem: def.id.clone(), level: level(*e).max(1), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) });
                         } else {
                             // More supports than Doryani has sockets for. PoB counts them all.
                             extra_supports.push(def.name.clone());
@@ -823,7 +823,7 @@ fn import_with(
                     }
                     // More active skills in the group: a meta gem's socketed spells (or any other
                     // active gem PoB keeps there). PoB applies the group's supports to all of them.
-                    Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELLED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) }),
+                    Some(def) => socketed.push(GemSlot { gem: def.id.clone(), level: level(*e).clamp(1, def.levels.len().max(1) as u32), quality: quality(*e), pob: extra_attrs(*e, GEM_MODELED, crate::export::GEM_DEFAULTS), children: kept_children(xml, *e, &[]) }),
                     // PoB writes some gems with a blank name (skills that have no gem item): the
                     // skill id then says which one it was, so the note never lists nothing.
                     None => {

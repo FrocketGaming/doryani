@@ -1,7 +1,7 @@
-/* Night Sky Atlas — tokens. The dark surfaces are charcoal: neutral greys, no blue in them.
+/* Night Sky Atlas — tokens. The dark surfaces are charcoal: neutral grays, no blue in them.
     Amber is reserved for "under the eye": hover, preview, traced sources.
    Dark is the default; [data-theme="light"] lights the panels. The passive tree is a night sky in
-   either theme: its stage carries .night, which puts the dark colours back for everything in it. */
+   either theme: its stage carries .night, which puts the dark colors back for everything in it. */
 :root, .night {
   --ground: #0b0b0d;
   --panel: #131315;
@@ -35,7 +35,7 @@
   --r-unique: #b98a62;
   --r-suggested: #c9a2ff;
 
-  /* Gem colours (Str / Dex / Int / none): used for gem names and dots only. */
+  /* Gem colors (Str / Dex / Int / none): used for gem names and dots only. */
   --g-1: #d68f84;
   --g-2: #8fc48b;
   --g-3: #8fabf0;

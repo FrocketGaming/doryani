@@ -142,7 +142,7 @@ pub fn parse_clipboard(items: &Items, text: &str, id: u32) -> Result<Item, ItemE
         let mut hint = None;
         let mut flavour = rarity == Rarity::Unique && sec.iter().all(|l| !l.chars().any(|c| c.is_ascii_digit()));
         if flavour && !explicit.is_empty() {
-            continue; // unique flavour text comes after the mods
+            continue; // unique flavor text comes after the mods
         }
         for raw in sec {
             if raw == "Corrupted" || raw == "Unidentified" || raw == "Mirrored" || is_property(raw) {

@@ -260,7 +260,7 @@ export function deltaText(d: Delta): string {
   return d.over ? `${main} · ${d.over}` : main;
 }
 
-/** Colour class for a delta: better, worse, or muted (a resistance that stays capped). */
+/** Color class for a delta: better, worse, or muted (a resistance that stays capped). */
 export const tone = (d: Delta | null | undefined): "up" | "down" | "soft" | "" =>
   !d ? "" : d.soft ? "soft" : d.sign > 0 ? "up" : d.sign < 0 ? "down" : "";
 

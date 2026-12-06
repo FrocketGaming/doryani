@@ -156,7 +156,7 @@
   /* Strong enough to tell which slot is which when it is empty (3:1 against the slot). */
   .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.8; }
   .filled-glyph { opacity: 0.9; color: var(--rc); }
-  /* Suggested gear (the guided start's stand-ins): its own colour, so it isn't taken for owned gear. */
+  /* Suggested gear (the guided start's stand-ins): its own color, so it isn't taken for owned gear. */
   .slot.suggested { border-color: var(--r-suggested); box-shadow: inset 0 0 0 1px var(--r-suggested), inset 0 0 18px color-mix(in srgb, var(--r-suggested) 28%, transparent); }
   .noart {
     position: absolute; left: 4px; right: 4px; bottom: 4px; font: italic 600 var(--t-xs) / 1.2 var(--serif);
