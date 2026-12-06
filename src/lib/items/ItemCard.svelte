@@ -8,7 +8,7 @@
   import ModPicker from "./ModPicker.svelte";
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -236,7 +236,7 @@
           {/if}
         </select>
         <span class="where">
-          {view.itemType}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
+          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
         </span>
       </div>
       {#if item.rarity === "Rare"}

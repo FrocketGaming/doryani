@@ -3,7 +3,7 @@
   import { app } from "../state.svelte";
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
   import { compare } from "./compare.svelte";
-  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel } from "./util";
+  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, typeLabel } from "./util";
 
   let { slot, jewel = null, onpaste }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void } = $props();
 
@@ -241,7 +241,7 @@
       <div class="attrs" role="radiogroup" aria-label="Item type">
         {#each [["All", slotBases.length] as const, ...types] as [t, n]}
           <button role="radio" aria-checked={activeType === t} class:on={activeType === t} onclick={() => (type = t)}>
-            {t}{#if rarity !== "Unique"}<span class="n">{n}</span>{/if}
+            {typeLabel(t)}{#if rarity !== "Unique"}<span class="n">{n}</span>{/if}
           </button>
         {/each}
       </div>

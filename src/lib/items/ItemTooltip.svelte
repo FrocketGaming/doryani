@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { app } from "../state.svelte";
   import type { Item, ItemView } from "../api";
-  import { itemColor } from "./util";
+  import { itemColor, typeLabel } from "./util";
 
   let {
     item,
@@ -46,7 +46,7 @@
   <header>
     <strong>{view.name}</strong>
     {#if item.name}<span class="base">{item.base}</span>{/if}
-    <span class="type">{item.rarity} {view.itemType} · item level {item.itemLevel}{item.quality ? ` · ${item.quality}% quality` : ""}</span>
+    <span class="type">{item.rarity} {typeLabel(view.itemType)} · item level {item.itemLevel}{item.quality ? ` · ${item.quality}% quality` : ""}</span>
   </header>
 
   {#if view.local.properties.length}
