@@ -240,7 +240,7 @@
   .chip.toggle.on { color: var(--ink); }
   .sets { display: inline-flex; gap: 2px; }
   .chip.set { cursor: pointer; color: var(--ink-3); }
-  .chip.set.on { color: var(--ink); border-color: var(--ink-3); }
+  .chip.set.on { color: var(--ink); border-color: var(--ink-3); background: var(--panel-3); }
   .chip.set:disabled { cursor: default; }
   .chip.set:disabled:not(.on) { opacity: 0.5; }
   /* On the tag line, at its far end: out of the way of the controls, which get the full width. */
