@@ -75,7 +75,21 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
             missing_png += 1;
             return Ok(None);
         };
-        let img = imageops::resize(&img.to_rgba8(), w * CELL, h * CELL, imageops::FilterType::Lanczos3);
+        let mut rgba = img.to_rgba8();
+        // A flask is drawn in three layers set side by side: the frame, the glass and the liquid.
+        // Stacked (glass, then liquid, then frame on top) they make the one full flask the game shows.
+        if dds.to_lowercase().contains("flasks/") && rgba.width() > rgba.height() {
+            let (lw, lh) = (rgba.width() / 3, rgba.height());
+            let flask = {
+                let layer = |i: u32| imageops::crop_imm(&rgba, i * lw, 0, lw, lh).to_image();
+                let mut flask = layer(1);
+                imageops::overlay(&mut flask, &layer(2), 0, 0);
+                imageops::overlay(&mut flask, &layer(0), 0, 0);
+                flask
+            };
+            rgba = flask;
+        }
+        let img = imageops::resize(&rgba, w * CELL, h * CELL, imageops::FilterType::Lanczos3);
         let file = format!("{}.webp", slug(dds));
         let enc = webp::Encoder::from_rgba(img.as_raw(), img.width(), img.height());
         std::fs::write(out.join(&file), &*enc.encode(85.0))?;
