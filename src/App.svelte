@@ -174,8 +174,10 @@
           {/if}
         </div>
       </div>
-      <!-- Your build's stat index; not beside a comparison, PoB's calculations or its config. -->
-      {#if app.tab !== "versus" && app.tab !== "calcs" && app.tab !== "config"}<StatIndex />{/if}
+      <!-- Your build's stat index. Beside the Config tab, so an option's effect on the numbers
+           shows as it is ticked; not beside a comparison or PoB's own calculations, which are
+           tables of the same numbers and need the width. -->
+      {#if app.tab !== "versus" && app.tab !== "calcs"}<StatIndex />{/if}
     {:else}
       <div class="loading">Charting the sky…</div>
     {/if}

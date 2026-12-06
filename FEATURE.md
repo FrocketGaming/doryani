@@ -153,7 +153,7 @@ Guide: [Calculations and configuration](docs/guide/calculations.md).
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
 | Calcs tab | PoB's own Calcs tab for the main skill. Underlined values have a breakdown: hover to see it, click to keep it open, click a passive or item in it to go there. Needs the engine. | `ui/CalcsTab.svelte`, `engine/lua/calcs.rs` | `engine:preview`, `engine:calcs_pass` |
-| Config tab | PoB's configuration (charges, buffs, conditions, the enemy), listing only the options that matter to the build. Changed options are marked and reset with one click; **Search options** and **Changed only** narrow the list. Needs the engine for the list. | `ui/ConfigTab.svelte`, `core/session/mod.rs` (`set_config`), `engine/lua/collect.rs` | `engine:preview`, `core:undo` |
+| Config tab | PoB's configuration (charges, buffs, conditions, the enemy), listing only the options that matter to the build. Changed options are marked and reset with one click; **Search options** and **Changed only** narrow the list. The Character panel stays beside it, so a ticked option shows in the numbers at once. Needs the engine for the list. | `ui/ConfigTab.svelte`, `core/session/mod.rs` (`set_config`), `engine/lua/collect.rs` | `engine:preview`, `core:undo` |
 
 ## Compare builds
 
