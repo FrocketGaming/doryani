@@ -242,7 +242,7 @@
     content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
     background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
   }
-  .switch.on i { background: var(--gold-dim); box-shadow: none; }
+  .switch.on i { background: var(--gold-dim); box-shadow: inset 0 0 0 1px var(--gold); }
   .switch.on i::after { transform: translateX(10px); background: var(--gold); }
   /* The "Main" marker in a list row. Not ".main": that is the editor's column, and everything in
      it would take this gold and this weight. */
