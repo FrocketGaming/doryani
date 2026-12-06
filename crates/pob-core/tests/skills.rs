@@ -122,7 +122,7 @@ fn replacing_a_support_is_one_change() {
 }
 
 #[test]
-fn support_gems_need_five_of_their_colour_each() {
+fn support_gems_need_five_of_their_color_each() {
     let d = data();
     let mut s = session(&d);
     let r = s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();

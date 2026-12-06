@@ -134,4 +134,4 @@ The state of issues and pull requests comes from GitHub through `gh`, asked agai
 
 ## Tracking changes
 
-Bugs and features are tracked as [GitHub issues](https://github.com/FrocketGaming/doryani/issues). Each user-visible bug or feature gets an issue, labelled `bug` or `enhancement`, and the commit that resolves it ends with `Fixes #<number>`, which closes the issue when it reaches `main`. Known work that isn't being done yet stays as an open issue. Chores such as wording changes need no issue.
+Bugs and features are tracked as [GitHub issues](https://github.com/FrocketGaming/doryani/issues). Each user-visible bug or feature gets an issue, labeled `bug` or `enhancement`, and the commit that resolves it ends with `Fixes #<number>`, which closes the issue when it reaches `main`. Known work that isn't being done yet stays as an open issue. Chores such as wording changes need no issue.

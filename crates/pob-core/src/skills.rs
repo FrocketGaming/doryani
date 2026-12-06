@@ -60,7 +60,7 @@ pub struct GemLevel {
     pub req: u32,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub mana: u32,
-    /// Mana per second while the skill is used, for skills that cost that way (channelled ones).
+    /// Mana per second while the skill is used, for skills that cost that way (channeled ones).
     #[serde(default, skip_serializing_if = "is_zero_f")]
     pub mana_per_sec: f64,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -456,7 +456,7 @@ impl Skills {
     }
 
     /// Strength, dexterity and intelligence the support gems need together: each support in an
-    /// enabled skill needs 5 of its colour's attribute, added up over the build (as PoB does in
+    /// enabled skill needs 5 of its color's attribute, added up over the build (as PoB does in
     /// CalcSetup: `slotSupportGemSocketsCount`).
     pub fn support_requirements(&self, gems: &Gems) -> [u32; 3] {
         let mut need = [0; 3];

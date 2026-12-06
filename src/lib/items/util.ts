@@ -1,4 +1,4 @@
-// Helpers for the Items tab: the in-game inventory layout, art lookup, rarity colours,
+// Helpers for the Items tab: the in-game inventory layout, art lookup, rarity colors,
 // and roll-range editing.
 
 import type { Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
@@ -106,7 +106,7 @@ export const rarityColor = (r: Rarity) => `var(--r-${r.toLowerCase()})`;
  *  item the player owns. Renaming the item makes it an ordinary one. */
 export const SUGGESTED = "Suggested ";
 export const isSuggested = (item: { name: string }) => item.name.startsWith(SUGGESTED);
-/** An item's colour: its rarity's, or the one kept for suggested gear. */
+/** An item's color: its rarity's, or the one kept for suggested gear. */
 export const itemColor = (item: { name: string; rarity: Rarity }) => (isSuggested(item) ? "var(--r-suggested)" : rarityColor(item.rarity));
 
 /** Same key pob-core's stat index uses: every number becomes "#". */

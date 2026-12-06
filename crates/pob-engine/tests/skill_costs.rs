@@ -46,7 +46,7 @@ fn every_skill_costs_what_pob_says_when_it_is_the_main_skill() {
     assert!(checked >= 3, "compared {checked} skills that cost mana");
 }
 
-/// A channelled skill costs mana each second it is used, not per use: that is its cost, from the
+/// A channeled skill costs mana each second it is used, not per use: that is its cost, from the
 /// gem data without the engine and from PoB with it.
 #[test]
 fn a_skill_that_costs_per_second_shows_that_cost() {

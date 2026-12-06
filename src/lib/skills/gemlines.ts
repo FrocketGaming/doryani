@@ -7,7 +7,7 @@
 const OPEN =
   /(?:^|\s)(?:a|an|the|and|or|but|to|of|for|with|by|per|from|in|on|at|as|into|than|that|which|when|while|if|within|against|is|are|be|has|have|deal|deals|dealing|gain|gains|grants|more|less|increased|reduced|additional|equal|other|their|your|you|up|not|no|also|can|cannot|causes?|instead|supported|total|inflict|upfront|elemental|unique|main|bow|maximum|base|all|any|each|every|this|these|those|its|it)$/i;
 
-/** The start of a new statement: a capitalised word, then a second word. */
+/** The start of a new statement: a capitalized word, then a second word. */
 const OPENS = /^[A-Z][A-Za-z'’-]*\s+\S/;
 
 /** One line of gem text as the statements in it, each to be shown on its own line. */

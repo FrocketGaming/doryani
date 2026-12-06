@@ -83,7 +83,7 @@ const newVersions = sortVer(Object.keys(after.trees));
 const newTrees = newVersions.filter((v) => !oldVersions.includes(v));
 const latestOld = oldVersions.at(-1), latestNew = newVersions.at(-1);
 const nodeLabel = (n) => `${n.name || "(unnamed)"} [${n.kind}${n.ascendancy ? `, ${n.ascendancy}` : ""}] #${n.id}`;
-// Only passives people care about by name; small nodes are summarised by count.
+// Only passives people care about by name; small nodes are summarized by count.
 const named = (d, nodesA, nodesB) => {
   const pick = (xs, src) => xs.filter((l) => { const id = Number(l.split("#").pop()); const n = src.get(id); return n && n.kind !== "normal" && n.kind !== "attribute"; });
   return { added: pick(d.added, nodesB), removed: pick(d.removed, nodesA), changed: pick(d.changed, nodesB) };

@@ -49,7 +49,7 @@ change shows in the app.
 - A problem the reviewer or the playtester finds in the change is fixed, and both run again on the
   fix: on what the fix changed and what sits beside it, not on the whole change again. Tell them
   what changed since their last run.
-- "Done and working, with corrections" lists slips that change no behaviour: a line of
+- "Done and working, with corrections" lists slips that change no behavior: a line of
   documentation, the wording of a commit message, a stale reference. Whoever made the change
   corrects them and shows in the report the corrected lines and `git diff <the commit reviewed>
   HEAD --stat`, which names only the files the corrections were in (and is empty when only a
@@ -85,7 +85,7 @@ alone. The report to the owner, and the pull request, carry all three of these:
 
 1. The reviewer's verdict on the code and the documentation, with its findings.
 2. The playtester's verdict on the change itself, from using it in the built desktop app.
-3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behaviour
+3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behavior
    before it, where that can still be shown); for a feature or enhancement, a walk-through, one
    picture a step, in the order a player would do it. Give each picture's path, and show the
    pictures themselves wherever they can be shown. Each picture has a note saying what it shows
@@ -110,9 +110,9 @@ report says that there are no pictures and why.
 ## Design system
 
 - `DESIGN.md` records the app's design system as the app uses it: the palette and what each
-  colour means, the type, the spacing and the named rules. The `designer` agent checks screens
+  color means, the type, the spacing and the named rules. The `designer` agent checks screens
   against it.
-- A change that adds to the design system or changes it (a new colour or meaning, a new kind of
+- A change that adds to the design system or changes it (a new color or meaning, a new kind of
   control, a new type size) updates `DESIGN.md` in the same pull request.
 
 ## Feature map

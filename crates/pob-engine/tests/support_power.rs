@@ -71,7 +71,7 @@ fn swapping_a_support_matches_the_build_with_the_swap_made() {
     assert!((without - removed).abs() <= 1e-6 * removed.max(1.0), "removal scored {without}, build without it {removed}");
 }
 
-/// Doryani's support gem requirement (5 per support of a colour) is Path of Building's: on the
+/// Doryani's support gem requirement (5 per support of a color) is Path of Building's: on the
 /// Stormweaver example nothing else needs strength, so PoB's strength requirement is that total.
 #[test]
 fn support_gem_requirements_match_path_of_building() {

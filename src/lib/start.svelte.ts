@@ -101,7 +101,7 @@ const GEAR_ALWAYS = ["life", "resistance", "strength", "dexterity", "intelligenc
 /** A base or unique has to add this much (percent) to be named. */
 const GEAR_WORTH = 0.5;
 
-/** A base a levelling character finds as an ordinary drop. Not the Runeforged and Runemastered
+/** A base a leveling character finds as an ordinary drop. Not the Runeforged and Runemastered
  *  versions (made at the Runeforge from a base, with Runic Ward in place of some defence), nor
  *  the bases that never drop (the Golden race rewards, the blades a skill conjures). */
 const SPECIAL_BASE = ["runeforged", "demigods", "not_for_sale"];
@@ -112,7 +112,7 @@ const meets = (b: ItemBase, have: number[]) => b.req.str <= have[0] && b.req.dex
 
 /** The plain bases of a type worth trying for a character of this level and these attributes:
  *  only ones it can wear, and of those, for armour, the highest of each defence kind (armour,
- *  evasion, energy shield and their mixes); for jewellery, each one, since they differ by implicit. */
+ *  evasion, energy shield and their mixes); for jewelry, each one, since they differ by implicit. */
 function basesToTry(type: string, level: number, have: number[], cls: string, bases: ItemBase[]): ItemBase[] {
   const wearable = bases.filter((b) => b.itemType === type && b.req.level <= level && meets(b, have));
   // Armour of the class's own kind of defence (armour for a Warrior, evasion and energy shield
@@ -673,7 +673,7 @@ class Starter {
         }
         // Equip it: a rare of that base (the weapon: of the base the plan chose) with the best
         // mods it can carry, each at a middle roll of the highest tier this level can have. It is
-        // named as a suggestion, and shown in its own colour, so it isn't taken for owned gear.
+        // named as a suggestion, and shown in its own color, so it isn't taken for owned gear.
         const wornBase = worn !== undefined ? app.view?.build.gear.items[String(worn)]?.base : undefined;
         const wear = base?.name ?? (g.type ? undefined : wornBase);
         if (wear && !ready) {

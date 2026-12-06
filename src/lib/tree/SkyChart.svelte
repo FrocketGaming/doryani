@@ -13,7 +13,7 @@
   let W = $state(0), H = $state(0);
   let dpr = 1;
 
-  // Camera: world point at screen centre, and pixels per world unit.
+  // Camera: world point at screen center, and pixels per world unit.
   let cam = { x: 0, y: 0, s: 0.05 };
   let mouse = $state({ x: 0, y: 0, inside: false });
   /** The Strength, Dexterity or Intelligence menu, for the attribute passives in `nodes`. With
@@ -54,11 +54,11 @@
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
     set1: "#b48cf2", set2: "#3fcab4", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a",
   };
-  /** Colour of your allocated passive by set (main tree gold, weapon sets their own). */
+  /** Color of your allocated passive by set (main tree gold, weapon sets their own). */
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
-  /** Colour of the compared build's passive by its set. */
+  /** Color of the compared build's passive by its set. */
   const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
-  /** Item rarity colours (app.css --r-*), for jewels drawn in their sockets. */
+  /** Item rarity colors (app.css --r-*), for jewels drawn in their sockets. */
   const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
 
   type Seg =
@@ -70,9 +70,9 @@
   let segs: Seg[] = [];
   let grid = new Map<string, TreeNode[]>();
   const CELL = 400;
-  let ascField: { x: number; y: number; r: number; image?: string; centred?: boolean } | null = null;
+  let ascField: { x: number; y: number; r: number; image?: string; centered?: boolean } | null = null;
   let art: TreeArt | null = null;
-  /** Nodes as drawn: the chosen ascendancy is moved into the centre circle, as in game. */
+  /** Nodes as drawn: the chosen ascendancy is moved into the center circle, as in game. */
   let shown = new Map<number, TreeNode>();
   let artFor: unknown = null;
   let mainBounds = { x0: -1, y0: -1, x1: 1, y1: 1 };
@@ -81,12 +81,12 @@
     const t = app.tree;
     if (!t) return;
     const asc = app.asc;
-    // Ascendancy subtrees are authored to fit the centre circle (radius ~1500, class starts
-    // ring it at ~1465). Shift the chosen one from its art's centre to the class centre.
+    // Ascendancy subtrees are authored to fit the center circle (radius ~1500, class starts
+    // ring it at ~1465). Shift the chosen one from its art's center to the class center.
     const ascBg = app.classInfo?.ascendancies.find((a) => a.id === asc)?.background;
-    const centre = app.classInfo?.background;
-    const dx = ascBg && centre ? centre.x - ascBg.x : 0;
-    const dy = ascBg && centre ? centre.y - ascBg.y : 0;
+    const center = app.classInfo?.background;
+    const dx = ascBg && center ? center.x - ascBg.x : 0;
+    const dy = ascBg && center ? center.y - ascBg.y : 0;
     stars = t.nodes
       // Sockets an item allocates (Voices' Sinister sockets, Zarokh's Gift) connect to nothing and
       // show only while granted, as in game. An anointed notable is lit like an allocated one.
@@ -121,11 +121,11 @@
       artFor = t;
       art = new TreeArt(t, () => redraw());
     }
-    // Upstream draws ascendancy art centred on background (x, y) at twice its listed width.
+    // Upstream draws ascendancy art centered on background (x, y) at twice its listed width.
     const bg = app.classInfo?.ascendancies.find((a) => a.id === asc)?.background;
     const an = stars.filter((n) => n.ascendancy);
-    if (bg && centre) {
-      ascField = { x: centre.x, y: centre.y, r: bg.width, image: bg.image, centred: true };
+    if (bg && center) {
+      ascField = { x: center.x, y: center.y, r: bg.width, image: bg.image, centered: true };
     } else if (bg) {
       ascField = { x: bg.x, y: bg.y, r: bg.width, image: bg.image };
     } else if (an.length) {
@@ -281,7 +281,7 @@
       ctx.globalAlpha = 1;
     };
     const cbg = app.classInfo?.background;
-    // Centre circle: the ascendancy's portrait under its own nodes, else the class portrait.
+    // Center circle: the ascendancy's portrait under its own nodes, else the class portrait.
     if (cbg) drawArt(ascField?.image ?? cbg.image, cbg.x, cbg.y, cbg.width, ascField?.image ? 0.42 : 0.3);
 
     // Graticule: right ascension spokes and declination circles around the tree's pole.
@@ -372,7 +372,7 @@
     const socketed = app.view?.build.gear.treeSockets ?? {};
 
     // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
-    // Icons take over from ~3px, so small passives are recognisable at mid zoom too.
+    // Icons take over from ~3px, so small passives are recognizable at mid zoom too.
     const ICON_FROM = 2.6, ICON_SPAN = 2;
     for (const n of stars) {
       const x = sx(n.x), y = sy(n.y);
@@ -405,7 +405,7 @@
           ctx.fill();
         } else if (n.kind === "jewelSocket") {
           // A socket is the one passive that stays a shape at every zoom: a heavy ring over a
-          // dark centre (so the paths stop at it), holding a gem cut once there is room for one.
+          // dark center (so the paths stop at it), holding a gem cut once there is room for one.
           const lw = Math.max(1.5, r * 0.24);
           ctx.fillStyle = SKY;
           ctx.beginPath();
@@ -416,7 +416,7 @@
           ctx.beginPath();
           ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
           ctx.stroke();
-          // The gem is outlined in an empty socket and filled, in its rarity colour, for a jewel.
+          // The gem is outlined in an empty socket and filled, in its rarity color, for a jewel.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
           const g = (r - lw) * 0.72;
           ctx.beginPath();
@@ -456,7 +456,7 @@
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
         ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - r, y - r, r * 2, r * 2);
         // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
-        // build's, grey = available.
+        // build's, gray = available.
         const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(185,185,192,0.5)";
         ctx.strokeStyle = rim;
         ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : on || add.has(n.id) || onlyTheirs ? Math.max(1.6, r * 0.12) : Math.max(1, r * 0.06);
@@ -528,7 +528,7 @@
     if (hotJewel) for (const id of hotJewel.nodes) if (alloc.has(id)) ring(id, C.amber, 3, 1.2);
     // Tree compare: yours that the other build doesn't have get a gold ring, so differences stand out.
     if (theirs) for (const id of alloc) if (!theirs.has(id)) ring(id, mineColor(mySet.get(id)), 3.5, 1.4);
-    // In both, but they have it in another set: a ring in their set's colour.
+    // In both, but they have it in another set: a ring in their set's color.
     if (theirs) for (const id of app.treeDiff?.otherSet ?? []) ring(id, theirColor(theirSet?.get(id)), 3.5, 1.6, [3, 2]);
     for (const id of add) ring(id, C.amber, 3, 1.4);
     for (const id of remove) ring(id, C.rose, 3, 1.4);
@@ -658,8 +658,8 @@
       spot.lines.forEach((line, i) => halo(line, spot.x, spot.y + i * 16, alloc.has(s.n.id) ? C.gold : C.ink2, dim ? 0.45 : 1));
       ctx.textAlign = "center";
     }
-    // A centred ascendancy is named by its portrait; only an off-centre field needs a label.
-    if (ascField && app.asc && !ascField.centred) {
+    // A centered ascendancy is named by its portrait; only an off-center field needs a label.
+    if (ascField && app.asc && !ascField.centered) {
       const label = app.asc.toUpperCase();
       // Inside the bottom of the field, clear of the class-start ring around it.
       const x = sx(ascField.x), y = sy(ascField.y + ascField.r * 0.86);

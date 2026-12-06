@@ -4,7 +4,7 @@ use super::model::Item;
 /// The rune-socket lines an item gets from what's in its sockets, as upstream
 /// Item:UpdateRunes builds them: each socketable's effects for the item's class (weapon,
 /// armour, caster) and for its specific type; equal effects add up; bonded effects are
-/// labelled "Bonded:". None if a socketable isn't known (the item keeps its lines as they are).
+/// labeled "Bonded:". None if a socketable isn't known (the item keeps its lines as they are).
 pub fn rune_lines(items: &Items, item: &Item) -> Option<Vec<String>> {
     let base = items.base(&item.base)?;
     let class = base.rune_class.as_deref();

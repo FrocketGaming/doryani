@@ -59,7 +59,7 @@ pub struct Computed {
 #[serde(rename_all = "camelCase")]
 pub struct CalcOutput {
     pub stats: BTreeMap<String, Computed>,
-    /// Lines the engine applied, and lines it recognised as conditional/other-actor (not applied).
+    /// Lines the engine applied, and lines it recognized as conditional/other-actor (not applied).
     pub applied: usize,
     pub conditional: usize,
     /// Item id → unmet requirements, e.g. "40 Str (you have 22)".
@@ -92,13 +92,13 @@ pub struct Mod {
 
 enum Parsed {
     Mods(Vec<Mod>),
-    /// Recognised but not applied (conditions, minions/allies, other items).
+    /// Recognized but not applied (conditions, minions/allies, other items).
     Conditional,
     Unknown,
 }
 
 fn stat_name(word: &str) -> Option<&'static str> {
-    // Game text capitalises "Maximum" in some places ("5% increased Maximum Mana").
+    // Game text capitalizes "Maximum" in some places ("5% increased Maximum Mana").
     let word = word.trim();
     let lowered;
     let word = match word.strip_prefix("Maximum ") {

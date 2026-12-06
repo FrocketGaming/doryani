@@ -154,7 +154,7 @@
   // then PoB's order) and says how many more the pinned panel has.
   const TIP_LINES = 8;
   const FIRST = ["TotalDPS", "CombinedDPS", "FullDPS", "TotalEHP", "Life", "EnergyShield", "FireResist", "ColdResist", "LightningResist", "ChaosResist"];
-  const prioritised = (cs: Change[]) => [...cs].sort((a, b) => (FIRST.indexOf(a.stat) + 1 || 99) - (FIRST.indexOf(b.stat) + 1 || 99));
+  const prioritized = (cs: Change[]) => [...cs].sort((a, b) => (FIRST.indexOf(a.stat) + 1 || 99) - (FIRST.indexOf(b.stat) + 1 || 99));
 
   // ---- Skills -------------------------------------------------------------------------------
   type Group = { id: number; active: { gem: string; level: number }; supports: { gem: string }[]; enabled: boolean };
@@ -237,7 +237,7 @@
       {:else if r.error}
         <p class="dim">{r.error}</p>
       {:else}
-        {@const all = prioritised(changed(r))}
+        {@const all = prioritized(changed(r))}
         {@const ch = full ? all : all.slice(0, TIP_LINES)}
         <div class="deltas">
           {#each ch as c (c.stat + c.minion)}
@@ -384,7 +384,7 @@
       {/if}
       {#if passives}
         <p class="legend under-header">
-          <span class="chip mine">Gold</span> notables only you have, <span class="chip theirs">Blue</span> only they have, <span class="chip">Grey</span> you both have. <span class="kmark"><KeystoneMark /></span> marks a keystone; click one to see it on the tree.
+          <span class="chip mine">Gold</span> notables only you have, <span class="chip theirs">Blue</span> only they have, <span class="chip">Gray</span> you both have. <span class="kmark"><KeystoneMark /></span> marks a keystone; click one to see it on the tree.
           <button class="link" onclick={() => { app.compareTreeWith("versus"); app.tab = "tree"; }}>Compare on the tree</button>
         </p>
         <div class="two">

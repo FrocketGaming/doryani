@@ -97,7 +97,7 @@
         <div class="bar" aria-hidden="true"><i style:transform="scaleX({spirit ? Math.min(1, reserved / spirit) : reserved ? 1 : 0})"></i></div>
         {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your spirit won't stay active.</p>{/if}
       {/if}
-      {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its colour's attribute.</p>{/each}
+      {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its color's attribute.</p>{/each}
       <label class="quest">
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
         Include campaign quest spirit (+100)

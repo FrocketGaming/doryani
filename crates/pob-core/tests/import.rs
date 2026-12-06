@@ -388,7 +388,7 @@ fn engine_results_reach_the_view() {
     assert!(time_lost["outer"].as_f64().unwrap() > 1000.0);
     assert!(time_lost["nodes"].as_array().unwrap().len() > 50);
 
-    // Skills: spirit per skill as PoB reserves it (Trinity 100, Charged Staff none), totalling the meter.
+    // Skills: spirit per skill as PoB reserves it (Trinity 100, Charged Staff none), totaling the meter.
     let groups = s.build.skills.groups.clone();
     let spirit = |name: &str| -> u64 {
         let i = groups.iter().position(|g| g.active.gem.contains(name) && g.pob.get("slot").is_none()).unwrap();

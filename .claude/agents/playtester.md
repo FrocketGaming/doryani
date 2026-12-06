@@ -108,9 +108,9 @@ Then, in this order:
 4. **Whether it can be read and reached.** At a normal window and at one narrower than 1500
    pixels; with the keyboard where the change takes keys. Is the wording clear to someone who has
    not read the issue? Is anything cut off, overlapping or flickering? How good it looks, the
-   light theme, colours and contrast are the `designer` agent's part, after you: do not measure
+   light theme, colors and contrast are the `designer` agent's part, after you: do not measure
    them. If something there stops you using the change, say so as a problem.
-5. **What else it touched.** A quick look at the neighbouring features on the same screen: does
+5. **What else it touched.** A quick look at the neighboring features on the same screen: does
    anything that worked before look or behave differently?
 
 Keep it in proportion. A one-word wording fix needs steps 1 and 4. A new panel needs all five.

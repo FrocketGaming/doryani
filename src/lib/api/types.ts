@@ -323,7 +323,7 @@ export interface BuildView {
   calc: CalcOutput;
   skills: GroupView[];
   /** Strength, dexterity and intelligence the support gems need together: 5 for each support of
-   *  that colour in an enabled skill. */
+   *  that color in an enabled skill. */
   supportReq: [number, number, number];
   spiritReserved: number;
   /** Spirit and what is reserved of it in weapon set I and in set II (with PoB's engine). */

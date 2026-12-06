@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A gem's picture from your game install (npm run extract-art), or its colour dot without one.
+  // A gem's picture from your game install (npm run extract-art), or its color dot without one.
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
 

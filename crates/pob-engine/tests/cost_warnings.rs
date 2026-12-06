@@ -19,8 +19,8 @@ fn settled(v: Value) -> Value {
     }
 }
 
-/// The Calcs screen without each section's colour name: Path of Building has several names for
-/// one colour, and which one comes up differs from one calculation to the next.
+/// The Calcs screen without each section's color name: Path of Building has several names for
+/// one color, and which one comes up differs from one calculation to the next.
 fn calcs_screen(mut v: Value) -> Value {
     if let Some(sections) = v["sections"].as_array_mut() {
         for section in sections {

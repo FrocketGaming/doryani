@@ -51,7 +51,7 @@ local function costed()
         local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
         g.mainActiveSkill = was
         if ok and type(o) == "table" then
-          -- A skill with no cost per use but one while it is used (channelled skills): mana a second.
+          -- A skill with no cost per use but one while it is used (channeled skills): mana a second.
           -- PoB also works out a per-second figure for skills that cost per use; that isn't this.
           local perSecond = not o.ManaHasCost and o.ManaPerSecondHasCost and type(o.ManaPerSecondCost) == "number" and o.ManaPerSecondCost or nil
           costs[#costs + 1] = { group = i, skill = g.gemList[1].skillId, mana = type(o.ManaCost) == "number" and o.ManaCost or 0, perSecond = perSecond }

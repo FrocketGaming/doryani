@@ -69,7 +69,7 @@ pub unsafe extern "C" fn call(cmd_ptr: *mut u8, cmd_len: usize, args_ptr: *mut u
     SESSION.with(|cell| {
         let mut guard = cell.borrow_mut();
         let Some(s) = guard.as_mut() else {
-            set_out("session not initialised".into());
+            set_out("session not initialized".into());
             return 2;
         };
         match s.call(&cmd, &args) {

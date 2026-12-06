@@ -68,7 +68,7 @@ pub struct BuildView {
     /// One entry per skill group, in build order.
     pub skills: Vec<GroupView>,
     /// Strength, dexterity and intelligence the build's support gems need together: 5 for each
-    /// support of that colour in an enabled skill (PoB's "Support Gems" requirement).
+    /// support of that color in an enabled skill (PoB's "Support Gems" requirement).
     pub support_req: [u32; 3],
     /// Spirit reserved by enabled persistent skills, against the character's spirit.
     pub spirit_reserved: u32,
