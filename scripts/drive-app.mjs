@@ -40,6 +40,9 @@ const DEV_EXE = path.join(DEV_TARGET, "release", "doryani.exe");
 const DEV_URL = "http://localhost:1420/";
 /** Written when build-dev succeeds: when, so that start dev can tell a later change to the sources. */
 const DEV_STAMP = path.join(DEV_TARGET, "doryani-dev-built.json");
+// Path of Building as staged for the app by every normal build, and the development copy's own.
+const STAGED_POB = path.join(ROOT, "src-tauri", "pob");
+const DEV_POB = path.join(DEV_TARGET, "release", "pob");
 /** Where proof pictures are kept (scripts/proof.mjs): beside the main checkout, or where this points. */
 const PROOF_DIR = process.env.DORYANI_PROOF_DIR ? path.resolve(process.env.DORYANI_PROOF_DIR) : null;
 const STATE_DIR = path.join(os.tmpdir(), "doryani-drive");
@@ -146,12 +149,23 @@ function newest(...places) {
  * What the development copy is built from, apart from src/, which it loads as it runs: the Rust
  * code, and the game data and example builds compiled into it. More than it strictly needs (a
  * crate's tests, crates the app does not use), which costs only a build-dev that has little to do.
- * src-tauri/gen is written by the build itself, so it is left out.
+ * src-tauri/gen is written by the build itself, so it is left out. So is src-tauri/pob: every
+ * normal build deletes it and copies it again, so its times say nothing; `start dev` compares
+ * which Path of Building it is instead (pobVersion).
  */
 const BUILT_FROM = [
-  ...["src", "Cargo.toml", "build.rs", "tauri.conf.json", "capabilities", "icons", "pob"].map((name) => path.join(ROOT, "src-tauri", name)),
+  ...["src", "Cargo.toml", "build.rs", "tauri.conf.json", "capabilities", "icons"].map((name) => path.join(ROOT, "src-tauri", name)),
   ...["crates", "data", path.join("parity", "builds"), "Cargo.toml", "Cargo.lock"].map((name) => path.join(ROOT, name)),
 ];
+
+/** Which Path of Building a copy of it is, from its VERSION file, or "" where it has none. */
+function pobVersion(dir) {
+  try {
+    return fs.readFileSync(path.join(dir, "VERSION"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
 
 /** When build-dev last succeeded, or 0 if it never did. */
 function devBuiltAt() {
@@ -208,9 +222,12 @@ function buildDev() {
     fail("The development copy did not build.");
   }
   // The built app's copy of Path of Building, so both run the same one.
+  // Copied again whenever it is another one, not only when the development copy has none.
   const pob = path.join(ROOT, "target", "release", "pob");
-  const devPob = path.join(DEV_TARGET, "release", "pob");
-  if (fs.existsSync(pob) && !fs.existsSync(devPob)) fs.cpSync(pob, devPob, { recursive: true });
+  if (fs.existsSync(pob) && (!fs.existsSync(DEV_POB) || pobVersion(pob) !== pobVersion(DEV_POB))) {
+    fs.rmSync(DEV_POB, { recursive: true, force: true });
+    fs.cpSync(pob, DEV_POB, { recursive: true });
+  }
   fs.writeFileSync(DEV_STAMP, JSON.stringify({ at: began }));
   console.log(`Built ${DEV_EXE}. Start it with: node scripts/drive-app.mjs start dev`);
 }
@@ -226,6 +243,8 @@ async function start(mode) {
   if (dev) {
     if (!devBuiltAt()) fail(`No development copy at ${DEV_EXE}. Build it with: node scripts/drive-app.mjs build-dev`);
     if (newest(...BUILT_FROM) > devBuiltAt()) fail("The Rust code or the game data changed since the development copy was built, so it could show the old behavior. Build it again (quick when little changed): node scripts/drive-app.mjs build-dev");
+    const staged = pobVersion(STAGED_POB);
+    if (staged && staged !== pobVersion(DEV_POB)) fail("The app now bundles another Path of Building than the development copy has. Build the app (npx tauri build --no-bundle), then the development copy again: node scripts/drive-app.mjs build-dev");
     if (!fs.existsSync(path.join(ROOT, "src", "wasm", "pob.wasm"))) fail("src/wasm/pob.wasm is missing. Build it with: npm run wasm");
     if (await serving()) fail(`Something already answers on ${DEV_URL}. Stop it first: the development copy must load this checkout's pages from a server this run starts.`);
   }
