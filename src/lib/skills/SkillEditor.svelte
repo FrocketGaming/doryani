@@ -60,7 +60,7 @@
   function remove() {
     if (!armRemove) {
       armRemove = true;
-      setTimeout(() => (armRemove = false), 3000);
+      setTimeout(() => (armRemove = false), 8000);
       return;
     }
     app.removeSkill(group);
@@ -89,7 +89,7 @@
       <div class="meta-row">
         <span class="chip type">{gem?.gemType}</span>
         {#each gem?.tags ?? [] as t}<span class="tag">{t}</span>{/each}
-        <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} />{armRemove ? "Click again to remove" : "Remove"}</button>
+        <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} /><span class="say"><span class:gone={armRemove}>Remove</span><span class:gone={!armRemove}>Click again to remove</span></span></button>
       </div>
       <h2>{gem?.name}</h2>
       <div class="chips">
@@ -247,6 +247,11 @@
     margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); cursor: pointer; white-space: nowrap;
   }
+  /* Both wordings share one place, so the button is as wide at rest as when it asks: a second
+     click lands on it, and it can't wrap to another line in between. */
+  .say { display: inline-grid; }
+  .say > span { grid-area: 1 / 1; }
+  .say > .gone { visibility: hidden; }
   .danger:hover, .danger.armed { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
 
   /* One row of columns, so a long note wraps in its own column instead of pushing a figure down. */
