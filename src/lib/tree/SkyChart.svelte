@@ -586,19 +586,76 @@
     const crowded = under.some((a, i) => under.some((b, j) => j > i && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]));
     const ringX = starts.reduce((t, s) => t + s.x, 0) / (starts.length || 1);
     const ringY = starts.reduce((t, s) => t + s.y, 0) / (starts.length || 1);
+    // What a class name should not sit on: the allocated stars (not the starts themselves) and
+    // the allocated links, as points along each in screen space.
+    const lit: [number, number, number][] = [];
+    for (const n of stars) if (n.kind !== "classStart" && alloc.has(n.id)) lit.push([sx(n.x), sy(n.y), starR(n) + 1]);
+    for (const g of segs) {
+      if (!alloc.has(g.a) || !alloc.has(g.b)) continue;
+      const a = byId.get(g.a), b = byId.get(g.b);
+      if (!a || !b) continue;
+      const steps = Math.max(2, Math.ceil((Math.hypot(a.x - b.x, a.y - b.y) * cam.s) / 6));
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        if (g.arc) {
+          let diff = g.a2 - g.a1;
+          while (diff > Math.PI) diff -= 2 * Math.PI;
+          while (diff < -Math.PI) diff += 2 * Math.PI;
+          const ang = g.a1 + diff * t;
+          lit.push([sx(g.cx + Math.cos(ang) * g.r), sy(g.cy + Math.sin(ang) * g.r), 1.5]);
+        } else lit.push([sx(a.x + (b.x - a.x) * t), sy(a.y + (b.y - a.y) * t), 1.5]);
+      }
+    }
+    const box = (left: number, y: number, w: number, h = 16) => [left - 3, y - 1, left + w + 3, y + h - 1];
+    const onLit = (b: number[]) => lit.some(([cx, cy, cr]) => cx + cr > b[0] && cx - cr < b[2] && cy + cr > b[1] && cy - cr < b[3]);
+    // Names keep about a word's width apart side by side, so two never read as one.
+    const APART = 12;
+    const onName = (b: number[]) => placed.some((p) => p[0] - APART < b[2] && b[0] < p[2] + APART && p[1] < b[3] && b[1] < p[3]);
+    type Spot = { x: number; y: number; align: CanvasTextAlign; lines: string[]; w: number };
     for (const s of starts) {
       const dx = s.x - ringX, dy = s.y - ringY;
-      let x = s.x, y = s.y + s.r + 6, left = s.x - s.w / 2;
-      if (crowded && Math.abs(dx) > Math.abs(dy) / 2) {
-        ctx.textAlign = dx < 0 ? "right" : "left";
-        x = s.x + Math.sign(dx) * (s.r + 6);
-        y = s.y - 6;
-        left = dx < 0 ? x - s.w : x;
-      } else if (crowded && dy < 0) {
-        y = s.y - s.r - 19;
+      const out = Math.sign(dx) || 1;
+      // The places round a start for a name of so many lines (16px each) and so wide: under,
+      // above, and beside it on either side, centered on the start's height; `gap` stands it
+      // further off the start.
+      const places = (lines: string[], w: number, gap = 0) => {
+        const h = lines.length * 16;
+        const under: Spot = { x: s.x, y: s.y + s.r + 6 + gap, align: "center", lines, w };
+        const above: Spot = { x: s.x, y: s.y - s.r - h - 3 - gap, align: "center", lines, w };
+        const side = (sign: number): Spot => ({ x: s.x + sign * (s.r + 6 + gap), y: s.y - h / 2 + 2, align: sign < 0 ? "right" : "left", lines, w });
+        return { under, above, side };
+      };
+      const one = places([s.label], s.w);
+      // Its resting place: under the start, or outside the ring when zoomed far out.
+      let rest = one.under;
+      if (crowded && Math.abs(dx) > Math.abs(dy) / 2) rest = one.side(out);
+      else if (crowded && dy < 0) rest = one.above;
+      // Where it would sit on what the player has allocated, it tries the other places round its
+      // start, the far side first; then, for "CLASS · ASCENDANCY", the same places with the two
+      // names on two lines, which fit a narrower gap. With none clear it stays at rest.
+      const tries = [rest, rest === one.above ? one.under : one.above, one.side(out), one.side(-out)];
+      const parts = s.label.split(" · ");
+      if (parts.length === 2) {
+        const two = places(parts, Math.max(...parts.map((p) => ctx.measureText(p).width)));
+        tries.push(rest === one.above ? two.above : two.under, rest === one.above ? two.under : two.above, two.side(out), two.side(-out));
       }
-      placed.push([left - 3, y - 1, left + s.w + 3, y + 15]);
-      halo(s.label, x, y, alloc.has(s.n.id) ? C.gold : C.ink2, dim ? 0.45 : 1);
+      // Last, the same places a little further off the start, before giving up.
+      for (const gap of [10, 20]) {
+        const far = places([s.label], s.w, gap);
+        tries.push(far.under, far.above, far.side(out), far.side(-out));
+        if (parts.length === 2) {
+          const two = places(parts, Math.max(...parts.map((p) => ctx.measureText(p).width)), gap);
+          tries.push(two.under, two.above, two.side(out), two.side(-out));
+        }
+      }
+      const leftOf = (p: Spot) => (p.align === "center" ? p.x - p.w / 2 : p.align === "right" ? p.x - p.w : p.x);
+      const boxOf = (p: Spot) => box(leftOf(p), p.y, p.w, p.lines.length * 16);
+      // A spot must also keep off the names already set, so that a name left at rest never lies
+      // over one that moved. With no spot clear of both, it keeps off the names at least.
+      const spot = tries.find((p) => !onLit(boxOf(p)) && !onName(boxOf(p))) ?? tries.find((p) => !onName(boxOf(p))) ?? rest;
+      ctx.textAlign = spot.align;
+      placed.push(boxOf(spot));
+      spot.lines.forEach((line, i) => halo(line, spot.x, spot.y + i * 16, alloc.has(s.n.id) ? C.gold : C.ink2, dim ? 0.45 : 1));
       ctx.textAlign = "center";
     }
     // A centred ascendancy is named by its portrait; only an off-centre field needs a label.
