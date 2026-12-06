@@ -199,6 +199,13 @@
     return () => clearTimeout(timer);
   });
 
+  /** The kind of mod a weight is for, from its trade id ("implicit.stat_…"), when it isn't an
+   *  ordinary explicit mod. A base's implicit and the explicit mod of the same wording are two
+   *  mods to the trade site, weighed apart, and would otherwise be two rows with one name. */
+  const kindOf = (id: string) => {
+    const k = id.split(".")[0];
+    return k === "explicit" || k === id ? "" : k;
+  };
   const used = $derived((result?.weights ?? []).filter((w) => w.used));
   const left = $derived((result?.weights.length ?? 0) - used.length);
   const top = $derived(Math.max(0, ...used.map((w) => w.gain)));
@@ -338,7 +345,7 @@
           <tbody>
             {#each shown as w (w.id)}
               <tr>
-                <td class="mod">{w.text}</td>
+                <td class="mod">{w.text}{#if kindOf(w.id)}{" "}<span class="kind" title="Weighed as the item's {kindOf(w.id)} mod, apart from an explicit mod with the same wording">{kindOf(w.id)}</span>{/if}</td>
                 <td class="num gain"><i style:width="{top > 0 ? Math.max(2, (w.gain / top) * 100) : 0}%"></i><span>{pct(w.gain)}</span></td>
                 <td class="num dim">{w.weight >= 100 ? Math.round(w.weight) : w.weight.toPrecision(3)}</td>
               </tr>
@@ -406,6 +413,10 @@
   td { padding: 5px 8px; border-bottom: 1px solid var(--rule); }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mod { color: var(--r-magic); }
+  .kind {
+    margin-left: 4px; padding: 0 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3);
+  }
   .gain { position: relative; width: 190px; }
   .gain i { position: absolute; right: 0; top: 4px; bottom: 4px; background: var(--amber-wash); border-right: 2px solid var(--gold-dim); }
   .gain span { position: relative; padding-right: 8px; font-weight: 600; color: var(--gold); }
