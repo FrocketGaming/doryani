@@ -22,9 +22,9 @@ After every fix or feature, the agents below look at the work, in this order, be
 done and before its pull request is opened. Give each the issue number, the branch, what was changed and how the
 change shows in the app.
 
-1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code with the code-review skill,
-   runs the tests and checks the work against its issue. It answers "Done and working", "Not done"
-   or "Not verified". On "Not done", fix what it lists and run it again.
+1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code (with the code-review skill
+   for a large change), runs the tests the change can affect and checks the work against its issue. It answers "Done and working", "Done and working, with
+   corrections", "Not done" or "Not verified". On "Not done", fix what it lists and run it again.
 2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
    work. It uses the change in the built desktop app (`scripts/drive-app.mjs`) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
@@ -39,14 +39,26 @@ change shows in the app.
    work", with defects, ranked suggestions and quality-of-life ideas. Give it the playtester's
    report as well.
 
-- A problem the reviewer or the playtester finds is fixed, and both run again on the fix.
+- Review goes a pull request at a time: one fix or feature, or a few small ones that share a
+  screen. A batch of many changes is split before it is reviewed, not after.
+- A problem the reviewer or the playtester finds in the change is fixed, and both run again on the
+  fix: on what the fix changed and what sits beside it, not on the whole change again. Tell them
+  what changed since their last run.
+- "Done and working, with corrections" lists slips that change no behaviour: a line of
+  documentation, the wording of a commit message, a stale reference. Whoever made the change
+  corrects them and shows in the report the corrected lines and `git diff <the commit reviewed>
+  HEAD --stat`, which names only the files the corrections were in (and is empty when only a
+  commit message changed); the reviewer does not run again for them.
+- A problem that was there before the change (the playtester's and the designer's "Seen in
+  passing") gets an issue of its own. It does not hold the change back and is not fixed in it.
 - A defect the designer lists (contrast below standard, clipped text, a control with no visible
   focus) makes its verdict "Needs work". What it names is fixed, the reviewer and the playtester
   run again on the fix, and then the designer looks again.
 - The designer's suggestions and ideas are passed on to the owner as written, like the
   playtester's dislikes. They are the owner's to choose from: they are not built in the same
   change unless the owner asks.
-- Work is reported as done only on "Done and working" and "It worked" ("Done and working" alone
+- Work is reported as done only on "Done and working" (or "Done and working, with corrections"
+  once the corrections are made) and "It worked" (the reviewer's verdict alone
   where there was nothing to walk through), and, for a change to what is on screen, when the
   designer has run and answered "Good as it is" or "Good, with things to improve". Anything else is reported as exactly what the agents
   said, with what could not be checked.
@@ -95,6 +107,10 @@ report says that there are no pictures and why.
   `fix-offhand-import`), the branch is pushed, and a pull request is opened for it.
 - The pull request lists the issues it closes (`Closes #12`), says what was tested and how,
   and says plainly what was not tested.
+- An issue the pull request does not close is never written straight after "close", "fix" or
+  "resolve" in any form ("not fixed: #12" closes #12 when the pull request merges). Write "left
+  open: #12". Give the reviewer the draft of the pull request's text with the change, so that it reads it for
+  this before the pull request is opened.
 - A pull request is merged only when the owner asks for it.
 
 ## Releases
