@@ -134,6 +134,9 @@ input { caret-color: var(--amber); }
 ::-webkit-scrollbar-thumb { background: var(--rule-strong); border-radius: 10px; border: 3px solid var(--panel); }
 ::-webkit-scrollbar-track { background: transparent; }
 
+/* A key to press, the same wherever the app names one: its own font, a thin edge. */
+kbd { padding: 0 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm); font: 600 var(--t-xs) var(--sans); color: var(--ink-2); }
+
 /* Small-caps style region labels, as on chart margins. */
 .label {
   font-size: var(--t-xs);

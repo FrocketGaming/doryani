@@ -135,7 +135,6 @@
   .paste:hover { background: var(--panel-3); }
   .hint { margin: 8px 2px 0; font-size: var(--t-sm); color: var(--ink-3); line-height: 1.5; }
   code { font-size: var(--t-xs); color: var(--ink-2); }
-  kbd { padding: 0 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm); font: 600 var(--t-xs) var(--sans); color: var(--ink-2); }
 
   h2 { display: flex; align-items: center; gap: 8px; margin: 22px 2px 8px; }
   h2 span { font-weight: 500; letter-spacing: 0; }
