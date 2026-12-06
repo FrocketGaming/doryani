@@ -7,6 +7,7 @@ colors:
   panel-2: "#1b1b1e"
   panel-3: "#252529"
   rule: "#232327"
+  rule-mid: "#3a3a40"
   rule-strong: "#66666c"
   ink: "#ececee"
   ink-2: "#b9b9c0"
@@ -39,6 +40,7 @@ colors:
   panel-2-light: "#eef1f6"
   panel-3-light: "#e2e7f0"
   rule-light: "#d8dee8"
+  rule-mid-light: "#b4bcc9"
   rule-strong-light: "#7b8494"
   ink-light: "#131a29"
   ink-2-light: "#3b4760"
@@ -268,7 +270,7 @@ A charcoal night with neutral grey ink, and a small set of accents with stated m
 - **Panel** (`panel`): bars, side panels, tab backgrounds, dialogs.
 - **Raised Panel** (`panel-2`): menus, tooltips, toasts, inset boxes, the hover tone of quiet buttons.
 - **Pressed Panel** (`panel-3`): the "on" or selected tone of buttons, chips and segments; row hover inside a menu; meter tracks.
-- **Rule** (`rule`) and **Strong Rule** (`rule-strong`): 1px dividers between regions and sections (`rule`), and the border of most controls, cards and floating surfaces (`rule-strong`). Scrollbar thumbs are `rule-strong`. `rule-strong` is the edge of a control, so it is kept at 3:1 or better against the surfaces controls sit on (WCAG 1.4.11): in the dark theme 3.45 on `ground`, 3.25 on `panel` and 3.01 on `panel-2` (2.68 on `panel-3`, the pressed fill, where the fill itself marks the control); in the light theme 3.04 or better on all four. `rule` is for dividers only and is not held to that.
+- **Rule** (`rule`), **Mid Rule** (`rule-mid`) and **Strong Rule** (`rule-strong`): 1px dividers between regions and sections (`rule`), and the border of most controls, cards and floating surfaces (`rule-strong`). `rule-mid` sits between them, for a line that is not the edge of a control but must show on a floating surface, where `rule` is too faint: the dividers between the sections of an item tooltip and a passive tooltip (the item tooltip keeps one `rule-strong` line, the one that closes its header); and the edge of a tag or key cap, which is a label and cannot be pressed (the LOCAL tag on a mod line, the "main" tag on the Compare tab, the "soon" tag in the tab bar, and the key caps under "Paste item to compare", in the compare view and in the search field). Scrollbar thumbs are `rule-strong`. `rule-strong` is the edge of a control, so it is kept at 3:1 or better against the surfaces controls sit on (WCAG 1.4.11): in the dark theme 3.45 on `ground`, 3.25 on `panel` and 3.01 on `panel-2` (2.68 on `panel-3`, the pressed fill, where the fill itself marks the control); in the light theme 3.04 or better on all four. `rule` is for dividers only and is not held to that.
 - **Ink** (`ink`), **Second Ink** (`ink-2`), **Third Ink** (`ink-3`): values, names and primary text; secondary text and resting button labels; labels, hints, units and placeholders. Borders step to `ink-3` on focus or selection.
 - **Float** (`float-bg`): the slightly translucent fill of controls that sit on the tree (search, mode switch, zoom).
 
@@ -374,7 +376,7 @@ Quiet outlines that only fill when they mean something.
 - **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the colour it allocates in (gold, `set1`, `set2`) instead of `panel-3`.
 
 ### Chips
-- **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-colour filter carries an 8px dot in its gem colour.
+- **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-colour filter carries an 8px dot in its gem colour. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control.
 - **Value chip (item card):** 26px tall on `ground`, with an `ink-3` label and an `ink` value. The Corrupted toggle turns `rose` on `rose-wash` when on.
 - **Tag:** a small bordered uppercase tag (11px, 600, 0.06em, `ink-3`) marks a property of a row ("local", "soon").
 - Small fully rounded chips also exist in the tree's side tools and the compare views; see Known departures.
@@ -403,7 +405,7 @@ Quiet outlines that only fill when they mean something.
 ### Menus, tooltips and dialogs
 - **Menu:** `panel-2`, `rule-strong` border, 8px radius, 6px padding, the float shadow. Widths run from 280px to 340px: 300px for the build list, 320px for loadouts, 340px for Export and Settings, 280px for the tree compare's build menu; the tree's context menu is at least 200px. A menu opens 6px under its button and may begin with a `.label`. Rows are full-width, 5px radius, `panel-3` on hover; a row can be a bold 12.5px title over an 11px `ink-3` description.
 - **Tooltip:** `panel-2`, `rule-strong` border, 8px radius, the float shadow, never interactive. Four exist:
-  - Passive tooltip: 12px by 14px padding, at most 340px wide, a serif italic 17px title, then sections divided by a 1px `rule-strong` top line: what it does, what a click would change (`good` and `rose` lists under an `amber` or `rose` label), flavour text in serif italic `ink-3`. Enters with a 3px rise.
+  - Passive tooltip: 12px by 14px padding, at most 340px wide, a serif italic 17px title, then sections divided by a 1px `rule-mid` top line: what it does, what a click would change (`good` and `rose` lists under an `amber` or `rose` label), flavour text in serif italic `ink-3`. Enters with a 3px rise.
   - Item tooltip: 320px wide, 12px by 14px padding, a serif italic 17px title in the rarity colour. Enters with a 3px slide from the side.
   - Gem tooltip: 340px wide, 12px by 14px padding, holding the gem card (serif italic 19px title in the gem colour). No entrance animation.
   - Term tooltip: 10px by 12px padding, a sans 12.5px weight 600 title, 11px text, the "Yours:" line in gold.

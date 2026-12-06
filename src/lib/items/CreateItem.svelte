@@ -347,10 +347,10 @@
   .search input::placeholder { color: var(--ink-3); }
   .attrs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .attrs button {
-    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-mid);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
-  .attrs button:hover { color: var(--ink); }
+  .attrs button:hover { color: var(--ink); border-color: var(--rule-strong); }
   .attrs button.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .attrs .n { font-size: var(--t-xs); font-weight: 500; color: var(--ink-3); }
   .level {

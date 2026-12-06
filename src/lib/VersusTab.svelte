@@ -615,7 +615,7 @@
   .gname { font-weight: 600; }
   .groups li.main .gname { color: var(--gold); }
   .theirs-side .groups li.main .gname { color: var(--theirs); }
-  .tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--ink-3); }
+  .tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--ink-3); }
   .sups { display: block; font-size: var(--t-xs); color: var(--ink-3); }
   .config th small { display: block; font-size: var(--t-xs); color: var(--ink-3); }
 </style>

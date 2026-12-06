@@ -100,15 +100,15 @@
   strong { font: italic 600 17px/1.2 var(--serif); color: var(--rc); }
   .base { color: var(--ink); }
   .type { font-size: var(--t-xs); color: var(--ink-3); }
-  .props { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--rule-strong); font-size: var(--t-sm); }
+  .props { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--rule-mid); font-size: var(--t-sm); }
   .props div { display: flex; justify-content: space-between; color: var(--ink-2); }
   .props b { font-weight: 600; color: var(--ink-2); }
   .props b.aug { color: var(--ink); }
-  .req { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--rule-strong); font-size: var(--t-sm); color: var(--ink-2); }
+  .req { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--rule-mid); font-size: var(--t-sm); color: var(--ink-2); }
   .req.bad { color: var(--rose); }
   .miss { display: block; font-size: var(--t-xs); }
   ul { list-style: none; margin: 0; padding: 8px 0; display: grid; gap: 3px; font-size: var(--t-sm); }
-  ul + ul { border-top: 1px solid var(--rule-strong); }
+  ul + ul { border-top: 1px solid var(--rule-mid); }
   li { display: flex; justify-content: space-between; gap: 10px; color: var(--ink); }
   li.implicit { color: var(--ink-2); }
   li.head { justify-content: flex-start; gap: 6px; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
@@ -121,5 +121,5 @@
   .sock.filled { border-style: solid; border-color: var(--ink-3); }
   .sock img { width: 20px; height: 20px; object-fit: contain; }
   .jsock { font-size: var(--t-xs); color: var(--ink-3); }
-  .extra { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--rule-strong); }
+  .extra { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--rule-mid); }
 </style>
