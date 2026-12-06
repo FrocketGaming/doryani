@@ -43,25 +43,25 @@ colors:
   ink-light: "#131a29"
   ink-2-light: "#3b4760"
   ink-3-light: "#5b677e"
-  gold-light: "#8a6610"
+  gold-light: "#82600f"
   gold-dim-light: "#b99b56"
-  amber-light: "#bf4f14"
-  amber-wash-light: "rgba(191, 79, 20, 0.11)"
-  rose-light: "#bf2f4c"
-  rose-wash-light: "rgba(191, 47, 76, 0.09)"
-  good-light: "#1f7a3b"
+  amber-light: "#9b4010"
+  amber-wash-light: "rgba(155, 64, 16, 0.11)"
+  rose-light: "#ac2a44"
+  rose-wash-light: "rgba(172, 42, 68, 0.09)"
+  good-light: "#1e7539"
   theirs-light: "#2768ad"
   set1-light: "#7347c0"
-  set2-light: "#147f70"
+  set2-light: "#127265"
   theirs-set1-light: "#a63a95"
   theirs-set2-light: "#61700c"
   r-normal-light: "#4f5768"
   r-magic-light: "#3550c4"
-  r-rare-light: "#806a00"
+  r-rare-light: "#7a6500"
   r-unique-light: "#8e5526"
   r-suggested-light: "#7440c9"
   g-1-light: "#ad4535"
-  g-2-light: "#377534"
+  g-2-light: "#367333"
   g-3-light: "#3459bb"
   g-0-light: "#4f5768"
   float-bg-light: "rgba(247, 248, 251, 0.94)"
@@ -319,7 +319,7 @@ A fixed desktop shell, full window height, no page scroll: a 48px top bar (brand
 
 Regions are divided by a 1px `rule` line, not by gaps or shadows. Inside a region, spacing is tight: 2px between joined controls, 4px and 6px between items in a row or grid, 8px and 10px between a control's parts and between rows, 12px to 16px for panel padding, 18px to 24px for the padding of a dialog, a card's head band or a tab's working column. These are the steps the code reuses, not tokens; other values occur.
 
-Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments; 22px for the smallest (the weapon set buttons, the level Auto toggle).
+Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments and for the smallest buttons (the weapon set buttons, the level Auto toggle); 22px for one in-row reset button on Config. A new control is at least 24px on its short side.
 
 Width behaviour:
 - Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centred. The tree and Calcs use all the width; Config uses what the stat index leaves.
@@ -413,7 +413,7 @@ Quiet outlines that only fill when they mean something.
 One line of the stat index: value (right-aligned, weight 600), text, a count in `ink-3`, a chevron. Hovering it washes the row in `amber-wash`, turns its value `amber` and lights its sources on the tree and gear. Clicked open, it lists its sources: each a serif italic name (gold for a passive, ink for an item) under an uppercase slot label. A pinned row keeps a 12% amber tint.
 
 ### Gear slot (signature)
-A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill written as literal dark values (`#10172a` to `#05070d`), the item's picture inset with an art shadow. It stays dark in the light theme although it is not inside `.night` (see Known departures). Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, greyed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity colour. Sockets are 28px circles over the art with a 1.5px ring.
+A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill from `panel-2` at the centre to `ground`, the item's picture inset with an art shadow. It follows the theme: a dark recess in the dark theme, a light one in the light theme, like the item card's picture well. Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, greyed art. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity colour. Sockets are 28px circles over the art with a 1.5px ring.
 
 ### Budget meter (signature)
 Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set1`, `set2`). A preview adds an `amber` ghost segment and an amber `+n`; a removal shows a `rose` segment; over budget turns the figure and the ghost `rose`.
@@ -446,7 +446,7 @@ These are for new work. Existing screens that do otherwise are listed under Know
 - **Don't** use `rose` for emphasis; it means removal, over budget, unmet, worse, error or the game's Corrupted status.
 - **Don't** set buttons, labels, figures or hints in the serif, and don't extend upright serif beyond the three tab headings and the weapon set buttons.
 - **Don't** add shadows to panels, cards, tiles or rows, and don't add another shadow style.
-- **Don't** write a literal colour for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's literal colours are listed under Known departures.)
+- **Don't** write a literal colour for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's socket colours are listed under Known departures.)
 - **Don't** add new radii, fully rounded chips, coloured left stripes or font sizes outside the tokens for ordinary controls and cards.
 - **Don't** put a `.label` above a serif title as an ornament; it heads a region or a column.
 - **Don't** use text characters as icons; icons are Lucide line icons or the app's own SVG glyphs.
@@ -480,7 +480,7 @@ The app was built before these rules were written down, and in the places below 
 - `ImportDialog.svelte:156`, `StartGuide.svelte:282`: fields in these two dialogs focus to a `gold-dim` border; every other field focuses to `ink-3`.
 
 **Primary buttons**
-- `GameData.svelte:43,64`: the two filled gold buttons sit in body rows, and both can be on screen; the footer (`GameData.svelte:120-123`) has ghosts only.
+- `GameData.svelte:43,64`: the filled gold button (Restart now, or Sync when no restart is waiting) sits in a body row, never two at once; the footer (`GameData.svelte:120-123`) has ghosts only.
 - `tree/Planner.svelte:336-338`, `items/TradeSearch.svelte:395`, `VersusTab.svelte:513`: three classes named `primary` that are gold outlines, each styled differently, outside any dialog.
 - `StartReview.svelte:33`: the review bar's buttons are 28px with 0 12px, against 32px with 0 14px in dialog footers.
 - No filled primary has a hover state.
@@ -498,7 +498,7 @@ The app was built before these rules were written down, and in the places below 
 - `items/GearFrame.svelte:157`: a suggested slot has an 18px inset glow in `r-suggested`.
 
 **Literal colours**
-- `items/GearFrame.svelte:140-141,177-178`: the gear slot's gradient, inner line, socket ring, socket fill and socket shadow are literal dark values, and the gear frame is not inside `.night`. The slots stay dark in the light theme while the name shown on a slot with no picture uses the light theme's rarity colour. The item card's picture well (`items/ItemCard.svelte:441`) uses tokens and turns light.
+- `items/GearFrame.svelte`: the socket ring, socket fill and socket shadow over a gear slot are literal dark values, so sockets are dark discs in both themes.
 
 **Radii and pill shapes**
 - Fully rounded chips: `tree/Planner.svelte:329` and `tree/PowerList.svelte:231` (999px, gold border and text when chosen), `tree/TreeCompare.svelte:179` (999px, in `theirs`), `VersusTab.svelte:590` (12px), the socketed support row in `Workstation.svelte:335` (15px).

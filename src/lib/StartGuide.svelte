@@ -279,8 +279,10 @@
 
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .check, .wide { grid-column: 1 / -1; }
-  .wide { margin: -4px 0 0; line-height: 1.45; }
+  /* ".hint.wide", not ".wide": the dialog is ".wide" too while a skill is being chosen, and this
+     margin would take the place of the one that centres it. */
+  .check, .hint.wide { grid-column: 1 / -1; }
+  .hint.wide { margin: -4px 0 0; line-height: 1.45; }
   .label { font-size: var(--t-xs); color: var(--ink-3); }
   .hint { font-size: var(--t-xs); color: var(--ink-3); }
   select, input[type="number"] {

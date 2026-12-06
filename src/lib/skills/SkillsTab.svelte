@@ -27,11 +27,12 @@
 
   const groups = $derived(app.view?.build.skills.groups ?? []);
   /** DPS shown in the list: with PoB's numbers, only the main skill has one (PoB calculates
-   *  the main skill); without them, Doryani's estimate for every skill. */
+   *  the main skill), and it is the figure the editor and the Character panel lead with (Combined
+   *  DPS where a skill has more than its hits); without them, Doryani's estimate for every skill. */
   const dpsOf = (id: number) => {
     const d = app.view?.damage.find((x) => x.group === id);
     if (!d) return 0;
-    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : d.dps;
+    return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : (d.headline?.value ?? d.dps);
   };
   const views = $derived(app.view?.skills ?? []);
   const spirit = $derived(app.view?.calc.stats.Spirit?.value ?? 0);
@@ -112,7 +113,7 @@
             <span class="dot"><GemIcon {gem} size={30} /></span>
             <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
             <span class="meta">
-              {#if g.id === app.view?.mainSkill}<b class="main">Main</b>{" · "}{/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dpsOf(g.id)) || 0).toLocaleString("en-US")} DPS</b>{" · "}{/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
+              {#if g.id === app.view?.mainSkill}<b class="mark">Main</b>{" · "}{/if}{#if dpsOf(g.id)}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dpsOf(g.id)) || 0).toLocaleString("en-US")} DPS</b>{" · "}{/if}Lv {g.active.level} · {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets
               {#if v?.spirit}· {v.spirit} spirit{:else if v?.manaCost}· {v.manaCost} mana{:else if v?.manaPerSecond}· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}
               {#if setOnly(v)}· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span>{/if}
               {#if !g.enabled}· off{/if}
@@ -233,5 +234,7 @@
   }
   .switch.on i { background: var(--gold-dim); }
   .switch.on i::after { transform: translateX(10px); background: var(--gold); }
-  .main { color: var(--gold); font-weight: 700; }
+  /* The "Main" marker in a list row. Not ".main": that is the editor's column, and everything in
+     it would take this gold and this weight. */
+  .mark { color: var(--gold); font-weight: 700; }
 </style>

@@ -122,13 +122,13 @@
 </div>
 
 <style>
-  .frame { position: relative; width: 100%; margin-top: 14px; }
+  .frame { position: relative; width: 100%; margin-top: 16px; }
 
-  .sets { position: absolute; top: -14px; display: flex; gap: 2px; }
+  .sets { position: absolute; top: -16px; display: flex; gap: 2px; }
   .sets.left { left: 0; }
   .sets.right { right: 0; }
   .sets button {
-    min-width: 26px; height: 22px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink-3); font: 600 var(--t-xs) var(--serif); cursor: pointer;
   }
   .sets button:hover { color: var(--ink); }
@@ -137,8 +137,10 @@
   .slot {
     position: absolute; display: grid; place-items: center; padding: 0;
     border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
-    background: radial-gradient(ellipse at 50% 40%, #10172a, #05070d 75%);
-    box-shadow: inset 0 0 0 1px rgba(2, 5, 14, 0.6);
+    /* From the theme, like everything drawn on the slot (its border, glyph, name and dot): in
+       the light theme the slot is a light recess, as the item card's picture well is. */
+    background: radial-gradient(ellipse at 50% 40%, var(--panel-2), var(--ground) 75%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ground) 60%, transparent);
     cursor: pointer; overflow: hidden;
     transition: border-color 120ms var(--ease-out), background 120ms var(--ease-out);
   }
@@ -151,8 +153,9 @@
     position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain;
     filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
   }
-  .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.38; }
-  .filled-glyph { opacity: 0.7; color: var(--rc); }
+  /* Strong enough to tell which slot is which when it is empty (3:1 against the slot). */
+  .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.8; }
+  .filled-glyph { opacity: 0.9; color: var(--rc); }
   /* Suggested gear (the guided start's stand-ins): its own colour, so it isn't taken for owned gear. */
   .slot.suggested { border-color: var(--r-suggested); box-shadow: inset 0 0 0 1px var(--r-suggested), inset 0 0 18px color-mix(in srgb, var(--r-suggested) 28%, transparent); }
   .noart {
