@@ -13,6 +13,9 @@
 
   const pointsLeft = $derived(app.view ? Math.max(0, app.view.points.maxMain - app.view.points.main) : 0);
   const pointsUsed = $derived(app.view?.points.main ?? 0);
+  /** Points the character has and hasn't spent. Only a level the player has set says so: with
+   *  the level on Auto it follows the points spent, and the budget is the whole tree's. */
+  const unspent = $derived(app.view?.build.levelAuto ? 0 : pointsLeft);
   // Spending needs points to spend; with none left, start on swapping.
   let mode = $state<"spend" | "swap">(untrack(() => (pointsLeft ? "spend" : "swap")));
   // Starts on what the heat map last ranked by, else damage with a main skill.
@@ -163,6 +166,9 @@
     </div>
   {/if}
   {#if mode === "swap"}
+    {#if unspent}
+      <p class="note unspent">You have {plural(unspent)} still to spend. Spend {unspent === 1 ? "it" : "them"} before taking anything out: <button class="spend" onclick={() => (mode = "spend")} disabled={p?.running}>Spend points</button></p>
+    {/if}
     <p class="note">{filter ? "Only passives the filter matches are taken out or put in." : "With no filter, any passive may be taken out, whatever else it gives you."} A passive that Path of Building's number doesn't count (flasks, regeneration, effects that need a condition) looks free to take out: press Keep on any you want.</p>
   {/if}
 
@@ -385,6 +391,8 @@
   .others li.down .d { color: var(--rose); }
   .note { margin: 0; font-size: var(--t-xs); color: var(--ink-3); }
   .note.bad { color: var(--rose); }
+  .note.unspent { font-size: var(--t-sm); color: var(--ink); }
+  .spend { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .key .k { font-weight: 700; margin-right: 2px; }
   .key .k.out { color: var(--rose); }
   .key .k.in { color: var(--amber); margin-left: 10px; }
