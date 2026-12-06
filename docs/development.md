@@ -35,7 +35,7 @@ npm run extract-art -- "E:/SteamLibrary/steamapps/common/Path of Exile 2"   # re
 | `public/tree/<version>/` | Generated tree art. `public/items/<version>/` holds item and gem pictures, extracted from a game install with `npm run extract-art`. Game art © Grinding Gear Games. |
 | `parity/` | Builds for the PoB comparison (`builds/`) and PoB's results for them (`golden/`). |
 | `examples/` | Example characters as PoB codes and XML. |
-| `scripts/` | `update-data.mjs`, `parity.mjs`, `bundle-pob.mjs`, `extract-item-art.mjs`, and `drive-app.mjs` (see [Testing in the built app](#testing-in-the-built-app)). |
+| `scripts/` | `update-data.mjs`, `parity.mjs`, `bundle-pob.mjs`, `extract-item-art.mjs`, `drive-app.mjs` and `proof.mjs` (see [Testing in the built app](#testing-in-the-built-app)). |
 
 ## Making an installer
 
@@ -91,6 +91,21 @@ node scripts/drive-app.mjs stop        # closes the app, puts your builds back
 ```
 
 Several steps can go in one call: put them in a file, one a line as they would be typed after `drive-app.mjs`, and `node scripts/drive-app.mjs run steps.txt` does them in order and stops at the first that fails (`wait 500` pauses between two). `help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
+
+### Proof pictures
+
+The pictures that prove a change are kept outside the repository, in `doryani-proof` beside the main checkout (or wherever `DORYANI_PROOF_DIR` points), a folder for each issue; a worktree uses the same folder. `scripts/proof.mjs` looks after them:
+
+```sh
+node scripts/proof.mjs dir 86          # prints the folder for issue 86: save pictures in it
+node scripts/proof.mjs add 86 a.png    # or move pictures in that were saved elsewhere
+node scripts/proof.mjs note 86 01-build.png "The Build tab with the new outlines"
+node scripts/proof.mjs open            # the gallery, in the browser, until stopped with Ctrl+C
+node scripts/proof.mjs list            # every issue's folder, how many pictures and how large
+node scripts/proof.mjs clear 86        # delete an issue's pictures
+```
+
+The gallery shows each issue's pictures in the order of their names, with the issue's title from GitHub when `gh` is signed in. **Delete these pictures** removes an issue's folder from the disk; each picture has a **Delete** of its own. The gallery answers only on this machine, and deleting needs a token made when it starts, so no other page in the browser can delete.
 
 ## Tracking changes
 

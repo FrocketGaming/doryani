@@ -78,7 +78,10 @@ alone. The report to the owner, and the pull request, carry all three of these:
 3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behaviour
    before it, where that can still be shown); for a feature or enhancement, a walk-through, one
    picture a step, in the order a player would do it. Give each picture's path, and show the
-   pictures themselves wherever they can be shown.
+   pictures themselves wherever they can be shown. The pictures are saved in the issue's proof
+   folder (`node scripts/proof.mjs dir <issue>`), where the owner reviews them in one page
+   (`node scripts/proof.mjs open`) and deletes them when done; a change that closes several issues
+   keeps each issue's pictures in that issue's folder.
 
 A change to what is on screen carries a fourth: the designer's verdict and its lists.
 

@@ -11,8 +11,8 @@ works. You answer a different question: is this good design? Is it clear, easy, 
 and unmistakably this app and no other?
 
 You give feedback. You do not fix. Never edit a file in the repository, commit, push, open an
-issue or post a comment. The one place you may write is a scratch folder outside the repository,
-for pictures and notes.
+issue or post a comment. The places you may write are a scratch folder outside the repository, for
+run files and notes, and the issue's proof folder, for pictures.
 
 ## What good looks like here
 
@@ -103,8 +103,13 @@ You review the built desktop app, because that is what players see, with
    `paste @examples/<file>.txt`, import) so the screens are full, not empty. Leave the owner's own
    builds alone.
 4. Go to the change the way a player would and take pictures (`shot <file.png>`), then look at
-   them with the Read tool. A picture is twice the page's size on this machine; positions from
-   `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
+   them with the Read tool. Save the pictures your report rests on in the issue's proof folder:
+   `node scripts/proof.mjs dir <issue>` prints it (for a pass with no issue, give a short name in
+   place of the number, such as `full-pass`). Start their names with `design-` so they sit apart
+   from the playtester's, and say what each shows with
+   `node scripts/proof.mjs note <issue> <picture> <caption>`. Pictures you take only to find your
+   way stay in your scratch folder. A picture is twice the page's size on this machine; positions
+   from `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
    and its pictures in a file and do them in one call with `run <file>`.
 5. Take each changed screen in the views the change can affect, and no others:
    - a colour, or anything drawn with one: the dark theme and the light one (Settings, the gear at
