@@ -154,7 +154,7 @@
         <button role="tab" aria-selected={mode === "trade"} class:on={mode === "trade"} onclick={() => show("trade")} title="Search the trade site for upgrades to the picked slot">Find on trade</button>
       </div>
       <div hidden={mode !== "new"}>
-        <CreateItem slot={targetJewel ? null : targetSlot} jewel={targetJewel} onpaste={pasteButton} />
+        <CreateItem slot={targetJewel ? null : targetSlot} jewel={targetJewel} onpaste={pasteButton} onclear={() => { targetSlot = null; targetJewel = null; }} />
       </div>
       {#if mode === "compare"}<CompareView onpaste={pasteButton} />{/if}
       {#if mode === "trade"}<TradeSearch slot={targetJewel ? null : targetSlot} jewel={targetJewel} />{/if}

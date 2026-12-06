@@ -46,6 +46,14 @@
 
   function pick(slot: Slot) {
     compare.showing = false; // a slot opens its item, or its bases (or its trade search) if empty
+    // A second click on the chosen slot lets go of it: back to no item and every slot's bases.
+    // Only while the slot's own item (or, empty, its bases) is what is showing: after Back or
+    // Escape the slot is still chosen with its item closed, and a click opens the item again.
+    if (targetSlot === slot && app.selectedItem === (gear?.slots[slot] ?? null)) {
+      targetSlot = null;
+      app.selectedItem = null;
+      return;
+    }
     targetSlot = slot;
     targetJewel = null;
     app.selectedItem = gear?.slots[slot] ?? null;
