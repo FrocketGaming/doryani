@@ -210,7 +210,7 @@
   .tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--ink); border-radius: 2px; }
   .tab:disabled { color: var(--ink-3); cursor: default; }
   .soon {
-    padding: 1px 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    padding: 1px 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm);
     font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
   }
   .ver { margin-left: 18px; align-self: center; color: var(--ink-3); font-size: var(--t-xs); white-space: nowrap; }
@@ -243,7 +243,7 @@
   .search button:hover:not(:disabled) { background: var(--panel-3); color: var(--ink); }
   .search button:disabled { opacity: 0.4; cursor: default; }
   kbd {
-    padding: 1px 7px; margin-right: 4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    padding: 1px 7px; margin-right: 4px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm);
     font: 600 11px var(--sans); color: var(--ink-3);
   }
 

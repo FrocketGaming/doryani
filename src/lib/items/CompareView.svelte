@@ -101,7 +101,7 @@
   .seg button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
   .seg button.on { background: var(--panel-3); color: var(--ink); }
   .empty { padding: 18px 24px; max-width: 75ch; color: var(--ink-2); line-height: 1.6; }
-  kbd { padding: 0 4px; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: var(--t-xs); }
+  kbd { padding: 0 4px; border: 1px solid var(--rule-mid); border-radius: 3px; font-size: var(--t-xs); }
 
   .entry { margin: 14px 24px 0; border: 1px solid var(--rule); border-left: 2px solid var(--rc); border-radius: var(--r-md); background: var(--ground); }
   .ident { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }

@@ -541,7 +541,7 @@
   .tier.best { color: var(--ink); }
   .text { color: var(--ink); }
   .local {
-    margin-left: 8px; padding: 0 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    margin-left: 8px; padding: 0 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm);
     font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
   }
   .roll { position: relative; height: 4px; border-radius: 2px; background: var(--panel-3); overflow: hidden; }
