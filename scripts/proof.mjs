@@ -224,16 +224,19 @@ function pick(key, id, on) {
 
 /**
  * Deletes everything of an issue's folder but its feedback, which the owner keeps until they
- * delete it. False if there was no feedback to keep, and nothing was deleted.
+ * delete it: how many files and folders went. Null if there was no feedback to keep, and nothing
+ * was deleted.
  */
 function clearAllButFeedback(key) {
-  if (!feedbackOf(key).length) return false;
+  if (!feedbackOf(key).length) return null;
   const dir = path.join(ROOT, key);
+  let gone = 0;
   for (const name of fs.readdirSync(dir)) {
     if (name === "feedback.json" || name === "feedback") continue;
     fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    gone++;
   }
-  return true;
+  return gone;
 }
 
 /** What an issue's folder says the problem was and what the fix is, or null where it says neither. */
@@ -485,8 +488,10 @@ function changes(hub, unpictured = false) {
   for (const change of list) {
     change.waits = change.pr?.state === "OPEN" ? waitsOn(change) : [];
     change.stale = change.pr?.state === "OPEN" ? staleIn(change) : [];
-    change.limited = change.pr?.state === "OPEN" && change.issues.some((issue) => issue.pictures.length) ? onlyPartly(change) : false;
     change.status = !change.pr ? "none" : change.pr.state === "MERGED" ? "merged" : !change.issues.some((issue) => issue.pictures.length) ? "bare" : change.waits.length ? "waiting" : "ready";
+    // Shown for its feedback alone, a change with no pictures is still not the owner's to accept.
+    if (change.status === "bare") change.waits.push("No proof pictures are saved for it yet: a change to the app needs its pictures first.");
+    change.limited = change.status === "waiting" ? onlyPartly(change) : false;
   }
   const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
   return list.sort((a, b) => rank[a.status] - rank[b.status]);
@@ -821,7 +826,7 @@ function page(hub, token) {
   for (const status of Object.keys(STATUS)) {
     const group = all.filter((change) => change.status === status);
     if (!group.length) continue;
-    const sweep = status === "merged" ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their folders are removed from the disk. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
+    const sweep = status === "merged" && group.some((change) => pictures(change)) ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their pictures and verdicts are removed from the disk; their feedback is kept until you delete it with the issue's own button. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
     nav += `<h3><span>${STATUS[status]} · ${group.length}</span>${sweep}</h3>`;
     nav += group
       .map((change) => `<a href="#${esc(anchor(change))}"><b>${esc(change.issues.map((i) => label(i.key)).join(" "))}</b> ${esc(heading(change))}<small>${change.pr ? `pull request #${change.pr.number} · ` : ""}${count(pictures(change), "picture")}</small></a>`)
@@ -848,7 +853,7 @@ async function accept(number, head, limited = false) {
   if (!change) return [404, `Pull request #${number} is not one of the changes shown here.`];
   if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
   if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
-  if (change.waits.length && !(limited && change.limited)) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  if (change.status === "bare" || (change.waits.length && !(limited && change.limited))) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
   try {
     await gh(["pr", "merge", String(number), "--merge", "--match-head-commit", head]);
   } catch (e) {
@@ -885,11 +890,17 @@ async function deleteMerged() {
   for (const change of all.filter((c) => c.status === "merged")) {
     for (const issue of change.issues) {
       if (!issue.folder) continue;
-      if (kept.has(issue.key)) stayed++;
-      else if (clearAllButFeedback(issue.key)) {
+      if (kept.has(issue.key)) {
+        stayed++;
+        continue;
+      }
+      const left = clearAllButFeedback(issue.key);
+      if (left === null) {
+        if (clear(issue.key)) gone++;
+      } else if (left > 0) {
         gone++;
         noted++;
-      } else if (clear(issue.key)) gone++;
+      }
     }
     fs.rmSync(path.join(ROOT, ".changes", `${change.pr.number}.json`), { force: true });
   }
@@ -1160,25 +1171,37 @@ else if (command === "dir") {
   if (!found.picture && !found.output?.trim() && !found.why?.trim()) fail("Give a picture of the spot as it is today (--picture), or the output the feedback is about (--output), or say why nothing can be pictured (--why).");
   fs.mkdirSync(dir, { recursive: true });
   if (!ownFolder(key)) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
-  // A picture is a file, moved in, or the name of one of the issue's own pictures, copied.
-  const store = (given) => {
+  // A picture is one of the issue's own pictures (its name, or its path), copied, or a file from
+  // elsewhere, moved in. Every picture is checked before any is copied or moved, so that a
+  // failed command leaves every file where it was.
+  const same = (a, b) => fs.readFileSync(a).equals(fs.readFileSync(b));
+  const plan = (given) => {
     const name = pictureName(path.basename(given));
     if (!name) fail(`${given} is not a picture (.png, .jpg, .gif or .webp).`);
-    const into = feedbackDir(key);
-    const to = path.join(into, name);
+    const to = path.join(feedbackDir(key), name);
     const own = path.join(dir, name);
-    const bare = given === name;
-    if (bare && isPicture(to)) return name;
-    fs.mkdirSync(into, { recursive: true });
-    if (bare && isPicture(own)) fs.copyFileSync(own, to);
-    else if (isPicture(given)) {
-      if (isPicture(to)) fail(`There is already a feedback picture named ${name} for ${label(key)}: give the file another name.`);
-      move(given, to);
-    } else fail(`No picture at ${given}.`);
-    return name;
+    const ofIssue = given === name || path.resolve(given) === path.resolve(own);
+    if (ofIssue && isPicture(own)) {
+      if (isPicture(to) && !same(own, to)) fail(`There is already another feedback picture named ${name} for ${label(key)}: give the file another name.`);
+      return { name, from: own, copy: true };
+    }
+    if (given === name && isPicture(to)) return { name, from: to, copy: true };
+    if (!isPicture(given)) fail(`No picture at ${given}.`);
+    if (isPicture(to)) fail(`There is already a feedback picture named ${name} for ${label(key)}: give the file another name.`);
+    return { name, from: given, copy: false };
   };
-  const picture = found.picture ? store(found.picture) : "";
-  const mockup = found.mockup ? store(found.mockup) : "";
+  const plans = [found.picture, found.mockup].map((given) => (given ? plan(given) : null));
+  if (plans[0] && plans[1] && plans[0].name === plans[1].name && path.resolve(plans[0].from) !== path.resolve(plans[1].from)) fail("The picture and the mock-up need different names.");
+  fs.mkdirSync(feedbackDir(key), { recursive: true });
+  for (const p of plans) {
+    if (!p) continue;
+    const to = path.join(feedbackDir(key), p.name);
+    if (path.resolve(p.from) === path.resolve(to) || isPicture(to)) continue;
+    if (p.copy) fs.copyFileSync(p.from, to);
+    else move(p.from, to);
+  }
+  const picture = plans[0]?.name ?? "";
+  const mockup = plans[1]?.name ?? "";
   const file = feedbackFile(key);
   const raw = readJson(file, []);
   const list = Array.isArray(raw) ? raw : [];
@@ -1210,8 +1233,7 @@ else if (command === "dir") {
   for (const change of all) {
     const names = change.issues.map((i) => label(i.key)).join(" ");
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
-    if (change.status === "bare") console.log(`${"".padEnd(16)}   Verdicts are recorded and no pictures are saved. It is not in the gallery: a change to the app needs its pictures first.`);
-    else for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
+    for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
     if (change.limited) console.log(`${"".padEnd(16)}   Only this holds it back: you can accept it with this limitation in the gallery.`);
     if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;

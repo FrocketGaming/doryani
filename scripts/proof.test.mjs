@@ -211,6 +211,10 @@ try {
   status = run("status").out;
   check("files of the wrong shape do not take the page down", shaped.status === 200 && html.includes("Not given for this picture: theme, window size, who took it.") && status.includes("No reviewer verdict is recorded for #5."), `${shaped.status} ${status}`);
   check("a folder with verdicts and no pictures brings no change to the page, and status says its pictures are missing", !html.includes("pull request #40") && /No pictures yet\s+pull request #40\s+#77/.test(status) && (await post(`/accept/40?head=${E}`, token))[0] === 404, status);
+  run("feedback", "77", "playtester", "dislike", "Only feedback here", "--why", "It is about a sound");
+  html = await get();
+  status = run("status").out;
+  check("a change shown for its feedback alone is not accepted, and says why", html.includes("pull request #40") && html.includes("No proof pictures are saved for it yet") && html.includes('<button class="accept" disabled>') && (await post(`/accept/40?head=${E}`, token))[0] === 409 && !log().includes("pr merge 40") && status.includes("No proof pictures are saved for it yet") && !status.includes("Verdicts are recorded and no pictures"), status);
   check("a foreign Host is refused", await new Promise((resolve) => {
     http.get({ host: "127.0.0.1", port, path: "/", headers: { Host: "example.invalid" } }, (answer) => resolve(answer.statusCode === 403)).on("error", () => resolve(false));
   }));
@@ -228,6 +232,10 @@ try {
   check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
   const ticked = await post("/pick/7/2", token, "1");
   check("ticking an item is kept, and picked lists it", ticked[0] === 200 && /\[x\]\s+2\s+designer polish: Lighter edge/.test(run("feedback", "7").out) && run("picked").out.includes("polish: Lighter edge") && run("picked").out.includes(path.join(proof, "7", "feedback", "today.png")) && (await get()).includes('<li class="picked">'), run("picked").out);
+  const stray = path.join(root, "stray.png");
+  fs.writeFileSync(stray, PNG);
+  check("a failed feedback command moves nothing", !run("feedback", "7", "designer", "polish", "Words", "--picture", stray, "--mockup", path.join(root, "missing.png")).ok && fs.existsSync(stray) && !fs.existsSync(path.join(proof, "7", "feedback", "stray.png")));
+  check("a full path to one of the issue's own pictures copies it, and leaves it among the proof pictures", run("feedback", "7", "designer", "polish", "Words", "--picture", path.join(proof, "7", "01-first.png")).ok && fs.existsSync(path.join(proof, "7", "01-first.png")) && fs.existsSync(path.join(proof, "7", "feedback", "01-first.png")));
   check("unticking it", (await post("/pick/7/2", token, "0"))[0] === 200 && run("picked").out.includes("Nothing is ticked."));
   // Delete all merged: merged changes go, an issue an open pull request also closes stays.
   for (const key of ["60", "61", "62"]) {
@@ -239,6 +247,8 @@ try {
   html = await get();
   const swept = await post("/delete-merged", token);
   check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && swept[1].includes("Kept the feedback of 1 issue") && !fs.existsSync(path.join(proof, "60", "01-first.png")) && fs.existsSync(path.join(proof, "60", "feedback.json")) && (await get()).includes('data-pick="/pick/60/1"') && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  const again = await post("/delete-merged", token);
+  check("delete all merged a second time deletes nothing and says so", again[0] === 200 && again[1].startsWith("Deleted the pictures of 0 merged issues.") && !again[1].includes("Kept the feedback") && fs.existsSync(path.join(proof, "60", "feedback.json")), again.join(" "));
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
