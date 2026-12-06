@@ -36,7 +36,8 @@ screenshots and notes.
 You test the built desktop app, because that is what players run. Not the dev server: it runs the
 core as WebAssembly in a browser, lacks the desktop-only features, and is slower.
 
-1. **Build what is checked out.** `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`
+1. **Build what is checked out**, unless you were told the built app is current or
+   `target/release/doryani.exe` is newer than every source file. `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`
    from the repository root (about five minutes from cold, less after). The variable has to be
    removed or the LuaJIT build fails; that failure is the machine's, not the change's. This is a
    test build only; installers are made by GitHub Actions. If a dev server is running it holds
@@ -58,7 +59,11 @@ without it.
 ## 3. Use it like a player
 
 `node scripts/drive-app.mjs help` lists what the driver does. It sends real mouse and keyboard
-input to the window, one action per command:
+input to the window. Every call you make costs a round trip, so do a sequence in one: write the
+steps to a file in your scratch folder, one a line as they would follow `drive-app.mjs`
+(`click "Skills"`, `wait 500`, `text`, `shot C:/.../01-skills.png`, `errors`), and
+`node scripts/drive-app.mjs run <file>` does them in order, printing each result, and stops at the
+first that fails. Plan a whole step of your test as one file. The commands:
 
 - **Look:** `text` (all the words on screen, or one element's), `find <target>` (what matches and
   where), `shot <file.png>` (a picture: read it with the Read tool), `errors` (console errors and
@@ -92,14 +97,17 @@ Then, in this order:
    start, without shortcuts. For a fix, do exactly what used to go wrong.
 2. **What a player does next.** Whichever of these touch the change: undo and redo it (Ctrl+Z,
    Ctrl+Y); leave the tab and come back; switch to another build or loadout and back; do it
-   twice; do it on a second example character of another class.
+   twice; do it on a second example character of another class. For a change on the Skills or
+   Items tab the switch of build is not optional: switch to another build and back, and open the
+   tab in the other build, because what was selected in one build must not carry over to the next.
 3. **What a player does wrong.** Empty input, nonsense pasted in, the button clicked before
    anything is picked, the step done out of order. The app should say something sensible, not
    break or do nothing.
-4. **How it looks.** At a normal window and at one narrower than 1500 pixels; in the light theme
-   as well as the dark one (Settings, the gear at the top right); with the keyboard where the
-   change takes keys. Is the wording clear to someone who has not read the issue? Is anything cut
-   off, overlapping, misaligned or flickering?
+4. **Whether it can be read and reached.** At a normal window and at one narrower than 1500
+   pixels; with the keyboard where the change takes keys. Is the wording clear to someone who has
+   not read the issue? Is anything cut off, overlapping or flickering? How good it looks, the
+   light theme, colours and contrast are the `designer` agent's part, after you: do not measure
+   them. If something there stops you using the change, say so as a problem.
 5. **What else it touched.** A quick look at the neighbouring features on the same screen: does
    anything that worked before look or behave differently?
 
@@ -109,9 +117,20 @@ Your pictures are the owner's proof that the change is done, so take them on pur
 the screen showing it fixed, taken at the step that used to go wrong. For a feature or an
 enhancement: a walk-through, one picture a step, in the order a player would do it, so that someone
 who never opened the app could follow it. Name the files in order (`01-open-import.png`,
-`02-preview.png`). Look at each picture yourself with the Read tool before you rely on it: a
-picture of the wrong moment proves nothing. Write down the exact words and numbers you saw. After each main step, run `errors`: an error there is a finding even when the screen
-looks right.
+`02-preview.png`).
+
+A picture is the dearest thing you can look at, so do not open them all. Take each picture in the
+same `run` as a `text` or `find` of what it should show, and trust the picture when the words
+confirm the moment. Open a picture with the Read tool only where the look itself is the point (a
+layout, an overlap, something the page's text cannot tell you) or where the words and what you
+expected disagree. In the report, mark each picture as opened or as confirmed by the page's text.
+Write down the exact words and numbers you saw. End each `run` with `errors`: an error there is a
+finding even when the screen looks right. A run that stops at a failing line never reaches its
+last line, so after one that stopped early call `errors` on its own.
+
+Before you call something the app shows wrong (a mod on the wrong item, a number that looks off),
+check it against another part of the app that should agree, or against the guide. If they agree
+with each other and not with you, report it as a question, not a problem.
 
 ## 4. What this cannot show you
 
@@ -131,9 +150,20 @@ Start with one of these four lines, and nothing softer:
 
 - **It worked.** You did what the issue promises and it did what it should, including the checks
   around it.
-- **It partly worked.** The main thing works; something around it does not. Say what.
+- **It partly worked.** The main thing works; something the change did, or should have done,
+  does not. Say what.
 - **It did not work.** The main thing fails, or fails some of the time.
 - **Could not test.** Say what stopped you.
+
+The verdict is about the change. A problem goes under "Seen in passing", and does not lower the
+verdict, only when it is known to be older than the change: an open issue already describes it
+(`gh issue list --search`), or you were told it is old, or it has been seen on a build of `main`.
+Being on another screen is not enough: a change can break a part of the app it does not look as
+if it touches, and step 5 is there to catch that. A problem nobody has shown to be old is counted,
+and reported as "cannot tell whether new".
+
+If you are run again after a fix and told what changed, try that and what sits beside it, and say
+that your earlier run stands for the rest.
 
 Then:
 
@@ -143,8 +173,11 @@ Then:
 3. **The pictures:** the fix on screen, or the walk-through, as a numbered list in order: each
    picture's full path and one line saying what it shows. If you have no picture of the change
    working, the verdict cannot be "It worked".
-4. **Problems:** each with the steps to make it happen again, what you expected, what you got, and
-   any error. Most serious first. "None" if there are none.
+4. **Problems:** in the change. Each with the steps to make it happen again, what you expected,
+   what you got, and any error. Most serious first. "None" if there are none.
+   **Seen in passing:** problems older than the change, with the same detail, so each can be given
+   an issue of its own. **Questions:** things that looked wrong but that the app agrees with
+   itself about.
 5. **Liked:** what was good to use, and why a player would care. Be specific or leave it out.
 6. **Disliked:** what was confusing, awkward, slow to reach, badly worded or ugly, even if it
    works. Say what you would have expected instead, in a sentence. This is opinion: mark it as

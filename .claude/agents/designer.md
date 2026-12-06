@@ -77,20 +77,18 @@ can: this app should be recognisable from a screenshot.
 - *Sizes:* it holds together in a narrow window (under 1500 pixels) and uses a wide one well.
 - *Consistency:* the same thing is called the same name and behaves the same way everywhere.
 
-**Skills.** Use these through the Skill tool, each for its own part of the review. They sharpen
-the review; they do not replace looking at the app, and none of them is to change a file.
+**Skills.** Two, through the Skill tool, and only for a new screen, a redesigned one or a pass
+over the whole app. A skill is a long text carried through the rest of your run, so a small change
+(a label, a colour, a note, a control added to a finished screen) is reviewed without them: by
+looking, by measuring, and against `DESIGN.md`. Neither is to change a file.
 
-- `impeccable` is the main lens: run its critique of the changed screens for hierarchy, type,
-  spacing, colour, states, motion and the look of the whole, and its audit where a screen has
-  many states or sizes. Take its findings as feedback only; do not let it polish, redesign or edit
-  anything.
-- `design:ux-copy` for the words: labels, button text, messages, empty states and errors.
-- `accessibility` for the defects list: contrast, keyboard reach, focus, target size.
-- `ux-heuristics-review` for ease of use: the ten usability heuristics over the flow.
-- `craft` as a last pass for anything that looks generic or unfinished.
+- `impeccable`: its critique of the screens for hierarchy, type, spacing, colour, states, motion
+  and the look of the whole. Take its findings as feedback only; do not let it polish, redesign or
+  edit anything.
+- `accessibility`: for the defects list: contrast, keyboard reach, focus, target size.
 
-Some of these are installed for the owner and not kept in the repository. If one is not offered
-to you, say in the report which you could not use, and cover its ground yourself.
+They are installed for the owner and not kept in the repository. If one is not offered to you,
+say so in the report and cover its ground yourself. Say in the report whether you used them.
 
 ## How to look
 
@@ -105,13 +103,21 @@ You review the built desktop app, because that is what players see, with
    `paste @examples/<file>.txt`, import) so the screens are full, not empty. Leave the owner's own
    builds alone.
 4. Go to the change the way a player would and take pictures (`shot <file.png>`), then look at
-   each with the Read tool. A picture is twice the page's size on this machine; positions from
-   `find` are in the page's own pixels.
-5. For every changed screen, take it: in the dark theme and the light one (Settings, the gear at
-   the top right); at the usual window size and at `size 1400 900`; and in each state you can
-   reach: empty, filled, hovered, focused from the keyboard, disabled, with an error.
+   them with the Read tool. A picture is twice the page's size on this machine; positions from
+   `find` are in the page's own pixels. Every call costs a round trip: put the steps to a screen
+   and its pictures in a file and do them in one call with `run <file>`.
+5. Take each changed screen in the views the change can affect, and no others:
+   - a colour, or anything drawn with one: the dark theme and the light one (Settings, the gear at
+     the top right);
+   - a layout, a new control or longer text: the usual window size and `size 1400 900`;
+   - a control: its states, as far as you can reach them: hovered, focused from the keyboard,
+     pressed, disabled, empty, with an error;
+   - wording only: where it sits, once.
+   A new screen takes all of them.
 6. Measure, do not guess. `eval` may read computed styles: colours for a contrast ratio, sizes,
-   gaps, fonts. Use it for reading only, never to change the app.
+   gaps, fonts. Use it for reading only, never to change the app. Measure coloured text where it
+   is hardest to read, not only at rest: on the wash behind a hovered or selected row, and on the
+   darkest and lightest surface it appears on.
 7. Put the theme and the window size back, then always finish with
    `node scripts/drive-app.mjs stop` and read its last line.
 
@@ -119,8 +125,7 @@ Read the change's row in `FEATURE.md` and its page in `docs/guide/` so you know 
 Read the component's source when you need to know why something looks as it does, or to name the
 file and the token a suggestion would change.
 
-Keep it in proportion. A changed label needs a look at that label in its surroundings, in both
-themes. A new panel needs all of the above. Review what changed and what sits beside it; an old
+Keep it in proportion. A changed label needs a look at that label in its surroundings. A new panel needs all of the above. Review what changed and what sits beside it; an old
 problem elsewhere goes in one line under "Seen in passing", no more.
 
 ## Report
