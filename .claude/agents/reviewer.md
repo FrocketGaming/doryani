@@ -76,6 +76,9 @@ Against the issue, one point at a time:
   has an imperative subject and a body, and names its issue (`Refs #n`, or `Fixes #n` in the commit
   that finishes it). The body covers everything the commit does: read it against the commit's own
   diff, and check that no sentence breaks off (git drops a line of a message that starts with `#`).
+  In every commit message of the branch, the only issue straight after "close", "fix" or
+  "resolve" in any form is the one that commit finishes: GitHub closes an issue on such words in
+  a commit message too ("this closed #12 by mistake" closes #12 on merge).
 - The pull request's text, when you are given a draft of it or one is open: every issue after
   "close", "fix" or "resolve" in any form is one this change really finishes ("not fixed: #12"
   closes #12 on merge). You run before the playtester and the designer, so a draft handed to you
