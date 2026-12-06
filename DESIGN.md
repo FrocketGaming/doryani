@@ -480,7 +480,7 @@ The app was built before these rules were written down, and in the places below 
 - `ImportDialog.svelte:156`, `StartGuide.svelte:282`: fields in these two dialogs focus to a `gold-dim` border; every other field focuses to `ink-3`.
 
 **Primary buttons**
-- `GameData.svelte:43,64`: the two filled gold buttons sit in body rows, and both can be on screen; the footer (`GameData.svelte:120-123`) has ghosts only.
+- `GameData.svelte:43,64`: the filled gold button (Restart now, or Sync when no restart is waiting) sits in a body row, never two at once; the footer (`GameData.svelte:120-123`) has ghosts only.
 - `tree/Planner.svelte:336-338`, `items/TradeSearch.svelte:395`, `VersusTab.svelte:513`: three classes named `primary` that are gold outlines, each styled differently, outside any dialog.
 - `StartReview.svelte:33`: the review bar's buttons are 28px with 0 12px, against 32px with 0 14px in dialog footers.
 - No filled primary has a hover state.

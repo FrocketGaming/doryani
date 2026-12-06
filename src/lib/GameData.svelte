@@ -61,7 +61,7 @@
               Path of Building <b>{s.available.pob.label}</b> is available: {s.available.ahead} {s.available.ahead === 1 ? "change" : "changes"} newer than yours.
               {#if s.available.dismissed}<span class="quiet">Not flagged.</span>{/if}
             </p>
-            <button class="primary" onclick={() => gd.sync()} disabled={!s.canSync}><Download size={14} />Sync</button>
+            <button class={s.next ? "ghost" : "primary"} onclick={() => gd.sync()} disabled={!s.canSync}><Download size={14} />Sync</button>
           </div>
         {:else}
           <div class="row">
