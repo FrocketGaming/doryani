@@ -464,6 +464,8 @@ nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: au
 nav h1 { margin: 0 6px 4px; font: italic 600 22px Georgia, serif; }
 nav p { margin: 0 6px 16px; color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
 nav h3 { margin: 18px 6px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+nav h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+nav h3 button { padding: 1px 8px; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 400; }
 nav a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; border: 1px solid transparent; }
 nav a:hover, nav a:focus-visible { background: var(--panel-2); border-color: var(--edge); color: var(--ink); outline: none; }
 nav a b { color: var(--ink); font-weight: 600; }
@@ -644,7 +646,8 @@ function page(hub, token) {
   for (const status of Object.keys(STATUS)) {
     const group = all.filter((change) => change.status === status);
     if (!group.length) continue;
-    nav += `<h3>${STATUS[status]} · ${group.length}</h3>`;
+    const sweep = status === "merged" ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their folders are removed from the disk. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
+    nav += `<h3><span>${STATUS[status]} · ${group.length}</span>${sweep}</h3>`;
     nav += group
       .map((change) => `<a href="#${esc(anchor(change))}"><b>${esc(change.issues.map((i) => label(i.key)).join(" "))}</b> ${esc(heading(change))}<small>${change.pr ? `pull request #${change.pr.number} · ` : ""}${count(pictures(change), "picture")}</small></a>`)
       .join("");
@@ -690,6 +693,28 @@ async function accept(number, head) {
     }
   }
   return [200, `Merged pull request #${number}.${branch} The pictures stay until you delete them.`];
+}
+
+/**
+ * Deletes the folders of every issue whose change is merged. An issue that an open pull request
+ * or no pull request also holds is kept: its pictures are still proof of something not yet merged.
+ */
+async function deleteMerged() {
+  const hub = await github();
+  if (hub.error) return [502, `GitHub could not be asked, so nothing was deleted: ${hub.error}`];
+  const all = changes(hub);
+  const kept = new Set(all.filter((change) => change.status !== "merged").flatMap((change) => change.issues.map((issue) => issue.key)));
+  let gone = 0;
+  let stayed = 0;
+  for (const change of all.filter((c) => c.status === "merged")) {
+    for (const issue of change.issues) {
+      if (!issue.folder) continue;
+      if (kept.has(issue.key)) stayed++;
+      else if (clear(issue.key)) gone++;
+    }
+    fs.rmSync(path.join(ROOT, ".changes", `${change.pr.number}.json`), { force: true });
+  }
+  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}`];
 }
 
 /** Records the owner's note on a pull request sent back, against the commit it was sent back at. */
@@ -740,6 +765,11 @@ function serve(port) {
       const name = pictureName(parts[2]);
       if (!name) return send(400, "text/plain", "Not a picture.");
       return removePicture(key, name) ? send(200, "text/plain", "Deleted.") : send(404, "text/plain", "Nothing to delete.");
+    }
+    if (request.method === "POST" && parts.length === 1 && parts[0] === "delete-merged") {
+      if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
+      const [status, said] = await deleteMerged();
+      return send(status, "text/plain; charset=utf-8", said);
     }
     if (request.method === "POST" && (parts[0] === "accept" || parts[0] === "sendback") && parts.length === 2) {
       if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");

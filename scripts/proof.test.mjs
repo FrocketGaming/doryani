@@ -197,6 +197,17 @@ try {
   }));
 
   run("note", "5", "01-first.png", "Words", "--theme", "light");
+  // Delete all merged: merged changes go, an issue an open pull request also closes stays.
+  for (const key of ["60", "61", "62"]) {
+    fs.writeFileSync(path.join(run("dir", key).out.trim(), "01-first.png"), PNG);
+  }
+  prs([open(70, [60, 61], { state: "MERGED" }), open(71, [61]), open(72, [62])]);
+  check("delete all merged needs the token", (await post("/delete-merged", "nope"))[0] === 403 && fs.existsSync(path.join(proof, "60")));
+  html = await get();
+  const swept = await post("/delete-merged", token);
+  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && !fs.existsSync(path.join(proof, "60")) && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  prs([open(41, [5])]);
+
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
   setState({ issues: "broken" });
   fs.writeFileSync(stateFile, "not json");
