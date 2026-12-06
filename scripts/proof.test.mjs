@@ -82,7 +82,7 @@ check("status: merged and no pull request", /Merged\s+pull request #19\s+#9/.tes
 
 // the gallery
 const port = 4400 + Math.floor(Math.random() * 400);
-const server = spawn(process.execPath, [script, "open", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn(process.execPath, [script, "open", String(port), "--here"], { env, stdio: ["ignore", "pipe", "pipe"] });
 await new Promise((resolve) => server.stdout.once("data", resolve));
 const base = `http://127.0.0.1:${port}`;
 const get = async () => (await fetch(base)).text();
@@ -216,6 +216,42 @@ try {
 } finally {
   server.kill();
   fs.rmSync(root, { recursive: true, force: true });
+}
+// open serves the script as merged on main, whatever the checkout holds: a scratch repository
+// with the script on main, and a working copy that differs from it.
+const clone = fs.mkdtempSync(path.join(os.tmpdir(), "proof-test-repo-"));
+const git = (...argv) => execFileSync("git", argv, { cwd: clone, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+/** Starts the scratch repository's gallery and gives back what it printed and its page. */
+async function served(...more) {
+  const at = 4400 + Math.floor(Math.random() * 400);
+  const child = spawn(process.execPath, [path.join(clone, "scripts", "proof.mjs"), "open", String(at), ...more], { env: { ...env, DORYANI_PROOF_DIR: path.join(clone, "proof") }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+  let out = "";
+  child.stdout.on("data", (chunk) => (out += chunk));
+  try {
+    for (let waited = 0; !out.includes("Proof gallery:") && waited < 20000; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
+    return { out, html: await (await fetch(`http://127.0.0.1:${at}`)).text() };
+  } finally {
+    // The merged copy runs as a child of this one: end both.
+    if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    else process.kill(-child.pid);
+  }
+}
+try {
+  fs.mkdirSync(path.join(clone, "scripts"));
+  const text = fs.readFileSync(script, "utf8");
+  fs.writeFileSync(path.join(clone, "scripts", "proof.mjs"), text);
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "The merged script");
+  let got = await served();
+  check("open: a copy the same as main's serves itself and says nothing", !got.out.includes("serving main's") && got.html.includes("<h1>Proof pictures</h1>"), got.out);
+  fs.writeFileSync(path.join(clone, "scripts", "proof.mjs"), text.replace("<h1>Proof pictures</h1>", "<h1>Not merged</h1>"));
+  got = await served();
+  check("open: a copy that differs from main's serves main's and says so", got.out.includes("serving main's (main, ") && got.html.includes("<h1>Proof pictures</h1>") && !got.html.includes("Not merged"), got.out);
+  got = await served("--here");
+  check("open --here serves the checkout's copy", !got.out.includes("serving main's") && got.html.includes("<h1>Not merged</h1>"), got.out);
+} finally {
+  fs.rmSync(clone, { recursive: true, force: true });
 }
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);
