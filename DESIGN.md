@@ -239,7 +239,7 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 A charcoal night with neutral grey ink, and a small set of accents with stated meanings. The dark surfaces, rules and inks are near-neutral greys (a trace of cool, no blue), so colour on screen always means something: a surface is never tinted.
 
 ### Primary
-- **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. From there the code uses gold for what is yours, chosen or switched on:
+- **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. `gold-dim` is for tracks, borders and fills only: it is under 4.5:1 on the panels in both themes, so gold text and marks are always `gold`. From there the code uses gold for what is yours, chosen or switched on:
   - the open build's title in the build list, the main skill's marker, the picked entry in a tree menu, the "mine" chips and dots in comparisons;
   - names of passives in lists (see The Gold Name Rule);
   - the "on" state of switches (gold knob, `gold-dim` track), checkbox accents, progress and point-budget fills, the spinner's lit arc;
