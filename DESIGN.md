@@ -377,6 +377,7 @@ Quiet outlines that only fill when they mean something.
 
 ### Chips
 - **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-color filter carries an 8px dot in its gem color. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control.
+- **Key cap:** a key to press, named in running text (Ctrl, C, V): the app's sans at 11px weight 600, `ink-2`, 0 5px padding, a 1px `rule-mid` edge, 5px radius. One rule in `app.css` sets it everywhere; the search box's `/` hint keeps a quieter `ink-3` of its own.
 - **Value chip (item card):** 26px tall on `ground`, with an `ink-3` label and an `ink` value. The Corrupted toggle turns `rose` on `rose-wash` when on.
 - **Tag:** a small bordered uppercase tag (11px, 600, 0.06em, `ink-3`) marks a property of a row ("local", "soon").
 - Small fully rounded chips also exist in the tree's side tools and the compare views; see Known departures.
