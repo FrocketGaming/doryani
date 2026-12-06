@@ -33,15 +33,18 @@
   let searchEl = $state<HTMLInputElement>();
   $effect(() => searchEl?.focus());
 
-  const gems = $derived.by(() => {
+  /** What the search and the other filters leave, whatever its tier. */
+  const matching = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     const test = KINDS.find(([k]) => k === kind)![1];
     return pickable
       .filter(test)
-      .filter((g) => !maxTier || g.tier <= maxTier)
       .filter((g) => color === null || g.color === color)
       .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.tags.some((t) => t.toLowerCase().includes(needle)) || (g.weaponReq ?? "").toLowerCase().includes(needle));
   });
+  const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
+  /** Skills the uncut gem level keeps out of the list. */
+  const hidden = $derived(matching.length - gems.length);
 </script>
 
 <section class="picker">
@@ -67,9 +70,10 @@
         <span>Uncut gem level</span>
         <select bind:value={maxTier}>
           <option value={0}>Any</option>
-          {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : ""}</option>{/each}
+          {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
+      {#if hidden}<span class="hid">{hidden} hidden</span>{/if}
     </div>
   </header>
 
@@ -89,8 +93,11 @@
           <td class="num dim">{#if l20?.spirit}{l20.spirit} spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
         </tr>
       {:else}
-        <tr><td colspan="5" class="empty">No skills match.{#if maxTier} Skills above tier {maxTier} are hidden.{/if}</td></tr>
+        <tr><td colspan="5" class="empty">No skills match.</td></tr>
       {/each}
+      {#if hidden}
+        <tr><td colspan="5" class="empty more">{hidden} more above tier {maxTier}. <button onclick={() => (maxTier = 0)}>Show every tier</button></td></tr>
+      {/if}
     </tbody>
   </table>
 </section>
@@ -144,4 +151,11 @@
   .num { text-align: right; white-space: nowrap; }
   th.num { text-align: right; }
   .empty { padding: 18px 24px; color: var(--ink-2); }
+  .hid { align-self: center; color: var(--ink-3); font-size: var(--t-sm); white-space: nowrap; }
+  .more { color: var(--ink-3); font-size: var(--t-sm); }
+  .more button {
+    margin-left: 10px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+  }
+  .more button:hover { border-color: var(--ink-3); }
 </style>
