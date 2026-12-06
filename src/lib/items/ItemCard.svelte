@@ -53,6 +53,14 @@
     return { pct: Math.round((mine / total) * 100), total: row.text.match(/^[+-]?\d+(?:\.\d+)?%?/)?.[0] ?? String(total) };
   }
 
+  /** The build's total for a stat this line alone gives, to say so in place of a share: only
+   *  where the one source is this item, in the slot it is worn in. */
+  function soleTotal(text: string): string | null {
+    const row = totals.get(statTemplate(text));
+    if (!row || row.sources.length !== 1 || !slot || row.sources[0].slot !== slot) return null;
+    return row.text.match(/^[+-]?\d+(?:\.\d+)?%?/)?.[0] ?? null;
+  }
+
   /** Why a line has no share, for the mark that stands in its place. */
   function noShare(text: string, local: boolean): string {
     if (local) return "Changes this item's own stats above, so it has no part of a build total";
@@ -359,6 +367,7 @@
             {@const range = view.ranges[i]}
             {@const q = rollQuality(range, l.text)}
             {@const sh = local ? null : share(l.text)}
+            {@const sole = local || sh ? null : soleTotal(l.text)}
             <div
               class="line"
               class:open={openLine === i}
@@ -371,7 +380,7 @@
                 <span class="tier" class:best={tier === 1} title={tier ? `Tier ${tier}: T1 is the best tier this base can roll` : undefined}>{tier ? `T${tier}` : ""}</span>
                 <span class="text">{l.text}{#if local}<span class="local" title="Changes this item's own stats above; not added to your totals">Local</span>{/if}</span>
                 {#if q !== null}<span class="roll" title={range ?? undefined}><i style:width="{Math.round(q * 100)}%"></i></span>{:else}<span></span>{/if}
-                <span class="share">{#if sh}{sh.pct}%{" "}<small>of {sh.total}</small>{:else}<small title={noShare(l.text, local)}>–</small>{/if}</span>
+                <span class="share">{#if sh}{sh.pct}%{" "}<small>of {sh.total}</small>{:else if sole}<small title="Nothing else in your build gives this stat">all of {sole}</small>{:else}<small title={noShare(l.text, local)}>–</small>{/if}</span>
               </button>
               <button
                 class="rm"
