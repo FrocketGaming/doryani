@@ -342,7 +342,7 @@
       {/if}
       <div class="two">
         {#each [{ label: "Yours", groups: ordered(myGroups, me.mainSkill), main: me.mainSkill }, { label: "Theirs", groups: ordered(theirGroups, them.mainSkill), main: them.mainSkill }] as { label, groups, main }}
-          <div>
+          <div class:theirs-side={label === "Theirs"}>
             <h4 class="label">{label}</h4>
             <ul class="groups">
               {#each groups as g (g.id)}
@@ -539,6 +539,9 @@
   thead th.num { text-align: right; }
   .stats tr.head th, .stats tr.head td { color: var(--ink); font-weight: 600; }
   td.up, .up { color: var(--good); }
+  /* The headline rows are bold, and still say better or worse like every other row. */
+  .stats tr.head td.up { color: var(--good); }
+  .stats tr.head td.down { color: var(--rose); }
   td.soft, .soft { color: var(--ink-2); }
   .cmp-sub { margin: -2px 0 6px; font-size: var(--t-xs); color: var(--ink-3); }
   td.down, .down { color: var(--rose); }
@@ -611,6 +614,7 @@
   .groups li.off { opacity: 0.5; }
   .gname { font-weight: 600; }
   .groups li.main .gname { color: var(--gold); }
+  .theirs-side .groups li.main .gname { color: var(--theirs); }
   .tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--ink-3); }
   .sups { display: block; font-size: var(--t-xs); color: var(--ink-3); }
   .config th small { display: block; font-size: var(--t-xs); color: var(--ink-3); }
