@@ -25,10 +25,14 @@
   const GROUPS: [Finding["group"], string][] = [["problem", "Problems"], ["unused", "Unused"], ["upgrade", "Upgrades"]];
   const all = $derived([...found, ...checkup.upgrades]);
   const count = (g: Finding["group"]) => all.filter((f) => f.group === g).length;
+  /** The folded bar's counts. Only the problems are a fault, so only they are rose. */
   const summary = $derived.by(() => {
     const [p, u, g] = [count("problem"), count("unused"), count("upgrade")];
-    const parts = [p && `${p} problem${p > 1 ? "s" : ""}`, u && `${u} unused`, g && `${g} upgrade${g > 1 ? "s" : ""}`].filter(Boolean);
-    return parts.length ? parts.join(" · ") : "Nothing to fix";
+    return [
+      { text: `${p} problem${p > 1 ? "s" : ""}`, n: p, bad: true },
+      { text: `${u} unused`, n: u, bad: false },
+      { text: `${g} upgrade${g > 1 ? "s" : ""}`, n: g, bad: false },
+    ].filter((x) => x.n);
   });
   /** What stands in for upgrade rows when there are none to show. */
   const upgradeNote = $derived(
@@ -40,7 +44,7 @@
   <button class="bar" aria-expanded={app.checkupOpen} onclick={() => app.toggleCheckup()}>
     <ChevronRight class="chev" size={14} strokeWidth={1.8} />
     <span class="name">Check-up</span>
-    <span class="sum" class:bad={count("problem") > 0}>{summary}</span>
+    <span class="sum">{#each summary as part, i}{i ? " · " : ""}<span class:bad={part.bad}>{part.text}</span>{:else}Nothing to fix{/each}</span>
   </button>
   {#if app.checkupOpen}
     <div class="list">
@@ -75,7 +79,7 @@
   .open .bar :global(.chev) { transform: rotate(90deg); }
   .name { font-weight: 600; font-size: var(--t-sm); color: var(--ink); }
   .sum { margin-left: auto; font-size: var(--t-xs); color: var(--ink-3); text-align: right; }
-  .sum.bad { color: var(--rose); }
+  .sum .bad { color: var(--rose); }
 
   .list { padding: 0 6px 8px; }
   h4 { margin: 8px 4px 2px; color: var(--ink-3); }
