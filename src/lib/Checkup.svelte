@@ -94,6 +94,9 @@
   .detail { font-size: var(--t-xs); color: var(--ink-2); line-height: 1.4; }
   .problem .detail { color: var(--rose); }
   .upgrade .detail { color: var(--gold); font-weight: 600; }
+  /* Under the eye the figure turns amber, as a hovered stat row's does: gold on the amber wash
+     falls short of 4.5:1 in the light theme. */
+  .upgrade .what:hover:not(:disabled) .detail, .upgrade .what:focus-visible .detail { color: var(--amber); }
   .act {
     flex: none; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: none; color: var(--ink-2); font-size: var(--t-sm); white-space: nowrap; cursor: pointer;
