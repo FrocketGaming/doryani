@@ -223,7 +223,7 @@
               {/if}
             </button>
             <p class="facts">
-              Lv {g.active.level}{#if g.active.quality}&ensp;·&ensp;{g.active.quality}% quality{/if}{#if v?.spirit || v?.manaCost || v?.manaPerSecond}&ensp;·&ensp;<span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span>{/if}{#if setOnly(v)}&ensp;·&ensp;<span title="Used with this weapon set only">{setOnly(v)}</span>{/if}{#if !g.enabled}&ensp;·&ensp;off{/if}
+              Lv {g.active.level}{#if g.active.quality}&ensp;·&ensp;{g.active.quality}% quality{/if}{#if v?.spirit || v?.manaCost || v?.manaPerSecond}&ensp;·&ensp;<span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} Spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span>{/if}{#if setOnly(v)}&ensp;·&ensp;<span title="Used with this weapon set only">{setOnly(v)}</span>{/if}{#if !g.enabled}&ensp;·&ensp;off{/if}
             </p>
             <!-- Skills socketed in a meta gem (Blasphemy's curse, Cast on Critical's spells) go by
                  name: they are skills of their own, not supports, and each takes a socket. -->

@@ -55,7 +55,7 @@ export const TERMS: Term[] = [
     id: "spirit",
     match: /\bSpirit\b/,
     title: "Spirit",
-    text: "Spirit is what persistent skills cost: auras, heralds and minions that stay active. They reserve spirit for as long as they are on instead of costing mana each use. You get spirit from the campaign, sceptres and some gear.",
+    text: "Spirit is what persistent skills cost: auras, heralds and minions that stay active. They reserve Spirit for as long as they are on instead of costing mana each use. You get Spirit from the campaign, sceptres and some gear.",
     short: "The pool that always-on skills (auras, heralds, minions) reserve.",
     yours: (v) => {
       const total = stat(v, "Spirit");
@@ -182,8 +182,8 @@ export const TERMS: Term[] = [
     id: "persistent",
     match: /\bPersistent\b/i,
     title: "Persistent skills",
-    text: "A persistent skill stays on once you switch it on: an aura, a herald, a minion. It reserves spirit instead of costing mana each time.",
-    short: "An always-on skill that reserves spirit.",
+    text: "A persistent skill stays on once you switch it on: an aura, a herald, a minion. It reserves Spirit instead of costing mana each time.",
+    short: "An always-on skill that reserves Spirit.",
   },
   {
     id: "lineage",

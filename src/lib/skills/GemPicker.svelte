@@ -134,7 +134,7 @@
           <td class="num dim">{g.tier || "–"}</td>
           <td class="dim type">{g.gemType}</td>
           <td class="dim tags">{g.tags.join(", ")}</td>
-          <td class="num dim">{#if l20?.spirit}{l20.spirit} spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
+          <td class="num dim">{#if l20?.spirit}{l20.spirit} Spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
         </tr>
       {:else}
         <tr><td colspan="5" class="empty">No skills match.</td></tr>

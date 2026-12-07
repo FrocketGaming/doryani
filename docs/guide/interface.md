@@ -2,7 +2,7 @@
 
 ## Game terms explained
 
-Where the game's own wording is shown, the terms in it are marked with a dotted underline: hover one for what it means in plain words (increased against more, penetration, spirit, the ailments, and so on), with your build's own figure where there is one ("Yours: fire 60%, cold 29%..."). This covers the gem card and the support picker on the Skills tab, the check-up, and the steps of **Start from a skill**. Two places that can't be hovered say it in a line instead: a passive's tooltip explains up to two of the terms in its text, and a figure's breakdown in the Character panel says what the figure is.
+Where the game's own wording is shown, the terms in it are marked with a dotted underline: hover one for what it means in plain words (increased against more, penetration, Spirit, the ailments, and so on), with your build's own figure where there is one ("Yours: fire 60%, cold 29%..."). This covers the gem card and the support picker on the Skills tab, the check-up, and the steps of **Start from a skill**. Two places that can't be hovered say it in a line instead: a passive's tooltip explains up to two of the terms in its text, and a figure's breakdown in the Character panel says what the figure is.
 
 **Explain game terms** in Settings (the gear at the top right) switches all of it off and on; the choice is remembered.
 

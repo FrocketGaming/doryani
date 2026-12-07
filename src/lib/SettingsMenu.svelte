@@ -52,7 +52,7 @@
       {/if}
 
       <div class="label">Help</div>
-      {@render toggle("Explain game terms", "Underline terms like increased, more and spirit; hover one for what it means", glossary.on, () => glossary.toggle())}
+      {@render toggle("Explain game terms", "Underline terms like increased, more and Spirit; hover one for what it means", glossary.on, () => glossary.toggle())}
 
       <div class="label">Suggestions</div>
       {@render toggle("Allow Lineage recommendations", "Lineage supports are rare late-game finds: off, the support list and the check-up leave them out", app.allowLineage, () => app.toggleLineage())}
