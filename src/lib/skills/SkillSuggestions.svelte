@@ -14,6 +14,7 @@
     color = null,
     focus = null,
     onfocused,
+    usable = false,
   }: {
     onpick: (id: string, level: number) => void;
     q?: string;
@@ -21,6 +22,8 @@
     /** A skill to scroll to and mark once its row is drawn; `onfocused` then. */
     focus?: { id: string } | null;
     onfocused?: () => void;
+    /** Only skills whose attribute requirements the character meets now. */
+    usable?: boolean;
   } = $props();
 
   // What the list is ranked by; remembered between visits.
@@ -42,6 +45,7 @@
     const needle = q.trim().toLowerCase();
     return all
       .filter((c) => color === null || c.gem.color === color)
+      .filter((c) => !usable || !unmetOf(c).length)
       .filter((c) => !needle || c.gem.name.toLowerCase().includes(needle) || c.gem.tags.some((t) => t.toLowerCase().includes(needle)) || c.gem.description.toLowerCase().includes(needle));
   });
 
@@ -75,6 +79,19 @@
   // every row, so it goes in the tooltip.
   const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
   const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
+  /** Said once above the list when most rows lack the same attribute ("84 of 91 need more Int
+   *  than your 69"), rather than left to be read off badge after badge. */
+  const short = $derived.by(() => {
+    // The rows listed: the sections leave out attacks and spells that do nothing for this build.
+    const rows = secs.flatMap((s) => s.rows);
+    if (rows.length < 4) return "";
+    const counts = [0, 0, 0];
+    for (const c of rows) for (const u of unmetOf(c)) counts[["Str", "Dex", "Int"].indexOf(u.attr)]++;
+    return ["Str", "Dex", "Int"]
+      .map((a, i) => (counts[i] * 2 > rows.length ? `${counts[i]} of ${rows.length} need more ${a} than your ${attrs[i]}` : ""))
+      .filter(Boolean)
+      .join("; ");
+  });
 
   // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
   // (with its Add holding the keyboard) until the player scrolls, clicks or types: scores arriving
@@ -145,6 +162,7 @@
   {#if !engine}<p class="note why">Not ranked: Path of Building's engine isn't running, so there is nothing measured. The skills are listed by role.</p>
   {:else if skillScores.failed}<p class="note why">Not ranked: Path of Building couldn't score these ({skillScores.failed}).</p>
   {:else if skillScores.scoring}<p class="note">Measuring with Path of Building…</p>{/if}
+  {#if short}<p class="note short">{short}. "Only what I can use now" leaves the rest out.</p>{/if}
 
   {#each secs as s (s.role)}
     <section>
@@ -204,7 +222,7 @@
   .rank select option { background: var(--panel); color: var(--ink); }
   .note { margin: 6px 24px; font-size: var(--t-sm); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
-  .note.why { color: var(--ink-2); }
+  .note.why, .note.short { color: var(--ink-2); }
   section { padding: 10px 18px 4px; }
   h3 {
     display: flex; align-items: baseline; gap: 10px; margin: 0 6px 4px; font-size: var(--t-xs); font-weight: 600;
