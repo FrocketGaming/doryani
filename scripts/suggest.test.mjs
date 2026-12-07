@@ -111,3 +111,19 @@ test("sections: best first, nothing measured last, movement at the end", () => {
   const none = sections(list, () => undefined, "damage");
   assert.equal(none.at(-1).role, "movement", "without scores movement is still last");
 });
+
+test("a gem's attribute requirement matches pob-core's formula (#259)", async () => {
+  const { gemRequirement, gemUnmet } = await import("../src/lib/skills/requirements.ts");
+  // The figures crates/pob-core/src/skills.rs tests gem_requirement with.
+  assert.equal(gemRequirement(90, 100), 157);
+  assert.equal(gemRequirement(0, 100), 0);
+  assert.equal(gemRequirement(90, 0), 0);
+  // Rhoa Mount at the gem level a level 85 character can use: what the check-up offered a 7-Dex
+  // Ice Nova sorceress, which it now skips.
+  const rhoa = data.gems.find((g) => g.name === "Rhoa Mount");
+  const level = gemLevelAt(rhoa, 85);
+  assert.deepEqual(gemUnmet(rhoa, level, [7, 7, 69]), ["147 Dex (you have 7)"]);
+  assert.deepEqual(gemUnmet(rhoa, level, [7, 147, 69]), []);
+  const archmage = data.gems.find((g) => g.name === "Archmage");
+  assert.deepEqual(gemUnmet(archmage, gemLevelAt(archmage, 85), [7, 7, 400]), []);
+});

@@ -6,7 +6,7 @@
 import { app } from "./state.svelte";
 import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
-import { skillUnmet, supportUnmet } from "./skills/requirements";
+import { gemUnmet, skillUnmet, supportUnmet } from "./skills/requirements";
 import { supportSocketsAt, supportTierAt } from "./skills/tiers";
 import { skillScores, suggestions } from "./skills/suggest.svelte";
 
@@ -249,7 +249,11 @@ class Checkup {
     await skillScores.ensure(list, true);
     if (stale()) return null;
     let top: { c: (typeof list)[number]; score: number; dmg: number; own: number; ehp: number } | null = null;
+    // Only a skill the character can use: one whose attributes it has (Path of Building measures
+    // a skill whatever it needs, so a 7-Dex character was offered a skill needing 147 Dex).
+    const attrs = ["Str", "Dex", "Int"].map((k) => v.calc.stats[k]?.value ?? 0);
     for (const c of list) {
+      if (gemUnmet(c.gem, c.level, attrs).length) continue;
       const g = skillScores.gain(c);
       if (!g || g.error || g.disabled || g.none || g.spiritShort > 0) continue;
       const own = c.role === "minion" ? g.ownDps : 0;
