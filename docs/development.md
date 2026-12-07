@@ -47,6 +47,16 @@ To make a new installer, bump the version (`package.json`, `src-tauri/tauri.conf
 
 Run `npm run update-data` when upstream PoB ships the patch data. It pulls `../PathOfBuilding-PoE2`, re-extracts every tree version, items and gems, runs the tests, rebuilds the web build, and writes `data/UPDATE-REPORT.md`: new tree versions, notables/keystones added, removed or reworded, gems, bases, uniques and mods that changed. Extraction is deterministic, so the report only lists real changes. Add `--art` (with `POE2_DIR` set) after the game itself patches to refresh item pictures, or `--no-pull` to re-extract the checkout as it is. Then run `npm run parity` to see whether any numbers drifted.
 
+On patch day, in this order:
+
+1. **Check that Path of Building has shipped the patch.** Its game data lands on the `dev` branch of PathOfBuilding-PoE2 (its releases are snapshots of it), usually a few days after the game patches. `../PathOfBuilding-PoE2` must be on `dev` (`git -C ../PathOfBuilding-PoE2 status -sb` shows `## dev...origin/dev`): parked on a single commit, `git pull` can't update it and `npm run update-data` stops at its first step.
+2. **`npm run update-data`**, then read `data/UPDATE-REPORT.md`: a new tree version (picked up on its own; builds on the old tree keep working and offer to move), passives, gems, bases, uniques, mods, and the **Campaign rewards** section.
+3. **If a test failed**, read its message. `tests/campaign.rs` names the constant in `crates/pob-core/src/build.rs` that no longer matches Path of Building's quest data (the passive-point quest levels, the quest points, the quest Spirit) and the value to set.
+4. **`npm run parity`**: Doryani's numbers against Path of Building's, on the builds in `parity/builds/`. A reshuffled tree can leave a parity build's passives disconnected; that's noise, not a bug.
+5. **Item pictures, once the game itself has patched:** `npm run update-data -- --art` with `POE2_DIR` set (or `npm run extract-art -- "<game folder>"`, which extracts from `DORYANI_POB` if set). If `poe_data_tools` can't read the new game files, update it (`cargo install poe_data_tools-cli`, built with `RUSTC_BOOTSTRAP=1`); until then new items show without pictures.
+6. **Look at it in the built app:** the new tree, a few new uniques and bases, a build from before the patch.
+7. **Release:** a version bump in its own issue and pull request, and the tag pushed only when the owner asks (see [Making an installer](#making-an-installer)).
+
 ## Game data updates: internals
 
 What the in-app update does, from the user's side, is in the [user guide](guide/game-data.md).
