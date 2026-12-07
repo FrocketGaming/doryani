@@ -110,6 +110,13 @@ You review the built desktop app, because that is what players see, with
    place of the number, such as `full-pass`). Start their names with `design-` so they sit apart
    from the playtester's, and give each its details:
    `node scripts/proof.mjs note <issue> <picture> "<what it shows>" --theme dark --window 1442x880 --by designer`.
+   Mark what a picture is about, so the owner sees it at once rather than searching the window:
+   `shot <file.png> <target> [<target> ...]` draws a box around each target and cuts the picture down
+   to them, with a margin (`--pad <pixels>` for more of the surroundings). Use it for every picture
+   of one control, figure or line, and for every Feedback picture. Where the surroundings are the
+   point (a layout, a whole panel, where something sits on the screen), take the whole window with
+   the box still drawn (`--whole`), or a marked close-up and a whole picture both. Say in the note
+   what the box is around.
    The owner reads the note above the picture before looking at it, so say what the picture shows
    and what to look for in it; the command tells you what a picture still lacks. Pictures you
    take only to find your way stay in your scratch folder. When your report is written, record its

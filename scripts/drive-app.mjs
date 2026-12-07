@@ -70,7 +70,10 @@ type <text>               type into whatever has focus
 fill <target> <text>      click a field, replace what is in it
 key <keys>                Enter, Escape, Tab, F6, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
                           Git Bash turns a lone / into a folder path)
-shot <file.png>           a picture of the window's contents
+shot <file.png> [targets] a picture of the window's contents. With one or more targets, each is
+                          marked with a magenta box and the picture is cut down to them, with
+                          a margin (--pad <pixels>, 48 if not given), so it shows at once what it
+                          is about; --whole keeps the whole window, boxes drawn
 errors                    console errors and uncaught exceptions since the last look (kept from the
                           moment start finishes; what the app logged while starting is not seen)
 size <width> <height>     resize the window
@@ -507,6 +510,39 @@ const LOCATE = String((target) => {
   return { found, nth };
 });
 
+/** Runs in the page: draws a box around what each target matches (above everything, not in the
+ *  way of the pointer) and gives back the area they cover, for cutting a picture down to it. A
+ *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring. */
+const MARK = String((targets, locate) => {
+  const says = [];
+  const boxes = [];
+  for (const target of targets) {
+    const { found, nth } = locate(target);
+    const el = found[nth - 1];
+    if (!el) return { missing: target };
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    says.push((el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 80));
+    boxes.push(el);
+  }
+  const rects = boxes.map((el) => el.getBoundingClientRect());
+  for (const r of rects) {
+    const m = document.createElement("div");
+    m.dataset.driveMark = "";
+    Object.assign(m.style, {
+      position: "fixed", left: r.left - 8 + "px", top: r.top - 8 + "px", width: r.width + 16 + "px", height: r.height + 16 + "px",
+      border: "3px solid #ff2bd6", borderRadius: "6px", boxShadow: "0 0 0 2px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.7)",
+      boxSizing: "border-box", pointerEvents: "none", zIndex: "2147483647",
+    });
+    document.body.appendChild(m);
+  }
+  return {
+    says,
+    left: Math.min(...rects.map((r) => r.left - 8)), top: Math.min(...rects.map((r) => r.top - 8)),
+    right: Math.max(...rects.map((r) => r.right + 8)), bottom: Math.max(...rects.map((r) => r.bottom + 8)),
+    width: innerWidth, height: innerHeight, scrollX, scrollY, dpr: devicePixelRatio,
+  };
+});
+
 /** Where a target is in the window, scrolled into view. Fails when nothing or no such match. */
 async function locate(page, target) {
   const r = await page.evaluate(`(() => {
@@ -626,9 +662,30 @@ async function act(command, args) {
       console.log(list.length ? list.map((l, i) => `#${i + 1} ${l}`).join("\n") : "Nothing on screen matches.");
     } else if (command === "shot") {
       need(1);
-      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       const file = path.resolve(args[0]);
       if (mode() === "dev" && proofPath(file)) fail(`${file} is in the proof folder, and this is the development copy. Proof pictures are taken from the built app: stop, build it, and start without "dev".`);
+      const whole = args.includes("--whole");
+      const padAt = args.indexOf("--pad");
+      const pad = padAt > 0 ? number(args[padAt + 1]) : 48;
+      const targets = args.slice(1).filter((a, i) => a !== "--whole" && a !== "--pad" && args[i] !== "--pad");
+      let clip;
+      if (targets.length) {
+        const marked = await page.evaluate(`(${MARK})(${JSON.stringify(targets)}, ${LOCATE})`);
+        if (marked.missing) fail(`"${marked.missing}": nothing on screen matches.`);
+        await sleep(60);
+        if (!whole) {
+          const [l, t, r, b] = [marked.left - pad, marked.top - pad, marked.right + pad, marked.bottom + pad].map(Math.round);
+          const x = Math.max(0, l), y = Math.max(0, t);
+          clip = { x: x + marked.scrollX, y: y + marked.scrollY, width: Math.min(marked.width, r) - x, height: Math.min(marked.height, b) - y, scale: 1 };
+        }
+        for (const s of marked.says) console.log(`marked "${s}"`);
+      }
+      let data;
+      try {
+        ({ data } = await page.send("Page.captureScreenshot", clip ? { format: "png", clip, captureBeyondViewport: false } : { format: "png" }));
+      } finally {
+        if (targets.length) await page.evaluate("document.querySelectorAll('[data-drive-mark]').forEach((m) => m.remove())");
+      }
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data, "base64"));
       console.log(file);
