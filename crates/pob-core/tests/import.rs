@@ -193,7 +193,7 @@ fn a_pob_code_imports_tree_items_and_skills() {
 
 #[test]
 fn bad_input_gets_a_clear_message() {
-    assert!(decode_code("hello there!").unwrap_err().contains("isn't valid base64"));
+    assert!(decode_code("hello there!").unwrap_err().contains("doesn't look like a build code"));
     let (t, it, g) = (tree(), items(), gems());
     let e = import_xml("<PathOfBuilding><Build/></PathOfBuilding>", &[("0_5", &t)], "0_5", &it, &g).unwrap_err();
     assert!(e.contains("Path of Exile 1"));

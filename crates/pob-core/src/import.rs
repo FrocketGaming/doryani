@@ -81,7 +81,7 @@ pub fn decode_code(code: &str) -> Result<String, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(&cleaned)
         .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(cleaned.trim_end_matches('=')))
-        .map_err(|_| "That doesn't look like a Path of Building code (it isn't valid base64).".to_string())?;
+        .map_err(|_| "That doesn't look like a build code. Paste the whole code from Path of Building's Import/Export tab, or a pobb.in, poe.ninja, Maxroll or Pastebin link.".to_string())?;
     let mut xml = String::new();
     if flate2::read::ZlibDecoder::new(&bytes[..]).read_to_string(&mut xml).is_ok() && xml.contains('<') {
         return Ok(xml);
