@@ -17,9 +17,15 @@ impl<'a> Session<'a> {
         };
         match cmd {
             // ---- Skills ------------------------------------------------------------
+            // A new skill, at `level` when given (a suggestion's measured level), else level 20.
             "add_skill" => {
                 let gem: String = arg(args, "gem")?;
+                let level: Option<u32> = arg(args, "level")?;
                 let id = self.build.skills.add_group(self.gems, &gem).map_err(err)?;
+                if let (Some(level), Some(g)) = (level, self.build.skills.groups.iter_mut().find(|g| g.id == id)) {
+                    let max = self.gems.gem(&gem).map_or(20, |d| d.max_level.max(1));
+                    g.active.level = level.clamp(1, max);
+                }
                 let mut r = changed(self)?;
                 r.json = json!({ "view": serde_json::from_str::<Value>(&r.json).unwrap_or_default(), "group": id }).to_string();
                 Ok(r)
