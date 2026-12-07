@@ -30,6 +30,8 @@
   const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
 
   let q = $state("");
+  // The picker's own width: in a narrow pane the search hint drops its examples so it isn't cut off mid-word.
+  let width = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
   // A skill's tier is the level of Uncut Skill Gem (or Uncut Spirit Gem) it takes to unlock it.
@@ -60,7 +62,7 @@
   const hidden = $derived(matching.length - gems.length);
 </script>
 
-<section class="picker">
+<section class="picker" bind:clientWidth={width}>
   <header>
     <div class="titlebar">
       <h2>{title}</h2>
@@ -74,7 +76,7 @@
     {/if}
     <label class="search">
       <Search size={14} strokeWidth={1.8} />
-      <input bind:this={searchEl} bind:value={q} placeholder="Search skills, tags or weapons (e.g. cold, minion, bow)" />
+      <input bind:this={searchEl} bind:value={q} placeholder={width && width < 400 ? "Search skills, tags or weapons" : "Search skills, tags or weapons (e.g. cold, minion, bow)"} />
     </label>
     <div class="chips">
       {#if !suggesting}
