@@ -751,7 +751,8 @@ function feedbackBlock(key, items) {
   return `<div class="fb"><h5>Feedback<small>Tick what you want built: <span class="count">${ticked} ticked</span></small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
 }
 
-/** One issue of a change: its heading, state and labels, then its pictures, then its feedback. */
+/** One issue of a change: its heading, state and labels, what it was about, then its feedback
+ *  (first, so that the owner sees what is waiting to be ticked), then its pictures. */
 function issueBlock(issue, hub) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
@@ -770,7 +771,7 @@ function issueBlock(issue, hub) {
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
   const items = feedbackOf(issue.key);
   const feedback = items.length ? feedbackBlock(issue.key, items) : "";
-  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${body}${feedback}`;
+  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
 }
 
 /** The table that says where a change stands: its pull request, CI and each agent's verdict. */
