@@ -195,7 +195,9 @@
     padding: 8px 6px; border-radius: var(--r-sm);
   }
   /* The row the check-up sent the player to, for a moment after it opens. */
-  .row.marked { background: var(--amber-wash); }
+  /* The mark comes on at once and fades away (the row's own transition), as the eye moves off. */
+  .row { transition: background-color 500ms var(--ease-out); }
+  .row.marked { background: var(--amber-wash); transition: none; }
   .row:hover { background: var(--panel-2); }
   /* A row with nothing measured steps back by its description's color, not by fading: faded text
      falls below AA contrast, and the row still has an Add. */
