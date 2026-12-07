@@ -58,7 +58,7 @@ const FEEDBACK = {
   designer: { do: "Do", consider: "Consider", polish: "Polish", idea: "Idea" },
   playtester: { dislike: "Dislike", question: "Question", other: "Other" },
 };
-const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(playtester|designer|reviewer|owner)$/ };
+const DETAILS = { theme: /^(dark|light)$/, window: /^\d{3,5}x\d{3,5}$/, stage: /^(before|after)$/, by: /^(maker|playtester|designer|reviewer|owner)$/ };
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
 const HELP = `Proof pictures: one folder an issue, one page to review and accept changes.
@@ -66,7 +66,7 @@ const HELP = `Proof pictures: one folder an issue, one page to review and accept
 dir <issue>                      print the issue's folder (made if it is not there): save pictures in it
 add <issue> <file> ...           move pictures that were saved elsewhere into the issue's folder
 note <issue> <picture> <what it shows> [--theme dark|light] [--window 1442x880]
-     [--stage before|after] [--by playtester|designer|reviewer|owner]
+     [--stage before|after] [--by maker|playtester|designer|reviewer|owner]
                                  say what a picture shows, and what to look for in it; the gallery
                                  prints this above the picture and marks a picture with no note,
                                  theme, window size or taker
@@ -728,7 +728,7 @@ function figure(issue, p) {
     p.details.stage === "before" ? "Before the change" : p.details.stage === "after" ? "After the change" : "",
     p.details.theme ? `${p.details.theme[0].toUpperCase()}${p.details.theme.slice(1)} theme` : "",
     p.details.window ? `${p.details.window.replace("x", " x ")} window` : "",
-    p.details.by ? `taken by the ${p.details.by}` : "",
+    p.details.by ? (p.details.by === "maker" ? "taken by whoever made the change" : `taken by the ${p.details.by}`) : "",
   ].filter(Boolean);
   const lack = lacking(p);
   return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
@@ -1101,7 +1101,7 @@ else if (command === "dir") {
   const caption = rest.slice(2).join(" ").trim();
   if (!name || (!caption && !Object.keys(found).length)) fail("note needs the issue, the picture's file name and what it shows.");
   if (!ownFolder(path.basename(dir)) || !isPicture(path.join(dir, name))) fail(`${name} is not in ${dir}.`);
-  const wrong = { theme: "--theme is dark or light.", window: "--window is the window's size, like 1442x880.", stage: "--stage is before or after.", by: "--by is playtester, designer, reviewer or owner." };
+  const wrong = { theme: "--theme is dark or light.", window: "--window is the window's size, like 1442x880.", stage: "--stage is before or after.", by: "--by is maker (whoever made the change), playtester, designer, reviewer or owner." };
   for (const [name, value] of Object.entries(found)) if (!DETAILS[name].test(value)) fail(wrong[name]);
   const file = path.join(dir, name);
   if (caption) fs.writeFileSync(captionOf(file), `${caption}\n`);

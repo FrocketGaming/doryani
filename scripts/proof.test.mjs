@@ -59,6 +59,7 @@ for (const key of ["7", "9", "5"]) {
 // note
 check("note with details", run("note", "7", "01-first.png", "The fixed screen: look at the edge", "--theme", "dark", "--window", "1442x880", "--stage", "after", "--by", "playtester").out.trim() === "");
 check("note without details says what is missing", run("note", "9", "01-first.png", "Only words").out.includes("theme, window size, who took it"));
+check("note takes whoever made the change as a taker, and refuses another name", run("note", "5", "01-first.png", "--by", "maker").ok && JSON.parse(fs.readFileSync(path.join(proof, "5", "01-first.png.json"), "utf8")).by === "maker" && !run("note", "5", "01-first.png", "--by", "someone").ok);
 check("note refuses a bad theme", !run("note", "7", "01-first.png", "x", "--theme", "blue").ok);
 check("note refuses a bad window", !run("note", "7", "01-first.png", "x", "--window", "big").ok);
 check("details kept when only the caption changes", run("note", "7", "01-first.png", "The fixed screen: look at the edge").out.trim() === "" && JSON.parse(fs.readFileSync(path.join(proof, "7", "01-first.png.json"), "utf8")).theme === "dark");
@@ -100,6 +101,7 @@ try {
   check("page: not ready, accept disabled", html.includes('<button class="accept" disabled>') && html.includes("Not ready to accept"));
   check("page: note comes before its picture", html.indexOf("The fixed screen: look at the edge") > 0 && html.indexOf("The fixed screen: look at the edge") < html.indexOf('<img loading="lazy" src="/img/7/01-first.png"'));
   check("page: details shown", html.includes("Step 1 · After the change · Dark theme · 1442 x 880 window · taken by the playtester"));
+  check("page: a picture taken by whoever made the change says so", html.includes("taken by whoever made the change"));
   check("page: missing details flagged", html.includes("Not given for this picture: theme, window size, who took it."));
   check("page: states and labels", html.includes('<span class="chip open">open</span><span class="chip">bug</span>') && html.includes('<span class="chip merged">Merged</span>') && html.includes('<span class="chip closed">closed</span>'));
   check("page: an issue of the change with no pictures is listed", html.includes("No pictures for this issue."));
