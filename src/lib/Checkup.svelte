@@ -36,6 +36,17 @@
       { text: `${g} upgrade${g > 1 ? "s" : ""}`, n: g, bad: false },
     ].filter((x) => x.n);
   });
+  // An upgrade whose Add was pressed stays on screen until the build is scored again, but stops
+  // answering: a second click would add it twice or show a skill that is already in.
+  let pressed = $state<string | null>(null);
+  $effect(() => {
+    void checkup.upgrades;
+    pressed = null;
+  });
+  async function press(f: Finding) {
+    pressed = f.id;
+    if ((await f.act?.run()) === false) pressed = null;
+  }
   /** What stands in for upgrade rows when there are none to show. */
   const upgradeNote = $derived(
     checkup.upgrades.length ? "" : !pob ? "Upgrades need Path of Building's engine." : paused ? "Waiting for the heat map or the planner to finish." : checkup.scoring ? "Looking for upgrades…" : "No upgrade found for your main skill's supports or your gear.",
@@ -56,11 +67,11 @@
           <h4 class="label">{label}</h4>
           {#each rows as f (f.id)}
             <div class="row {g}">
-              <button class="what" disabled={!f.go} onclick={f.go} title={f.go ? "Show me" : ""}>
+              <button class="what" disabled={!f.go || pressed === f.id} onclick={f.go} title={f.go ? "Show me" : ""}>
                 <span class="title"><Explained text={f.title} /></span>
                 {#if f.detail || f.cost}<span class="detail">{#if f.detail}<Explained text={f.detail} />{/if}{#if f.cost}<span class="cost">{f.detail ? " · " : ""}<Explained text={f.cost} /></span>{/if}</span>{/if}
               </button>
-              {#if f.act}<button class="act" onclick={f.act.run} title={f.act.title}>{f.act.label}</button>{/if}
+              {#if f.act}<button class="act" disabled={pressed === f.id} onclick={() => press(f)} title={f.act.title}>{f.act.label}</button>{/if}
             </div>
           {/each}
           {#if g === "upgrade" && upgradeNote}<p class="note">{upgradeNote}</p>{/if}
@@ -105,6 +116,7 @@
     flex: none; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: none; color: var(--ink-2); font-size: var(--t-sm); white-space: nowrap; cursor: pointer;
   }
-  .act:hover { border-color: var(--amber); color: var(--amber); }
+  .act:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+  .act:disabled { border-color: var(--rule); color: var(--ink-3); cursor: default; }
   .note { margin: 2px 4px 0; font-size: var(--t-xs); color: var(--ink-3); line-height: 1.4; }
 </style>
