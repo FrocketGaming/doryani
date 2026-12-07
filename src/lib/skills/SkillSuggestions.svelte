@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
-  import { gemUnmet } from "./requirements";
+  import { gemShort } from "./requirements";
 
   /** The picker's search and color filter apply here too. */
   let {
@@ -71,9 +71,10 @@
   const num = (v: number) => Math.round(v).toLocaleString("en-US");
   const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
   // The attributes a skill needs at the level it would go in that the character lacks: Path of
-  // Building measures it all the same, so the row says so.
+  // Building measures it all the same, so the row says so. What the character has is the same on
+  // every row, so it goes in the tooltip.
   const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
-  const unmetOf = (c: Candidate) => gemUnmet(c.gem, c.level, attrs);
+  const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
 
   // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
   // while marked, as scores arriving can reorder the list under it.
@@ -154,7 +155,7 @@
               {:else if g?.error}<span class="used wrap">Path of Building couldn't measure this</span>{/if}
               {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
               {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
-              {#if unmet.length}<span class="used over" title="Attributes this skill needs at level {c.level} that your character doesn't have">Needs {unmet.join(", ")}</span>{/if}
+              {#if unmet.length}<span class="used over" title="At level {c.level} it needs {unmet.map((u) => `${u.need} ${u.attr}`).join(" and ")}; you have {unmet.map((u) => `${u.have} ${u.attr}`).join(" and ")}">Needs {unmet.map((u) => `${u.need} ${u.attr}`).join(", ")}</span>{/if}
               <span class="used">Level {c.level}</span>
             </span>
             </span>

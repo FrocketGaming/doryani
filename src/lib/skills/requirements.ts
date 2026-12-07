@@ -34,10 +34,15 @@ export function gemRequirement(levelReq: number, weight: number): number {
 /** What a gem at a level needs of each attribute that the character lacks ("147 Dex (you have
  *  7)"); empty when met. `attrs`: the character's strength, dexterity and intelligence. */
 export function gemUnmet(gem: Pick<GemDef, "weights" | "levels" | "support">, level: number, attrs: number[]): string[] {
+  return gemShort(gem, level, attrs).map((s) => `${s.need} ${s.attr} (you have ${s.have})`);
+}
+
+/** The same shortfalls as figures, for a line short enough to sit among a row's badges. */
+export function gemShort(gem: Pick<GemDef, "weights" | "levels" | "support">, level: number, attrs: number[]): { need: number; attr: string; have: number }[] {
   if (gem.support) return [];
   const req = gem.levels[level - 1]?.req ?? 0;
   return gem.weights.flatMap((w, i) => {
     const need = gemRequirement(req, w);
-    return need > attrs[i] ? [`${need} ${NAMES[i]} (you have ${attrs[i]})`] : [];
+    return need > attrs[i] ? [{ need, attr: NAMES[i], have: attrs[i] }] : [];
   });
 }
