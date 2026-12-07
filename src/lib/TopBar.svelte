@@ -342,8 +342,9 @@
   .reset.armed { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
   /* Narrower still (down to the 1000px window minimum): the wordmark gives way to the logo alone
      (still read out), the gaps tighten and the buttons go square, so the build name keeps room.
-     It comes after .reset's own rule so that it wins. */
-  @media (max-width: 1200px) {
+     It starts at 1290px because just above it the full bar leaves the name its whole 220px, so
+     widening the window never shortens the name. It comes after .reset's own rule so that it wins. */
+  @media (max-width: 1290px) {
     .bar-top { gap: 8px; }
     .fields { gap: 6px; }
     .reset { padding: 0 8px; }
