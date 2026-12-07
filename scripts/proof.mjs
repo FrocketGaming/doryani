@@ -1287,10 +1287,10 @@ else if (command === "dir") {
   const agent = rest[1];
   const stamp = new Date().toISOString();
   if (!keys.length || !AGENTS[agent] || rest.length > 2) fail("working needs the issues (86 or 86,87) and the agent (reviewer, playtester or designer), and --done to clear it.");
-  for (const key of keys) {
-    const dir = folderOf(key);
+  const dirs = keys.map(folderOf);
+  for (const dir of dirs) if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === false) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  for (const dir of dirs) {
     fs.mkdirSync(dir, { recursive: true });
-    if (!ownFolder(path.basename(dir))) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
     const file = path.join(dir, "working.json");
     const now = readJson(file, {});
     if (done) delete now[agent];
