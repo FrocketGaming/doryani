@@ -66,8 +66,8 @@
   });
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
-  // It hides skills without saying how many, so it is for the character it was turned on for:
-  // another build opens with it off.
+  // It hides skills by what one character's attributes allow, so it is for the character it was
+  // turned on for: another build opens with it off.
   let usableFor = app.view?.buildId;
   $effect(() => {
     const id = app.view?.buildId;
