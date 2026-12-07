@@ -185,11 +185,25 @@ fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
     Ok(out)
 }
 
-/// Configurable quest rewards with fixed stats; PoB turns these on by default.
-fn quests(lua: &Lua, path: &Path) -> Result<Vec<QuestReward>> {
+/// Upstream Data/QuestRewards.lua: the configurable rewards with fixed stats (PoB turns these on
+/// by default), and the area level of each quest that gives passive points, lowest first. Each of
+/// those quests gives 2 points (pob-core's QUEST_POINT_LEVELS and the guided start count them so);
+/// one that gives another number stops the extraction rather than be miscounted.
+fn quests(lua: &Lua, path: &Path) -> Result<(Vec<QuestReward>, Vec<u32>)> {
     let Value::Table(t) = eval(lua, path)? else { anyhow::bail!("QuestRewards.lua didn't return a table") };
-    let mut out = vec![];
+    let (mut out, mut point_levels) = (vec![], vec![]);
     for q in t.sequence_values::<Table>().flatten() {
+        let level = q.get::<Option<u32>>("AreaLevel")?.unwrap_or_default();
+        if let Some(points) = q.get::<Option<u32>>("questPoints")? {
+            if points != 2 {
+                let area = q.get::<Option<String>>("Area")?.unwrap_or_default();
+                anyhow::bail!(
+                    "QuestRewards.lua: the quest in {area} (area level {level}) gives {points} passive points, not 2; QUEST_POINT_LEVELS in \
+                     crates/pob-core/src/build.rs and the guided start count 2 a quest, so they need changing first"
+                );
+            }
+            point_levels.push(level);
+        }
         let configurable = q.get::<Option<bool>>("useConfig")?.unwrap_or(false);
         let Some(stat) = q.get::<Option<String>>("Stat")? else { continue };
         if !configurable {
@@ -198,14 +212,18 @@ fn quests(lua: &Lua, path: &Path) -> Result<Vec<QuestReward>> {
         out.push(QuestReward {
             act: q.get::<Option<String>>("Description")?.unwrap_or_default(),
             area: q.get::<Option<String>>("Area")?.unwrap_or_default(),
+            boss: q.get::<Option<String>>("Info")?.unwrap_or_default(),
+            level,
             stats: stat.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect(),
         });
     }
-    Ok(out)
+    point_levels.sort_unstable();
+    Ok((out, point_levels))
 }
 
 pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
     let data = src.join("Data");
+    let (quests, quest_point_levels) = quests(lua, &data.join("QuestRewards.lua"))?;
     Ok(ItemData {
         version: version.to_owned(),
         bases: bases(lua, &data.join("Bases"))?,
@@ -213,7 +231,8 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
         mods: [mods(lua, &data.join("ModItem.lua"))?, mods(lua, &data.join("ModJewel.lua"))?].concat(),
         uniques: uniques(lua, &data.join("Uniques"))?,
         art: None,
-        quests: quests(lua, &data.join("QuestRewards.lua"))?,
+        quests,
+        quest_point_levels,
         runes: runes(lua, &data.join("ModRunes.lua"))?,
     })
 }

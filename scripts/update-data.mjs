@@ -115,6 +115,21 @@ const ud = diffLists(before.items?.uniques, after.items?.uniques, "name");
 const md2 = diffLists(before.items?.mods, after.items?.mods, "id", (m) => `${m.id}: ${m.lines.join(" / ")}`);
 md += `\n## Items\n\n${after.items.bases.length} bases, ${after.items.uniques.length} uniques, ${after.items.mods.length} craftable mods.\n\n`;
 md += section("Item bases", bd, 30) + "\n" + section("Uniques", ud, 30) + "\n" + section("Craftable mods", md2, 20);
+
+// Campaign rewards: pob-core keeps some of these as constants (build.rs), which the tests hold to
+// this data, so a change here usually also shows as a failed test naming the constant.
+const questKey = (q) => `${q.act}: ${q.area}`;
+const qd = diffLists(
+  (before.items?.quests ?? []).map((q) => ({ ...q, key: questKey(q) })),
+  (after.items?.quests ?? []).map((q) => ({ ...q, key: questKey(q) })),
+  "key",
+  (q) => `${q.key}${q.boss ? ` (${q.boss})` : ""}: ${q.stats.join(" / ")}`,
+);
+const [oldLevels, newLevels] = [before.items?.questPointLevels ?? [], after.items?.questPointLevels ?? []];
+const levelsMoved = oldLevels.length > 0 && JSON.stringify(oldLevels) !== JSON.stringify(newLevels);
+md += `\n## Campaign rewards\n\n${after.items.quests?.length ?? 0} quest rewards with fixed stats. Passive-point quests at area levels: ${newLevels.join(", ") || "none listed"}`;
+md += levelsMoved ? ` (were ${oldLevels.join(", ")}: QUEST_POINT_LEVELS in crates/pob-core/src/build.rs must follow).\n\n` : ".\n\n";
+md += section("Quest rewards", qd, 30);
 const artBases = Object.keys(after.items.art?.bases ?? {}).length;
 const missingArt = after.items.bases.filter((b) => !after.items.art?.bases?.[b.name]).length;
 md += `\nItem art: ${artBases ? `${artBases} bases have pictures; ${missingArt} don't` : "no art index (run with --art, or keep .cache/poe2-dump)"}.${bd.added.length && !flag("--art") ? " New bases may need `--art` to get pictures." : ""}\n`;
@@ -123,10 +138,10 @@ md += `\nItem art: ${artBases ? `${artBases} bases have pictures; ${missingArt} 
 console.log("\n▸ Running tests…");
 let tests = "passed";
 try {
-  run("cargo", ["test", "-q", "-p", "pob-core"], { quiet: true });
+  run("cargo", ["test", "-q", "--no-fail-fast", "-p", "pob-core"], { quiet: true }); // every failing test, not just the first file's
 } catch (e) {
   tests = "FAILED";
-  md += `\n## Tests failed\n\nThe data changed in a way pob-core's tests don't accept. Output:\n\n\`\`\`\n${String(e.stdout ?? "").split("\n").filter((l) => /panicked|FAILED|assert|error/.test(l)).slice(0, 40).join("\n")}\n\`\`\`\n`;
+  md += `\n## Tests failed\n\nThe data changed in a way pob-core's tests don't accept. Output:\n\n\`\`\`\n${String(e.stdout ?? "").split("\n").filter((l, i, all) => /panicked|FAILED|assert|error/.test(l) || /panicked at/.test(all[i - 1] ?? "")).slice(0, 40).join("\n")}\n\`\`\`\n`;
 }
 console.log("\n▸ Rebuilding the web build (wasm)…");
 run("npm", ["run", "-s", "wasm"]);

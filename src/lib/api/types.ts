@@ -134,7 +134,12 @@ export interface ItemData {
   bases: ItemBase[];
   uniques: UniqueDef[];
   art?: { base: string; cell: number; bases: Record<string, ItemArtRef>; uniques: Record<string, ItemArtRef>; gems?: Record<string, ItemArtRef>; runes?: Record<string, ItemArtRef> };
+  /** Campaign quest rewards with fixed stats (Path of Building's Data/QuestRewards.lua). */
+  quests?: QuestReward[];
+  /** The area level of each campaign quest that gives 2 passive points, lowest first. */
+  questPointLevels?: number[];
 }
+export interface QuestReward { act: string; area: string; boss?: string; level?: number; stats: string[] }
 export interface ModTier { id: string; tier: number; name: string; level: number; lines: string[] }
 export interface ModFamily { affix: Affix; group: string; tags: string[]; tiers: ModTier[] }
 

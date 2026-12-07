@@ -25,6 +25,10 @@
     app.loadItemData(); // gem pictures live in the item art index
   });
 
+  /** Spirit from the campaign's quests, as Path of Building's data gives it ("+30 to Spirit"). */
+  const questSpirit = $derived(
+    (app.itemData?.quests ?? []).flatMap((q) => q.stats).reduce((n, l) => n + Number(/^\+(\d+) to Spirit$/.exec(l)?.[1] ?? 0), 0),
+  );
   const groups = $derived(app.view?.build.skills.groups ?? []);
   /** DPS shown in the list: with PoB's numbers, only the main skill has one (PoB calculates
    *  the main skill), and it is the figure the editor and the Character panel lead with (Combined
@@ -101,7 +105,7 @@
       {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its color's attribute.</p>{/each}
       <label class="quest">
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
-        Include campaign quest spirit (+100)
+        Include campaign quest spirit{#if questSpirit} (+{questSpirit}){/if}
       </label>
       <p class="from">More Spirit comes from gear (a sceptre, or Spirit on body armour or an amulet) and from passives. <button class="to-items" onclick={() => (app.tab = "items")}>Go to Items</button></p>
     </div>

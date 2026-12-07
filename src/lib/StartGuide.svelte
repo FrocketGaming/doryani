@@ -19,6 +19,7 @@
   });
   $effect(() => {
     void app.loadSkillData();
+    void app.loadItemData(); // the campaign's passive-point quests come with it
   });
 
   const CLASS_KEY = "doryani.startClass";
@@ -51,13 +52,15 @@
   const weapon = $derived(gem ? weaponFor(gem.weaponReq, cls) : null);
   const engineOff = $derived(app.engineState === "off");
   const count = $derived(Math.max(1, Math.min(100, Math.floor(points) || 1)));
-  /** The area levels of the campaign quests that give 2 passive points each (the core's
-   *  QUEST_POINT_LEVELS, in build.rs). */
-  const QUEST_POINT_LEVELS = [10, 12, 25, 28, 34, 44, 51, 51, 61, 62, 62, 64];
+  /** The area levels of the campaign quests that give 2 passive points each, from Path of
+   *  Building's data (the core's QUEST_POINT_LEVELS, which a test holds to the same data). Empty
+   *  while item data loads, and in game data synced by a Doryani from before they were recorded:
+   *  then the guide gives no level rather than one counted without the quests. */
+  const questPointLevels = $derived(app.itemData?.questPointLevels ?? []);
   /** The lowest level with this many passive points: one a level after the first, and the quests
    *  on the way (the core's level_for_points, which sets the level as the points are spent). */
   const levelFor = (n: number) => {
-    for (let l = 1; l <= 100; l++) if (l - 1 + 2 * QUEST_POINT_LEVELS.filter((q) => q <= l).length >= n) return l;
+    for (let l = 1; l <= 100; l++) if (l - 1 + 2 * questPointLevels.filter((q) => q <= l).length >= n) return l;
     return 100;
   };
   /** The level the chosen skill is available from. */
@@ -167,7 +170,7 @@
               {#each [2, 3, 4, 5] as n}<option value={n}>{n}</option>{/each}
             </select>
           </label>
-          <p class="hint wide">The character's level follows the points spent: {count} {count === 1 ? "point is" : "points are"} a character of about level {levelFor(count)}. Supports are kept to the ones a character of that level can have found. A skill starts with 2 support sockets; Jeweller's Orbs add a third from about level 20, a fourth from about 45 and a fifth from about 65.</p>
+          <p class="hint wide">The character's level follows the points spent{#if questPointLevels.length}: {count} {count === 1 ? "point is" : "points are"} a character of about level {levelFor(count)}{/if}. Supports are kept to the ones a character of that level can have found. A skill starts with 2 support sockets; Jeweller's Orbs add a third from about level 20, a fourth from about 45 and a fifth from about 65.</p>
           <label class="check">
             <input type="checkbox" bind:checked={defence} />
             <span>Spend a third of the points on staying alive <span class="hint">(Effective Hit Pool: how much damage you can take)</span></span>
