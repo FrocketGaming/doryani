@@ -315,6 +315,8 @@ Serif weight: names are 600. Weight 400 is used for the game's own prose (flavor
 
 **The Upright Exceptions.** Two things are serif but not declared italic: the page heading of the Config, Calcs and Compare builds tabs (600, 20px) and the weapon set I and II buttons on the gear frame (600, 11px), whose Roman numerals are set in the serif. Do not extend upright serif beyond these.
 
+**The Game's Spelling Rule.** The app's own words are spelled the American way (color, gray, center, behavior), in the interface and in its prose. The game's own words keep the game's spelling, so that a player can match them against the game and the trade site: Armour, Defences, Offence, Sceptre, Spectre, Jeweller's Orb, and any name or line quoted from the game's data. Respell neither.
+
 ## Layout
 
 A fixed desktop shell, full window height, no page scroll: a 48px top bar (brand, build list, build name, class and level fields, actions), a 38px tab bar, then one row that fills the rest. On the Build tab that row is three columns: the gear and skills panel at the left (resizable, at least 260px, folds to a 36px strip), the tree stage in the middle, and the stat index at the right (372px, folds to a 36px strip with its title set vertically). Each region scrolls on its own.
