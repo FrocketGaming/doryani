@@ -213,9 +213,9 @@ function workingOf(key) {
 
 /** "since 20:05, 14 min ago"; past three hours it says the agent may have stopped. */
 function sinceText(since) {
-  const mins = Math.max(0, Math.round((Date.now() - since) / 60000));
+  const mins = Math.max(0, Math.floor((Date.now() - since) / 60000));
   const clock = new Date(since).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const ago = mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
   return `since ${clock}, ${ago}${mins >= 180 ? "; no verdict since, so it may have stopped" : ""}`;
 }
 
@@ -672,9 +672,13 @@ img { display: block; width: 100%; height: auto; }
 .jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
-.jump a.on { border-color: var(--gold); color: var(--gold); }
+/* The part being read (where it stands, the Feedback or an issue) is the bar's only gold box, filled as the Accept button is (no bolder weight, so the bar does not shift as it moves). */
+.jump a.on { border-color: var(--gold); background: var(--gold); color: #17140a; }
 .jump a small { color: var(--ink-3); font-size: 12px; }
-.jump a.fbjump { border-color: var(--gold); color: var(--ink); }
+.jump a.fbjump { color: var(--ink); }
+.jump a.fbjump .count { color: var(--gold); }
+/* Lit, the Feedback link and its counts take the gold box's dark text like any other. */
+.jump a.on.fbjump, .jump a.on small, .jump a.on .count { color: #17140a; }
 /* After .on and .fbjump, which would otherwise hide where the keyboard is. */
 .jump a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 h4[id], .fball, section { scroll-margin-top: var(--jump, 72px); }
@@ -765,18 +769,35 @@ function clearance() {
   const tallest = Math.max(0, ...[...document.querySelectorAll(".jump")].map((bar) => bar.offsetHeight));
   document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
 }
-// The issue being read is marked in its change's bar: the last one whose heading has passed under it.
+// The part being read is lit in its change's bar (where it stands, the Feedback or an issue): the
+// last one whose start has passed under the bar.
 function current() {
   for (const bar of document.querySelectorAll(".jump")) {
     const edge = bar.getBoundingClientRect().bottom + 24;
     let on = null;
-    for (const link of bar.querySelectorAll("a.issue")) {
+    for (const link of bar.querySelectorAll("a[data-for]")) {
       const head = document.getElementById(link.dataset.for);
       if (head && head.getBoundingClientRect().top <= edge) on = link;
     }
-    for (const link of bar.querySelectorAll("a.issue")) link.classList.toggle("on", link === on);
+    for (const link of bar.querySelectorAll("a[data-for]")) link.classList.toggle("on", link === on);
   }
 }
+// [ and ] step back and forward through the bar of the change on screen, as its links would.
+document.addEventListener("keydown", (event) => {
+  if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+  // The last change that has started under the bar: in the gap after a change, still that change.
+  const bars = [...document.querySelectorAll(".jump")];
+  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= b.offsetHeight + 24).pop() ?? bars[0];
+  if (!bar) return;
+  const links = [...bar.querySelectorAll("a[data-for]")];
+  const at = links.findIndex((l) => l.classList.contains("on"));
+  const next = links[event.key === "]" ? Math.min(at + 1, links.length - 1) : Math.max(at - 1, 0)];
+  if (!next) return;
+  event.preventDefault();
+  next.click();
+  next.focus({ preventScroll: true });
+});
 let queued = false;
 addEventListener("scroll", () => {
   if (queued) return;
@@ -931,14 +952,14 @@ function jumpBar(change, hub, fbId, issueId) {
   const ticked = items.filter((f) => f.picked).length;
   const which = change.pr ? `Pull request #${change.pr.number}` : label(change.issues[0].key);
   const links = [
-    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
-    items.length ? `<a class="fbjump" href="#${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
+    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}" data-for="${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
+    items.length ? `<a class="fbjump" href="#${esc(fbId)}" data-for="${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
     ...change.issues.map((issue) => {
       const title = hub.issues.get(issue.key)?.title ?? "";
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
     }),
   ];
-  return `<div class="jump"><span class="which">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
+  return `<div class="jump"><span class="which" title="[ and ] step through these">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
