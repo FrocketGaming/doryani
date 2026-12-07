@@ -239,6 +239,11 @@ try {
   const fbSection = /<div class="fball" id="([^"]+)"><h3>Feedback<small>4 items on 1 issue · <span class="count">0 ticked<\/span>/.exec(html);
   check("page: the change's Feedback section gathers its issues' feedback, headed by each issue, counted", !!fbSection && /<div class="fb"><h5>#7[^<]*<small><span class="count">0 ticked<\/span> of 4<\/small><\/h5>/.test(html) && html.indexOf('class="fball"') < html.indexOf('data-pick="/pick/7/1"'), html.slice(html.indexOf("fball") - 40, html.indexOf("fball") + 300));
   check("page: the issue points to its feedback in that section instead of listing it again", !!fbSection && html.includes(`<p class="fbref"><a href="#${fbSection?.[1]}">4 feedback items for this issue, 0 ticked: in Feedback above</a></p>`) && html.split('data-pick="/pick/7/1"').length === 2);
+  // A bar frozen at the top of each change, linking to its Feedback and to each issue's heading.
+  const bar = [...html.matchAll(/<div class="jump"><span class="which">[^<]+<\/span>(.*?)<\/div>/g)].map((m) => m[1]).find((b) => b.includes(">#7</a>")) ?? "";
+  const issueLink = /<a class="issue" href="#([^"]+)" data-for="\1"[^>]*>#7<\/a>/.exec(bar);
+  check("page: each change has a bar linking to its Feedback and to each issue's heading", !!fbSection && bar.includes(`<a class="fbjump" href="#${fbSection?.[1]}">Feedback`) && !!issueLink && html.includes(`<h4 id="${issueLink?.[1]}">`), bar);
+  check("page: a PNG is drawn with its width and height, so a link lands where it should before pictures load", /<img loading="lazy" src="\/img\/7\/01-first\.png" width="\d+" height="\d+"/.test(html));
   check("feedback pictures are served", (await fetch(`${base}/fb/7/today.png`)).status === 200 && (await fetch(`${base}/fb/7/none.png`)).status === 404);
   check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
   const ticked = await post("/pick/7/2", token, "1");

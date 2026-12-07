@@ -265,6 +265,23 @@ function folderOf(given) {
 }
 
 /** The pictures of one issue, in name order, each with its size and caption. */
+/** A PNG's width and height from its header, as ` width="…" height="…"` for its <img>, so the page
+ *  keeps its room before it loads (a link to an issue further down then lands where it should, not
+ *  short of it as pictures above load); empty for anything else. */
+function sizeAttrs(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+    const head = Buffer.alloc(24);
+    if (fs.readSync(fd, head, 0, 24, 0) < 24 || head.toString("latin1", 12, 16) !== "IHDR") return "";
+    return ` width="${head.readUInt32BE(16)}" height="${head.readUInt32BE(20)}"`;
+  } catch {
+    return "";
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 function picturesOf(key) {
   const dir = path.join(ROOT, key);
   let names;
@@ -290,7 +307,7 @@ function picturesOf(key) {
       } catch {
         // Gone since it was listed.
       }
-      return { name, size, caption, details: cleanDetails(readJson(detailsOf(file), {})) };
+      return { name, size, caption, dims: sizeAttrs(file), details: cleanDetails(readJson(detailsOf(file), {})) };
     });
 }
 
@@ -568,7 +585,7 @@ nav a:hover, nav a:focus-visible { background: var(--panel-2); border-color: var
 nav a b { color: var(--ink); font-weight: 600; }
 nav a small { display: block; color: var(--ink-3); font-size: 12px; }
 main { padding: 28px 36px 80px; min-width: 0; max-width: 1500px; }
-section { margin-bottom: 64px; scroll-margin-top: 20px; }
+section { margin-bottom: 64px; }
 section > header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--rule); }
 h2 { margin: 0; font: italic 600 24px Georgia, serif; }
 h2 a, h4 a, td a { color: var(--gold); text-decoration: none; }
@@ -614,6 +631,14 @@ figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; 
 figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
+.jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
+.jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
+.jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); outline: none; }
+.jump a.on { border-color: var(--gold); color: var(--gold); }
+.jump a small { color: var(--ink-3); font-size: 12px; }
+.jump a.fbjump { border-color: var(--gold); color: var(--ink); }
+h4[id], .fball, section { scroll-margin-top: var(--jump, 72px); }
 .fball { margin: 24px 0 40px; }
 .fball > h3 { margin: 0 0 12px; font: italic 600 22px Georgia, serif; }
 .fball > h3 small { margin-left: 12px; font: 400 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
@@ -687,11 +712,39 @@ document.addEventListener("change", async (event) => {
   list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
   const all = box.closest(".fball");
   if (all) all.querySelector("h3 .count").textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  const bar = box.closest("section")?.querySelector(".jump .fbjump .count");
+  if (bar && all) bar.textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
 });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
   if (button) act(button);
 });
+// A link to an issue or the Feedback lands just below the frozen bar, however many lines it wraps to.
+function clearance() {
+  const tallest = Math.max(0, ...[...document.querySelectorAll(".jump")].map((bar) => bar.offsetHeight));
+  document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
+}
+// The issue being read is marked in its change's bar: the last one whose heading has passed under it.
+function current() {
+  for (const bar of document.querySelectorAll(".jump")) {
+    const edge = bar.getBoundingClientRect().bottom + 24;
+    let on = null;
+    for (const link of bar.querySelectorAll("a.issue")) {
+      const head = document.getElementById(link.dataset.for);
+      if (head && head.getBoundingClientRect().top <= edge) on = link;
+    }
+    for (const link of bar.querySelectorAll("a.issue")) link.classList.toggle("on", link === on);
+  }
+}
+let queued = false;
+addEventListener("scroll", () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; current(); });
+}, { passive: true });
+addEventListener("resize", () => { clearance(); current(); });
+clearance();
+current();
 `;
 
 const STATUS = { ready: "Ready for you", waiting: "Not ready", bare: "No pictures yet", none: "No pull request", merged: "Merged" };
@@ -728,7 +781,7 @@ function figure(issue, p) {
     p.details.by ? (p.details.by === "maker" ? "taken by whoever made the change" : `taken by the ${p.details.by}`) : "",
   ].filter(Boolean);
   const lack = lacking(p);
-  return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
+  return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}"${p.dims} alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
 /** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
@@ -736,7 +789,7 @@ function figure(issue, p) {
 function feedbackBlock(key, items, heading) {
   const k = encodeURIComponent(key);
   const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
-  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}" alt="${esc(alt)}"></a></figure>`;
+  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}"${sizeAttrs(path.join(feedbackDir(key), name))} alt="${esc(alt)}"></a></figure>`;
   const item = (f) => {
     const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
     return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
@@ -765,7 +818,7 @@ function feedbackSection(change, hub, id) {
 
 /** One issue of a change: its heading, state and labels, what it was about, a pointer to its
  *  feedback (in the change's Feedback section, above), then its pictures. */
-function issueBlock(issue, hub, fbId) {
+function issueBlock(issue, hub, fbId, id) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
   const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
@@ -783,7 +836,7 @@ function issueBlock(issue, hub, fbId) {
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
   const items = feedbackOf(issue.key);
   const feedback = items.length ? `<p class="fbref"><a href="#${esc(fbId)}">${count(items.length, "feedback item")} for this issue, ${items.filter((f) => f.picked).length} ticked: in Feedback above</a></p>` : "";
-  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
+  return `<h4 id="${esc(id)}"><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
 }
 
 /** The table that says where a change stands: its pull request, CI and each agent's verdict. */
@@ -827,6 +880,24 @@ function decision(change) {
   return `<div class="decide"><button class="accept" disabled>Accept change</button>${sendBack}<div class="waits">Not ready to accept:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${earlier}</div></div>`;
 }
 
+/** A change's bar, frozen at the top of the window while the change is on screen: which change it
+ *  is, then links to where it stands, to its Feedback (with how much is ticked) and to each issue,
+ *  so that any part of a long change is a click away. */
+function jumpBar(change, hub, fbId, issueId) {
+  const items = change.issues.flatMap((issue) => feedbackOf(issue.key));
+  const ticked = items.filter((f) => f.picked).length;
+  const which = change.pr ? `Pull request #${change.pr.number}` : label(change.issues[0].key);
+  const links = [
+    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
+    items.length ? `<a class="fbjump" href="#${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
+    ...change.issues.map((issue) => {
+      const title = hub.issues.get(issue.key)?.title ?? "";
+      return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
+    }),
+  ];
+  return `<div class="jump"><span class="which">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
+}
+
 /** The whole gallery as one page. */
 function page(hub, token) {
   const all = changes(hub);
@@ -852,7 +923,8 @@ function page(hub, token) {
       const state = change.pr ? standing(change) : '<p class="empty">No pull request closes this issue yet, so there is nothing to accept.</p>';
       const decide = change.pr?.state === "OPEN" ? decision(change) : "";
       const fbId = `${anchor(change)}-feedback`;
-      return `<section id="${esc(anchor(change))}">${top}${state}${decide}${feedbackSection(change, hub, fbId)}${change.issues.map((issue) => issueBlock(issue, hub, fbId)).join("")}</section>`;
+      const issueId = (issue) => `${anchor(change)}-i-${issue.key}`;
+      return `<section id="${esc(anchor(change))}">${top}${jumpBar(change, hub, fbId, issueId)}${state}${decide}${feedbackSection(change, hub, fbId)}${change.issues.map((issue) => issueBlock(issue, hub, fbId, issueId(issue))).join("")}</section>`;
     })
     .join("");
   const problem = hub.error ? `<p class="problem">GitHub could not be asked (${esc(hub.error)}), so issues show without their state and nothing can be accepted. Reload to try again.</p>` : "";
