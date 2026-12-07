@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { Search, ChevronUp, ChevronDown, X } from "@lucide/svelte";
   import { app } from "./lib/state.svelte";
+  import { starter } from "./lib/start.svelte";
   import TopBar from "./lib/TopBar.svelte";
   import BudgetMeters from "./lib/tree/BudgetMeters.svelte";
   import SkyChart from "./lib/tree/SkyChart.svelte";
@@ -246,6 +247,8 @@
       bind:this={messageEl}
       class="toast"
       class:note={!app.error}
+      class:above-modes={app.tab === "tree" && !(app.benchMax && !app.benchCollapsed)}
+      class:above-review={starter.pending && !starter.open}
       aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}
       onpointerenter={() => app.holdMessage("pointer", true)}
@@ -317,6 +320,13 @@
   .loading { flex: 1; display: grid; place-items: center; font: italic 17px var(--serif); color: var(--ink-3); }
 
   .toast.note { border-color: var(--rule-strong); }
+  /* On the tree, the tree's controls hold the corner (SkyChart's .ctl, 14px in, 38px tall): the
+     message sits just above them, lined up with their left edge (SkyChart gives it as
+     --tree-ctl-left). */
+  .toast.above-modes { left: var(--tree-ctl-left, 16px); bottom: 60px; }
+  /* While a guided start's review bar is up (StartReview, which gives its top as --review-top),
+     the message sits just above the bar and lines up with it (22px in), on every tab. */
+  .toast.above-review { left: 22px; bottom: calc(var(--review-top, 138px) + 8px); }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
     display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;
@@ -328,7 +338,9 @@
     background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
   }
   .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
+    /* The bottom-left corner, under the lists down the left side, rather than over the middle
+       of the screen where the player is working (#192). */
+    position: fixed; left: 16px; bottom: 16px; z-index: 10; max-width: min(340px, calc(100vw - 32px));
     display: flex; align-items: center; gap: 14px;
     padding: 10px 8px 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
     color: var(--ink); box-shadow: var(--shadow-float);
