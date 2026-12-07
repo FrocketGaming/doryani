@@ -139,6 +139,31 @@ export async function engineSupportPower(xml: string, req: SupportPowerReq): Pro
   return { base: body.base ?? 0, baseCost: body.baseCost ?? 0, values: list(body.values), costs: list(body.costs), without: body.without, withoutCost: body.withoutCost };
 }
 
+/** Skill suggestions: what adding each candidate skill (in a group of its own, in the main skill's
+ *  weapon set) would do for the build, the main skill still the main skill. `group` is the main
+ *  skill's 1-based position; `own` asks for the candidate's own damage too; `alone` keeps to the
+ *  main engine (the check-up). `values[i]` belongs to `candidates[i]`. */
+export interface SkillPowerReq { group: number; fullDPS?: boolean; alone?: boolean; candidates: { skillId: string; level: number; own?: boolean }[] }
+export interface SkillStats { damage: number; full?: number; ehp: number; life: number; es: number; mana: number; manaRegen: number; spiritLeft: number }
+/** A candidate's stats; `own` its own damage when asked; `disabled` PoB's reason it can't use the
+ *  skill; `error` when PoB failed on it (no numbers then). */
+export type SkillScore = (SkillStats & { own?: number; disabled?: string; error?: undefined }) | { error: string };
+export interface SkillPower { base: SkillStats; values: SkillScore[] }
+export async function engineSkillPower(xml: string, req: SkillPowerReq): Promise<SkillPower> {
+  let body: { base?: SkillStats; values?: unknown; error?: string };
+  if (inTauri) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    body = await invoke("pob_skill_power", { xml, req });
+  } else {
+    const res = await fetch("/pob/skill_power", { method: "POST", body: JSON.stringify({ xml, req }), headers: { "Content-Type": "application/json" } });
+    body = await res.json().catch(() => ({ error: `engine answered ${res.status}` }));
+    if (!res.ok) throw new Error(body.error ?? `engine answered ${res.status}`);
+  }
+  if (!body.base) throw new Error(body.error ?? "Path of Building gave no scores.");
+  // Lua returns an empty table for no values, which JSON makes {}.
+  return { base: body.base, values: Array.isArray(body.values) ? (body.values as SkillScore[]) : [] };
+}
+
 /** Path of Building's tooltip text for a gem at a level: its stat lines (one set per skill part,
  *  e.g. an infused version), what +20% quality adds, the gem's own figures (tier, cost, cast time…)
  *  in the tooltip's order, and what it requires at that level. */

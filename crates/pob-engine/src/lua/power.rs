@@ -126,3 +126,96 @@ return function(req)
   return { base = value(base), baseCost = cost(base), values = values, costs = costs, without = without, withoutCost = withoutCost }
 end
 "#;
+
+/// Skill suggestions: what adding each candidate skill, in a socket group of its own, would do for
+/// the build, with the main skill still the main skill.
+/// `req = { group = <1-based main socket group>, fullDPS = bool, candidates = { { skillId, level, own } … } }`
+/// → `{ base = stats, values = { stats | { error } … } }`, where stats is
+/// `{ damage, full?, ehp, life, es, mana, manaRegen, spiritLeft, own?, disabled? }`:
+/// `damage` the main skill's (`doryaniDamage`, minions included, never Full DPS); `full` PoB's Full
+/// DPS roll-up when `fullDPS` (the candidate counted in it when `own`); `own` the candidate's own
+/// damage, calculated as the main skill, when asked; `disabled` PoB's reason when it can't use the
+/// skill (a weapon it needs). The candidate goes in the main skill's weapon set. The socket group
+/// list is put back exactly after every candidate (PoB's setup adds and removes groups of its own),
+/// and a candidate PoB fails on gives `{ error }` rather than a number.
+pub(crate) const SKILL_POWER: &str = r#"
+return function(req)
+  local list = build.skillsTab.socketGroupList
+  local main = list[req.group]
+  if not main then error("no skill group " .. tostring(req.group)) end
+  local calcs = build.calcsTab.calcs
+  local saved = {}
+  for i, g in ipairs(list) do saved[i] = g end
+  local savedMain, savedCalcs = build.mainSocketGroup, build.calcsTab.input.skill_number
+  local viewMode = build.viewMode
+  -- Not the tree view, which has the calculator redo a Full DPS roll-up on every call (see POWER).
+  build.viewMode = "CALCS"
+  local function restore()
+    for i = #list, 1, -1 do list[i] = nil end
+    for i, g in ipairs(saved) do list[i] = g end
+    build.mainSocketGroup, build.calcsTab.input.skill_number = savedMain, savedCalcs
+    -- No trigger or mirage results cached from one candidate reach the next.
+    wipeTable(GlobalCache.cachedData.CALCULATOR)
+  end
+  local function n(v) return type(v) == "number" and v == v and v or 0 end
+  -- One calculation with group `index` as the main skill (PoB's misc calculator, uncached, so the
+  -- environment is at hand); `full`: its Full DPS roll-up too.
+  local function run(index, full)
+    local override = { mainSocketGroup = index }
+    local env, p, e, m = calcs.initEnv(build, "CALCULATOR", override)
+    env.override = override
+    calcs.perform(env)
+    local fullDPS
+    if full then
+      fullDPS = n(calcs.calcFullDPS(build, "CALCULATOR", override, { cachedPlayerDB = p, cachedEnemyDB = e, cachedMinionDB = m }).combinedDPS)
+    end
+    return env, env.player.output, fullDPS
+  end
+  local function stats(out, fullDPS)
+    return {
+      damage = (doryaniDamage(out, true)), full = fullDPS, ehp = n(out.TotalEHP), life = n(out.Life),
+      es = n(out.EnergyShield), mana = n(out.Mana), manaRegen = n(out.ManaRegenRecovery), spiritLeft = n(out.SpiritUnreserved),
+    }
+  end
+  local ok, result = pcall(function()
+    local _, baseOut, baseFull = run(req.group, req.fullDPS)
+    local base = stats(baseOut, baseFull)
+    restore()
+    local values = {}
+    for i, c in ipairs(req.candidates or {}) do
+      local temp = {
+        label = "", enabled = true, set1 = main.set1, set2 = main.set2, mainActiveSkill = 1, mainActiveSkillCalcs = 1,
+        includeInFullDPS = (req.fullDPS and c.own) and true or false,
+        gemList = { { skillId = c.skillId, level = c.level or 1, quality = 0, enabled = true, count = 1, enableGlobal1 = true, enableGlobal2 = true } },
+      }
+      local okc, v = pcall(function()
+        table.insert(list, temp)
+        build.skillsTab:ProcessSocketGroup(temp)
+        local env, out, full = run(req.group, req.fullDPS)
+        local s = stats(out, full)
+        for _, skill in ipairs(env.player.activeSkillList) do
+          if skill.socketGroup == temp and skill.skillFlags and skill.skillFlags.disable then
+            s.disabled = skill.disableReason or "Path of Building can't use this skill with this gear"
+          end
+        end
+        if c.own and not s.disabled then
+          local at
+          for j, g in ipairs(list) do if g == temp then at = j break end end
+          if at then
+            local _, ownOut = run(at, false)
+            s.own = (doryaniDamage(ownOut, true))
+          end
+        end
+        return s
+      end)
+      restore()
+      values[i] = okc and v or { error = tostring(v) }
+    end
+    return { base = base, values = values }
+  end)
+  restore()
+  build.viewMode = viewMode
+  if not ok then error(result, 0) end
+  return result
+end
+"#;

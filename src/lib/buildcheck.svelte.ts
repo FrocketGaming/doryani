@@ -8,6 +8,7 @@ import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
 import { skillUnmet, supportUnmet } from "./skills/requirements";
 import { supportSocketsAt, supportTierAt } from "./skills/tiers";
+import { skillScores, suggestions } from "./skills/suggest.svelte";
 
 export interface Finding {
   id: string;
@@ -154,6 +155,9 @@ class Checkup {
       const support = await this.support(xml, stale);
       if (stale()) return;
       if (support) out.push(support);
+      const spirit = await this.spiritSkill(stale);
+      if (stale()) return;
+      if (spirit) out.push(spirit);
       const slot = await this.gear(xml, stale);
       if (stale()) return;
       if (slot) out.push(slot);
@@ -228,6 +232,46 @@ class Checkup {
         id: "support-swap", group: "upgrade" as const, title: `Swap ${gemName(old)} for ${gemName(top.gem)} in ${skill}`, detail: `+${pct(top.gain)} damage`,
         go: () => goSkill(group.id),
         act: { label: "Swap", title: `Take out ${gemName(old)} and socket ${gemName(top.gem)}`, run: () => app.skillOp(api.replaceSupport(group.id, weakest, top.gem)) },
+      },
+    };
+  }
+
+  /** The best skill to spend free Spirit on: of the skills that reserve Spirit and fit in what is
+   *  free, the one Path of Building finds does most for the build (damage, a minion's own damage,
+   *  and Effective Hit Pool at half weight, as for gear). Scored on the main engine alone, and
+   *  shared with the Add skill picker's suggestions. */
+  private async spiritSkill(stale: () => boolean) {
+    const v = app.view;
+    const main = v?.build.skills.groups.find((g) => g.id === v?.mainSkill);
+    if (!v || !main?.enabled) return null;
+    const list = suggestions().filter((c) => (c.gem.levels[c.level - 1]?.spirit ?? 0) > 0);
+    if (!list.length) return null;
+    await skillScores.ensure(list, true);
+    if (stale()) return null;
+    let top: { c: (typeof list)[number]; score: number; dmg: number; own: number; ehp: number } | null = null;
+    for (const c of list) {
+      const g = skillScores.gain(c);
+      if (!g || g.error || g.disabled || g.none || g.spiritShort > 0) continue;
+      const own = c.role === "minion" ? g.ownDps : 0;
+      const score = g.dmg + (c.role === "minion" ? g.own : 0) + 0.5 * g.ehp;
+      if (!top || score > top.score) top = { c, score, dmg: g.dmg, own, ehp: g.ehp };
+    }
+    if (!top || top.score < WORTH) return null;
+    const { c, dmg, own, ehp } = top;
+    const name = c.gem.name;
+    const skill = gemName(main.active.gem);
+    const parts = [
+      dmg >= WORTH ? `+${pct(dmg)} ${skill} damage` : "",
+      own > 0 ? `${Math.round(own).toLocaleString("en-US")} DPS of its own` : "",
+      ehp >= WORTH ? `+${pct(ehp)} Effective Hit Pool` : "",
+    ].filter(Boolean);
+    return {
+      gain: top.score,
+      f: {
+        id: "spirit-skill", group: "upgrade" as const, title: `Spend free spirit on ${name}`,
+        detail: `${parts.join(", ")} · reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} spirit`,
+        go: () => (app.tab = "skills"),
+        act: { label: "Add", title: `Add ${name} at level ${c.level}`, run: () => app.skillOp(api.addSkill(c.gem.id, c.level)) },
       },
     };
   }

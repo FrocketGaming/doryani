@@ -40,6 +40,9 @@ jobs:
       - name: Proof gallery script
         run: node scripts/proof.test.mjs
 
+      - name: Skill suggestion rules
+        run: node --experimental-strip-types --test scripts/suggest.test.mjs
+
       - name: Frontend types
         run: npm run check
 

@@ -182,3 +182,20 @@ fn a_support_for_a_gems_second_skill_works_in_its_group() {
         assert!(!fit.contains(&id_of(&d, never)), "{never} has nothing to work on in {skill}");
     }
 }
+
+/// A suggested skill goes in at the level it was measured at (one undo step); without a level a
+/// new skill is level 20, and a level past the gem's last is held to it.
+#[test]
+fn a_skill_can_be_added_at_a_level() {
+    let d = data();
+    let mut s = session(&d);
+    s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova"), "level": 7 })).unwrap();
+    assert_eq!(s.build.skills.groups[0].active.level, 7);
+    s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    assert_eq!(s.build.skills.groups[1].active.level, 20);
+    s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova"), "level": 99 })).unwrap();
+    let max = d.gems.gem(&id_of(&d, "Ice Nova")).unwrap().max_level;
+    assert_eq!(s.build.skills.groups[2].active.level, max);
+    s.call("undo", &json!({})).unwrap();
+    assert_eq!(s.build.skills.groups.len(), 2, "adding at a level is one step");
+}

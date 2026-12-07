@@ -99,7 +99,7 @@ export const api = {
   skillData: () => call<SkillData>("get_skills"),
   setQuestSpirit: (on: boolean) => call<BuildView>("set_quest_spirit", { on }),
   setMartyrPoint: (on: boolean) => call<BuildView>("set_martyr_point", { on }),
-  addSkill: (gem: string) => call<{ view: BuildView; group: number }>("add_skill", { gem }),
+  addSkill: (gem: string, level?: number) => call<{ view: BuildView; group: number }>("add_skill", level === undefined ? { gem } : { gem, level }),
   removeSkill: (group: number) => call<BuildView>("remove_skill", { group }),
   restoreSkill: (skill: SkillGroup, index: number) => call<BuildView>("restore_skill", { skill, index }),
   setConfig: (name: string, value: ConfigValue | null) => call<BuildView>("set_config", { name, value }),

@@ -151,6 +151,7 @@ fn main() {
             commands::engine::pob_preview,
             commands::engine::pob_power,
             commands::engine::pob_support_power,
+            commands::engine::pob_skill_power,
             commands::engine::pob_trade_query,
             commands::trade::trade_leagues,
             commands::trade::open_trade,

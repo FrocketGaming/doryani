@@ -1,6 +1,6 @@
 //! The engine itself: Path of Building started in LuaJIT, and what can be asked of it.
 
-use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_COST_WARNINGS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
+use crate::lua::{BUILD_PLANNER, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_COST_WARNINGS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SKILL_POWER, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
 use crate::version::PobVersion;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
 use serde_json::Value;
@@ -13,6 +13,7 @@ pub struct Engine {
     preview: Function,
     power: Function,
     support_power: Function,
+    skill_power: Function,
     trade_query: Function,
     build_planner: Function,
     gem_text: Function,
@@ -51,12 +52,13 @@ impl Engine {
         let preview = lua.load(PREVIEW).eval::<Function>().map_err(e)?;
         let power = lua.load(POWER).eval::<Function>().map_err(e)?;
         let support_power = lua.load(SUPPORT_POWER).eval::<Function>().map_err(e)?;
+        let skill_power = lua.load(SKILL_POWER).eval::<Function>().map_err(e)?;
         let trade_query = lua.load(TRADE_QUERY).eval::<Function>().map_err(e)?;
         let gem_text = lua.load(GEM_TEXT).eval::<Function>().map_err(e)?;
         let build_planner = lua.load(BUILD_PLANNER).eval::<Function>().map_err(e)?;
         let calcs = lua.load(CALCS).eval::<Function>().map_err(e)?;
         let load = lua.load(LOAD).eval::<Function>().map_err(e)?;
-        Ok(Engine { _lua: lua, load, collect, preview, power, support_power, trade_query, build_planner, gem_text, calcs, loaded: Default::default(), commit, version })
+        Ok(Engine { _lua: lua, load, collect, preview, power, support_power, skill_power, trade_query, build_planner, gem_text, calcs, loaded: Default::default(), commit, version })
     }
 
     /// Load a build (PoB XML) and calculate it: `{ output, sources, mainSkill, class, … }`.
@@ -156,6 +158,17 @@ impl Engine {
         }
         let lua_req = self._lua.to_value(req).map_err(|e| e.to_string())?;
         let v: mlua::Value = self.support_power.call(lua_req).map_err(|e| format!("Path of Building couldn't score those supports: {e}"))?;
+        self._lua.from_value(v).map_err(|e| e.to_string())
+    }
+
+    /// What adding each candidate skill would do for the build: see `SKILL_POWER`. Loads `xml`
+    /// first if PoB has a different build loaded.
+    pub fn skill_power(&self, xml: &str, req: &Value) -> Result<Value, String> {
+        if *self.loaded.borrow() != xml {
+            self.calculate(xml)?;
+        }
+        let lua_req = self._lua.to_value(req).map_err(|e| e.to_string())?;
+        let v: mlua::Value = self.skill_power.call(lua_req).map_err(|e| format!("Path of Building couldn't score those skills: {e}"))?;
         self._lua.from_value(v).map_err(|e| e.to_string())
     }
 

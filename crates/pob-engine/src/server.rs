@@ -6,6 +6,7 @@
 //!   POST /pob/preview body: {"xml": …, "req": …}  →  the build with a change (Engine::preview)
 //!   POST /pob/power   body: {"xml": …, "req": …}  →  one stat for many passive changes (Engine::power)
 //!   POST /pob/support_power  body: {"xml": …, "req": …}  →  what candidate supports would do for a skill group (Engine::support_power)
+//!   POST /pob/skill_power    body: {"xml": …, "req": …}  →  what adding candidate skills would do for the build (Engine::skill_power)
 //!   POST /pob/trade_query  body: {"xml": …, "req": …}  →  a weighted trade search for a slot (Engine::trade_query)
 //!   POST /pob/gem_text  body: {"xml": …, "req": …}  →  PoB's gem tooltip text for gems at levels (Engine::gem_text)
 //!   GET  /pob/health                       →   {"ok":true,"commit":"…"}
@@ -117,6 +118,13 @@ fn handle(engine: &Engine, pool: &PowerPool, stream: TcpStream) -> std::io::Resu
         (Some("POST"), "/pob/support_power") => {
             let body: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             match engine.support_power(body["xml"].as_str().unwrap_or_default(), &body["req"]) {
+                Ok(v) => ("200 OK", v.to_string()),
+                Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),
+            }
+        }
+        (Some("POST"), "/pob/skill_power") => {
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            match engine.skill_power(body["xml"].as_str().unwrap_or_default(), &body["req"]) {
                 Ok(v) => ("200 OK", v.to_string()),
                 Err(e) => ("422 Unprocessable Entity", serde_json::json!({ "error": e }).to_string()),
             }
