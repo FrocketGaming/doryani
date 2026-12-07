@@ -11,6 +11,8 @@
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
   import { ROLES, type Role } from "./suggest";
+  import { gemLevelAt } from "./tiers";
+  import { gemShort } from "./requirements";
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
    *  the full list. `onpick` gets the gem level a suggestion was measured at. */
@@ -96,9 +98,16 @@
     kind = "All";
     color = null;
     role = null;
-    usable = false;
-    const tier = app.gemById.get(show.id)?.tier ?? 0;
-    if (maxTier && tier > maxTier) maxTier = 0;
+    // Only a skill the character can't use yet needs the usable-only filter off (the check-up's
+    // Spirit line can name one); for this visit, so it is not kept.
+    const gem = app.gemById.get(show.id);
+    const attrs = ["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0);
+    if (gem && gemShort(gem, gemLevelAt(gem, app.view?.build.level ?? 1), attrs).length) usable = false;
+    // An uncut gem level below its tier would hide it: lifted for this visit, the remembered one kept.
+    if (gem && maxTier && gem.tier > maxTier) {
+      keepTier = true;
+      maxTier = 0;
+    }
     focus = show;
     onshown?.();
   });
@@ -106,7 +115,13 @@
   // The filter keeps skills an uncut gem of that level or lower can make; remembered between visits.
   const TIER_KEY = "doryani.skillTier";
   let maxTier = $state(Number(localStorage.getItem(TIER_KEY)) || 0);
-  $effect(() => localStorage.setItem(TIER_KEY, String(maxTier)));
+  /** Set when a check-up jump lifts the level for one visit: that change is not remembered. */
+  let keepTier = false;
+  $effect(() => {
+    const t = maxTier;
+    if (keepTier) keepTier = false;
+    else localStorage.setItem(TIER_KEY, String(t));
+  });
   // Every gem but the skills items and passives grant, as in Path of Building's gem list. Gems
   // without a tier (no uncut gem makes them) stay in whatever the uncut gem level filter says.
   // "Spectre: {0}" and "Companion: {0}" need a creature chosen, which isn't possible here yet.
