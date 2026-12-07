@@ -30,8 +30,12 @@
   const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
 
   let q = $state("");
-  // The picker's own width: in a narrow pane the search hint drops its examples so it isn't cut off mid-word.
-  let width = $state(0);
+  // The search hint drops its examples when the field is too narrow for them, so it is never cut off
+  // mid-word: the room for text inside the field and a hidden copy of the full hint, in the same font,
+  // are measured.
+  const HINT = "Search skills, tags or weapons (e.g. cold, minion, bow)";
+  let room = $state(0);
+  let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
   // A skill's tier is the level of Uncut Skill Gem (or Uncut Spirit Gem) it takes to unlock it.
@@ -47,6 +51,17 @@
   const tiers = $derived(Array.from({ length: Math.max(0, ...pickable.map((g) => g.tier)) }, (_, i) => i + 1));
   let searchEl = $state<HTMLInputElement>();
   $effect(() => searchEl?.focus());
+  $effect(() => {
+    if (!searchEl) return;
+    // An input's observed box includes its padding (the browser gives it 2px a side), so that is taken off.
+    const el = searchEl;
+    const watch = new ResizeObserver(() => {
+      const cs = getComputedStyle(el);
+      room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    });
+    watch.observe(searchEl);
+    return () => watch.disconnect();
+  });
 
   /** What the search and the other filters leave, whatever its tier. */
   const matching = $derived.by(() => {
@@ -62,7 +77,7 @@
   const hidden = $derived(matching.length - gems.length);
 </script>
 
-<section class="picker" bind:clientWidth={width}>
+<section class="picker">
   <header>
     <div class="titlebar">
       <h2>{title}</h2>
@@ -76,7 +91,8 @@
     {/if}
     <label class="search">
       <Search size={14} strokeWidth={1.8} />
-      <input bind:this={searchEl} bind:value={q} placeholder={width && width < 400 ? "Search skills, tags or weapons" : "Search skills, tags or weapons (e.g. cold, minion, bow)"} />
+      <input bind:this={searchEl} bind:value={q} placeholder={room && hintWidth > room ? "Search skills, tags or weapons" : HINT} />
+      <span class="measure" aria-hidden="true" bind:offsetWidth={hintWidth}>{HINT}</span>
     </label>
     <div class="chips">
       {#if !suggesting}
@@ -149,11 +165,12 @@
   .views button.on { background: var(--panel-3); color: var(--ink); }
   .views button:disabled { color: var(--ink-3); cursor: default; }
   .search {
-    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+    position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
     background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
   }
   .search:focus-within { border-color: var(--ink-3); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; }
+  .search .measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
   .search input::placeholder { color: var(--ink-3); }
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
   .chips button {
