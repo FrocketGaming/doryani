@@ -83,7 +83,8 @@ run <file>                several of the commands above from a file, one a line,
                           what would follow "drive-app.mjs" on the command line: words split at spaces,
                           "double" or 'single' quotes around anything with a space in it. The quotes
                           themselves are dropped, so put a selector or a script that has double quotes
-                          in it inside single quotes. A line starting with # is a note. Each
+                          in it inside single quotes. An eval line keeps the rest of the line as
+                          it is written, spaces and quotes too. A line starting with # is a note. Each
                           line is printed before its result, and the run stops at the first line that
                           fails: the lines after it are not done. Not for start or stop.
 
@@ -708,6 +709,14 @@ function words(line) {
   return out;
 }
 
+/** An eval line's script: the text as written, or, wrapped whole in one pair of quotes, what is
+ *  inside them. */
+function script(text) {
+  const parsed = words(text);
+  const wrapped = /^(["']).*\1$/s.test(text) && parsed?.length === 1;
+  return wrapped ? parsed[0] : text;
+}
+
 /** Pauses: the milliseconds asked for, which must be a number from 0 to 60000. */
 async function wait(ms) {
   const n = Number(ms);
@@ -731,7 +740,10 @@ async function run(file) {
     console.log(`> ${i + 1}: ${line}`);
     const split = words(line);
     if (!split) fail(`Line ${i + 1}: a quote is opened and never closed.`);
-    const [step, ...rest] = split;
+    let [step, ...rest] = split;
+    // eval takes the rest of its line as it is, so a script keeps its spaces and quotes. One that is
+    // wrapped whole in quotes, as before, is unwrapped.
+    if (step === "eval") rest = [script(line.slice(line.indexOf("eval") + 4).trim())];
     if (["start", "stop", "run", "help", "build-dev"].includes(step)) fail(`Line ${i + 1}: "${step}" cannot be used in a run file.`);
     if (step === "wait") await wait(rest[0]);
     else await act(step, rest);
