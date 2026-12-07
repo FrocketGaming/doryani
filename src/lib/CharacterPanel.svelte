@@ -152,7 +152,7 @@
           aria-expanded={open === "DPS"}
         >
           <span class="flabel">{headLabel}</span>
-          <span class="fval big" class:waiting={app.awaitingEngine}>
+          <span class="fval big" class:waiting={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's DPS" : undefined}>
             {#if app.awaitingEngine}
               <!-- A newly opened build: Doryani's rough figure would change under the player when PoB's lands.
                    The zero-width space gives the line the figure's height, so the cards below don't move. -->
@@ -163,7 +163,8 @@
             {/if}
           </span>
           {#if app.awaitingEngine}
-            <span class="cap" title="Path of Building is working out this skill's DPS">Path of Building is working this out.</span>
+            <!-- The line above the cards already says Path of Building is calculating; the empty line keeps the card's height. -->
+            <span class="cap" aria-hidden="true">&#8203;</span>
           {:else if main.dps > 0}
             <span class="cap">{fmt1(main.effectiveHit)} per hit · {fmt1(main.critChance)}% crit (+{fmt1(main.critBonus)}%) · {main.speed.toFixed(2)}/s</span>
           {:else if head?.kind === "minion"}
