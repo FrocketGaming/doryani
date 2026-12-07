@@ -29,7 +29,8 @@
   });
   let gemId = $state<string | null>(null);
   let picking = $state(false);
-  /** Leave the skill list for the guide, with focus back on the button that opened it. */
+  /** Leave the skill list for the guide (by a pick, Escape or its close button), with focus
+   *  back on the button that opened it. */
   async function stopPicking() {
     picking = false;
     await tick();
@@ -124,7 +125,7 @@
         title="Which skill is the build about?"
         onpick={(id) => {
           gemId = id;
-          picking = false;
+          void stopPicking();
         }}
         oncancel={stopPicking}
       />
