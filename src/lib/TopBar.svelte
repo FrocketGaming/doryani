@@ -12,6 +12,47 @@
 
   let importing = $state(false);
 
+  // The bar goes compact (buttons without their words, the logo without the word Doryani, tighter
+  // gaps) only when the full bar would leave the build name less than its 220px. A fixed window
+  // width can't decide this: the Loadout control and the Ascendancy field are as wide as their
+  // names, so where the name gets squeezed differs from build to build. Going compact records the
+  // bar width the full bar needed; the bar goes back to full once it is at least that wide (and
+  // goes compact again at once if, meanwhile, a longer loadout or ascendancy name needs more).
+  // So widening the window never shortens the name.
+  const NAME_WIDTH = 220;
+  let barEl = $state<HTMLElement>();
+  let nameEl = $state<HTMLInputElement>();
+  let compact = $state(false);
+  $effect(() => {
+    const bar = barEl, name = nameEl;
+    if (!bar) return;
+    let need = 0;
+    const fit = () => {
+      const width = bar.clientWidth;
+      if (!compact) {
+        const short = name ? NAME_WIDTH - name.offsetWidth : 0;
+        if (short > 1) {
+          need = width + short;
+          compact = true;
+        }
+      } else if (width >= need) {
+        compact = false;
+      }
+    };
+    // Next frame, not inside the observer's callback: changing the bar there resizes what it watches.
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    watch.observe(bar);
+    if (name) watch.observe(name);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  });
+
   // The build list: a menu under the build name.
   let listOpen = $state(false);
   let listEl = $state<HTMLElement>();
@@ -100,7 +141,7 @@
   }
 </script>
 
-<header class="bar-top">
+<header class="bar-top" class:compact bind:this={barEl}>
   <div class="brand">
     <svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">
       <circle r="9.5" fill="none" stroke="var(--gold)" stroke-opacity=".45" stroke-width="1.2" />
@@ -112,7 +153,7 @@
 
   {#if b && app.tree}
     <div class="builds" bind:this={listEl}>
-      <input class="name" value={b.name} onchange={commitName} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Build name" spellcheck="false" />
+      <input class="name" bind:this={nameEl} value={b.name} onchange={commitName} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Build name" spellcheck="false" />
       <button class="open-list" class:on={listOpen} onclick={() => (listOpen = !listOpen)} aria-haspopup="menu" aria-expanded={listOpen} title="Your builds">
         <ChevronDown size={16} strokeWidth={1.8} />
       </button>
@@ -322,14 +363,6 @@
 
   .spacer { flex: 1; }
 
-  /* Narrower windows: the buttons keep their icons (each has a tooltip) and drop the words, so the
-     bar never runs off the screen. */
-  @media (max-width: 1500px) {
-    .reset .txt:not(.keep) { display: none; }
-    .reset { padding: 0 9px; }
-    .bar-top { gap: 12px; }
-  }
-
   .reset {
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
     border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent;
@@ -340,14 +373,12 @@
   .reset:disabled { opacity: 0.4; cursor: default; }
   .reset.icon { padding: 0 8px; }
   .reset.armed { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
-  /* Narrower still (down to the 1000px window minimum): the wordmark gives way to the logo alone
-     (still read out), the gaps tighten and the buttons go square, so the build name keeps room.
-     It starts at 1290px because just above it the full bar leaves the name its whole 220px, so
-     widening the window never shortens the name. It comes after .reset's own rule so that it wins. */
-  @media (max-width: 1290px) {
-    .bar-top { gap: 8px; }
-    .fields { gap: 6px; }
-    .reset { padding: 0 8px; }
-    .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  }
+  /* Compact (see `compact` in the script: when the full bar would squeeze the build name): the
+     buttons keep their icons (each has a tooltip) and drop the words, going square; the wordmark
+     gives way to the logo alone (still read out); the gaps tighten. */
+  .bar-top.compact { gap: 8px; }
+  .compact .fields { gap: 6px; }
+  .compact .reset { padding: 0 8px; }
+  .compact .reset .txt:not(.keep) { display: none; }
+  .compact .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
