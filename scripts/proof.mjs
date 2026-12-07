@@ -672,9 +672,13 @@ img { display: block; width: 100%; height: auto; }
 .jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
-.jump a.on { border-color: var(--gold); color: var(--gold); }
+/* The issue being read is the bar's only gold box, filled as the Accept button is (no bolder weight, so the bar does not shift as it moves). */
+.jump a.on { border-color: var(--gold); background: var(--gold); color: #17140a; }
 .jump a small { color: var(--ink-3); font-size: 12px; }
-.jump a.fbjump { border-color: var(--gold); color: var(--ink); }
+.jump a.fbjump { color: var(--ink); }
+.jump a.fbjump .count { color: var(--gold); }
+/* Lit, the Feedback link and its counts take the gold box's dark text like any other. */
+.jump a.on.fbjump, .jump a.on small, .jump a.on .count { color: #17140a; }
 /* After .on and .fbjump, which would otherwise hide where the keyboard is. */
 .jump a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 h4[id], .fball, section { scroll-margin-top: var(--jump, 72px); }
