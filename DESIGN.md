@@ -512,7 +512,7 @@ The app was built before these rules were written down, and in the places below 
 
 **Motion**
 - `GameData.svelte:163`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:164` pulses with `1.2s ease-in-out`.
-- `StartGuide.svelte:334`: the spinner turns at `0.9s linear`.
+- `app.css:140`: the spinner turns at `0.9s linear`.
 - `items/TradeSearch.svelte:403`: an opacity transition with no easing named.
 
 **Type**
