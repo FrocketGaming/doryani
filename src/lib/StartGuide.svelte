@@ -5,7 +5,7 @@
   import { X, Check, Swords, Gem, Sparkles, Star, Ruler, Shirt } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { starter, weaponFor } from "./start.svelte";
-  import type { Slot } from "./api";
+  import { api, type Slot } from "./api";
   import { planner } from "./tree/plan.svelte";
   import GemPicker from "./skills/GemPicker.svelte";
   import GemIcon from "./skills/GemIcon.svelte";
@@ -17,9 +17,14 @@
     dialog.showModal();
     return () => dialog.close();
   });
+  /** The area levels of the campaign quests that give 2 passive points each: the core's own
+   *  (QUEST_POINT_LEVELS, which a test holds to Path of Building's data), so the estimate matches
+   *  the level a build is given, whatever game data is active. Empty until they arrive: then the
+   *  guide gives no level rather than one counted without the quests. */
+  let questPointLevels = $state<number[]>([]);
   $effect(() => {
     void app.loadSkillData();
-    void app.loadItemData(); // the campaign's passive-point quests come with it
+    api.questPointLevels().then((l) => (questPointLevels = l), () => {});
   });
 
   const CLASS_KEY = "doryani.startClass";
@@ -52,11 +57,6 @@
   const weapon = $derived(gem ? weaponFor(gem.weaponReq, cls) : null);
   const engineOff = $derived(app.engineState === "off");
   const count = $derived(Math.max(1, Math.min(100, Math.floor(points) || 1)));
-  /** The area levels of the campaign quests that give 2 passive points each, from Path of
-   *  Building's data (the core's QUEST_POINT_LEVELS, which a test holds to the same data). Empty
-   *  while item data loads, and in game data synced by a Doryani from before they were recorded:
-   *  then the guide gives no level rather than one counted without the quests. */
-  const questPointLevels = $derived(app.itemData?.questPointLevels ?? []);
   /** The lowest level with this many passive points: one a level after the first, and the quests
    *  on the way (the core's level_for_points, which sets the level as the points are spent). */
   const levelFor = (n: number) => {

@@ -105,7 +105,7 @@
       {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its color's attribute.</p>{/each}
       <label class="quest">
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
-        Include campaign quest spirit{#if questSpirit} (+{questSpirit}){/if}
+        Include campaign quest spirit{questSpirit ? ` (+${questSpirit})` : ""}
       </label>
       <p class="from">More Spirit comes from gear (a sceptre, or Spirit on body armour or an amulet) and from passives. <button class="to-items" onclick={() => (app.tab = "items")}>Go to Items</button></p>
     </div>
