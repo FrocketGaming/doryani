@@ -669,7 +669,9 @@ figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline:
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
 .jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
-.jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
+.jump .which { color: var(--ink-3); font-size: 13px; }
+/* The keys that step through the bar, shown rather than left to a hover. */
+.jump .keys { margin: 0 8px 0 2px; padding: 0 5px; border: 1px solid var(--edge); border-radius: 4px; color: var(--ink-3); font: 12px/18px ui-monospace, Consolas, monospace; cursor: help; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
 /* The part being read (where it stands, the Feedback or an issue) is the bar's only gold box, filled as the Accept button is (no bolder weight, so the bar does not shift as it moves). */
@@ -770,10 +772,12 @@ function clearance() {
   document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
 }
 // The part being read is lit in its change's bar (where it stands, the Feedback or an issue): the
-// last one whose start has passed under the bar.
+// last one whose start has passed under the bar. A link lands its part at --jump, set by the
+// tallest bar on the page, so a part just landed on counts as passed under a shorter bar too.
 function current() {
+  const landed = parseFloat(document.documentElement.style.getPropertyValue("--jump")) || 0;
   for (const bar of document.querySelectorAll(".jump")) {
-    const edge = bar.getBoundingClientRect().bottom + 24;
+    const edge = Math.max(bar.getBoundingClientRect().bottom + 24, landed + 4);
     let on = null;
     for (const link of bar.querySelectorAll("a[data-for]")) {
       const head = document.getElementById(link.dataset.for);
@@ -786,9 +790,10 @@ function current() {
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-  // The last change that has started under the bar: in the gap after a change, still that change.
+  // The change on screen: the last one that starts in the top third of the window, so once the
+  // next change's heading is in view the keys act on it, and in a gap before then, on the one above.
   const bars = [...document.querySelectorAll(".jump")];
-  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= b.offsetHeight + 24).pop() ?? bars[0];
+  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= innerHeight / 3).pop() ?? bars[0];
   if (!bar) return;
   const links = [...bar.querySelectorAll("a[data-for]")];
   const at = links.findIndex((l) => l.classList.contains("on"));
@@ -959,7 +964,7 @@ function jumpBar(change, hub, fbId, issueId) {
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
     }),
   ];
-  return `<div class="jump"><span class="which" title="[ and ] step through these">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
+  return `<div class="jump"><span class="which">${esc(which)}</span><kbd class="keys" title="Press [ and ] to step back and forward through these">[ ]</kbd>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
