@@ -35,3 +35,32 @@ fn extra_engines_give_the_same_scores() {
         std::thread::sleep(std::time::Duration::from_secs(4));
     }
 }
+
+/// Skill suggestions shared with the extra engines give the scores one engine gives, in order.
+#[test]
+fn extra_engines_give_the_same_skill_scores() {
+    let manifest = env!("CARGO_MANIFEST_DIR");
+    let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/sorceress-ice-nova.xml")) else {
+        return;
+    };
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        return;
+    }
+    let skills: Value = serde_json::from_str(&std::fs::read_to_string(format!("{manifest}/../../data/skills.json")).unwrap()).unwrap();
+    let list = skills["gems"].as_array().or(skills.as_array()).unwrap();
+    let candidates: Vec<Value> = list
+        .iter()
+        .filter(|g| g["support"] == false && g["granted"] != true && g["types"].as_array().is_some_and(|t| t.iter().any(|x| x == "Persistent")))
+        .take(14)
+        .map(|g| json!({ "skillId": g["id"], "level": 10, "own": true }))
+        .collect();
+    assert!(candidates.len() > 10, "found persistent skills to try");
+    let req = json!({ "group": 1, "candidates": candidates });
+    let engine = Engine::start(&up).expect("PoB starts");
+    engine.calculate(&xml).unwrap();
+    let alone = engine.skill_power(&xml, &req).unwrap();
+    let pool = PowerPool::new(&up, 2);
+    let shared = pool.skill_power(&engine, &xml, &req).unwrap();
+    assert_eq!(shared, alone);
+}

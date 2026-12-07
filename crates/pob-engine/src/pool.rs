@@ -21,7 +21,32 @@ const TASK: usize = 4;
 /// Extra engines are dropped after this long without a request.
 const IDLE: Duration = Duration::from_secs(90);
 
+/// What the extra engines are asked to score: the request's list they split, and the call.
+#[derive(Clone, Copy)]
+enum Kind {
+    /// Passives (`Engine::power`, `entries`).
+    Power,
+    /// Skills to add (`Engine::skill_power`, `candidates`).
+    Skill,
+}
+
+impl Kind {
+    fn key(self) -> &'static str {
+        match self {
+            Kind::Power => "entries",
+            Kind::Skill => "candidates",
+        }
+    }
+    fn call(self, engine: &Engine, xml: &str, req: &Value) -> Result<Value, String> {
+        match self {
+            Kind::Power => engine.power(xml, req),
+            Kind::Skill => engine.skill_power(xml, req),
+        }
+    }
+}
+
 struct Task {
+    kind: Kind,
     xml: Arc<str>,
     /// The request without its entries (stat and options).
     options: Value,
@@ -83,13 +108,24 @@ impl PowerPool {
     /// `Engine::power` for `xml`, shared between `main` and the extra engines: same request, same
     /// answer (`{ base, values }`, `values[i]` for `entries[i]`).
     pub fn power(&self, main: &Engine, xml: &str, req: &Value) -> Result<Value, String> {
-        let entries = req["entries"].as_array().cloned().unwrap_or_default();
+        self.share(main, xml, req, Kind::Power)
+    }
+
+    /// `Engine::skill_power` for `xml`, shared the same way: `values[i]` for `candidates[i]`.
+    pub fn skill_power(&self, main: &Engine, xml: &str, req: &Value) -> Result<Value, String> {
+        self.share(main, xml, req, Kind::Skill)
+    }
+
+    /// Split the request's list (`kind.key()`) into tasks for `main` and the extra engines, and
+    /// put the answers back in order.
+    fn share(&self, main: &Engine, xml: &str, req: &Value, kind: Kind) -> Result<Value, String> {
+        let entries = req[kind.key()].as_array().cloned().unwrap_or_default();
         if self.workers == 0 || entries.len() <= TASK {
-            return main.power(xml, req);
+            return kind.call(main, xml, req);
         }
         let mut options = req.clone();
         if let Some(o) = options.as_object_mut() {
-            o.remove("entries");
+            o.remove(kind.key());
         }
         let shared_xml: Arc<str> = Arc::from(xml);
         let (reply, answers) = channel();
@@ -108,7 +144,7 @@ impl PowerPool {
             st.xml = Some(shared_xml.clone());
             st.last_use = Instant::now();
             for (i, chunk) in entries.chunks(TASK).enumerate() {
-                st.queue.push_back(Task { xml: shared_xml.clone(), options: options.clone(), entries: chunk.to_vec(), offset: i * TASK, reply: reply.clone() });
+                st.queue.push_back(Task { kind, xml: shared_xml.clone(), options: options.clone(), entries: chunk.to_vec(), offset: i * TASK, reply: reply.clone() });
             }
         }
         self.shared.wake.notify_all();
@@ -159,8 +195,8 @@ impl Drop for PowerPool {
 
 fn run(engine: &Engine, task: &Task) -> Result<Value, String> {
     let mut req = task.options.clone();
-    req["entries"] = Value::Array(task.entries.clone());
-    engine.power(&task.xml, &req)
+    req[task.kind.key()] = Value::Array(task.entries.clone());
+    task.kind.call(engine, &task.xml, &req)
 }
 
 /// One extra engine: keeps the build being scored loaded, takes tasks while it has that build,
