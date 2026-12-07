@@ -597,7 +597,9 @@ function verdictLines(change, agent) {
   for (const issue of change.issues) {
     const v = verdictsOf(issue.key)[agent];
     const since = workingOf(issue.key)[agent] ?? 0;
-    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", since] : ["", since]);
+    // Issues started together read as one line, though their times differ by a few milliseconds.
+    const minute = Math.floor(since / 60000);
+    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", minute] : ["", minute]);
     if (!groups.has(id)) groups.set(id, { v, since, keys: [] });
     groups.get(id).keys.push(issue.key);
   }
@@ -1281,6 +1283,7 @@ else if (command === "dir") {
   const rest = args.filter((a) => a !== "--done");
   const keys = String(rest[0] ?? "").split(",").filter(Boolean);
   const agent = rest[1];
+  const stamp = new Date().toISOString();
   if (!keys.length || !AGENTS[agent] || rest.length > 2) fail("working needs the issues (86 or 86,87) and the agent (reviewer, playtester or designer), and --done to clear it.");
   for (const key of keys) {
     const dir = folderOf(key);
@@ -1289,7 +1292,7 @@ else if (command === "dir") {
     const file = path.join(dir, "working.json");
     const now = readJson(file, {});
     if (done) delete now[agent];
-    else now[agent] = { since: new Date().toISOString() };
+    else now[agent] = { since: stamp };
     fs.writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
     console.log(`${label(path.basename(dir))}: ${agent} ${done ? "no longer at work" : "at work"}`);
   }

@@ -277,6 +277,12 @@ try {
   check("working records an agent at work, and the page and status say so", run("working", "77", "designer").ok && /The designer is at work on #77, since .*, 0 min ago\./.test(run("status").out) && (await get()).includes('<span class="chip running">Working</span>'), run("status").out);
   check("working refuses an unknown agent", !run("working", "77", "tester").ok);
   check("working --done clears it", run("working", "77", "designer", "--done").ok && !run("status").out.includes("The designer is at work on #77") && run("status").out.includes("No designer verdict is recorded for #77"));
+  fs.mkdirSync(path.join(proof, "78"), { recursive: true });
+  fs.writeFileSync(path.join(proof, "78", "01-first.png"), PNG);
+  prs([open(41, [5]), open(43, [77, 78])]);
+  check("issues started together read as one Working line", run("working", "77,78", "playtester").ok && (await get()).split('<span class="chip running">Working</span> <small>on #77, #78</small>').length === 2, (await get()).match(/<span class="chip running">[sS]{0,200}/g)?.join(" | "));
+  run("working", "77,78", "playtester", "--done");
+  prs([open(41, [5]), open(42, [77])]);
   check("the agent's verdict ends its work", run("working", "77", "designer").ok && run("verdict", "77", "designer", "Good as it is").ok && !run("status").out.includes("The designer is at work on #77"), run("status").out);
   prs([open(41, [5])]);
   setState({ issues: "broken" });
