@@ -165,7 +165,8 @@
   .views button.on { background: var(--panel-3); color: var(--ink); }
   .views button:disabled { color: var(--ink-3); cursor: default; }
   .search {
-    position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+    /* Clipped, so the hidden copy of the full hint (see .measure) never widens a narrow pane. */
+    position: relative; overflow: clip; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
     background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
   }
   .search:focus-within { border-color: var(--ink-3); }
