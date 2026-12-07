@@ -330,6 +330,9 @@
   .meta b.main { color: var(--gold); font-weight: 700; }
   .meta b.held { opacity: 0.6; }
   /* The main skill's DPS on its way from Path of Building: the place it will fill, quietly turning. */
+  /* A DPS keeps one width, the placeholder's and the figure's alike (up to "123.4K DPS"), so Main
+   *  beside it stays put when the figure arrives. */
+  .meta b.dps { display: inline-flex; justify-content: flex-end; min-width: 56px; }
   .meta b.coming { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); }
 
   /* The skill's sockets in a row under it, as in the game's skill panel. */
