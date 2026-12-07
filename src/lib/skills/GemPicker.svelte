@@ -203,9 +203,11 @@
       {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
     </div>
     {#if suggesting}
-      <!-- One chip a heading below, for the roles that have skills as the filters above leave them. -->
-      <div class="chips roles" role="group" aria-label="Show one kind of suggestion">
-        {#each ROLES.filter((r) => roles.includes(r.role) || r.role === role) as r (r.role)}
+      <!-- One chip a heading below, in the headings' order, for the roles that have skills as the
+           filters above leave them (and the chosen one, so it can be turned off when it empties). -->
+      <div class="chips roles" role="group" aria-labelledby="role-row-label">
+        <span class="label" id="role-row-label">Sections</span>
+        {#each [...roles, ...(role && !roles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
           <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
@@ -274,6 +276,8 @@
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
   /* The role chips sit close under the row above: they narrow the same list. */
   .chips.roles { margin-top: 6px; }
+  /* Says the row picks a section of the list below, not a kind of gem like the row above. */
+  .chips.roles .label { margin-right: 4px; }
   .chips button {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
