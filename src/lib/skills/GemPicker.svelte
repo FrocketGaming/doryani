@@ -1,7 +1,7 @@
 <script module lang="ts">
-  /** The build "Only what I can use now" was left on for: Add skill opens with it on again there
-   *  (the picker is drawn anew each time it opens), and off for any other build. */
-  let usableKept: string | undefined;
+  /** The build "Only what I can use now" was turned off for: Add skill opens with it off again there
+   *  (the picker is drawn anew each time it opens), and on for any other build. */
+  let usableOffFor: string | undefined;
 </script>
 
 <script lang="ts">
@@ -10,6 +10,9 @@
   import { Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
+  import { ROLES, type Role } from "./suggest";
+  import { gemLevelAt } from "./tiers";
+  import { gemShort } from "./requirements";
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
    *  the full list. `onpick` gets the gem level a suggestion was measured at. */
@@ -49,6 +52,8 @@
     ["Other", (g) => !["Spell", "Attack", "Minion"].includes(g.gemType)],
   ];
   const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
+  /** Suggested's chips, one a role heading, named short so that the row fits beside the colors. */
+  const ROLE_CHIPS: Record<Role, string> = { aura: "Auras", herald: "Heralds", buff: "Buffs", curse: "Curses & marks", minion: "Minions", warcry: "Warcries", other: "Synergy", movement: "Movement" };
 
   let q = $state("");
   // The search hint drops its examples when the field is too narrow for them, so it is never cut off
@@ -59,22 +64,29 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
-  /** Suggestions only: just the skills whose attributes the character has now. */
-  let usable = $state(usableKept !== undefined && usableKept === app.view?.buildId);
-  $effect(() => {
-    usableKept = usable ? app.view?.buildId : undefined;
-  });
+  /** Suggestions only: just the skills under one role heading. */
+  let role = $state<Role | null>(null);
+  /** The roles with skills in the suggestions, as the other filters leave them. */
+  let roles = $state<Role[]>([]);
+  /** Suggestions only: just the skills whose attributes the character has now. On unless turned
+   *  off for this build: the list opens on what the character can use. */
+  let usable = $state(usableOffFor === undefined || usableOffFor !== app.view?.buildId);
+  /** The chip and the summary line's link: what they choose is kept for this build. */
+  function setUsable(on: boolean) {
+    usable = on;
+    usableOffFor = on ? undefined : app.view?.buildId;
+  }
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
-  // It hides skills by what one character's attributes allow, so it is for the character it was
-  // turned on for: another build opens with it off.
+  // It hides skills by what one character's attributes allow, so turning it off is for the
+  // character it was turned off for: another build has it on.
   let usableFor = app.view?.buildId;
   $effect(() => {
     const id = app.view?.buildId;
     if (id === usableFor) return;
     usableFor = id;
-    usable = false;
+    usable = usableOffFor !== id;
   });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
@@ -85,7 +97,17 @@
     q = "";
     kind = "All";
     color = null;
-    usable = false;
+    role = null;
+    // Only a skill the character can't use yet needs the usable-only filter off (the check-up's
+    // Spirit line can name one); for this visit, so it is not kept.
+    const gem = app.gemById.get(show.id);
+    const attrs = ["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0);
+    if (gem && gemShort(gem, gemLevelAt(gem, app.view?.build.level ?? 1), attrs).length) usable = false;
+    // An uncut gem level below its tier would hide it: lifted for this visit, the remembered one kept.
+    if (gem && maxTier && gem.tier > maxTier) {
+      keepTier = true;
+      maxTier = 0;
+    }
     focus = show;
     onshown?.();
   });
@@ -93,7 +115,13 @@
   // The filter keeps skills an uncut gem of that level or lower can make; remembered between visits.
   const TIER_KEY = "doryani.skillTier";
   let maxTier = $state(Number(localStorage.getItem(TIER_KEY)) || 0);
-  $effect(() => localStorage.setItem(TIER_KEY, String(maxTier)));
+  /** Set when a check-up jump lifts the level for one visit: that change is not remembered. */
+  let keepTier = false;
+  $effect(() => {
+    const t = maxTier;
+    if (keepTier) keepTier = false;
+    else localStorage.setItem(TIER_KEY, String(t));
+  });
   // Every gem but the skills items and passives grant, as in Path of Building's gem list. Gems
   // without a tier (no uncut gem makes them) stay in whatever the uncut gem level filter says.
   // "Spectre: {0}" and "Companion: {0}" need a creature chosen, which isn't possible here yet.
@@ -126,6 +154,11 @@
   const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
   /** Skills the uncut gem level keeps out of the list. */
   const hidden = $derived(matching.length - gems.length);
+  /** What the kind and uncut gem level filters keep, for the suggestions. */
+  const allow = $derived.by(() => {
+    const test = KINDS.find(([k]) => k === kind)![1];
+    return (g: GemDef) => test(g) && (!maxTier || g.tier <= maxTier);
+  });
 </script>
 
 <section class="picker">
@@ -145,22 +178,20 @@
       <input bind:this={searchEl} bind:value={q} placeholder={room && hintWidth > room ? "Search skills, tags or weapons" : HINT} />
       <span class="measure" aria-hidden="true" bind:offsetWidth={hintWidth}>{HINT}</span>
     </label>
+    <!-- The same row in both views: kind, color, then what the view adds, then the uncut gem level. -->
     <div class="chips">
-      {#if !suggesting}
-        {#each KINDS as [k]}
-          <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
-        {/each}
-        <span class="sep"></span>
-      {/if}
+      {#each KINDS as [k]}
+        <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
+      {/each}
+      <span class="sep"></span>
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
       {/if}
-      {#if !suggesting}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
@@ -169,16 +200,23 @@
           {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden}<span class="hid">{hidden} hidden</span>{/if}
-      {/if}
+      {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
     </div>
+    {#if suggesting}
+      <!-- One chip a heading below, for the roles that have skills as the filters above leave them. -->
+      <div class="chips roles" role="group" aria-label="Show one kind of suggestion">
+        {#each ROLES.filter((r) => roles.includes(r.role) || r.role === role) as r (r.role)}
+          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
+        {/each}
+      </div>
+    {/if}
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
+    <SkillSuggestions {onpick} {q} {color} {allow} {role} bind:roles {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
       // The link goes once the chip is on: the keyboard moves to the chip, which now says how many it leaves.
       usableChip?.focus();
-      usable = true;
+      setUsable(true);
     }} bind:tally />
   {:else}
   <table>
@@ -234,6 +272,8 @@
   .search .measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
   .search input::placeholder { color: var(--ink-3); }
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+  /* The role chips sit close under the row above: they narrow the same list. */
+  .chips.roles { margin-top: 6px; }
   .chips button {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
