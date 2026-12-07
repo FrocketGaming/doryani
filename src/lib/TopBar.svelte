@@ -154,6 +154,18 @@
     app.reset();
   }
 
+  /** Enter keeps the edit; Escape cancels it, putting back the build's name (leaving the field
+   *  unchanged then commits nothing). */
+  function nameKey(e: KeyboardEvent) {
+    const input = e.target as HTMLInputElement;
+    if (e.key === "Enter") input.blur();
+    else if (e.key === "Escape" && b) {
+      e.preventDefault();
+      e.stopPropagation();
+      input.value = b.name;
+      input.blur();
+    }
+  }
   function commitName(e: Event) {
     const input = e.target as HTMLInputElement;
     const v = input.value.trim() || "New build";
@@ -180,7 +192,7 @@
 
   {#if b && app.tree}
     <div class="builds" bind:this={listEl}>
-      <input class="name" bind:this={nameEl} value={b.name} onchange={commitName} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Build name" spellcheck="false" />
+      <input class="name" bind:this={nameEl} value={b.name} onchange={commitName} onkeydown={nameKey} aria-label="Build name" spellcheck="false" />
       <button class="open-list" class:on={listOpen} onclick={() => (listOpen = !listOpen)} aria-haspopup="menu" aria-expanded={listOpen} title="Your builds">
         <ChevronDown size={16} strokeWidth={1.8} />
       </button>
