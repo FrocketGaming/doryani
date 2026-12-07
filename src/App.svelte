@@ -247,7 +247,7 @@
       bind:this={messageEl}
       class="toast"
       class:note={!app.error}
-      class:above-modes={app.tab === "tree"}
+      class:above-modes={app.tab === "tree" && !(app.benchMax && !app.benchCollapsed)}
       class:above-review={starter.pending && !starter.open}
       aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}

@@ -15,7 +15,11 @@
   // their left edge in the window as --tree-ctl-left, kept up as the chart moves or resizes.
   $effect(() => {
     const root = document.documentElement;
-    const place = () => root.style.setProperty("--tree-ctl-left", `${Math.round(ctl.getBoundingClientRect().left)}px`);
+    const place = () => {
+      // Hidden (another tab, or the gear and skills panel maximized): no edge to line up with.
+      if (!host.clientWidth) root.style.removeProperty("--tree-ctl-left");
+      else root.style.setProperty("--tree-ctl-left", `${Math.round(ctl.getBoundingClientRect().left)}px`);
+    };
     const watch = new ResizeObserver(place);
     watch.observe(host);
     place();
