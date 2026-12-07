@@ -526,7 +526,7 @@ const MARK = String((targets, locate) => {
     boxes.push(el);
   }
   const rects = boxes.map((el) => el.getBoundingClientRect());
-  for (const r of rects) {
+  for (const [i, r] of rects.entries()) {
     const m = document.createElement("div");
     m.dataset.driveMark = "";
     Object.assign(m.style, {
@@ -534,7 +534,9 @@ const MARK = String((targets, locate) => {
       border: "3px solid #ff2bd6", borderRadius: "6px", boxShadow: "0 0 0 2px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.7)",
       boxSizing: "border-box", pointerEvents: "none", zIndex: "2147483647",
     });
-    document.body.appendChild(m);
+    // A modal dialog is drawn above everything else on the page: a box for a control in one goes
+    // inside it, or the dialog would hide it.
+    (boxes[i].closest("dialog[open]") ?? document.body).appendChild(m);
   }
   return {
     says,
