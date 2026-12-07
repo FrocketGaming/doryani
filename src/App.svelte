@@ -107,11 +107,27 @@
     app.dismissMessage();
     if (back?.isConnected) back.focus();
   }
+  let messageEl = $state<HTMLElement>();
+  /** F6 takes the keyboard straight to the message, to its Undo (or its close button), which holds
+   *  it on screen; F6 again goes back to where focus was. The message is last in the tab order. */
+  function toMessage(e: KeyboardEvent) {
+    if (!messageEl) return;
+    e.preventDefault();
+    const at = document.activeElement;
+    if (messageEl.contains(at)) {
+      if (returnTo?.isConnected) returnTo.focus();
+      else (at as HTMLElement).blur();
+      return;
+    }
+    messageEl.querySelector<HTMLElement>("button")?.focus();
+    if (at instanceof HTMLElement && at !== document.body) returnTo = at;
+  }
   /** Escape closes a message on screen, but only an Escape nothing else took: whatever is open over
    *  it goes first (a dialog closes itself; a menu, a picker, an open item or the search box marks
    *  the key as used), and a second press closes the message. The check waits until every handler
    *  has seen the key, since the order of the window's handlers isn't fixed. */
   function onWindowKey(e: KeyboardEvent) {
+    if (e.key === "F6" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return toMessage(e);
     if (e.key !== "Escape" || !(app.error || app.notice)) return;
     const dialogOpen = !!document.querySelector("dialog[open]");
     setTimeout(() => {
@@ -219,8 +235,10 @@
   {#if app.error || app.notice}
     <!-- One element for an error and a note, so that a pointer resting on it still holds it when one replaces the other. -->
     <div
+      bind:this={messageEl}
       class="toast"
       class:note={!app.error}
+      aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}
       onpointerenter={() => app.holdMessage("pointer", true)}
       onpointerleave={() => app.holdMessage("pointer", false)}
