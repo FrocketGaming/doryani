@@ -119,7 +119,8 @@
             <span class="meta">
               {#if off}<span class="it"><b>Off</b></span>{/if}
               {#if main}<span class="it">{#if off}{"· "}{/if}<b class="mark">Main</b></span>{/if}
-              {#if dps}<span class="it">{#if off || main}{"· "}{/if}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dps) || 0).toLocaleString("en-US")} DPS</b></span>{/if}
+              {#if dps}<span class="it">{#if off || main}{"· "}{/if}<b class="dps" class:held-dps={!!app.view?.held}>{(Math.round(dps) || 0).toLocaleString("en-US")} DPS</b></span>
+              {:else if main && app.awaitingEngine}<span class="it coming" title="Path of Building is working out this skill's DPS">{"· "}<span class="spin small" aria-hidden="true"></span> DPS</span>{/if}
               <span class="it">{#if off || main || dps}{"· "}{/if}Lv {g.active.level}</span>
               <span class="it">· {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets</span>
               {#if v?.spirit}<span class="it">· {v.spirit} spirit</span>{:else if v?.manaCost}<span class="it">· {v.manaCost} mana</span>{:else if v?.manaPerSecond}<span class="it">· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s</span>{/if}
