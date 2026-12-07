@@ -120,7 +120,9 @@
 {/if}
 
 <style>
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px 4px; }
+  /* The lead line and Rank by side by side; in a narrow pane Rank by drops under the line. */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 24px 4px; }
+  .bar .lead { flex: 1 1 240px; }
   .lead { margin: 0; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
   .lead em { font: italic 600 15px var(--serif); }
   .rank {

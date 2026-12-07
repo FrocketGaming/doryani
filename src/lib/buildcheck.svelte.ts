@@ -87,7 +87,7 @@ export function findings(): Finding[] {
   // Only the weapon set in use: the other one often has less spirit (no sceptre in it) and is
   // never swapped to, so being short there is how most characters are, not a fault.
   const over = spirit.reserved > spirit.total ? spirit : undefined;
-  if (over) out.push({ id: "spirit-over", group: "problem", title: "More spirit reserved than you have", detail: `${Math.round(over.reserved)} of ${Math.round(over.total)}`, go: () => (app.tab = "skills") });
+  if (over) out.push({ id: "spirit-over", group: "problem", title: "More Spirit reserved than you have", detail: `${Math.round(over.reserved)} of ${Math.round(over.total)}`, go: () => (app.tab = "skills") });
   const low = RESISTS.flatMap(([k, name]) => {
     const c = stats[k];
     return c && c.value < (c.cap ?? 75) ? [`${name} ${Math.round(c.value)}%`] : [];
@@ -110,7 +110,7 @@ export function findings(): Finding[] {
   // Below five, the count is what a character of this level usually has; the Skills tab still takes five.
   if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: `${free.map((f) => f.text).join(", ")}${sockets < 5 ? `, counting ${sockets} sockets a skill at level ${v.build.level}` : ""}`, go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
   const spare = spirit.total - spirit.reserved;
-  if (!over && spare >= SPIRIT_WORTH) out.push({ id: "spirit", group: "unused", title: `${Math.round(spare)} spirit not reserved`, detail: "Enough for a persistent skill", go: () => (app.tab = "skills") });
+  if (!over && spare >= SPIRIT_WORTH) out.push({ id: "spirit", group: "unused", title: `${Math.round(spare)} Spirit not reserved`, detail: "Enough for a persistent skill", go: () => (app.tab = "skills") });
   const empty = [weapon, ...WORN].filter((s) => gear.slots[s] === undefined);
   if (empty.length) out.push({ id: "slots", group: "unused", title: `Empty gear slot${empty.length > 1 ? "s" : ""}`, detail: empty.map(slotLabel).join(", "), go: () => app.goItemTarget({ slot: empty[0] }) });
   const runes = [weapon, ...WORN].flatMap((s) => {
@@ -268,8 +268,8 @@ class Checkup {
     return {
       gain: top.score,
       f: {
-        id: "spirit-skill", group: "upgrade" as const, title: `Spend free spirit on ${name}`,
-        detail: `${parts.join(", ")} · reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} spirit`,
+        id: "spirit-skill", group: "upgrade" as const, title: `Spend free Spirit on ${name}`,
+        detail: `${parts.join(", ")} · reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} Spirit`,
         go: () => (app.tab = "skills"),
         act: { label: "Add", title: `Add ${name} at level ${c.level}`, run: () => app.skillOp(api.addSkill(c.gem.id, c.level)) },
       },
