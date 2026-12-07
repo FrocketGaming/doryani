@@ -136,17 +136,16 @@
   h2 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
   .close { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
   .close:hover { background: var(--panel-3); color: var(--ink); }
-  /* Two views of one list: a segmented switch above the search. */
-  .views { display: inline-flex; margin-bottom: 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); overflow: hidden; }
+  /* Two views of one list: the segmented control (its Items tab form) above the search. */
+  .views { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--ground); }
   .views button {
-    height: 28px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-2);
+    height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2);
     font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
-  .views button + button { border-left: 1px solid var(--rule-strong); }
   .views button:hover:not(:disabled) { color: var(--ink); }
   .views button.on { background: var(--panel-3); color: var(--ink); }
   .views button:disabled { color: var(--ink-3); cursor: default; }
-  .views button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .views button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
   .search {
     display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
     background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
