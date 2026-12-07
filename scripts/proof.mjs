@@ -782,6 +782,23 @@ function current() {
     for (const link of bar.querySelectorAll("a[data-for]")) link.classList.toggle("on", link === on);
   }
 }
+// [ and ] step back and forward through the bar of the change on screen, as its links would.
+document.addEventListener("keydown", (event) => {
+  if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+  const bar = [...document.querySelectorAll(".jump")].find((b) => {
+    const box = b.closest("section").getBoundingClientRect();
+    return box.top <= b.offsetHeight + 24 && box.bottom > b.offsetHeight + 24;
+  }) ?? document.querySelector(".jump");
+  if (!bar) return;
+  const links = [...bar.querySelectorAll("a[data-for]")];
+  const at = links.findIndex((l) => l.classList.contains("on"));
+  const next = links[event.key === "]" ? Math.min(at + 1, links.length - 1) : Math.max(at - 1, 0)];
+  if (!next) return;
+  event.preventDefault();
+  next.click();
+  next.focus({ preventScroll: true });
+});
 let queued = false;
 addEventListener("scroll", () => {
   if (queued) return;
@@ -943,7 +960,7 @@ function jumpBar(change, hub, fbId, issueId) {
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
     }),
   ];
-  return `<div class="jump"><span class="which">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
+  return `<div class="jump"><span class="which" title="[ and ] step through these">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
