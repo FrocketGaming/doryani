@@ -204,6 +204,30 @@ try {
   const limited = await post(`/accept/32?head=${E}&limited=1`, token);
   check("accept with the limitation merges", limited[0] === 200 && log().includes(`pr merge 32 --merge --match-head-commit ${E}`), limited.join(" "));
   run("verdict", "5", "playtester", "It worked", "--commit", E);
+  // Feedback ticked on an open pull request's latest commit, with nothing pushed since, is likely
+  // still being built: accepting asks first (428), and merges only when told to accept anyway.
+  run("feedback", "5", "playtester", "dislike", "Build me first", "--why", "It is about wording");
+  prs([open(33, [5])]);
+  html = await get();
+  check("page: a box on an open pull request carries its latest commit", html.includes(`data-pick="/pick/5/1?head=${E}"`));
+  const tick = await post(`/pick/5/1?head=${E}`, token, "1");
+  const kept = JSON.parse(fs.readFileSync(path.join(proof, "5", "feedback.json"), "utf8"))[0];
+  check("a tick records the commit it was made on", tick[0] === 200 && kept.picked === true && kept.pickedOn === E, JSON.stringify(kept));
+  html = await get();
+  check("page: the Accept panel says a tick isn't built, and the box carries what the question names", html.includes('<span class="old unbuilt">1 ticked item isn&#39;t built yet: nothing has been pushed since you ticked it.</span>') && html.includes('data-item="5:1" data-line="- #5, Dislike (playtester): Build me first" data-unbuilt="1" checked'), html.slice(html.indexOf('class="decide"'), html.indexOf('class="decide"') + 600));
+  const asked = await post(`/accept/33?head=${E}`, token);
+  check("accept asks first while ticked feedback has nothing pushed since", asked[0] === 428 && asked[1] === "1 ticked item isn't built yet: nothing has been pushed since you ticked it.\n- #5, Dislike (playtester): Build me first" && !log().includes("pr merge 33"), asked.join(" "));
+  check("a tick the page did not name is asked about", (await post(`/accept/33?head=${E}&anyway=5:2`, token))[0] === 428 && !log().includes("pr merge 33"));
+  const anyway = await post(`/accept/33?head=${E}&anyway=5:1`, token);
+  check("accept anyway merges", anyway[0] === 200 && log().includes(`pr merge 33 --merge --match-head-commit ${E}`), anyway.join(" "));
+  const F = "f".repeat(40);
+  prs([open(34, [5], { headRefOid: F })]);
+  for (const agent of ["reviewer", "playtester", "designer"]) run("verdict", "5", agent, { reviewer: "Done and working", playtester: "It worked", designer: "Good as it is" }[agent], "--commit", F);
+  const built = await post(`/accept/34?head=${F}`, token);
+  check("a commit pushed after the tick lets accept go ahead", built[0] === 200 && log().includes(`pr merge 34 --merge --match-head-commit ${F}`), built.join(" "));
+  const untick = await post("/pick/5/1", token, "0");
+  check("unticking forgets the commit", untick[0] === 200 && !("pickedOn" in JSON.parse(fs.readFileSync(path.join(proof, "5", "feedback.json"), "utf8"))[0]));
+  fs.rmSync(path.join(proof, "5", "feedback.json"));
   check("send back is refused for a pull request that is not open", (await post(`/sendback/999?head=${E}`, token, "x"))[0] === 404 && (await post(`/sendback/30?head=${E}`, token, "x"))[0] === 404);
 
   // Files of the wrong shape are read as empty; a folder with verdicts and no pictures shows nothing.
