@@ -246,6 +246,7 @@
       bind:this={messageEl}
       class="toast"
       class:note={!app.error}
+      class:above-modes={app.tab === "tree"}
       aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}
       onpointerenter={() => app.holdMessage("pointer", true)}
@@ -317,6 +318,9 @@
   .loading { flex: 1; display: grid; place-items: center; font: italic 17px var(--serif); color: var(--ink-3); }
 
   .toast.note { border-color: var(--rule-strong); }
+  /* On the tree, the allocation mode switch holds the corner (SkyChart's .modes, 14px in, 30px
+     tall): the message sits just above it rather than over it. */
+  .toast.above-modes { bottom: 60px; }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
     display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;
@@ -328,7 +332,9 @@
     background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
   }
   .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
+    /* The bottom-left corner, under the lists down the left side, rather than over the middle
+       of the screen where the player is working (#192). */
+    position: fixed; left: 16px; bottom: 16px; z-index: 10; max-width: min(340px, calc(100vw - 32px));
     display: flex; align-items: center; gap: 14px;
     padding: 10px 8px 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
     color: var(--ink); box-shadow: var(--shadow-float);
