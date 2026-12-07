@@ -94,8 +94,9 @@ run <file>                several of the commands above from a file, one a line,
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
 a tooltip; the whole of it if anything matches whole, then a whole word of it (so Import is the
 button whose tooltip starts "Import a build", not the message "Imported a build"), then a part.
-A message at the bottom of the window matches only by its whole text; a button in it, such as Undo,
-matches as any button does.
+A message or a status bar (role status or alert: the message at the bottom of the window, the
+guided start's bar, the tree update banner, Game data's progress line) matches only by its whole
+text; a button in it, such as Undo, matches as any button does.
 Or css=<selector>. Every
 action prints what it landed on: read that line. Add #2, #3 ... to take the
 second or third match. Actions marked SCRIPTED are not something a hand can do: say so when you
