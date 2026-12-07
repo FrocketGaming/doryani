@@ -718,29 +718,30 @@ ul.feedback p.nopic { margin: 6px 0 0 28px; color: var(--ink-3); font-size: 12px
 `;
 
 const SCRIPT = `
-async function act(button) {
+async function act(button, anyway = false) {
   let body = "";
-  if (button.dataset.prompt !== undefined) {
+  if (anyway) {
+    // Already asked twice and told to go ahead: this one request alone says so, and the button keeps
+    // its own question and address for the next press.
+  } else if (button.dataset.prompt !== undefined) {
     const note = prompt(button.dataset.prompt, "");
     if (note === null) return;
     if (!note.trim()) return alert("Say what should change, so it can be picked up.");
     body = note;
-  } else if (button.dataset.ask && !confirm(button.dataset.ask)) return;
+  } else if (!confirm(button.dataset.ask)) return;
   button.disabled = true;
   let answer;
   try {
-    answer = await fetch(button.dataset.url, { method: "POST", headers: { "X-Proof-Token": TOKEN, "Content-Type": "text/plain" }, body });
+    answer = await fetch(anyway ? button.dataset.url + "&anyway=1" : button.dataset.url, { method: "POST", headers: { "X-Proof-Token": TOKEN, "Content-Type": "text/plain" }, body });
   } catch (e) {
     button.disabled = false;
     return alert("The gallery is not answering: is it still running?");
   }
   const said = await answer.text();
-  if (answer.status === 428 && !button.dataset.url.includes("anyway=1")) {
+  if (answer.status === 428 && !anyway) {
     button.disabled = false;
     if (!confirm(said + "\\n\\nAccept anyway? Cancel to wait for what was ticked to be built.")) return;
-    button.dataset.url += "&anyway=1";
-    button.dataset.ask = "";
-    return act(button);
+    return act(button, true);
   }
   if (!answer.ok) {
     button.disabled = false;
