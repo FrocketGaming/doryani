@@ -113,7 +113,18 @@ export function findings(): Finding[] {
   // Below five, the count is what a character of this level usually has; the Skills tab still takes five.
   if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: `${free.map((f) => f.text).join(", ")}${sockets < 5 ? `, counting ${sockets} sockets a skill at level ${v.build.level}` : ""}`, go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
   const spare = spirit.total - spirit.reserved;
-  if (!over && spare >= SPIRIT_WORTH) out.push({ id: "spirit", group: "unused", title: `${Math.round(spare)} Spirit not reserved`, detail: "Enough for a persistent skill", go: () => (app.tab = "skills") });
+  // When the best Spirit skill is one the character lacks the attributes for, the line names it
+  // and what it needs, and opens Add skill on it, rather than leave no upgrade unexplained.
+  const held = checkup.spiritHeld;
+  if (!over && spare >= SPIRIT_WORTH)
+    out.push({
+      id: "spirit", group: "unused", title: `${Math.round(spare)} Spirit not reserved`,
+      detail: held ? `${held.name} would help, but needs ${held.need}` : "Enough for a persistent skill",
+      go: () => {
+        app.tab = "skills";
+        if (held) app.showSkill = held.id;
+      },
+    });
   const empty = [weapon, ...WORN].filter((s) => gear.slots[s] === undefined);
   if (empty.length) out.push({ id: "slots", group: "unused", title: `Empty gear slot${empty.length > 1 ? "s" : ""}`, detail: empty.map(slotLabel).join(", "), go: () => app.goItemTarget({ slot: empty[0] }) });
   const runes = [weapon, ...WORN].flatMap((s) => {
@@ -131,6 +142,10 @@ class Checkup {
   /** Scored upgrades for the build Path of Building last calculated, best first. */
   upgrades = $state.raw<Finding[]>([]);
   scoring = $state(false);
+  /** The best Spirit skill, when it is one the character lacks the attributes for and nothing
+   *  it can use is worth a row: named on the unused Spirit line. */
+  spiritHeld = $state.raw<{ id: string; name: string; need: string } | null>(null);
+  private held: Checkup["spiritHeld"] = null;
   private run = 0;
   /** The build the scores (or the run in hand) are for. */
   private scored: string | null = null;
@@ -140,6 +155,7 @@ class Checkup {
     this.run++;
     this.scored = null;
     this.upgrades = [];
+    this.spiritHeld = null;
     this.scoring = false;
   }
 
@@ -160,6 +176,7 @@ class Checkup {
       if (support) out.push(support);
       const spirit = await this.spiritSkill(stale);
       if (stale()) return;
+      this.spiritHeld = this.held;
       if (spirit) out.push(spirit);
       const slot = await this.gear(xml, stale);
       if (stale()) return;
@@ -167,7 +184,10 @@ class Checkup {
       this.upgrades = out.sort((a, b) => b.gain - a.gain).map((o) => o.f);
     } catch {
       // No scores: the list keeps what the view alone shows.
-      if (!stale()) this.upgrades = [];
+      if (!stale()) {
+        this.upgrades = [];
+        this.spiritHeld = null;
+      }
     } finally {
       if (run === this.run) this.scoring = false;
     }
@@ -244,6 +264,7 @@ class Checkup {
    *  and Effective Hit Pool at half weight, as for gear). Scored on the main engine alone, and
    *  shared with the Add skill picker's suggestions. */
   private async spiritSkill(stale: () => boolean) {
+    this.held = null;
     const v = app.view;
     const main = v?.build.skills.groups.find((g) => g.id === v?.mainSkill);
     if (!v || !main?.enabled) return null;
@@ -255,15 +276,26 @@ class Checkup {
     // Only a skill the character can use: one whose attributes it has (Path of Building measures
     // a skill whatever it needs, so a 7-Dex character was offered a skill needing 147 Dex).
     const attrs = ["Str", "Dex", "Int"].map((k) => v.calc.stats[k]?.value ?? 0);
+    let held: { c: (typeof list)[number]; score: number; unmet: string[] } | null = null;
     for (const c of list) {
-      if (gemUnmet(c.gem, c.level, attrs).length) continue;
       const g = skillScores.gain(c);
       if (!g || g.error || g.disabled || g.none || g.spiritShort > 0) continue;
       const own = c.role === "minion" ? g.ownDps : 0;
       const score = g.dmg + (c.role === "minion" ? g.own : 0) + 0.5 * g.ehp;
+      const unmet = gemUnmet(c.gem, c.level, attrs);
+      if (unmet.length) {
+        // Named for what it does for the main skill and the character, not a minion's own damage:
+        // a skill the build can't use yet is worth naming only if it would help what is there.
+        const helps = g.dmg + 0.5 * g.ehp;
+        if (!held || helps > held.score) held = { c, score: helps, unmet };
+        continue;
+      }
       if (!top || score > top.score) top = { c, score, dmg: g.dmg, own, ehp: g.ehp };
     }
-    if (!top || top.score < WORTH) return null;
+    if (!top || top.score < WORTH) {
+      if (held && held.score >= WORTH) this.held = { id: held.c.gem.id, name: held.c.gem.name, need: held.unmet.join(", ") };
+      return null;
+    }
     const { c, dmg, own, ehp } = top;
     const name = c.gem.name;
     const skill = gemName(main.active.gem);
