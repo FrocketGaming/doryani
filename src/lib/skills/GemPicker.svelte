@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** The build "Only what I can use now" was left on for: Add skill opens with it on again there
+   *  (the picker is drawn anew each time it opens), and off for any other build. */
+  let usableKept: string | undefined;
+</script>
+
 <script lang="ts">
   import GemIcon from "./GemIcon.svelte";
   import SkillSuggestions from "./SkillSuggestions.svelte";
@@ -54,7 +60,10 @@
   let kind = $state("All");
   let color = $state<number | null>(null);
   /** Suggestions only: just the skills whose attributes the character has now. */
-  let usable = $state(false);
+  let usable = $state(usableKept !== undefined && usableKept === app.view?.buildId);
+  $effect(() => {
+    usableKept = usable ? app.view?.buildId : undefined;
+  });
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
   // It hides skills without saying how many, so it is for the character it was turned on for:
