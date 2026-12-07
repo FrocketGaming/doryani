@@ -86,8 +86,20 @@
     void secs;
     if (!id) return;
     // On the next frame: the picker focuses its search as it opens, which scrolls its pane to the top.
-    requestAnimationFrame(() => document.querySelector(`[data-gem="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => land(id));
   });
+  /** Scroll a row to the middle of what its pane shows below the picker's sticky header (the
+   *  whole pane's middle would leave it under the header in a short window). */
+  function land(id: string) {
+    const row = document.querySelector<HTMLElement>(`[data-gem="${CSS.escape(id)}"]`);
+    let pane = row?.parentElement;
+    while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+    if (!row || !pane) return;
+    const box = pane.getBoundingClientRect();
+    const top = Math.max(box.top, row.closest(".picker")?.querySelector("header")?.getBoundingClientRect().bottom ?? box.top);
+    const r = row.getBoundingClientRect();
+    pane.scrollTop += r.top - (top + Math.max(0, (box.bottom - top - r.height) / 2));
+  }
 </script>
 
 {#if !main}
