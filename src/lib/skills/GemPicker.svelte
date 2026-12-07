@@ -66,6 +66,7 @@
   });
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
+  let usableChip = $state<HTMLButtonElement>();
   // It hides skills by what one character's attributes allow, so it is for the character it was
   // turned on for: another build opens with it off.
   let usableFor = app.view?.buildId;
@@ -157,7 +158,7 @@
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
       {/if}
       {#if !suggesting}
       <span class="sep"></span>
@@ -174,7 +175,11 @@
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} onusable={() => (usable = true)} bind:tally />
+    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
+      // The link goes once the chip is on: the keyboard moves to the chip, which now says how many it leaves.
+      usableChip?.focus();
+      usable = true;
+    }} bind:tally />
   {:else}
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>
