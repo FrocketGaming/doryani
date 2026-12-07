@@ -7,7 +7,20 @@
   import { skillScores, suggestions } from "./suggest.svelte";
 
   /** The picker's search and color filter apply here too. */
-  let { onpick, q = "", color = null }: { onpick: (id: string, level: number) => void; q?: string; color?: number | null } = $props();
+  let {
+    onpick,
+    q = "",
+    color = null,
+    focus = null,
+    onfocused,
+  }: {
+    onpick: (id: string, level: number) => void;
+    q?: string;
+    color?: number | null;
+    /** A skill to scroll to and mark once its row is drawn; `onfocused` then. */
+    focus?: { id: string } | null;
+    onfocused?: () => void;
+  } = $props();
 
   // What the list is ranked by; remembered between visits.
   const RANK_KEY = "doryani.skillRank";
@@ -57,19 +70,23 @@
   const num = (v: number) => Math.round(v).toLocaleString("en-US");
   const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
 
-  // The skill the check-up asked to show: scrolled to once its row is drawn, and marked a moment.
+  // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
+  // while marked, as scores arriving can reorder the list under it.
   let marked = $state<string | null>(null);
   $effect(() => {
-    const id = app.showSkill;
+    const id = focus?.id;
+    void secs;
+    if (!id || !document.querySelector(`[data-gem="${CSS.escape(id)}"]`)) return;
+    marked = id;
+    onfocused?.();
+    setTimeout(() => (marked === id ? (marked = null) : null), 2000);
+  });
+  $effect(() => {
+    const id = marked;
     void secs;
     if (!id) return;
-    const row = document.querySelector(`[data-gem="${CSS.escape(id)}"]`);
-    if (!row) return;
-    marked = id;
-    app.showSkill = null;
     // On the next frame: the picker focuses its search as it opens, which scrolls its pane to the top.
-    requestAnimationFrame(() => row.scrollIntoView({ block: "center" }));
-    setTimeout(() => (marked === id ? (marked = null) : null), 2000);
+    requestAnimationFrame(() => document.querySelector(`[data-gem="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }));
   });
 </script>
 

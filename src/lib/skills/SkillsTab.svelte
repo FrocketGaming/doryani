@@ -14,9 +14,15 @@
   import { showGemTip, hideGemTip } from "./gemtext.svelte";
 
   let adding = $state(false);
-  // The check-up asked to show a skill in Add skill's suggestions: open the picker.
+  // The check-up asked to show a skill in Add skill's suggestions: taken at once (so asking again
+  // always counts) and handed to the picker as a new request, which it lets go of once applied.
+  let show = $state<{ id: string } | null>(null);
   $effect(() => {
-    if (app.showSkill) adding = true;
+    const id = app.showSkill;
+    if (!id) return;
+    app.showSkill = null;
+    adding = true;
+    show = { id };
   });
   // Very wide windows: the support picker opens in a second column beside the skill, instead of
   // taking its place, so each candidate's gain sits next to the supports already there.
@@ -159,7 +165,7 @@
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
-      <GemPicker suggest onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
+      <GemPicker suggest {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
     {:else if selected && selectedView}
       {#key selected.id}
         <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />
