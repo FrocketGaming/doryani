@@ -278,7 +278,11 @@ class Checkup {
         id: "spirit-skill", group: "upgrade" as const, title: `Spend free Spirit on ${name}`,
         detail: parts.join(", "),
         cost: `reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} Spirit`,
-        go: () => (app.tab = "skills"),
+        // Opens Add skill on this skill's row in the suggestions, among the other candidates.
+        go: () => {
+          app.tab = "skills";
+          app.showSkill = c.gem.id;
+        },
         act: { label: "Add", title: `Add ${name} at level ${c.level}`, run: () => app.skillOp(api.addSkill(c.gem.id, c.level)) },
       },
     };

@@ -14,6 +14,10 @@
   import { showGemTip, hideGemTip } from "./gemtext.svelte";
 
   let adding = $state(false);
+  // The check-up asked to show a skill in Add skill's suggestions: open the picker.
+  $effect(() => {
+    if (app.showSkill) adding = true;
+  });
   // Very wide windows: the support picker opens in a second column beside the skill, instead of
   // taking its place, so each candidate's gain sits next to the supports already there.
   let width = $state(0);

@@ -38,6 +38,14 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
+  // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out.
+  $effect(() => {
+    if (!app.showSkill || !suggest) return;
+    view = "suggested";
+    q = "";
+    kind = "All";
+    color = null;
+  });
   // A skill's tier is the level of Uncut Skill Gem (or Uncut Spirit Gem) it takes to unlock it.
   // The filter keeps skills an uncut gem of that level or lower can make; remembered between visits.
   const TIER_KEY = "doryani.skillTier";

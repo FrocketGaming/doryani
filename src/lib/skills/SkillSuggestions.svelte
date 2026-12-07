@@ -56,6 +56,21 @@
   const pct = (v: number) => (Math.abs(v) < FLOOR || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
   const num = (v: number) => Math.round(v).toLocaleString("en-US");
   const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
+
+  // The skill the check-up asked to show: scrolled to once its row is drawn, and marked a moment.
+  let marked = $state<string | null>(null);
+  $effect(() => {
+    const id = app.showSkill;
+    void secs;
+    if (!id) return;
+    const row = document.querySelector(`[data-gem="${CSS.escape(id)}"]`);
+    if (!row) return;
+    marked = id;
+    app.showSkill = null;
+    // On the next frame: the picker focuses its search as it opens, which scrolls its pane to the top.
+    requestAnimationFrame(() => row.scrollIntoView({ block: "center" }));
+    setTimeout(() => (marked === id ? (marked = null) : null), 2000);
+  });
 </script>
 
 {#if !main}
@@ -84,7 +99,7 @@
         {#each s.rows as c (c.gem.id)}
           {@const g = scored ? skillScores.gain(c) : undefined}
           {@const spirit = spiritOf(c)}
-          <li class="row" class:dim={g?.none || g?.disabled || g?.error}>
+          <li class="row" class:dim={g?.none || g?.disabled || g?.error} class:marked={marked === c.gem.id} data-gem={c.gem.id}>
             <span class="dot"><GemIcon gem={c.gem} size={22} /></span>
             <span class="head">
             <span class="name" style:color="var(--g-{c.gem.color})">{c.gem.name}{#if c.gem.weaponReq}<span class="weap">{c.gem.weaponReq}</span>{/if}</span>
@@ -145,6 +160,8 @@
     display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
     padding: 8px 6px; border-radius: var(--r-sm);
   }
+  /* The row the check-up sent the player to, for a moment after it opens. */
+  .row.marked { background: var(--amber-wash); }
   .row:hover { background: var(--panel-2); }
   /* A row with nothing measured steps back by its description's color, not by fading: faded text
      falls below AA contrast, and the row still has an Add. */

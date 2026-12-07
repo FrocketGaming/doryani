@@ -206,6 +206,9 @@ class AppState {
   notice = $state<string | null>(null);
 
   tab = $state<"tree" | "items" | "skills" | "config" | "calcs" | "versus">("tree");
+  /** A skill for Add skill to open on, in Suggested for this build, scrolled to its row among the
+   *  other candidates (set by the check-up's Spirit row; cleared once shown). */
+  showSkill = $state<string | null>(null);
   skillData = $state.raw<SkillData | null>(null);
   gemById = $derived(new Map((this.skillData?.gems ?? []).map((g) => [g.id, g])));
   /** Lineage supports by gem id: the enabled skills each is socketed in, and how many skills may
