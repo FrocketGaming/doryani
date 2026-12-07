@@ -86,6 +86,7 @@
           {@const spirit = spiritOf(c)}
           <li class="row" class:dim={g?.none || g?.disabled || g?.error}>
             <span class="dot"><GemIcon gem={c.gem} size={22} /></span>
+            <span class="head">
             <span class="name" style:color="var(--g-{c.gem.color})">{c.gem.name}{#if c.gem.weaponReq}<span class="weap">{c.gem.weaponReq}</span>{/if}</span>
             <span class="tags">
               {#if g && !g.error && !g.disabled}
@@ -99,6 +100,7 @@
               {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
               {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
               <span class="used">Level {c.level}</span>
+            </span>
             </span>
             <button class="go" onclick={() => onpick(c.gem.id, c.level)} aria-label="Add {c.gem.name}"><Plus size={13} strokeWidth={2} />Add</button>
             <span class="desc"><Explained text={c.gem.description} /></span>
@@ -138,7 +140,7 @@
   h3 span { font-size: var(--t-xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
   ul { list-style: none; margin: 0; padding: 0; }
   .row {
-    display: grid; grid-template-columns: 22px minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
     padding: 8px 6px; border-radius: var(--r-sm);
   }
   .row:hover { background: var(--panel-2); }
@@ -146,9 +148,12 @@
      falls below AA contrast, and the row still has an Add. */
   .row.dim .desc { color: var(--ink-3); }
   .dot { width: 22px; height: 22px; display: grid; place-items: center; align-self: center; grid-row: span 2; }
+  /* The name and its figures share a line, the figures to the right; where the pane is too narrow
+     for both, the figures drop under the name rather than squeeze it. */
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
   .name { font: italic 600 15px var(--serif); overflow-wrap: anywhere; }
   .weap { margin-left: 8px; font: 400 var(--t-xs) var(--sans); color: var(--ink-3); }
-  .tags { justify-self: end; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; align-items: baseline; }
+  .tags { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; align-items: baseline; }
   .gain { font-size: var(--t-xs); font-weight: 600; color: var(--gold); white-space: nowrap; }
   /* The figure the list is ranked by leads in gold; the others sit back. */
   .gain.second { color: var(--ink-2); }
@@ -166,7 +171,7 @@
   }
   .go:hover, .go:focus-visible { border-color: var(--amber); color: var(--amber); }
   .go:hover { background: var(--amber-wash); }
-  .desc { grid-column: 2 / 4; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
+  .desc { grid-column: 2 / 3; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
   .more { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 24px 20px; color: var(--ink-3); font-size: var(--t-sm); }
   .more button {
     flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
