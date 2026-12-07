@@ -116,6 +116,10 @@ try {
   run("verdict", "8", "designer", "Not needed", "--note", "Nothing on screen changes for it", "--commit", HEAD);
   html = await get();
   check("page: ready, accept offered", html.includes(`data-url="/accept/20?head=${HEAD}"`) && html.includes("Ready for you"));
+  // A verdict recorded with a short ID of the head is on the head, not stale (#256).
+  run("verdict", "7,8", "reviewer", "Done and working", "--commit", HEAD.slice(0, 7));
+  html = await get();
+  check("page: a short ID of the latest commit is not called stale", html.includes("Ready for you") && !html.includes("not the latest") && !run("status").out.includes("another commit than the latest"));
   run("verdict", "7", "playtester", "It partly worked", "--note", "Clear only from two steps in (picture 04).", "--commit", HEAD);
   html = await get();
   let held = run("status").out;

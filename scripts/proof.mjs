@@ -519,11 +519,18 @@ function onlyPartly(change) {
   return change.waits.length > 0 && change.waits.every((wait) => partly.some((start) => wait === `${start}.` || wait.startsWith(`${start}: `)));
 }
 
+/** Whether a verdict's commit is the pull request's head: the full ID, or a short one (7 or more
+ *  characters) it starts with, as `verdict --commit 380c34c` records it when git can't expand it. */
+function onHead(commit, head) {
+  const c = (commit ?? "").toLowerCase();
+  return c.length >= 7 && /^[0-9a-f]+$/.test(c) && (head ?? "").toLowerCase().startsWith(c);
+}
+
 /** The agents whose verdict on an open pull request was given on another commit than its latest. */
 function staleIn(change) {
   return Object.keys(AGENTS).filter((agent) => change.issues.some((issue) => {
     const v = verdictsOf(issue.key)[agent];
-    return v && v.verdict !== "Not needed" && v.commit !== change.pr.head;
+    return v && v.verdict !== "Not needed" && !onHead(v.commit, change.pr.head);
   }));
 }
 
@@ -769,7 +776,7 @@ function standing(change) {
     const lines = verdictLines(change, agent).map(({ v, keys }) => {
       const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
-      const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && v.commit !== pr.head ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
+      const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && !onHead(v.commit, pr.head) ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
       const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
       const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
       return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${why}</div>`;
@@ -1110,7 +1117,15 @@ else if (command === "dir") {
   if (verdict === "Not needed" && !found.note?.trim()) fail('"Not needed" needs --note saying why the change has nothing for this agent.');
   if (!CLEAN.includes(verdict) && !found.note?.trim()) fail(`"${verdict}" needs --note: what fell short or is to improve, and where it shows (name the picture), in plain words for the owner, who reads it beside the verdict.`);
   let commit = found.commit;
-  if (!commit) {
+  if (commit) {
+    // A short ID is stored in full where this checkout knows the commit, so it matches the pull
+    // request's head; one it doesn't know is kept as given.
+    try {
+      commit = execFileSync("git", ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`], { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || commit;
+    } catch {
+      // Not a commit here: kept as given.
+    }
+  } else {
     try {
       commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     } catch {
