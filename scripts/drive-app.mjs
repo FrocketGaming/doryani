@@ -457,8 +457,15 @@ const LOCATE = String((target) => {
     found = [...document.querySelectorAll(target.slice(4))].filter(seen);
   } else {
     const want = target.trim().toLowerCase();
+    // An element's own words: those of a message inside it (the toast, a live region) are left out,
+    // so the window around a message doesn't match what only the message says.
+    const own = (el) => {
+      let text = el.innerText;
+      for (const m of el.querySelectorAll("[role=status], [role=alert]")) text = text.replace(m.innerText, " ");
+      return text;
+    };
     const lower = (...texts) => texts.filter(Boolean).map((t) => t.trim().toLowerCase());
-    const shown = (el) => lower(el.getAttribute("aria-label"), el.innerText, el.getAttribute("placeholder"));
+    const shown = (el) => lower(el.getAttribute("aria-label"), own(el), el.getAttribute("placeholder"));
     const tip = (el) => lower(el.getAttribute("title"));
     const controls = [...document.querySelectorAll("button, a, input, select, textarea, label, summary, [role], [title], [aria-label], [tabindex]")].filter(seen);
     const everything = [...document.querySelectorAll("body *")].filter((el) => seen(el) && el.innerText);
@@ -476,13 +483,13 @@ const LOCATE = String((target) => {
     // and that before a part of a word.
     const tries = [
       () => controls.filter((el) => shown(el).includes(want)),
-      () => everything.filter((el) => el.innerText.trim().toLowerCase() === want),
+      () => everything.filter((el) => own(el).trim().toLowerCase() === want),
       () => controls.filter((el) => tip(el).includes(want)),
       () => controls.filter((el) => word(shown(el))),
-      () => everything.filter((el) => word(lower(el.innerText))),
+      () => everything.filter((el) => word(lower(own(el)))),
       () => controls.filter((el) => word(tip(el))),
       () => controls.filter((el) => shown(el).some((t) => t.includes(want))),
-      () => everything.filter((el) => el.innerText.trim().toLowerCase().includes(want)),
+      () => everything.filter((el) => own(el).trim().toLowerCase().includes(want)),
       () => controls.filter((el) => tip(el).some((t) => t.includes(want))),
     ];
     // A message's own words (the toast, a live region) are matched only whole: "New build" is not
