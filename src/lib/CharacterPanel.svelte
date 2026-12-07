@@ -305,9 +305,10 @@
       </div>
     {/if}
 
-    <!-- Only while the figures stay Doryani's own (Path of Building off): while its figures are on
-         their way the line would show for a moment and vanish as they land, moving the panel below. -->
-    {#if calc.conditional && !pob && !app.awaitingEngine}
+    <!-- Not while Path of Building's figures are on their way: the line would show for a moment and
+         vanish as they land, moving the panel below. Once Path of Building has failed, the waiting on
+         each edit ends in Doryani's own figures again, so the line stays. -->
+    {#if calc.conditional && !pob && !(app.awaitingEngine && !app.engineError)}
       <p class="note">{calc.conditional} conditional line{calc.conditional === 1 ? "" : "s"} (while…, on kill, minions…) not counted yet.</p>
     {/if}
   </section>
