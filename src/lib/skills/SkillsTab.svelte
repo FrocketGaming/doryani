@@ -155,7 +155,7 @@
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
-      <GemPicker onpick={async (id) => { if (await app.skillOp(api.addSkill(id))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
+      <GemPicker suggest onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
     {:else if selected && selectedView}
       {#key selected.id}
         <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />

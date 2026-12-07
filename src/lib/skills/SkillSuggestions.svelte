@@ -1,0 +1,165 @@
+<script lang="ts">
+  import GemIcon from "./GemIcon.svelte";
+  import Explained from "../Explained.svelte";
+  import { Plus } from "@lucide/svelte";
+  import { app } from "../state.svelte";
+  import { ROLES, RANKS, FLOOR, sections, synergy, type Candidate, type Rank } from "./suggest";
+  import { skillScores, suggestions } from "./suggest.svelte";
+
+  /** The picker's search and color filter apply here too. */
+  let { onpick, q = "", color = null }: { onpick: (id: string, level: number) => void; q?: string; color?: number | null } = $props();
+
+  // What the list is ranked by; remembered between visits.
+  const RANK_KEY = "doryani.skillRank";
+  const saved = localStorage.getItem(RANK_KEY);
+  let rank = $state<Rank>(RANKS.some(([r]) => r === saved) ? (saved as Rank) : "damage");
+  $effect(() => localStorage.setItem(RANK_KEY, rank));
+
+  /** Also skills the character can't use yet (above its level). */
+  let every = $state(false);
+
+  const engine = $derived(!!app.view?.engine);
+  const main = $derived(app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill));
+  const mainGem = $derived(main ? app.gemById.get(main.active.gem) : undefined);
+
+  const all = $derived(suggestions(every));
+  const later = $derived(every ? 0 : suggestions(true).length - all.length);
+  const shown = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    return all
+      .filter((c) => color === null || c.gem.color === color)
+      .filter((c) => !needle || c.gem.name.toLowerCase().includes(needle) || c.gem.tags.some((t) => t.toLowerCase().includes(needle)) || c.gem.description.toLowerCase().includes(needle));
+  });
+
+  // Score the Spirit skills first (what free Spirit is spent on), then the rest; again whenever
+  // the build changes (the cache starts over for a new build and keeps what it has otherwise).
+  $effect(() => {
+    if (!engine || !main) return;
+    void app.view;
+    const list = all;
+    const spirit = list.filter((c) => c.role === "aura" || c.role === "herald" || c.role === "buff" || c.role === "minion");
+    void skillScores.ensure(spirit).then(() => skillScores.ensure(list));
+  });
+
+  const scored = $derived(engine && !!skillScores.base);
+  const secs = $derived(sections(shown, (c) => (scored ? skillScores.gain(c) : undefined), rank));
+  const about = (r: string) => ROLES.find((x) => x.role === r)!;
+
+  /** "+12%", "+3.5%", "−20%"; empty for rounding noise. */
+  const pct = (v: number) => (Math.abs(v) < FLOOR || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
+  const num = (v: number) => Math.round(v).toLocaleString("en-US");
+  const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
+</script>
+
+{#if !main}
+  <p class="note">Pick a main skill first: suggestions are measured against it.</p>
+{:else}
+  <div class="bar">
+    <p class="lead">
+      For <em style:color="var(--g-{mainGem?.color ?? 0})">{mainGem?.name ?? "your main skill"}</em>, at the gem level a level {app.view?.build.level ?? 1} character can use.
+      {#if scored}Path of Building's numbers for this build, with each skill added.{/if}
+    </p>
+    {#if scored}
+      <label class="rank" title="What the list is ordered by, best first: your main skill's damage (and a minion's own), your Effective Hit Pool, or mana regenerated each second">
+        <span>Rank by</span>
+        <select bind:value={rank}>{#each RANKS as [r, label]}<option value={r}>{label}</option>{/each}</select>
+      </label>
+    {/if}
+  </div>
+  {#if !engine}<p class="note why">Not ranked: Path of Building's engine isn't running, so there is nothing measured. The skills are listed by role.</p>
+  {:else if skillScores.failed}<p class="note why">Not ranked: Path of Building couldn't score these ({skillScores.failed}).</p>
+  {:else if skillScores.scoring}<p class="note">Measuring with Path of Building…</p>{/if}
+
+  {#each secs as s (s.role)}
+    <section>
+      <h3>{about(s.role).label}<span>{about(s.role).about}</span></h3>
+      <ul>
+        {#each s.rows as c (c.gem.id)}
+          {@const g = scored ? skillScores.gain(c) : undefined}
+          {@const spirit = spiritOf(c)}
+          <li class="row" class:dim={g?.none || g?.disabled || g?.error}>
+            <span class="dot"><GemIcon gem={c.gem} size={22} /></span>
+            <span class="name" style:color="var(--g-{c.gem.color})">{c.gem.name}{#if c.gem.weaponReq}<span class="weap">{c.gem.weaponReq}</span>{/if}</span>
+            <span class="tags">
+              {#if g && !g.error && !g.disabled}
+                {#if pct(g.dmg)}<span class="gain" class:loss={g.dmg < 0} class:second={rank !== "damage"} title="What adding it does to {mainGem?.name ?? 'your main skill'}'s damage, from Path of Building">{pct(g.dmg)} damage</span>{/if}
+                {#if g.ownDps > 0}<span class="gain second" class:lead={rank === "damage" && c.role === "minion"} title="Its own damage per second, from Path of Building">{num(g.ownDps)} DPS of its own</span>{/if}
+                {#if pct(g.ehp)}<span class="gain" class:loss={g.ehp < 0} class:second={rank !== "defense"} title="What adding it does to your Effective Hit Pool, from Path of Building">{pct(g.ehp)} Effective Hit Pool</span>{/if}
+                {#if Math.abs(g.regen) >= 0.05}<span class="gain" class:loss={g.regen < 0} class:second={rank !== "mana"} title="Mana regenerated each second, from Path of Building">{g.regen > 0 ? "+" : "−"}{Math.abs(g.regen).toFixed(1)} mana/s</span>{/if}
+                {#if g.none}<span class="used">No change Path of Building can measure</span>{/if}
+              {:else if g?.disabled}<span class="used">{g.disabled}</span>
+              {:else if g?.error}<span class="used">Path of Building couldn't measure this</span>{/if}
+              {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
+              {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
+              <span class="used">Level {c.level}</span>
+            </span>
+            <button class="go" onclick={() => onpick(c.gem.id, c.level)} aria-label="Add {c.gem.name}"><Plus size={13} strokeWidth={2} />Add</button>
+            <span class="desc"><Explained text={c.gem.description} /></span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {:else}
+    <p class="note">{q || color !== null ? "No suggested skill matches." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
+  {/each}
+  {#if scored && !secs.some((s) => s.role === "other")}
+    <p class="note">Other attacks and spells are listed under Synergy only when Path of Building finds they raise {mainGem?.name ?? "your main skill"}'s damage or your defense; none does in this build.</p>
+  {/if}
+  {#if later}
+    <div class="more"><span>{later} more that a level {app.view?.build.level ?? 1} character can't use yet.</span><button onclick={() => (every = true)}>Show them</button></div>
+  {/if}
+{/if}
+
+<style>
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px 4px; }
+  .lead { margin: 0; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
+  .lead em { font: italic 600 15px var(--serif); }
+  .rank {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--ink-3);
+    border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink); font-size: var(--t-sm); font-weight: 600;
+  }
+  .rank select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .rank select option { background: var(--panel); color: var(--ink); }
+  .note { margin: 6px 24px; font-size: var(--t-sm); color: var(--ink-3); }
+  /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
+  .note.why { color: var(--ink-2); }
+  section { padding: 10px 18px 4px; }
+  h3 {
+    display: flex; align-items: baseline; gap: 10px; margin: 0 6px 4px; font-size: var(--t-xs); font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  }
+  h3 span { font-size: var(--t-xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .row {
+    display: grid; grid-template-columns: 22px auto 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
+    padding: 8px 6px; border-radius: var(--r-sm);
+  }
+  .row:hover { background: var(--panel-2); }
+  .row.dim .name, .row.dim .desc { opacity: 0.7; }
+  .dot { width: 22px; height: 22px; display: grid; place-items: center; align-self: center; grid-row: span 2; }
+  .name { font: italic 600 15px var(--serif); }
+  .weap { margin-left: 8px; font: 400 var(--t-xs) var(--sans); color: var(--ink-3); }
+  .tags { justify-self: end; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; align-items: baseline; }
+  .gain { font-size: var(--t-xs); font-weight: 600; color: var(--gold); white-space: nowrap; }
+  /* The figure the list is ranked by leads in gold; the others sit back. */
+  .gain.second { color: var(--ink-2); }
+  .gain.second.lead { color: var(--gold); }
+  .gain.loss { color: var(--rose); }
+  .used { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
+  .used.over { color: var(--rose); }
+  /* The one thing in a row that adds the skill. */
+  .go {
+    align-self: center; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 8px; margin-left: 4px;
+    border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent; color: var(--ink);
+    font: inherit; font-size: var(--t-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  .go:hover, .go:focus-visible { border-color: var(--amber); color: var(--amber); }
+  .go:hover { background: var(--amber-wash); }
+  .desc { grid-column: 2 / 4; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
+  .more { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 24px 20px; color: var(--ink-3); font-size: var(--t-sm); }
+  .more button {
+    flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
+  }
+  .more button:hover { border-color: var(--ink-3); }
+</style>

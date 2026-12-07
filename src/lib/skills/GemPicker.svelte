@@ -1,10 +1,21 @@
 <script lang="ts">
   import GemIcon from "./GemIcon.svelte";
+  import SkillSuggestions from "./SkillSuggestions.svelte";
   import { Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
 
-  let { onpick, oncancel, title = "Add a skill" }: { onpick: (id: string) => void; oncancel?: () => void; title?: string } = $props();
+  /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
+   *  the full list. `onpick` gets the gem level a suggestion was measured at. */
+  let { onpick, oncancel, title = "Add a skill", suggest = false }: { onpick: (id: string, level?: number) => void; oncancel?: () => void; title?: string; suggest?: boolean } = $props();
+
+  // Which list is shown; remembered between visits. Suggestions need a main skill to measure
+  // against, so without one the full list opens (the switch still says why).
+  const VIEW_KEY = "doryani.skillView";
+  let view = $state<"suggested" | "all">(localStorage.getItem(VIEW_KEY) === "all" ? "all" : "suggested");
+  $effect(() => localStorage.setItem(VIEW_KEY, view));
+  const hasMain = $derived(!!app.view?.build.skills.groups.some((g) => g.id === app.view?.mainSkill));
+  const suggesting = $derived(suggest && view === "suggested" && hasMain);
 
   /** Skills that reserve Spirit while active (auras, heralds, persistent minions and the like). */
   const usesSpirit = (g: GemDef): boolean => g.types.includes("Persistent") || g.levels.some((l) => (l.spirit ?? 0) > 0);
@@ -55,18 +66,27 @@
       <h2>{title}</h2>
       {#if oncancel}<button class="close" onclick={oncancel} aria-label="Cancel"><X size={16} /></button>{/if}
     </div>
+    {#if suggest}
+      <div class="views" role="group" aria-label="Which skills to list">
+        <button class:on={suggesting} aria-pressed={suggesting} disabled={!hasMain} onclick={() => (view = "suggested")} title={hasMain ? "Skills that work beside your main skill, measured by Path of Building in this build" : "Pick a main skill first: suggestions are measured against it"}>Suggested for this build</button>
+        <button class:on={!suggesting} aria-pressed={!suggesting} onclick={() => (view = "all")}>All skills</button>
+      </div>
+    {/if}
     <label class="search">
       <Search size={14} strokeWidth={1.8} />
       <input bind:this={searchEl} bind:value={q} placeholder="Search skills, tags or weapons (e.g. cold, minion, bow)" />
     </label>
     <div class="chips">
-      {#each KINDS as [k]}
-        <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
-      {/each}
-      <span class="sep"></span>
+      {#if !suggesting}
+        {#each KINDS as [k]}
+          <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
+        {/each}
+        <span class="sep"></span>
+      {/if}
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
+      {#if !suggesting}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
@@ -76,9 +96,13 @@
         </select>
       </label>
       {#if hidden}<span class="hid">{hidden} hidden</span>{/if}
+      {/if}
     </div>
   </header>
 
+  {#if suggesting}
+    <SkillSuggestions {onpick} {q} {color} />
+  {:else}
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th>Type</th><th>Tags</th><th class="num">Cost</th></tr></thead>
     <tbody>
@@ -102,6 +126,7 @@
       {/if}
     </tbody>
   </table>
+  {/if}
 </section>
 
 <style>
@@ -111,6 +136,17 @@
   h2 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
   .close { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
   .close:hover { background: var(--panel-3); color: var(--ink); }
+  /* Two views of one list: a segmented switch above the search. */
+  .views { display: inline-flex; margin-bottom: 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); overflow: hidden; }
+  .views button {
+    height: 28px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-2);
+    font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+  }
+  .views button + button { border-left: 1px solid var(--rule-strong); }
+  .views button:hover:not(:disabled) { color: var(--ink); }
+  .views button.on { background: var(--panel-3); color: var(--ink); }
+  .views button:disabled { color: var(--ink-3); cursor: default; }
+  .views button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
   .search {
     display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
     background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink-3);
