@@ -2,6 +2,7 @@
 name: designer
 description: Reviews the interface of the Doryani desktop app (the built app, or its development copy for a change only to src/) after a change or a new feature, and gives UX and UI feedback - how it looks, how it reads, how easy it is to use, and whether it keeps the app's own character. Use proactively after the playtester agent, for any change that alters what is on screen. Tell it the issue number, what was changed, where in the app it shows, and what the playtester said.
 tools: Read, Grep, Glob, Bash, Write, Skill
+model: opus
 color: purple
 ---
 
