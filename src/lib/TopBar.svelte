@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { dialogOpen } from "./escape";
   import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
   import { app } from "./state.svelte";
@@ -16,9 +17,10 @@
   // gaps) only when the full bar would leave the build name less than its 220px. A fixed window
   // width can't decide this: the Loadout control and the Ascendancy field are as wide as their
   // names, so where the name gets squeezed differs from build to build. Going compact records the
-  // bar width the full bar needed; the bar goes back to full once it is at least that wide (and
-  // goes compact again at once if, meanwhile, a longer loadout or ascendancy name needs more).
-  // So widening the window never shortens the name.
+  // bar width the full bar needed. Once the bar is at least that wide, it lays itself out full for
+  // a moment, unpainted, and measures: only if the name then has its whole width does it go back
+  // to full (otherwise it records the larger need and stays compact). So widening the window never
+  // shortens the name, not even for a frame.
   const NAME_WIDTH = 220;
   let barEl = $state<HTMLElement>();
   let nameEl = $state<HTMLInputElement>();
@@ -27,16 +29,24 @@
     const bar = barEl, name = nameEl;
     if (!bar) return;
     let need = 0;
+    // The extra room the full bar (as it is laid out now) needs: what the name lacks, plus however
+    // far the bar runs past its own width when even a name squeezed to nothing doesn't make it fit.
+    const short = () => (name ? NAME_WIDTH - name.offsetWidth : 0) + Math.max(0, bar.scrollWidth - bar.clientWidth);
     const fit = () => {
       const width = bar.clientWidth;
       if (!compact) {
-        const short = name ? NAME_WIDTH - name.offsetWidth : 0;
-        if (short > 1) {
-          need = width + short;
+        const s = short();
+        if (s > 1) {
+          need = width + s;
           compact = true;
         }
       } else if (width >= need) {
-        compact = false;
+        // Try the full bar without painting it: reading sizes lays it out at once.
+        bar.classList.remove("compact");
+        const s = short();
+        bar.classList.add("compact");
+        if (s > 1) need = width + s;
+        else compact = false;
       }
     };
     // Next frame, not inside the observer's callback: changing the bar there resizes what it watches.
@@ -47,6 +57,9 @@
     });
     watch.observe(bar);
     if (name) watch.observe(name);
+    // At once, before the first paint, so a narrow window never starts on the full bar. Untracked:
+    // fit reads and writes `compact`, which this effect must not come to depend on.
+    untrack(fit);
     return () => {
       cancelAnimationFrame(frame);
       watch.disconnect();
