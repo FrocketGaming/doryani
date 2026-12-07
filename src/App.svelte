@@ -184,13 +184,17 @@
   </main>
 
   {#if app.error}
-    <div class="toast" role="alert">{app.error}</div>
+    <div class="toast" role="alert">
+      {app.error}
+      <button class="dismiss" onclick={() => (app.error = null)} aria-label="Close message" title="Close"><X size={14} /></button>
+    </div>
   {:else if app.notice}
     <div class="toast note" role="status">
       {app.notice}
       {#if app.undo}
         <button onclick={() => { const u = app.undo; app.undo = null; app.notice = null; u?.run(); }}>{app.undo.label}</button>
       {/if}
+      <button class="dismiss" onclick={() => { app.notice = null; app.undo = null; }} aria-label="Close message" title="Close"><X size={14} /></button>
     </div>
   {/if}
 </div>
@@ -249,14 +253,21 @@
 
   .loading { flex: 1; display: grid; place-items: center; font: italic 17px var(--serif); color: var(--ink-3); }
 
-  .toast.note { display: flex; align-items: center; gap: 14px; border-color: var(--rule-strong); }
-  .toast.note button {
+  .toast.note { border-color: var(--rule-strong); }
+  /* Closes the message at once, so it need not be waited out over what it covers. */
+  .toast .dismiss {
+    display: grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; padding: 0;
+    border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer;
+  }
+  .toast .dismiss:hover { color: var(--ink); background: var(--panel-3); }
+  .toast.note button:not(.dismiss) {
     height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--panel-3); color: var(--ink); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
   }
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
-    padding: 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 8px 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
     color: var(--ink); box-shadow: var(--shadow-float);
   }
 </style>
