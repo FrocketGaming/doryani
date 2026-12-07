@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "../escape";
   // Tree compare: pick another build (one of yours, or the one in the Compare builds tab) and its
   // passives are drawn over your tree. This card names it, counts what differs, and lists the
   // notables and keystones only they have.
@@ -56,7 +57,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === "Escape" && (open = false)} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open && !dialogOpen()) { e.preventDefault(); open = false; } }} />
 
 <div class="compare" bind:this={el}>
   {#if c && d}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "./escape";
   import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, engineBuildPlanner, openBuildPlannerFolder } from "./api";
@@ -223,7 +224,7 @@
   <SettingsMenu />
 </header>
 
-<svelte:window onpointerdown={closeList} onkeydown={(e) => e.key === "Escape" && ((listOpen = false), (exportOpen = false))} />
+<svelte:window onpointerdown={closeList} onkeydown={(e) => { if (e.key === "Escape" && (listOpen || exportOpen) && !dialogOpen()) { e.preventDefault(); listOpen = false; exportOpen = false; } }} />
 
 {#if starter.open}
   <StartGuide />

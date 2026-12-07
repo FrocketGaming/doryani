@@ -35,6 +35,8 @@ Path of Building's loadouts come across on import (trees and sets matched by tit
 
 Ctrl+Z takes back the last change to the open build and Ctrl+Y (or Ctrl+Shift+Z) puts it back; the two arrows in the top bar do the same and say what they will undo. Every change to a build counts: passives, items, skills, configuration, loadouts, name and level, even moving the build to another passive tree. Up to 100 steps are kept for each build, so switching to another build and back keeps both histories; they are forgotten when Doryani closes. In a text field, Ctrl+Z undoes your typing as usual. Deleting a build isn't a change to a build: the message that appears then still offers its own Undo.
 
+Many changes also show a message at the bottom of the window with an **Undo** of its own. It stays while the pointer or the keyboard is on it; F6 takes the keyboard straight to it, F6 again back to where you were, and Escape closes it.
+
 ## Campaign rewards
 
 Like Path of Building, Doryani assumes the campaign is done: the fixed quest rewards (+10% to each elemental resistance, +20 life, 5% increased life and mana, +100 spirit) are counted. The rewards come from upstream's `Data/QuestRewards.lua`, so they update with `npm run update-data`. Untick the campaign-quests box by the spirit meter (Skills tab) to leave the rewards out.

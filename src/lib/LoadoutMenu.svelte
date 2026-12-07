@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "./escape";
   // Loadouts (top bar): switch between this build's trees, gear, skills and configurations as a
   // set, make a new one from the current one, and choose which parts a loadout shares.
   import { Check, ChevronDown, Copy, Pencil, Trash2 } from "@lucide/svelte";
@@ -68,7 +69,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === "Escape" && close()} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open && !dialogOpen()) { e.preventDefault(); close(); } }} />
 
 <div class="loadout" bind:this={el}>
   <span class="label">Loadout</span>

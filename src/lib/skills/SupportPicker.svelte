@@ -156,7 +156,10 @@
    *  it. Until then no row is marked, so nothing looks picked before anything is. */
   let keyed = $state(false);
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      return onclose();
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       keyed = true;

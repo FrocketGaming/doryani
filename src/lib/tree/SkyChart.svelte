@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "../escape";
   import { onMount } from "svelte";
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
@@ -930,7 +931,7 @@
 
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && closeMenu()} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && menu && !dialogOpen()) { e.preventDefault(); closeMenu(); } }} />
 
 <div class="chart" bind:this={host}>
   <canvas

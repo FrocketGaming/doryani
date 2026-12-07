@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "./lib/escape";
   import { onMount } from "svelte";
   import { Search, ChevronUp, ChevronDown, X } from "@lucide/svelte";
   import { app } from "./lib/state.svelte";
@@ -100,6 +101,13 @@
     returnTo = null;
     app.holdMessage("focus", false);
   }
+  /** Undo from the message: like closing it, focus goes back where it was before the message. */
+  function undoFromMessage() {
+    const back = returnTo;
+    returnTo = null;
+    app.undoFromMessage();
+    if (back?.isConnected) back.focus();
+  }
   /** Close the message, from its button or with Escape, and give focus back where it was. */
   function closeMessage() {
     const back = returnTo;
@@ -107,9 +115,32 @@
     app.dismissMessage();
     if (back?.isConnected) back.focus();
   }
-  /** Escape closes a message on screen, after anything that took Escape for itself. */
+  let messageEl = $state<HTMLElement>();
+  /** F6 takes the keyboard straight to the message, to its Undo (or its close button), which holds
+   *  it on screen; F6 again goes back to where focus was. The message is last in the tab order. */
+  function toMessage(e: KeyboardEvent) {
+    if (!messageEl) return;
+    e.preventDefault();
+    const at = document.activeElement;
+    if (messageEl.contains(at)) {
+      if (returnTo?.isConnected) returnTo.focus();
+      else (at as HTMLElement).blur();
+      return;
+    }
+    messageEl.querySelector<HTMLElement>("button")?.focus();
+    if (at instanceof HTMLElement && at !== document.body) returnTo = at;
+  }
+  /** Escape closes a message on screen, but only an Escape nothing else took: whatever is open over
+   *  it goes first (a dialog closes itself; a menu, a picker, an open item or the search box marks
+   *  the key as used), and a second press closes the message. The check waits until every handler
+   *  has seen the key, since the order of the window's handlers isn't fixed. */
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+    if (e.key === "F6" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return toMessage(e);
+    if (e.key !== "Escape" || !(app.error || app.notice)) return;
+    const underDialog = dialogOpen();
+    setTimeout(() => {
+      if (!underDialog && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+    });
   }
 
   function onSearchKey(e: KeyboardEvent) {
@@ -117,6 +148,7 @@
       e.preventDefault();
       step(e.shiftKey ? -1 : 1);
     } else if (e.key === "Escape") {
+      e.preventDefault();
       app.search = "";
       searchEl?.blur();
     }
@@ -211,8 +243,10 @@
   {#if app.error || app.notice}
     <!-- One element for an error and a note, so that a pointer resting on it still holds it when one replaces the other. -->
     <div
+      bind:this={messageEl}
       class="toast"
       class:note={!app.error}
+      aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}
       onpointerenter={() => app.holdMessage("pointer", true)}
       onpointerleave={() => app.holdMessage("pointer", false)}
@@ -221,7 +255,7 @@
     >
       {app.error ?? app.notice}
       {#if !app.error && app.undo}
-        <button onclick={() => app.undoFromMessage()}>{app.undo.label}</button>
+        <button onclick={undoFromMessage}>{app.undo.label}</button>
       {/if}
       <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>

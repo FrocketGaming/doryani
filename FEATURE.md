@@ -188,7 +188,7 @@ Guide: [The interface](docs/guide/interface.md).
 | Themes | Dark and light panels; the tree stays a night sky in both. | `src/app.css`, `ui/SettingsMenu.svelte` | None |
 | Interface size | 90% to 200%, with Ctrl and + or - and Ctrl+0. Desktop only. | `ui/scale.ts`, `src/App.svelte` | None |
 | Narrow and wide windows | Below 1500 pixels the top bar's buttons drop their words and the gear and skills panel starts folded, unless you chose otherwise; the stat index folds from its own button. From 2000 pixels Items and Skills get a second column. | `ui/TopBar.svelte`, `ui/state.svelte.ts`, `ui/items/ItemsTab.svelte`, `ui/skills/SkillsTab.svelte` | None |
-| Messages with Undo | A message at the bottom of the window after a change, with an **Undo** or **Open folder** button where there is one. A close button or Escape closes it at once and puts focus back where it was; it stays while the pointer or focus is on it. | `src/App.svelte`, `ui/state.svelte.ts` | None |
+| Messages with Undo | A message at the bottom of the window after a change, with an **Undo** or **Open folder** button where there is one. A close button closes it at once, as does Escape once nothing open over it (a menu, a picker, a dialog) takes the key first, and puts focus back where it was; it stays while the pointer or focus is on it. F6 takes the keyboard to its Undo (or its close button), and F6 again back. | `src/App.svelte`, `ui/state.svelte.ts` | None |
 
 ## Engine and platforms
 
