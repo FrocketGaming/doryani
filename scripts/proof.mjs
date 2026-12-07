@@ -786,10 +786,9 @@ function current() {
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-  const bar = [...document.querySelectorAll(".jump")].find((b) => {
-    const box = b.closest("section").getBoundingClientRect();
-    return box.top <= b.offsetHeight + 24 && box.bottom > b.offsetHeight + 24;
-  }) ?? document.querySelector(".jump");
+  // The last change that has started under the bar: in the gap after a change, still that change.
+  const bars = [...document.querySelectorAll(".jump")];
+  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= b.offsetHeight + 24).pop() ?? bars[0];
   if (!bar) return;
   const links = [...bar.querySelectorAll("a[data-for]")];
   const at = links.findIndex((l) => l.classList.contains("on"));
