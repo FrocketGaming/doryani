@@ -236,16 +236,20 @@ function feedbackOf(key) {
   const text = (value) => (typeof value === "string" ? value : "");
   return raw
     .filter((f) => f && typeof f === "object" && Number.isInteger(f.id) && FEEDBACK[f.agent]?.[f.kind] && typeof f.text === "string")
-    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true }));
+    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true, pickedOn: f.picked === true && /^[0-9a-f]{40}$/.test(f.pickedOn) ? f.pickedOn : "" }));
 }
 
-/** Ticks or unticks one feedback item. False if the issue has no such item. */
-function pick(key, id, on) {
+/** Ticks or unticks one feedback item. A tick records `head`, the latest commit of the open pull
+ *  request it was ticked on (if any), so that accepting it before anything newer is pushed can ask
+ *  first. False if the issue has no such item. */
+function pick(key, id, on, head = "") {
   if (!ownFolder(key)) return false;
   const raw = readJson(feedbackFile(key), []);
   const item = Array.isArray(raw) ? raw.find((f) => f && f.id === id) : null;
   if (!item) return false;
   item.picked = on;
+  if (on && /^[0-9a-f]{40}$/.test(head)) item.pickedOn = head;
+  else delete item.pickedOn;
   fs.writeFileSync(feedbackFile(key), `${JSON.stringify(raw, null, 2)}\n`);
   return true;
 }
@@ -721,7 +725,7 @@ async function act(button) {
     if (note === null) return;
     if (!note.trim()) return alert("Say what should change, so it can be picked up.");
     body = note;
-  } else if (!confirm(button.dataset.ask)) return;
+  } else if (button.dataset.ask && !confirm(button.dataset.ask)) return;
   button.disabled = true;
   let answer;
   try {
@@ -731,6 +735,13 @@ async function act(button) {
     return alert("The gallery is not answering: is it still running?");
   }
   const said = await answer.text();
+  if (answer.status === 428 && !button.dataset.url.includes("anyway=1")) {
+    button.disabled = false;
+    if (!confirm(said + "\\n\\nAccept anyway? Cancel to wait for what was ticked to be built.")) return;
+    button.dataset.url += "&anyway=1";
+    button.dataset.ask = "";
+    return act(button);
+  }
   if (!answer.ok) {
     button.disabled = false;
     return alert(said);
@@ -859,13 +870,14 @@ function figure(issue, p) {
 
 /** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
  *  tick it and its pictures. */
-function feedbackBlock(key, items, heading) {
+function feedbackBlock(key, items, heading, head = "") {
   const k = encodeURIComponent(key);
+  const on = head ? `?head=${head}` : "";
   const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
   const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}"${sizeAttrs(path.join(feedbackDir(key), name))} alt="${esc(alt)}"></a></figure>`;
   const item = (f) => {
     const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
-    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
+    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}${on}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
   };
   const part = (agent, title) => {
     const mine = items.filter((f) => f.agent === agent);
@@ -884,7 +896,7 @@ function feedbackSection(change, hub, id) {
   const ticked = lists.reduce((n, l) => n + l.items.filter((f) => f.picked).length, 0);
   const blocks = lists.map(({ issue, items }) => {
     const title = hub.issues.get(issue.key)?.title;
-    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`);
+    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`, change.pr?.state === "OPEN" ? change.pr.head : "");
   });
   return `<div class="fball" id="${esc(id)}"><h3>Feedback<small>${count(all, "item")} on ${count(lists.length, "issue")} · <span class="count">${ticked} ticked</span> · tick what you want built</small></h3>${blocks.join("")}</div>`;
 }
@@ -1006,8 +1018,15 @@ function page(hub, token) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doryani proof pictures</title><style>${STYLE}</style></head><body><nav><h1>Proof pictures</h1><p>${count(all.length, "change")} · ${count(folders.length, "issue")} · ${human(total)}<br>${esc(ROOT)}</p>${nav}</nav><main>${problem}${sections || '<p class="empty">No pictures yet. Save them in the folder that <code>node scripts/proof.mjs dir &lt;issue&gt;</code> prints.</p>'}</main><script>const TOKEN = ${JSON.stringify(token)};${SCRIPT}</script></body></html>`;
 }
 
+/** The feedback ticked on an open pull request's latest commit: nothing has been pushed since it
+ *  was ticked, so it is likely still being built. */
+function unbuiltTicks(change) {
+  if (change.pr?.state !== "OPEN") return [];
+  return change.issues.flatMap((issue) => feedbackOf(issue.key).filter((f) => f.picked && f.pickedOn === change.pr.head).map((f) => ({ key: issue.key, f })));
+}
+
 /** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
-async function accept(number, head, limited = false) {
+async function accept(number, head, limited = false, anyway = false) {
   const hub = await github();
   if (hub.error) return [502, `GitHub could not be asked: ${hub.error}`];
   const change = changes(hub).find((c) => c.pr?.number === number);
@@ -1015,6 +1034,15 @@ async function accept(number, head, limited = false) {
   if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
   if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
   if (change.status === "bare" || (change.waits.length && !(limited && change.limited))) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  // Feedback ticked on this commit with nothing pushed since is likely still being built, and
+  // merging now would leave it out: the page asks first, and accepts anyway only when told to.
+  const unbuilt = unbuiltTicks(change);
+  if (unbuilt.length && !anyway) {
+    const short = (text) => (text.length > 90 ? `${text.slice(0, 89)}…` : text);
+    const list = unbuilt.map(({ key, f }) => `- ${label(key)} ${f.agent} ${f.kind}: ${short(f.text)}`);
+    const they = unbuilt.length > 1;
+    return [428, `${count(unbuilt.length, "ticked item")} on this pull request ${they ? "aren't" : "isn't"} built yet: nothing has been pushed since ${they ? "they were" : "it was"} ticked.\n${list.join("\n")}`];
+  }
   try {
     await gh(["pr", "merge", String(number), "--merge", "--match-head-commit", head]);
   } catch (e) {
@@ -1122,7 +1150,8 @@ function serve(port) {
         if (body.length > 10) return send(400, "text/plain", "Send 1 or 0.");
       }
       if (body !== "1" && body !== "0") return send(400, "text/plain", "Send 1 or 0.");
-      return pick(key, id, body === "1") ? send(200, "text/plain", body === "1" ? "Ticked." : "Unticked.") : send(404, "text/plain", "No such feedback item.");
+      const head = new URL(request.url, "http://x").searchParams.get("head") ?? "";
+      return pick(key, id, body === "1", head) ? send(200, "text/plain", body === "1" ? "Ticked." : "Unticked.") : send(404, "text/plain", "No such feedback item.");
     }
     if (request.method === "POST" && parts.length === 1 && parts[0] === "delete-merged") {
       if (request.headers["x-proof-token"] !== token) return send(403, "text/plain", "The page is out of date: reload it.");
@@ -1135,8 +1164,8 @@ function serve(port) {
       const head = new URL(request.url, "http://x").searchParams.get("head") ?? "";
       if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(head)) return send(400, "text/plain", "Not a pull request.");
       if (parts[0] === "accept") {
-        const limited = new URL(request.url, "http://x").searchParams.get("limited") === "1";
-        const [status, said] = await accept(number, head, limited);
+        const query = new URL(request.url, "http://x").searchParams;
+        const [status, said] = await accept(number, head, query.get("limited") === "1", query.get("anyway") === "1");
         return send(status, "text/plain; charset=utf-8", said);
       }
       let note = "";
