@@ -82,6 +82,14 @@ pub async fn pob_support_power(state: State<'_, AppState>, xml: String, req: ser
     on_engine(state, move |e| e.support_power(&xml, &req)).await
 }
 
+/// What adding each candidate skill would do for the build (the Add skill picker's suggestions),
+/// shared with the extra engines. `req.alone`: the main engine only (the check-up, which leaves
+/// the extra engines to the heat map and the planner).
+#[tauri::command]
+pub async fn pob_skill_power(state: State<'_, AppState>, xml: String, req: serde_json::Value) -> Result<serde_json::Value, String> {
+    on_engines(state, move |e, pool| if req["alone"].as_bool() == Some(true) { e.skill_power(&xml, &req) } else { pool.skill_power(e, &xml, &req) }).await
+}
+
 /// A weighted trade search for upgrades to a slot, by Path of Building's own generator.
 #[tauri::command]
 pub async fn pob_trade_query(state: State<'_, AppState>, xml: String, req: serde_json::Value) -> Result<serde_json::Value, String> {
