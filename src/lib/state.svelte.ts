@@ -485,10 +485,13 @@ class AppState {
     }
   }
 
+  /** Show an error for four seconds; a newer one starts its own four, not what is left of the last. */
   fail(e: unknown) {
     this.error = e instanceof Error ? e.message : String(e);
-    setTimeout(() => (this.error = null), 4000);
+    clearTimeout(this.errorTimer);
+    this.errorTimer = setTimeout(() => (this.error = null), 4000);
   }
+  private errorTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Undo the last change to the open build (Ctrl+Z), or redo the last one undone (Ctrl+Y). */
   async undoStep(redo = false) {
