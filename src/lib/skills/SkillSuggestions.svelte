@@ -77,13 +77,16 @@
   const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
 
   // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
-  // while marked, as scores arriving can reorder the list under it.
+  // (with its Add holding the keyboard) until the player scrolls, clicks or types: scores arriving
+  // reorder the list under it, sometimes long after it opens, while the engine is busy elsewhere.
   let marked = $state<string | null>(null);
+  let follow = $state<string | null>(null);
   $effect(() => {
     const id = focus?.id;
     void secs;
     if (!id || !document.querySelector(`[data-gem="${CSS.escape(id)}"]`)) return;
     marked = id;
+    follow = id;
     onfocused?.();
     // Its Add takes the keyboard (after the search box, which the picker focuses as it opens), so
     // a keyboard player who followed the check-up adds the skill with Enter.
@@ -93,11 +96,20 @@
     setTimeout(() => (marked === id ? (marked = null) : null), 2000);
   });
   $effect(() => {
-    const id = marked;
+    const id = follow;
     void secs;
     if (!id) return;
     // On the next frame: the picker focuses its search as it opens, which scrolls its pane to the top.
     requestAnimationFrame(() => land(id));
+  });
+  $effect(() => {
+    if (!follow) return;
+    const stop = () => (follow = null);
+    const kinds = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
+    for (const k of kinds) addEventListener(k, stop, { capture: true, passive: true });
+    return () => {
+      for (const k of kinds) removeEventListener(k, stop, { capture: true });
+    };
   });
   /** Scroll a row to the middle of what its pane shows below the picker's sticky header (the
    *  whole pane's middle would leave it under the header in a short window). */
@@ -110,6 +122,8 @@
     const top = Math.max(box.top, row.closest(".picker")?.querySelector("header")?.getBoundingClientRect().bottom ?? box.top);
     const r = row.getBoundingClientRect();
     pane.scrollTop += r.top - (top + Math.max(0, (box.bottom - top - r.height) / 2));
+    // A reordered list draws the row's Add anew, and the keyboard falls to the page: give it back.
+    if (!document.activeElement || document.activeElement === document.body) row.querySelector<HTMLElement>(".go")?.focus({ preventScroll: true });
   }
 </script>
 
