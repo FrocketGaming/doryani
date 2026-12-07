@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { Search, ChevronUp, ChevronDown, X } from "@lucide/svelte";
   import { app } from "./lib/state.svelte";
+  import { starter } from "./lib/start.svelte";
   import TopBar from "./lib/TopBar.svelte";
   import BudgetMeters from "./lib/tree/BudgetMeters.svelte";
   import SkyChart from "./lib/tree/SkyChart.svelte";
@@ -247,6 +248,7 @@
       class="toast"
       class:note={!app.error}
       class:above-modes={app.tab === "tree"}
+      class:above-review={starter.pending && !starter.open}
       aria-keyshortcuts="F6"
       role={app.error ? "alert" : "status"}
       onpointerenter={() => app.holdMessage("pointer", true)}
@@ -318,9 +320,12 @@
   .loading { flex: 1; display: grid; place-items: center; font: italic 17px var(--serif); color: var(--ink-3); }
 
   .toast.note { border-color: var(--rule-strong); }
-  /* On the tree, the allocation mode switch holds the corner (SkyChart's .modes, 14px in, 30px
-     tall): the message sits just above it rather than over it. */
+  /* On the tree, the tree's controls hold the corner (SkyChart's .ctl, 14px in, 38px tall): the
+     message sits just above them rather than over them. */
   .toast.above-modes { bottom: 60px; }
+  /* While a guided start's review bar is up (StartReview, which gives its top as --review-top),
+     the message sits just above the bar, on every tab. */
+  .toast.above-review { bottom: calc(var(--review-top, 138px) + 8px); }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
     display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;
