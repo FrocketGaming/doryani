@@ -144,6 +144,9 @@ impl<'a> Session<'a> {
         match cmd {
             "get_items" => read(self.items_json.to_owned()),
             "get_skills" => read(self.skills_json.to_owned()),
+            // The campaign quests' passive-point levels the core counts with (whatever game data is
+            // active), so the guided start estimates a level the way a build sets it.
+            "quest_point_levels" => read(json!(crate::build::QUEST_POINT_LEVELS).to_string()),
             "get_build" => read(self.view_json()?),
             // Set one of PoB's configuration options (null: back to its default).
             "set_config" => {

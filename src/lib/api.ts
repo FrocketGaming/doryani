@@ -73,6 +73,8 @@ export const api = {
   getMore: (template: string, set: AllocMode = 0) => call<MoreCandidate[]>("get_more", { template, set }),
 
   itemData: () => call<ItemData>("get_items"),
+  /** The area levels of the campaign quests that give 2 passive points each, as the core counts them. */
+  questPointLevels: () => call<number[]>("quest_point_levels"),
   pasteItem: (text: string, slot?: Slot) => call<Created>("paste_item", { text, slot: slot ?? null }),
   /** Created unequipped unless `slot` is given. */
   /** `made`: its name and mods (tier ids, each at `roll`, 0 to 1) from the start, as one change. */

@@ -133,6 +133,11 @@ pub struct ItemData {
     /// counts by default. Rewards where you pick one option aren't listed.
     #[serde(default)]
     pub quests: Vec<QuestReward>,
+    /// The area level of each campaign quest that gives 2 passive points, lowest first (upstream
+    /// Data/QuestRewards.lua, the entries with questPoints). A test holds build.rs's
+    /// QUEST_POINT_LEVELS to these, so a game patch that moves them can't go unnoticed.
+    #[serde(default)]
+    pub quest_point_levels: Vec<u32>,
     /// Socketables: runes, soul cores, idols and the like (upstream Data/ModRunes.lua).
     #[serde(default)]
     pub runes: Vec<RuneDef>,
@@ -171,6 +176,12 @@ pub struct RuneMods {
 pub struct QuestReward {
     pub act: String,
     pub area: String,
+    /// What the quest is (upstream's Info: the boss or item it's for), for showing beside it.
+    #[serde(default)]
+    pub boss: String,
+    /// The quest's area level.
+    #[serde(default)]
+    pub level: u32,
     pub stats: Vec<String>,
 }
 
