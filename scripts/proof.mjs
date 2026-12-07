@@ -84,6 +84,11 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
                                  short or is to improve, and where it shows (name the picture),
                                  in plain words for someone who has not read the issue; for
                                  "Not needed", why the change has nothing for that agent
+working <issue,issue,...> <reviewer|playtester|designer> [--done]
+                                 say that the agent has been started on those issues (run by
+                                 whoever starts it), so the gallery shows it at work, with since
+                                 when, rather than no verdict; its verdict clears it, and --done
+                                 clears it for an agent stopped without one
 feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mockup <file>]
      [--output <text>] [--why <text>]
                                  record one suggestion, idea, dislike or question for the
@@ -186,9 +191,32 @@ function verdictsOf(key) {
   for (const [agent, rule] of Object.entries(AGENTS)) {
     const v = raw[agent];
     if (!v || typeof v !== "object" || ![...rule.pass, ...rule.other].includes(v.verdict)) continue;
-    verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "" };
+    verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "", at: typeof v.at === "string" ? v.at : "" };
   }
   return verdicts;
+}
+
+/** The agents at work on an issue, as `working` recorded them: { agent: start time }. One that
+ *  has given a verdict since is no longer at work. */
+function workingOf(key) {
+  const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "working.json"), {}) : {};
+  const out = {};
+  for (const agent of Object.keys(AGENTS)) {
+    const since = Date.parse(raw[agent]?.since ?? "");
+    if (!Number.isFinite(since)) continue;
+    const at = Date.parse(verdictsOf(key)[agent]?.at ?? "");
+    if (Number.isFinite(at) && at >= since) continue;
+    out[agent] = since;
+  }
+  return out;
+}
+
+/** "since 20:05, 14 min ago"; past three hours it says the agent may have stopped. */
+function sinceText(since) {
+  const mins = Math.max(0, Math.round((Date.now() - since) / 60000));
+  const clock = new Date(since).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const ago = mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
+  return `since ${clock}, ${ago}${mins >= 180 ? "; no verdict since, so it may have stopped" : ""}`;
 }
 
 /** Where an issue's feedback list is kept. */
@@ -508,14 +536,20 @@ function waitsOn(change) {
   if (pr.ci === "none") waits.push("CI has not run.");
   for (const [agent, rule] of Object.entries(AGENTS)) {
     const none = [];
+    const busy = new Map();
     for (const issue of change.issues) {
       const verdict = verdictsOf(issue.key)[agent]?.verdict;
-      if (!verdict) none.push(hash(issue.key));
+      const since = workingOf(issue.key)[agent];
+      if (!verdict && since) {
+        const when = sinceText(since);
+        busy.set(when, [...(busy.get(when) ?? []), hash(issue.key)]);
+      } else if (!verdict) none.push(hash(issue.key));
       else if (!rule.pass.includes(verdict)) {
         const note = verdictsOf(issue.key)[agent].note.replace(/\s+/g, " ").trim();
         waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}${note ? `: ${note}` : "."}`);
       }
     }
+    for (const [when, keys] of busy) waits.push(`The ${agent} is at work on ${keys.join(", ")}, ${when}.`);
     if (none.length) waits.push(`No ${agent} verdict is recorded for ${none.join(", ")}.`);
   }
   const untold = change.issues.filter((issue) => issue.pictures.length && !(aboutOf(issue.key)?.problem && aboutOf(issue.key)?.fix)).map((issue) => hash(issue.key));
@@ -562,8 +596,9 @@ function verdictLines(change, agent) {
   const groups = new Map();
   for (const issue of change.issues) {
     const v = verdictsOf(issue.key)[agent];
-    const id = v ? JSON.stringify([v.verdict, v.note ?? "", v.commit ?? ""]) : "";
-    if (!groups.has(id)) groups.set(id, { v, keys: [] });
+    const since = workingOf(issue.key)[agent] ?? 0;
+    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", since] : ["", since]);
+    if (!groups.has(id)) groups.set(id, { v, since, keys: [] });
     groups.get(id).keys.push(issue.key);
   }
   return [...groups.values()];
@@ -848,13 +883,15 @@ function standing(change) {
     `<tr><th>CI</th><td><span class="chip ${pr.ci}">${ci}</span></td></tr>`,
   ];
   for (const [agent, rule] of Object.entries(AGENTS)) {
-    const lines = verdictLines(change, agent).map(({ v, keys }) => {
+    const lines = verdictLines(change, agent).map(({ v, since, keys }) => {
       const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
+      const busy = since ? ` <small class="busy">· ${v ? "checking again" : "at work"} ${esc(sinceText(since))}</small>` : "";
+      if (!v && since) return `<div class="line"><span class="chip running">Working</span>${on}${busy}</div>`;
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
       const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && !onHead(v.commit, pr.head) ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
       const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
       const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
-      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${why}</div>`;
+      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${busy}${why}</div>`;
     });
     rows.push(`<tr><th>${agent[0].toUpperCase()}${agent.slice(1)}</th><td>${lines.join("")}</td></tr>`);
   }
@@ -1238,6 +1275,23 @@ else if (command === "dir") {
     if (found.note) entry.note = found.note;
     fs.writeFileSync(file, `${JSON.stringify({ ...readJson(file, {}), [agent]: entry }, null, 2)}\n`);
     console.log(`${label(path.basename(dir))}: ${agent} "${verdict}"${commit ? ` on ${commit.slice(0, 7)}` : ""}`);
+  }
+} else if (command === "working") {
+  const done = args.includes("--done");
+  const rest = args.filter((a) => a !== "--done");
+  const keys = String(rest[0] ?? "").split(",").filter(Boolean);
+  const agent = rest[1];
+  if (!keys.length || !AGENTS[agent] || rest.length > 2) fail("working needs the issues (86 or 86,87) and the agent (reviewer, playtester or designer), and --done to clear it.");
+  for (const key of keys) {
+    const dir = folderOf(key);
+    fs.mkdirSync(dir, { recursive: true });
+    if (!ownFolder(path.basename(dir))) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+    const file = path.join(dir, "working.json");
+    const now = readJson(file, {});
+    if (done) delete now[agent];
+    else now[agent] = { since: new Date().toISOString() };
+    fs.writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
+    console.log(`${label(path.basename(dir))}: ${agent} ${done ? "no longer at work" : "at work"}`);
   }
 } else if (command === "feedback") {
   const { rest, found } = options(args, ["picture", "mockup", "output", "why"]);

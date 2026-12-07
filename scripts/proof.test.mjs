@@ -270,6 +270,15 @@ try {
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
+  // An agent at work: shown with since when in place of no verdict, and cleared by its verdict.
+  fs.mkdirSync(path.join(proof, "77"), { recursive: true });
+  fs.writeFileSync(path.join(proof, "77", "01-first.png"), PNG);
+  prs([open(41, [5]), open(42, [77])]);
+  check("working records an agent at work, and the page and status say so", run("working", "77", "designer").ok && /The designer is at work on #77, since .*, 0 min ago\./.test(run("status").out) && (await get()).includes('<span class="chip running">Working</span>'), run("status").out);
+  check("working refuses an unknown agent", !run("working", "77", "tester").ok);
+  check("working --done clears it", run("working", "77", "designer", "--done").ok && !run("status").out.includes("The designer is at work on #77") && run("status").out.includes("No designer verdict is recorded for #77"));
+  check("the agent's verdict ends its work", run("working", "77", "designer").ok && run("verdict", "77", "designer", "Good as it is").ok && !run("status").out.includes("The designer is at work on #77"), run("status").out);
+  prs([open(41, [5])]);
   setState({ issues: "broken" });
   fs.writeFileSync(stateFile, "not json");
   html = await get();
