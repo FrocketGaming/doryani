@@ -107,7 +107,7 @@
       <path d="M0 -9.5 L0 -4 M0 4 L0 9.5 M-9.5 0 L-4 0 M4 0 L9.5 0" stroke="var(--gold)" stroke-width="1.4" stroke-linecap="round" />
       <circle r="2.6" fill="var(--gold)" />
     </svg>
-    <span>Doryani</span>
+    <span class="word">Doryani</span>
   </div>
 
   {#if b && app.tree}
@@ -245,7 +245,7 @@
   .builds { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; }
   .open-list {
     display: grid; place-items: center; width: 26px; height: 32px; padding: 0;
-    border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); cursor: pointer;
+    flex: none; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); cursor: pointer;
     transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
   }
   .open-list:hover, .open-list.on { background: var(--panel-2); color: var(--ink); }
@@ -291,8 +291,10 @@
   }
   .actions button:hover { background: var(--panel-3); color: var(--ink); }
 
+  /* The name is what gives way when the bar runs short: it narrows and ends in an ellipsis rather
+     than spilling over the Loadout control beside it. */
   .name {
-    width: 220px; min-width: 80px; flex: 0 1 220px; height: 32px; padding: 0 8px; margin-left: -4px;
+    width: 220px; min-width: 0; flex: 0 1 220px; text-overflow: ellipsis; height: 32px; padding: 0 8px; margin-left: -4px;
     border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
     font: italic 600 17px var(--serif); color: var(--ink);
   }
@@ -338,4 +340,13 @@
   .reset:disabled { opacity: 0.4; cursor: default; }
   .reset.icon { padding: 0 8px; }
   .reset.armed { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
+  /* Narrower still (down to the 1000px window minimum): the wordmark gives way to the logo alone
+     (still read out), the gaps tighten and the buttons go square, so the build name keeps room.
+     It comes after .reset's own rule so that it wins. */
+  @media (max-width: 1200px) {
+    .bar-top { gap: 8px; }
+    .fields { gap: 6px; }
+    .reset { padding: 0 8px; }
+    .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
 </style>
