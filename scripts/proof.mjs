@@ -222,23 +222,6 @@ function pick(key, id, on) {
   return true;
 }
 
-/**
- * Deletes everything of an issue's folder but its feedback, which the owner keeps until they
- * delete it: how many files and folders went. Null if there was no feedback to keep, and nothing
- * was deleted.
- */
-function clearAllButFeedback(key) {
-  if (!feedbackOf(key).length) return null;
-  const dir = path.join(ROOT, key);
-  let gone = 0;
-  for (const name of fs.readdirSync(dir)) {
-    if (name === "feedback.json" || name === "feedback") continue;
-    fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-    gone++;
-  }
-  return gone;
-}
-
 /** What an issue's folder says the problem was and what the fix is, or null where it says neither. */
 function aboutOf(key) {
   const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "about.json"), {}) : {};
@@ -827,7 +810,7 @@ function page(hub, token) {
   for (const status of Object.keys(STATUS)) {
     const group = all.filter((change) => change.status === status);
     if (!group.length) continue;
-    const sweep = status === "merged" && group.some((change) => pictures(change)) ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete the pictures of all ${count(group.length, "merged change")} (${count(group.reduce((sum, change) => sum + pictures(change), 0), "picture")})? Their pictures and verdicts are removed from the disk; their feedback is kept until you delete it with the issue's own button. Pictures of an issue that an open pull request also closes are kept.">Delete all</button>` : "";
+    const sweep = status === "merged" ? `<button data-done="1" data-url="/delete-merged" data-ask="Delete all ${count(group.length, "merged change")}? Their pictures, verdicts and feedback are removed from the disk (what you ticked is an issue of its own already). An issue that an open pull request also closes is kept.">Delete all</button>` : "";
     nav += `<h3><span>${STATUS[status]} · ${group.length}</span>${sweep}</h3>`;
     nav += group
       .map((change) => `<a href="#${esc(anchor(change))}"><b>${esc(change.issues.map((i) => label(i.key)).join(" "))}</b> ${esc(heading(change))}<small>${change.pr ? `pull request #${change.pr.number} · ` : ""}${count(pictures(change), "picture")}</small></a>`)
@@ -877,36 +860,30 @@ async function accept(number, head, limited = false) {
 }
 
 /**
- * Deletes the folders of every issue whose change is merged. An issue that an open pull request
- * or no pull request also holds is kept: its pictures are still proof of something not yet merged.
+ * Deletes the folder of every issue whose pull request is merged, all of it: pictures, verdicts and
+ * feedback (what was ticked is an issue of its own by then). That covers the folders the page does
+ * not list, such as one holding only verdicts. An issue that an open pull request or no pull
+ * request also holds is kept: its pictures are still proof of something not yet merged.
  */
 async function deleteMerged() {
   const hub = await github();
   if (hub.error) return [502, `GitHub could not be asked, so nothing was deleted: ${hub.error}`];
   const all = changes(hub);
-  const kept = new Set(all.filter((change) => change.status !== "merged").flatMap((change) => change.issues.map((issue) => issue.key)));
+  const kept = new Set([
+    ...all.filter((change) => change.status !== "merged").flatMap((change) => change.issues.map((issue) => issue.key)),
+    ...hub.prs.filter((pr) => pr.state === "OPEN").flatMap((pr) => pr.issues),
+  ]);
+  const merged = hub.prs.filter((pr) => pr.state === "MERGED");
+  const keys = new Set(merged.flatMap((pr) => pr.issues));
   let gone = 0;
   let stayed = 0;
-  let noted = 0;
-  for (const change of all.filter((c) => c.status === "merged")) {
-    for (const issue of change.issues) {
-      if (!issue.folder) continue;
-      if (kept.has(issue.key)) {
-        stayed++;
-        continue;
-      }
-      const left = clearAllButFeedback(issue.key);
-      if (left === null) {
-        if (clear(issue.key)) gone++;
-      } else if (left > 0) {
-        gone++;
-        noted++;
-      }
-    }
-    fs.rmSync(path.join(ROOT, ".changes", `${change.pr.number}.json`), { force: true });
+  for (const key of keys) {
+    if (!fs.existsSync(path.join(ROOT, key))) continue;
+    if (kept.has(key)) stayed++;
+    else if (clear(key)) gone++;
   }
-  const feedbackKept = noted ? ` Kept the feedback of ${count(noted, "issue")}: delete it with that issue's own button when you are done with it.` : "";
-  return [200, `Deleted the pictures of ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}${feedbackKept}`];
+  for (const pr of merged) fs.rmSync(path.join(ROOT, ".changes", `${pr.number}.json`), { force: true });
+  return [200, `Deleted ${count(gone, "merged issue")}.${stayed ? ` Kept ${count(stayed, "issue")} that an open pull request also closes.` : ""}`];
 }
 
 /** Records the owner's note on a pull request sent back, against the commit it was sent back at. */

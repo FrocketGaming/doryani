@@ -240,18 +240,20 @@ try {
   check("a failed feedback command moves nothing", !run("feedback", "7", "designer", "polish", "Words", "--picture", stray, "--mockup", path.join(root, "missing.png")).ok && fs.existsSync(stray) && !fs.existsSync(path.join(proof, "7", "feedback", "stray.png")));
   check("a full path to one of the issue's own pictures copies it, and leaves it among the proof pictures", run("feedback", "7", "designer", "polish", "Words", "--picture", path.join(proof, "7", "01-first.png")).ok && fs.existsSync(path.join(proof, "7", "01-first.png")) && fs.existsSync(path.join(proof, "7", "feedback", "01-first.png")));
   check("unticking it", (await post("/pick/7/2", token, "0"))[0] === 200 && run("picked").out.includes("Nothing is ticked."));
-  // Delete all merged: merged changes go, an issue an open pull request also closes stays.
+  // Delete all merged: merged changes go whole, feedback and a folder of verdicts alone too; an
+  // issue an open pull request also closes stays.
   for (const key of ["60", "61", "62"]) {
     fs.writeFileSync(path.join(run("dir", key).out.trim(), "01-first.png"), PNG);
   }
   run("feedback", "60", "playtester", "dislike", "Kept after merging", "--why", "It is about a sound");
-  prs([open(70, [60, 61], { state: "MERGED" }), open(71, [61]), open(72, [62])]);
+  fs.writeFileSync(path.join(run("dir", "63").out.trim(), "verdicts.json"), "[]");
+  prs([open(70, [60, 61, 63], { state: "MERGED" }), open(71, [61]), open(72, [62])]);
   check("delete all merged needs the token", (await post("/delete-merged", "nope"))[0] === 403 && fs.existsSync(path.join(proof, "60")));
   html = await get();
   const swept = await post("/delete-merged", token);
-  check("delete all merged removes merged changes and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted the pictures of 1 merged issue. Kept 1 issue") && swept[1].includes("Kept the feedback of 1 issue") && !fs.existsSync(path.join(proof, "60", "01-first.png")) && fs.existsSync(path.join(proof, "60", "feedback.json")) && (await get()).includes('data-pick="/pick/60/1"') && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
+  check("delete all merged removes merged changes whole, feedback and verdict-only folders too, and keeps what an open pull request closes", html.includes('data-url="/delete-merged"') && swept[0] === 200 && swept[1].includes("Deleted 2 merged issues. Kept 1 issue") && !fs.existsSync(path.join(proof, "60")) && !fs.existsSync(path.join(proof, "63")) && !(await get()).includes('data-pick="/pick/60/1"') && fs.existsSync(path.join(proof, "61")) && fs.existsSync(path.join(proof, "62")), swept.join(" "));
   const again = await post("/delete-merged", token);
-  check("delete all merged a second time deletes nothing and says so", again[0] === 200 && again[1].startsWith("Deleted the pictures of 0 merged issues.") && !again[1].includes("Kept the feedback") && fs.existsSync(path.join(proof, "60", "feedback.json")), again.join(" "));
+  check("delete all merged a second time deletes nothing and says so", again[0] === 200 && again[1].startsWith("Deleted 0 merged issues.") && fs.existsSync(path.join(proof, "61")), again.join(" "));
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
