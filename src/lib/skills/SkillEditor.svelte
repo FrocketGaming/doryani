@@ -20,8 +20,9 @@
   const mainActive = $derived(Math.max(0, Number(group.pob?.mainActiveSkill ?? 1) - 1));
   const isMainGroup = $derived(app.view?.mainSkill === group.id);
   /** Path of Building calculates the main skill only. For any other skill the figure Doryani
-   *  holds is its own rough estimate, which mustn't stand where PoB's number would. */
-  const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held) && !isMainGroup);
+   *  holds is its own rough estimate, which mustn't stand where PoB's number would: nor while PoB
+   *  works out a newly opened build, when it is about to take over. */
+  const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held ?? app.awaitingEngine) && !isMainGroup);
   let armRemove = $state(false);
 
   // Weapon sets: a skill is used with set I, set II or both.
@@ -118,6 +119,12 @@
         <div class="fig">
           <span class="label">Damage</span>
           <small class="why">Path of Building works out the main skill's damage. Make this the main skill to see its numbers.</small>
+        </div>
+      {:else if dmg && dmg.kind !== "None" && app.awaitingEngine}
+        <div class="fig" title="Path of Building is working out this skill's damage">
+          <span class="label">Damage</span>
+          <strong class="coming"><span class="spin" aria-hidden="true"></span></strong>
+          <small>Path of Building is working this out.</small>
         </div>
       {:else if dmg && dmg.kind !== "None"}
         <div class="fig">
@@ -266,6 +273,7 @@
   .fig .state { color: var(--ink-2); }
   /* A figure Path of Building has yet to work out for a newly opened build: dimmed like a held one. */
   .fig .pending { opacity: 0.6; }
+  .fig .coming { display: flex; align-items: center; min-height: 1.5em; }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
   /* The work on the left (header included), the gem's card on the right from the top; the card
      goes underneath when it's narrow, and out of the way of the list of supports to add. */
