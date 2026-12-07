@@ -514,6 +514,7 @@ The app was built before these rules were written down, and in the places below 
 - `GameData.svelte:163`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:164` pulses with `1.2s ease-in-out`.
 - `app.css:140`: the spinner turns at `0.9s linear`.
 - `items/TradeSearch.svelte:403`: an opacity transition with no easing named.
+- `skills/SkillSuggestions.svelte`: Add skill's suggested rows ease their background over 500ms, so the amber mark on the row a check-up link lands on fades out instead of vanishing; their hover wash eases the same way.
 
 **Type**
 - `StartGuide.svelte:307`: one uppercase label at 10px, under the smallest token.
