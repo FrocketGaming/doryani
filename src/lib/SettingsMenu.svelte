@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "./escape";
   import { Settings, Database } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { glossary } from "./glossary.svelte";
@@ -18,7 +19,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open) { e.preventDefault(); open = false; } }} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open && !dialogOpen()) { e.preventDefault(); open = false; } }} />
 
 {#snippet toggle(label: string, note: string, on: boolean, flip: () => void)}
   <div class="row">

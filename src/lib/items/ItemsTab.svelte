@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "../escape";
   import { onMount, tick } from "svelte";
   import { ArrowLeft, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
@@ -118,7 +119,7 @@
     };
     // Esc on an open item goes back to the list (unless typing, or a picker inside is open).
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || app.tab !== "items" || !showingCard || e.defaultPrevented) return;
+      if (e.key !== "Escape" || app.tab !== "items" || !showingCard || e.defaultPrevented || dialogOpen()) return;
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       e.preventDefault();

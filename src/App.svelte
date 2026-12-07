@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogOpen } from "./lib/escape";
   import { onMount } from "svelte";
   import { Search, ChevronUp, ChevronDown, X } from "@lucide/svelte";
   import { app } from "./lib/state.svelte";
@@ -136,9 +137,9 @@
   function onWindowKey(e: KeyboardEvent) {
     if (e.key === "F6" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return toMessage(e);
     if (e.key !== "Escape" || !(app.error || app.notice)) return;
-    const dialogOpen = !!document.querySelector("dialog[open]");
+    const underDialog = dialogOpen();
     setTimeout(() => {
-      if (!dialogOpen && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+      if (!underDialog && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
     });
   }
 
