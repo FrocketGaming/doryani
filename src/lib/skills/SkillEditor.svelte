@@ -136,7 +136,7 @@
       {/if}
       <div class="fig">
         <span class="label">Cost</span>
-        <strong class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
+        <strong class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if view.spirit}{view.spirit} Spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
         {#if view.spirit && lvl?.spirit && view.spirit !== lvl.spirit}<small>{lvl.spirit} base, changed by supports</small>{/if}
         {#if view.manaCost && lvl?.mana && view.manaCost !== lvl.mana}<small title="The gem's own cost at this level, before supports and your other cost modifiers">{lvl.mana} before supports and modifiers</small>{/if}
         {#if !view.spirit && !view.manaCost && view.manaPerSecond}
@@ -204,7 +204,7 @@
             {#if over}<span class="swarn">Socketed in {over.skills.length} skills ({over.skills.join(", ")}), but a build can hold only {over.limit === 1 ? "one copy" : `${over.limit} copies`} of a Lineage support. Path of Building still counts every copy.</span>{/if}
           </div>
           <span class="mults">
-            {#if sl?.reservationMult}<span>{sl.reservationMult > 0 ? "+" : ""}{sl.reservationMult}% spirit</span>{/if}
+            {#if sl?.reservationMult}<span>{sl.reservationMult > 0 ? "+" : ""}{sl.reservationMult}% Spirit</span>{/if}
             {#if sl?.manaMult}<span>{sl.manaMult > 0 ? "+" : ""}{sl.manaMult}% mana</span>{/if}
           </span>
           <button class="rm" onclick={() => app.skillOp(api.removeSupport(group.id, i))} aria-label="Remove {sg?.name}"><X size={14} /></button>

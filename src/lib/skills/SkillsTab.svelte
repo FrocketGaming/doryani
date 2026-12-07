@@ -14,6 +14,16 @@
   import { showGemTip, hideGemTip } from "./gemtext.svelte";
 
   let adding = $state(false);
+  // The check-up asked to show a skill in Add skill's suggestions: taken at once (so asking again
+  // always counts) and handed to the picker as a new request, which it lets go of once applied.
+  let show = $state<{ id: string } | null>(null);
+  $effect(() => {
+    const id = app.showSkill;
+    if (!id) return;
+    app.showSkill = null;
+    adding = true;
+    show = { id };
+  });
   // Very wide windows: the support picker opens in a second column beside the skill, instead of
   // taking its place, so each candidate's gain sits next to the supports already there.
   let width = $state(0);
@@ -91,7 +101,7 @@
               <span><b>{s.reserved}</b> / {s.total} reserved</span>
             </div>
             <div class="bar" aria-hidden="true"><i style:transform="scaleX({s.total ? Math.min(1, s.reserved / s.total) : s.reserved ? 1 : 0})"></i></div>
-            {#if s.reserved > s.total}<p class="warn">Over by {s.reserved - s.total} in set {i ? "II" : "I"}: persistent skills beyond your spirit won't stay active.</p>{/if}
+            {#if s.reserved > s.total}<p class="warn">Over by {s.reserved - s.total} in set {i ? "II" : "I"}: persistent skills beyond your Spirit won't stay active.</p>{/if}
           </div>
         {/each}
       {:else}
@@ -100,12 +110,12 @@
           <span><b>{reserved}</b> / {spirit} reserved</span>
         </div>
         <div class="bar" aria-hidden="true"><i style:transform="scaleX({spirit ? Math.min(1, reserved / spirit) : reserved ? 1 : 0})"></i></div>
-        {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your spirit won't stay active.</p>{/if}
+        {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your Spirit won't stay active.</p>{/if}
       {/if}
       {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its color's attribute.</p>{/each}
       <label class="quest">
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
-        Include campaign quest spirit{questSpirit ? ` (+${questSpirit})` : ""}
+        Include campaign quest Spirit{questSpirit ? ` (+${questSpirit})` : ""}
       </label>
       <p class="from">More Spirit comes from gear (a sceptre, or Spirit on body armour or an amulet) and from passives. <button class="to-items" onclick={() => (app.tab = "items")}>Go to Items</button></p>
     </div>
@@ -128,7 +138,7 @@
               {:else if main && app.awaitingEngine}<span class="it coming" title="Path of Building is working out this skill's DPS">{"· "}<span class="spin small" aria-hidden="true"></span> DPS</span>{/if}
               <span class="it">{#if off || main || dps}{"· "}{/if}Lv {g.active.level}</span>
               <span class="it">· {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets</span>
-              {#if v?.spirit || v?.manaCost || v?.manaPerSecond}<span class="it">· <span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span></span>{/if}
+              {#if v?.spirit || v?.manaCost || v?.manaPerSecond}<span class="it">· <span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} Spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span></span>{/if}
               {#if setOnly(v)}<span class="it">· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span></span>{/if}
             </span>
             {#if v && (v.supportOk.some((ok) => !ok) || v.supportDupe.some((d) => d))}<span class="flag" title="Has an incompatible or duplicated support"></span>
@@ -155,7 +165,7 @@
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
-      <GemPicker suggest onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
+      <GemPicker suggest {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) adding = false; }} oncancel={groups.length ? () => (adding = false) : undefined} />
     {:else if selected && selectedView}
       {#key selected.id}
         <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />

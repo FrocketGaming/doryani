@@ -5,9 +5,23 @@
   import { app } from "../state.svelte";
   import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
+  import { gemShort } from "./requirements";
 
   /** The picker's search and color filter apply here too. */
-  let { onpick, q = "", color = null }: { onpick: (id: string, level: number) => void; q?: string; color?: number | null } = $props();
+  let {
+    onpick,
+    q = "",
+    color = null,
+    focus = null,
+    onfocused,
+  }: {
+    onpick: (id: string, level: number) => void;
+    q?: string;
+    color?: number | null;
+    /** A skill to scroll to and mark once its row is drawn; `onfocused` then. */
+    focus?: { id: string } | null;
+    onfocused?: () => void;
+  } = $props();
 
   // What the list is ranked by; remembered between visits.
   const RANK_KEY = "doryani.skillRank";
@@ -56,6 +70,61 @@
   const pct = (v: number) => (Math.abs(v) < FLOOR || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
   const num = (v: number) => Math.round(v).toLocaleString("en-US");
   const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
+  // The attributes a skill needs at the level it would go in that the character lacks: Path of
+  // Building measures it all the same, so the row says so. What the character has is the same on
+  // every row, so it goes in the tooltip.
+  const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
+  const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
+
+  // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
+  // (with its Add holding the keyboard) until the player scrolls, clicks or types: scores arriving
+  // reorder the list under it, sometimes long after it opens, while the engine is busy elsewhere.
+  let marked = $state<string | null>(null);
+  let follow = $state<string | null>(null);
+  $effect(() => {
+    const id = focus?.id;
+    void secs;
+    if (!id || !document.querySelector(`[data-gem="${CSS.escape(id)}"]`)) return;
+    marked = id;
+    follow = id;
+    onfocused?.();
+    // Its Add takes the keyboard (after the search box, which the picker focuses as it opens), so
+    // a keyboard player who followed the check-up adds the skill with Enter.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-gem="${CSS.escape(id)}"] .go`)?.focus({ preventScroll: true }),
+    );
+    setTimeout(() => (marked === id ? (marked = null) : null), 2000);
+  });
+  $effect(() => {
+    const id = follow;
+    void secs;
+    if (!id) return;
+    // On the next frame: the picker focuses its search as it opens, which scrolls its pane to the top.
+    requestAnimationFrame(() => land(id));
+  });
+  $effect(() => {
+    if (!follow) return;
+    const stop = () => (follow = null);
+    const kinds = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
+    for (const k of kinds) addEventListener(k, stop, { capture: true, passive: true });
+    return () => {
+      for (const k of kinds) removeEventListener(k, stop, { capture: true });
+    };
+  });
+  /** Scroll a row to the middle of what its pane shows below the picker's sticky header (the
+   *  whole pane's middle would leave it under the header in a short window). */
+  function land(id: string) {
+    const row = document.querySelector<HTMLElement>(`[data-gem="${CSS.escape(id)}"]`);
+    let pane = row?.parentElement;
+    while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+    if (!row || !pane) return;
+    const box = pane.getBoundingClientRect();
+    const top = Math.max(box.top, row.closest(".picker")?.querySelector("header")?.getBoundingClientRect().bottom ?? box.top);
+    const r = row.getBoundingClientRect();
+    pane.scrollTop += r.top - (top + Math.max(0, (box.bottom - top - r.height) / 2));
+    // A reordered list draws the row's Add anew, and the keyboard falls to the page: give it back.
+    if (!document.activeElement || document.activeElement === document.body) row.querySelector<HTMLElement>(".go")?.focus({ preventScroll: true });
+  }
 </script>
 
 {#if !main}
@@ -84,7 +153,8 @@
         {#each s.rows as c (c.gem.id)}
           {@const g = scored ? skillScores.gain(c) : undefined}
           {@const spirit = spiritOf(c)}
-          <li class="row" class:dim={g?.none || g?.disabled || g?.error}>
+          {@const unmet = unmetOf(c)}
+          <li class="row" class:dim={g?.none || g?.disabled || g?.error} class:marked={marked === c.gem.id} data-gem={c.gem.id}>
             <span class="dot"><GemIcon gem={c.gem} size={22} /></span>
             <span class="head">
             <span class="name" style:color="var(--g-{c.gem.color})">{c.gem.name}{#if c.gem.weaponReq}<span class="weap">{c.gem.weaponReq}</span>{/if}</span>
@@ -99,6 +169,7 @@
               {:else if g?.error}<span class="used wrap">Path of Building couldn't measure this</span>{/if}
               {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
               {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
+              {#if unmet.length}<span class="used over" title="At level {c.level} it needs {unmet.map((u) => `${u.need} ${u.attr}`).join(" and ")}; you have {unmet.map((u) => `${u.have} ${u.attr}`).join(" and ")}">Needs {unmet.map((u) => `${u.need} ${u.attr}`).join(", ")}</span>{/if}
               <span class="used">Level {c.level}</span>
             </span>
             </span>
@@ -145,6 +216,10 @@
     display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
     padding: 8px 6px; border-radius: var(--r-sm);
   }
+  /* The row the check-up sent the player to, for a moment after it opens. */
+  /* The mark comes on at once and fades away (the row's own transition), as the eye moves off. */
+  .row { transition: background-color 500ms var(--ease-out); }
+  .row.marked { background: var(--amber-wash); transition: none; }
   .row:hover { background: var(--panel-2); }
   /* A row with nothing measured steps back by its description's color, not by fading: faded text
      falls below AA contrast, and the row still has an Add. */

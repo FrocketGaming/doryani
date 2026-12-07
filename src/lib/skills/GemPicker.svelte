@@ -7,7 +7,22 @@
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
    *  the full list. `onpick` gets the gem level a suggestion was measured at. */
-  let { onpick, oncancel, title = "Add a skill", suggest = false }: { onpick: (id: string, level?: number) => void; oncancel?: () => void; title?: string; suggest?: boolean } = $props();
+  let {
+    onpick,
+    oncancel,
+    title = "Add a skill",
+    suggest = false,
+    show = null,
+    onshown,
+  }: {
+    onpick: (id: string, level?: number) => void;
+    oncancel?: () => void;
+    title?: string;
+    suggest?: boolean;
+    /** A skill to show in the suggestions (from the check-up); `onshown` once it is taken up. */
+    show?: { id: string } | null;
+    onshown?: () => void;
+  } = $props();
 
   // Which list is shown; remembered between visits. Suggestions need a main skill to measure
   // against, so without one the full list opens (the switch still says why).
@@ -38,6 +53,18 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
+  // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
+  // and keep which skill to scroll to until the suggestions have drawn its row.
+  let focus = $state<{ id: string } | null>(null);
+  $effect(() => {
+    if (!show || !suggest) return;
+    view = "suggested";
+    q = "";
+    kind = "All";
+    color = null;
+    focus = show;
+    onshown?.();
+  });
   // A skill's tier is the level of Uncut Skill Gem (or Uncut Spirit Gem) it takes to unlock it.
   // The filter keeps skills an uncut gem of that level or lower can make; remembered between visits.
   const TIER_KEY = "doryani.skillTier";
@@ -119,7 +146,7 @@
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} />
+    <SkillSuggestions {onpick} {q} {color} {focus} onfocused={() => (focus = null)} />
   {:else}
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>
@@ -134,7 +161,7 @@
           <td class="num dim">{g.tier || "–"}</td>
           <td class="dim type">{g.gemType}</td>
           <td class="dim tags">{g.tags.join(", ")}</td>
-          <td class="num dim">{#if l20?.spirit}{l20.spirit} spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
+          <td class="num dim">{#if l20?.spirit}{l20.spirit} Spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
         </tr>
       {:else}
         <tr><td colspan="5" class="empty">No skills match.</td></tr>
