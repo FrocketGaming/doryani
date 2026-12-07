@@ -79,7 +79,7 @@
   // every row, so it goes in the tooltip.
   const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
   const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
-  /** Said once above the list when most rows lack the same attribute ("84 of 91 need more Int
+  /** Said once above the list when most rows lack the same attribute ("46 of 91 need more Int
    *  than your 69"), rather than left to be read off badge after badge. */
   const short = $derived.by(() => {
     // The rows listed: the sections leave out attacks and spells that do nothing for this build.
@@ -198,7 +198,7 @@
       </ul>
     </section>
   {:else}
-    <p class="note">{q || color !== null ? "No suggested skill matches." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
+    <p class="note">{q || color !== null ? "No suggested skill matches." : usable ? "None of these is one your character can use now." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
   {/each}
   {#if scored && !anySynergy && !q.trim() && color === null}
     <p class="note">Other attacks and spells are listed under Synergy only when Path of Building finds they raise {mainGem?.name ?? "your main skill"}'s damage or your defense; none does in this build.</p>
