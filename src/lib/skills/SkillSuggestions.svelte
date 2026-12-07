@@ -93,9 +93,9 @@
                 {#if g.ownDps > 0}<span class="gain second" class:lead={ranking === "damage" && c.role === "minion"} title="Its own damage per second, from Path of Building">{num(g.ownDps)} DPS of its own</span>{/if}
                 {#if pct(g.ehp)}<span class="gain" class:loss={g.ehp < 0} class:second={ranking !== "defense"} title="What adding it does to your Effective Hit Pool, from Path of Building">{pct(g.ehp)} Effective Hit Pool</span>{/if}
                 {#if Math.abs(g.regen) >= 0.05}<span class="gain" class:loss={g.regen < 0} class:second={ranking !== "mana"} title="Mana regenerated each second, from Path of Building">{g.regen > 0 ? "+" : "−"}{Math.abs(g.regen).toFixed(1)} mana/s</span>{/if}
-                {#if g.none}<span class="used">No change Path of Building can measure</span>{/if}
-              {:else if g?.disabled}<span class="used">{g.disabled}</span>
-              {:else if g?.error}<span class="used">Path of Building couldn't measure this</span>{/if}
+                {#if g.none}<span class="used wrap">No change Path of Building can measure</span>{/if}
+              {:else if g?.disabled}<span class="used wrap">{g.disabled}</span>
+              {:else if g?.error}<span class="used wrap">Path of Building couldn't measure this</span>{/if}
               {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
               {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
               <span class="used">Level {c.level}</span>
@@ -138,13 +138,15 @@
   h3 span { font-size: var(--t-xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
   ul { list-style: none; margin: 0; padding: 0; }
   .row {
-    display: grid; grid-template-columns: 22px auto 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
+    display: grid; grid-template-columns: 22px minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
     padding: 8px 6px; border-radius: var(--r-sm);
   }
   .row:hover { background: var(--panel-2); }
-  .row.dim .name, .row.dim .desc { opacity: 0.7; }
+  /* A row with nothing measured steps back by its description's color, not by fading: faded text
+     falls below AA contrast, and the row still has an Add. */
+  .row.dim .desc { color: var(--ink-3); }
   .dot { width: 22px; height: 22px; display: grid; place-items: center; align-self: center; grid-row: span 2; }
-  .name { font: italic 600 15px var(--serif); }
+  .name { font: italic 600 15px var(--serif); overflow-wrap: anywhere; }
   .weap { margin-left: 8px; font: 400 var(--t-xs) var(--sans); color: var(--ink-3); }
   .tags { justify-self: end; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; align-items: baseline; }
   .gain { font-size: var(--t-xs); font-weight: 600; color: var(--gold); white-space: nowrap; }
@@ -153,6 +155,8 @@
   .gain.second.lead { color: var(--gold); }
   .gain.loss { color: var(--rose); }
   .used { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
+  /* The one long note in a row: it wraps rather than push the Add button out of a narrow pane. */
+  .used.wrap { white-space: normal; text-align: right; }
   .used.over { color: var(--rose); }
   /* The one thing in a row that adds the skill. */
   .go {
