@@ -405,5 +405,9 @@
   .compact .fields { gap: 6px; }
   .compact .reset { padding: 0 8px; }
   .compact .reset .txt:not(.keep) { display: none; }
+  /* With their words gone, the buttons keep their groups by space: undo and redo, the build
+     actions, then Reset tree on its own before Settings (16px between groups, 8px within). */
+  .compact .reset[aria-label="Redo"], .compact .reset[aria-label="Reset tree"] { margin-right: 8px; }
+  .compact .reset[aria-label="Reset tree"] { margin-left: 8px; }
   .compact .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
