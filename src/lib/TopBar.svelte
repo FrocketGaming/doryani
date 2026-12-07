@@ -155,7 +155,11 @@
   }
 
   function commitName(e: Event) {
-    const v = (e.target as HTMLInputElement).value.trim() || "New build";
+    const input = e.target as HTMLInputElement;
+    const v = input.value.trim() || "New build";
+    // Shown as kept even when the build's name doesn't change (emptied on a build already called
+    // "New build", or only spaces added), since then nothing redraws the field.
+    input.value = v;
     if (b && v !== b.name) app.setMeta(v, b.level);
   }
   function commitLevel(e: Event) {
