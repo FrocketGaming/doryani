@@ -117,10 +117,11 @@
         return am - bm || (a.gem?.name ?? a.g.active.gem).localeCompare(b.gem?.name ?? b.g.active.gem);
       }),
   );
-  /** DPS beside a skill: with PoB's numbers only the main skill has one, as on the Skills tab. */
+  /** DPS beside a skill: with PoB's numbers only the main skill has one, as on the Skills tab;
+   *  none while PoB works out a build it has no numbers for yet. */
   const dpsOf = (id: number) => {
     const d = app.view?.damage.find((x) => x.group === id);
-    if (!d) return 0;
+    if (!d || app.awaitingEngine) return 0;
     return (app.view?.engine ?? app.view?.held) && id !== app.view?.mainSkill ? 0 : (d.headline?.value ?? d.dps);
   };
 
