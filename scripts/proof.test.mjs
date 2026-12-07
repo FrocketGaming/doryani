@@ -242,7 +242,7 @@ try {
   // A bar frozen at the top of each change, linking to its Feedback and to each issue's heading.
   const bar = [...html.matchAll(/<div class="jump"><span class="which">[^<]+<\/span>(.*?)<\/div>/g)].map((m) => m[1]).find((b) => b.includes(">#7</a>")) ?? "";
   const issueLink = /<a class="issue" href="#([^"]+)" data-for="\1"[^>]*>#7<\/a>/.exec(bar);
-  check("page: each change has a bar linking to its Feedback and to each issue's heading", !!fbSection && bar.includes(`<a class="fbjump" href="#${fbSection?.[1]}">Feedback`) && !!issueLink && html.includes(`<h4 id="${issueLink?.[1]}">`), bar);
+  check("page: each change has a bar linking to its Feedback and to each issue's heading", !!fbSection && bar.includes(`<a class="fbjump" href="#${fbSection?.[1]}" data-for="${fbSection?.[1]}">Feedback`) && /^<a href="#([^"]+)" data-for="\1">Where it stands<\/a>/.test(bar) && !!issueLink && html.includes(`<h4 id="${issueLink?.[1]}">`), bar);
   check("page: a PNG is drawn with its width and height, so a link lands where it should before pictures load", /<img loading="lazy" src="\/img\/7\/01-first\.png" width="\d+" height="\d+"/.test(html));
   html = await get();
   check("an issue's link to its feedback carries a ticked count the page can update", /<div class="fb" data-key="7">/.test(html) && /<span class="ticked" data-key="7">\d+ ticked<\/span>: in Feedback above/.test(html));

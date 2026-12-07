@@ -769,16 +769,17 @@ function clearance() {
   const tallest = Math.max(0, ...[...document.querySelectorAll(".jump")].map((bar) => bar.offsetHeight));
   document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
 }
-// The issue being read is marked in its change's bar: the last one whose heading has passed under it.
+// The part being read is lit in its change's bar (where it stands, the Feedback or an issue): the
+// last one whose start has passed under the bar.
 function current() {
   for (const bar of document.querySelectorAll(".jump")) {
     const edge = bar.getBoundingClientRect().bottom + 24;
     let on = null;
-    for (const link of bar.querySelectorAll("a.issue")) {
+    for (const link of bar.querySelectorAll("a[data-for]")) {
       const head = document.getElementById(link.dataset.for);
       if (head && head.getBoundingClientRect().top <= edge) on = link;
     }
-    for (const link of bar.querySelectorAll("a.issue")) link.classList.toggle("on", link === on);
+    for (const link of bar.querySelectorAll("a[data-for]")) link.classList.toggle("on", link === on);
   }
 }
 let queued = false;
@@ -935,8 +936,8 @@ function jumpBar(change, hub, fbId, issueId) {
   const ticked = items.filter((f) => f.picked).length;
   const which = change.pr ? `Pull request #${change.pr.number}` : label(change.issues[0].key);
   const links = [
-    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
-    items.length ? `<a class="fbjump" href="#${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
+    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}" data-for="${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
+    items.length ? `<a class="fbjump" href="#${esc(fbId)}" data-for="${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
     ...change.issues.map((issue) => {
       const title = hub.issues.get(issue.key)?.title ?? "";
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
