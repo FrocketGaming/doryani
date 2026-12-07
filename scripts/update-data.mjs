@@ -57,7 +57,8 @@ if (flag("--art")) {
     console.error("--art needs POE2_DIR set to your Path of Exile 2 folder.");
     process.exit(1);
   }
-  run("node", ["scripts/extract-item-art.mjs", game]); // dumps art, then runs the extractor
+  // Dumps art, then runs the extractor, on the same Path of Building as the rest of this update.
+  execFileSync("node", ["scripts/extract-item-art.mjs", game], { stdio: "inherit", env: { ...process.env, DORYANI_POB: upstream } });
 } else {
   run("cargo", ["run", "-q", "-p", "pob-data", "--release", "--", `${upstream}/src`, "data"]);
 }
