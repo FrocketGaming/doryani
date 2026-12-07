@@ -481,7 +481,7 @@ The app was built before these rules were written down, and in the places below 
 - `ConfigTab.svelte:159,163`: a changed option has a 2px gold left stripe and a gold label.
 - `VersusTab.svelte:577`: the pinned card has a 2px gold left stripe.
 - `CalcsTab.svelte:269,272`: "more" multiplier values and source links are gold.
-- `Checkup.svelte:92`: an upgrade row's detail is gold.
+- `Checkup.svelte:92`: an upgrade row's detail is gold; what the upgrade costs (the Spirit a skill reserves) follows it in `ink-2`.
 - `ImportDialog.svelte:163`: the class name in the import summary is a gold serif name, though it is not a passive or the current build.
 - `ImportDialog.svelte:156`, `StartGuide.svelte:282`: fields in these two dialogs focus to a `gold-dim` border; every other field focuses to `ink-3`.
 
