@@ -864,9 +864,10 @@ class AppState {
       this.notice = null;
       this.undo = null;
     }
-    // Nothing is left on screen to hold, or a note under the error now shows: its time runs.
-    this.messageHeld.clear();
-    if (this.notice) this.timeNotice();
+    // With nothing left on screen there is nothing to hold. A note under the closed error now shows
+    // in the same element, still held while the player is on it: its time runs once they leave.
+    if (!this.error && !this.notice) this.messageHeld.clear();
+    else if (this.notice) this.timeNotice();
   }
 
   /** Run the message's Undo, which closes it. */
