@@ -256,7 +256,7 @@
   .toast.note { border-color: var(--rule-strong); }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
-    display: grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; padding: 0;
+    display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;
     border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer;
   }
   .toast .dismiss:hover { color: var(--ink); background: var(--panel-3); }
