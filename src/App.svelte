@@ -100,6 +100,13 @@
     returnTo = null;
     app.holdMessage("focus", false);
   }
+  /** Undo from the message: like closing it, focus goes back where it was before the message. */
+  function undoFromMessage() {
+    const back = returnTo;
+    returnTo = null;
+    app.undoFromMessage();
+    if (back?.isConnected) back.focus();
+  }
   /** Close the message, from its button or with Escape, and give focus back where it was. */
   function closeMessage() {
     const back = returnTo;
@@ -247,7 +254,7 @@
     >
       {app.error ?? app.notice}
       {#if !app.error && app.undo}
-        <button onclick={() => app.undoFromMessage()}>{app.undo.label}</button>
+        <button onclick={undoFromMessage}>{app.undo.label}</button>
       {/if}
       <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>
