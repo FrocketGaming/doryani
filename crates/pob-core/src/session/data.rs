@@ -68,6 +68,26 @@ impl OwnedGameData {
         Ok(OwnedGameData { trees, items_json, skills_json, items, gems })
     }
 
+    /// Fill in what a set synced by an older Doryani leaves out of the quest rewards (the boss,
+    /// the area level) from `bundled`, matching by act and area. Path of Building names each
+    /// quest's Config option after its boss, so without it the quest Spirit box would set options
+    /// Path of Building doesn't have.
+    pub fn fill_quest_info(&mut self, bundled: &Items) {
+        for q in self.items.data.quests.iter_mut().filter(|q| q.boss.is_empty()) {
+            if let Some(b) = bundled.data.quests.iter().find(|b| b.act == q.act && b.area == q.area) {
+                q.boss = b.boss.clone();
+                if q.level == 0 {
+                    q.level = b.level;
+                }
+            }
+        }
+    }
+
+    /// The parsed item data.
+    pub fn items(&self) -> &Items {
+        &self.items
+    }
+
     pub fn data(&self) -> GameData<'_> {
         GameData {
             trees: self.trees.iter().map(|(v, json, tree)| TreeEntry { version: v, tree, json }).collect(),

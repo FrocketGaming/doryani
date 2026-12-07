@@ -358,12 +358,14 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
             }
         }
     }
-    // Campaign quest rewards (fixed ones), as PoB counts them by default.
-    if build.quest_spirit {
-        for q in items.map(|i| i.data.quests.as_slice()).unwrap_or_default() {
-            for line in &q.stats {
-                sources.push(StatSource { node: None, slot: None, name: format!("{}: {}", q.act, q.area), text: line.clone() });
-            }
+    // Campaign quest rewards (fixed ones), as PoB counts them: each unless its Config box is off (the
+    // Skills tab's quest Spirit box sets those of the Spirit quests).
+    for q in items.map(|i| i.data.quests.as_slice()).unwrap_or_default() {
+        if build.config_off(&q.config_key()) {
+            continue;
+        }
+        for line in &q.stats {
+            sources.push(StatSource { node: None, slot: None, name: format!("{}: {}", q.act, q.area), text: line.clone() });
         }
     }
     for s in sources {
