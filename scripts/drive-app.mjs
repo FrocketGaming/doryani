@@ -88,7 +88,9 @@ run <file>                several of the commands above from a file, one a line,
                           fails: the lines after it are not done. Not for start or stop.
 
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
-a tooltip; the whole of it if anything matches whole, a part otherwise. Or css=<selector>. Every
+a tooltip; the whole of it if anything matches whole, then a whole word of it (so Import is the
+button whose tooltip starts "Import a build", not the message "Imported a build"), then a part.
+Or css=<selector>. Every
 action prints what it landed on: read that line. Add #2, #3 ... to take the
 second or third match. Actions marked SCRIPTED are not something a hand can do: say so when you
 report a result that rests on one.`;
@@ -457,11 +459,24 @@ const LOCATE = String((target) => {
     const tip = (el) => lower(el.getAttribute("title"));
     const controls = [...document.querySelectorAll("button, a, input, select, textarea, label, summary, [role], [title], [aria-label], [tabindex]")].filter(seen);
     const everything = [...document.querySelectorAll("body *")].filter((el) => seen(el) && el.innerText);
-    // What is written on screen comes before a tooltip, and the whole of it before a part.
+    // The words standing alone, not inside a longer word: "import" in "import a build", not in "imported".
+    const letter = /[\p{L}\p{N}]/u;
+    const alone = (t) => {
+      for (let i = t.indexOf(want); i >= 0; i = t.indexOf(want, i + 1)) {
+        if (!letter.test(t[i - 1] ?? "") && !letter.test(t[i + want.length] ?? "")) return true;
+      }
+      return false;
+    };
+    const word = (texts) => texts.some(alone);
+    // What is written on screen comes before a tooltip; the whole of it before a whole word of it,
+    // and that before a part of a word.
     const tries = [
       () => controls.filter((el) => shown(el).includes(want)),
       () => everything.filter((el) => el.innerText.trim().toLowerCase() === want),
       () => controls.filter((el) => tip(el).includes(want)),
+      () => controls.filter((el) => word(shown(el))),
+      () => everything.filter((el) => word(lower(el.innerText))),
+      () => controls.filter((el) => word(tip(el))),
       () => controls.filter((el) => shown(el).some((t) => t.includes(want))),
       () => everything.filter((el) => el.innerText.trim().toLowerCase().includes(want)),
       () => controls.filter((el) => tip(el).some((t) => t.includes(want))),
