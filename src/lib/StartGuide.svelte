@@ -342,9 +342,6 @@
   .detail { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-3); line-height: 1.45; }
 
   .doing { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .spin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--gold); animation: spin 0.9s linear infinite; }
-  @keyframes spin { to { rotate: 360deg; } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
   footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
   footer .quiet { margin: 0 auto 0 0; font-size: var(--t-xs); color: var(--ink-3); }

@@ -217,7 +217,8 @@
               {#if g.id === app.view?.mainSkill || dps}
                 <span class="meta">
                   {#if g.id === app.view?.mainSkill}<b class="main">Main</b>{/if}
-                  {#if dps}<b class:held={!!app.view?.held} title="{Math.round(dps).toLocaleString('en-US')} DPS">{short.format(Math.round(dps))} DPS</b>{/if}
+                  {#if dps}<b class="dps" class:held={!!app.view?.held} title="{Math.round(dps).toLocaleString('en-US')} DPS">{short.format(Math.round(dps))} DPS</b>
+                  {:else if g.id === app.view?.mainSkill && app.awaitingEngine}<b class="dps coming" title="Path of Building is working out this skill's DPS"><span class="spin small" aria-hidden="true"></span>DPS</b>{/if}
                 </span>
               {/if}
             </button>
@@ -328,6 +329,8 @@
   .meta b { color: var(--ink-2); font-weight: 600; }
   .meta b.main { color: var(--gold); font-weight: 700; }
   .meta b.held { opacity: 0.6; }
+  /* The main skill's DPS on its way from Path of Building: the place it will fill, quietly turning. */
+  .meta b.coming { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); }
 
   /* The skill's sockets in a row under it, as in the game's skill panel. */
   .facts { margin: -5px 9px 0 46px; font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

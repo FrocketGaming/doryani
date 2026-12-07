@@ -136,6 +136,11 @@ input { caret-color: var(--amber); }
 
 /* A key to press, the same wherever the app names one: its own font, a thin edge. */
 kbd { padding: 0 5px; border: 1px solid var(--rule-mid); border-radius: var(--r-sm); font: 600 var(--t-xs) var(--sans); color: var(--ink-2); }
+/* Work under way: a ring with its gold arc turning (still where motion is reduced). */
+.spin { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--gold); animation: spin 0.9s linear infinite; }
+.spin.small { width: 9px; height: 9px; border-width: 1.5px; }
+@keyframes spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
 /* Small-caps style region labels, as on chart margins. */
 .label {
