@@ -79,6 +79,11 @@
     if (!id || !document.querySelector(`[data-gem="${CSS.escape(id)}"]`)) return;
     marked = id;
     onfocused?.();
+    // Its Add takes the keyboard (after the search box, which the picker focuses as it opens), so
+    // a keyboard player who followed the check-up adds the skill with Enter.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-gem="${CSS.escape(id)}"] .go`)?.focus({ preventScroll: true }),
+    );
     setTimeout(() => (marked === id ? (marked = null) : null), 2000);
   });
   $effect(() => {
