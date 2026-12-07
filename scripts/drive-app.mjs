@@ -90,6 +90,8 @@ run <file>                several of the commands above from a file, one a line,
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
 a tooltip; the whole of it if anything matches whole, then a whole word of it (so Import is the
 button whose tooltip starts "Import a build", not the message "Imported a build"), then a part.
+A message at the bottom of the window matches only by its whole text; a button in it, such as Undo,
+matches as any button does.
 Or css=<selector>. Every
 action prints what it landed on: read that line. Add #2, #3 ... to take the
 second or third match. Actions marked SCRIPTED are not something a hand can do: say so when you
@@ -482,9 +484,13 @@ const LOCATE = String((target) => {
       () => everything.filter((el) => el.innerText.trim().toLowerCase().includes(want)),
       () => controls.filter((el) => tip(el).some((t) => t.includes(want))),
     ];
+    // A message's own words (the toast, a live region) are matched only whole: "New build" is not
+    // the message "Imported ... as a new build". A button in it (Undo) is a control like any other.
+    const message = (el) => !el.matches("button, a, input, select, textarea") && el.closest("[role=status], [role=alert]");
     found = [];
-    for (const attempt of tries) {
+    for (const [i, attempt] of tries.entries()) {
       found = attempt();
+      if (i > 2) found = found.filter((el) => !message(el));
       if (found.length) break;
     }
     // An element that holds another match is the wider one: keep the innermost.
