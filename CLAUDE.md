@@ -18,22 +18,22 @@ These apply to everyone who commits here, people and coding agents alike.
 
 ## Review
 
-After every fix or feature, the agents below look at the work, in this order, before it is called
-done and before its pull request is opened. Give each the issue number, the branch, what was changed and how the
-change shows in the app.
+After every fix or feature, the agents below look at the work before it is called done and before
+its pull request is opened. The reviewer and the playtester start together; the designer starts
+as soon as the playtester has reported, alongside the reviewer if it is still running. Give each
+the issue number, the branch, what was changed and how the change shows in the app.
 
 1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code (with the code-review skill
    for a large change), runs the tests the change can affect and checks the work against its issue. It answers "Done and working", "Done and working, with
    corrections", "Not done" or "Not verified". On "Not done", fix what it lists and run it again.
-2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
-   work. It uses the change in the desktop app (`scripts/drive-app.mjs`; see "Which app" below) as a player would and answers "It
+2. The `playtester` agent (`.claude/agents/playtester.md`) runs alongside the reviewer. It uses the change in the desktop app (`scripts/drive-app.mjs`; see "Which app" below) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
-   it liked and disliked. Give it the reviewer's report as well. For a change no player can see (a
+   it liked and disliked. For a change no player can see (a
    refactor, a test, a script) it walks through the part of the app the change touches, to show
    that nothing broke. Only a change that touches no part of the app (documentation, an agent
    definition) has nothing to walk through; say that plainly.
-3. The `designer` agent (`.claude/agents/designer.md`) runs after the playtester on any change
-   that alters what is on screen. It looks at the changed screens in the desktop app and
+3. The `designer` agent (`.claude/agents/designer.md`) runs once the playtester has reported, on
+   any change that alters what is on screen. It looks at the changed screens in the desktop app and
    gives UX and UI feedback: how clear, easy and good-looking they are, and whether they keep the
    app's own character. It answers "Good as it is", "Good, with things to improve" or "Needs
    work", with defects, ranked suggestions and quality-of-life ideas. Give it the playtester's
