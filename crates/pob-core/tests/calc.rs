@@ -2,6 +2,13 @@ use pob_core::calc::calculate;
 use pob_core::items::{Item, ItemData, Items, LineKind, ModLine, Rarity, Slot};
 use pob_core::{Build, NodeKind, Tree};
 
+/// Turns every campaign quest reward's Config box off, so a test counts only what it sets up.
+fn no_quest_rewards(b: &mut Build, it: &Items) {
+    for q in &it.data.quests {
+        b.config.push(pob_core::build::ConfigInput { name: q.config_key(), kind: "boolean".into(), value: "false".into(), placeholder: false });
+    }
+}
+
 fn tree() -> Tree {
     Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap()
 }
@@ -36,7 +43,7 @@ fn items_and_passives_stack_with_increases_and_caps() {
     let it = items();
     let mut b = Build::new(&t, "Warrior").unwrap();
     b.level = 50;
-    b.quest_spirit = false; // campaign rewards are tested separately
+    no_quest_rewards(&mut b, &it); // campaign rewards are tested separately
     let helm = it.data.bases.iter().find(|x| x.item_type == "Helmet" && x.defences.get("Armour").is_some_and(|a| *a > 0.0) && x.defences.len() == 1).unwrap();
     let mut item = Item::new(b.gear.alloc_id(), helm, Rarity::Rare);
     for l in ["+50 to maximum Life", "20% increased maximum Life", "+60% to Fire Resistance", "+50% to Fire Resistance", "+20 to Strength", "50% increased Armour"] {
@@ -63,7 +70,7 @@ fn resistance_cap_and_overcap() {
     let t = tree();
     let it = items();
     let mut b = Build::new(&t, "Witch").unwrap();
-    b.quest_spirit = false; // campaign rewards are tested separately
+    no_quest_rewards(&mut b, &it); // campaign rewards are tested separately
     let ring = it.base("Golden Hoop").unwrap();
     let mut item = Item::new(b.gear.alloc_id(), ring, Rarity::Rare);
     item.lines = vec![

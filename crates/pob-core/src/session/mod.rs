@@ -115,6 +115,27 @@ impl<'a> Session<'a> {
         self.view_json().map(|json| Reply { json, changed: true })
     }
 
+    /// Turn the Spirit quests' Config options (Path of Building's Quest Rewards boxes) on or off, and
+    /// the Skills tab's box with them.
+    fn set_spirit_quests(&mut self, on: bool) {
+        self.build.quest_spirit = on;
+        let keys = self.spirit_keys();
+        set_quests(&mut self.build.config, &keys, on);
+    }
+
+    /// The Config option names of the quests that give Spirit.
+    pub(super) fn spirit_keys(&self) -> Vec<String> {
+        self.items.data.quests.iter().filter(|q| q.gives_spirit()).map(|q| q.config_key()).collect()
+    }
+
+    /// The Skills tab's quest Spirit box shows whether every Spirit quest is on in the active
+    /// loadout's Config (changed there, or another loadout or build opened).
+    pub(super) fn sync_quest_spirit(&mut self) {
+        if self.items.data.quests.iter().any(|q| q.gives_spirit()) {
+            self.build.quest_spirit = !self.items.data.quests.iter().any(|q| q.gives_spirit() && self.build.config_off(&q.config_key()));
+        }
+    }
+
     /// Dispatch one command. Every mutating command replies with the new build view. `changed`
     /// means the open build was edited; either way, `take_writes` has what to store.
     pub fn call(&mut self, cmd: &str, args: &Value) -> Result<Reply, String> {
@@ -123,6 +144,7 @@ impl<'a> Session<'a> {
             "redo" => self.step(false),
             _ => self.dispatch(cmd, args),
         };
+        self.sync_quest_spirit();
         // Another build is open now (switched, deleted): changes are measured against it.
         if self.base.id != self.index.active {
             self.base = Base::of(&self.index.active, &self.build);
@@ -137,6 +159,7 @@ impl<'a> Session<'a> {
         let read = |json: String| Ok(Reply { json, changed: false });
         // The open build was edited: it's stored and moves to the top of the list, then the view.
         let changed = |s: &mut Self| {
+            s.sync_quest_spirit();
             s.touch();
             s.record(cmd);
             s.view_json().map(|json| Reply { json, changed: true })
@@ -166,8 +189,11 @@ impl<'a> Session<'a> {
                 }
                 changed(self)
             }
+            // The Skills tab's box: the Spirit quests' own Config options, so Path of Building counts
+            // them (or not) the same way, and the Config tab shows it.
             "set_quest_spirit" => {
-                self.build.quest_spirit = arg(args, "on")?;
+                let on: bool = arg(args, "on")?;
+                self.set_spirit_quests(on);
                 changed(self)
             }
             "set_meta" => {
@@ -238,4 +264,14 @@ impl<'a> Session<'a> {
 /// Convenience for hosts that pass args as a JSON string.
 pub fn parse_args(s: &str) -> Value {
     serde_json::from_str(s).unwrap_or(Value::Null)
+}
+
+/// Turn the quests named by `keys` on (no entry: Path of Building's default) or off in one Config.
+pub(super) fn set_quests(config: &mut Vec<crate::build::ConfigInput>, keys: &[String], on: bool) {
+    config.retain(|c| c.placeholder || !keys.contains(&c.name));
+    if !on {
+        for key in keys {
+            config.push(crate::build::ConfigInput { name: key.clone(), kind: "boolean".into(), value: "false".into(), placeholder: false });
+        }
+    }
 }

@@ -185,6 +185,18 @@ pub struct QuestReward {
     pub stats: Vec<String>,
 }
 
+impl QuestReward {
+    /// The name of Path of Building's Config option (Quest Rewards) that turns this reward on or off.
+    pub fn config_key(&self) -> String {
+        format!("quest{}{}{}", self.act, self.area, self.boss)
+    }
+
+    /// Whether a line of it is "+N to Spirit" (what the Skills tab's quest Spirit box covers).
+    pub fn gives_spirit(&self) -> bool {
+        self.stats.iter().any(|l| l.ends_with(" to Spirit"))
+    }
+}
+
 /// Indexed item data.
 pub struct Items {
     pub data: ItemData,

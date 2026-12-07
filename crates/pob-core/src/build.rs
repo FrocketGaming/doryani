@@ -217,6 +217,11 @@ impl std::fmt::Display for BuildError {
 impl std::error::Error for BuildError {}
 
 impl Build {
+    /// Whether Path of Building's Config option `name` (a check box, on by default) is turned off.
+    pub fn config_off(&self, name: &str) -> bool {
+        self.config.iter().any(|c| !c.placeholder && c.name == name && c.value == "false")
+    }
+
     pub fn new(tree: &Tree, class: &str) -> Result<Self, BuildError> {
         let mut b = Self {
             tree_version: tree.data.version.clone(),

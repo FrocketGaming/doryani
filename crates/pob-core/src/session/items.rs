@@ -115,6 +115,7 @@ impl<'a> Session<'a> {
         let read = |json: String| Ok(Reply { json, changed: false });
         // The open build was edited: it's stored and moves to the top of the list, then the view.
         let changed = |s: &mut Self| {
+            s.sync_quest_spirit();
             s.touch();
             s.record(cmd);
             s.view_json().map(|json| Reply { json, changed: true })

@@ -117,6 +117,20 @@ impl<'a> Session<'a> {
                 input.value = input.value.replace("  ", "\n\t");
             }
         }
+        // A save with the Skills tab's quest Spirit box off from before the box set the Spirit quests'
+        // Config options: the box was one setting for the whole build, so set them off in every
+        // loadout's Config, so Path of Building leaves the Spirit out too.
+        let keys = self.spirit_keys();
+        let spirit_set = keys.iter().any(|k| self.build.config_off(k));
+        if !self.build.quest_spirit && !spirit_set && !keys.is_empty() {
+            super::set_quests(&mut self.build.config, &keys, false);
+            for part in &mut self.build.loadouts.configs {
+                super::set_quests(&mut part.config, &keys, false);
+            }
+        }
+        // The box shows the opened loadout's Config from the first reply on (switch_build replies
+        // without a change).
+        self.sync_quest_spirit();
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
         let old = serde_json::from_str::<serde_json::Value>(saved).is_ok_and(|v| v.get("levelAuto").is_none());
@@ -205,6 +219,7 @@ impl<'a> Session<'a> {
         let read = |json: String| Ok(Reply { json, changed: false });
         // The open build was edited: it's stored and moves to the top of the list, then the view.
         let changed = |s: &mut Self| {
+            s.sync_quest_spirit();
             s.touch();
             s.record(cmd);
             s.view_json().map(|json| Reply { json, changed: true })

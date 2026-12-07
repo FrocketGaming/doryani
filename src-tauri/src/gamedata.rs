@@ -298,7 +298,12 @@ pub fn load(store: Option<&Store>) -> (GameData<'static>, Option<(String, PathBu
     let Some((store, (id, dir))) = store.and_then(|s| Some((s, s.active()?))) else {
         return (builtin(), None, None);
     };
-    let loaded = Texts::read(&dir).map(|t| with_set_art(t, &id, &dir)).and_then(|t| OwnedGameData::parse(t.trees, t.items, t.skills));
+    let loaded = Texts::read(&dir).map(|t| with_set_art(t, &id, &dir)).and_then(|t| OwnedGameData::parse(t.trees, t.items, t.skills)).map(|mut data| {
+        if let Ok(bundled) = pob_core::items::Items::from_json(pob_bundle::ITEMS_JSON) {
+            data.fill_quest_info(&bundled);
+        }
+        data
+    });
     match loaded {
         Ok(data) => (data.leak(), Some((id, dir)), None),
         Err(e) => {
