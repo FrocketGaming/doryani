@@ -41,6 +41,20 @@
     (app.itemData?.quests ?? []).flatMap((q) => q.stats).reduce((n, l) => n + Number(/^\+(\d+) to Spirit$/.exec(l)?.[1] ?? 0), 0),
   );
   const groups = $derived(app.view?.build.skills.groups ?? []);
+  // The list's row that last had the keyboard. When a change takes it out of the list (Ctrl+Z on
+  // a skill just added), the keyboard would fall to the page; it goes to the selected skill's row,
+  // or to Add skill, so a keyboard player goes on from here and not from the top bar.
+  let lastFocused: HTMLElement | null = null;
+  let addButton = $state<HTMLButtonElement>();
+  $effect(() => {
+    void groups;
+    void tick().then(() => {
+      if (!lastFocused || lastFocused.isConnected) return;
+      lastFocused = null;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (list?.querySelector<HTMLElement>(".row.selected") ?? addButton)?.focus();
+    });
+  });
   /** DPS shown in the list: with PoB's numbers, only the main skill has one (PoB calculates
    *  the main skill), and it is the figure the editor and the Character panel lead with (Combined
    *  DPS where a skill has more than its hits); without them, Doryani's estimate for every skill.
@@ -122,7 +136,7 @@
     </div>
 
     <h2 class="label">Skills<span>{groups.length}</span></h2>
-    <ul bind:this={list}>
+    <ul bind:this={list} onfocusin={(e) => (lastFocused = e.target as HTMLElement)} onfocusout={(e) => { if (e.relatedTarget) lastFocused = null; }}>
       {#each rows as { g, v } (g.id)}
         {@const gem = app.gemById.get(g.active.gem)}
         {@const off = !g.enabled}
@@ -159,7 +173,7 @@
         <li class="empty">No skills yet. Add your main skill first; supports go into its five sockets.</li>
       {/each}
     </ul>
-    <button class="add" class:on={adding} onclick={() => (adding = true)}><Plus size={15} strokeWidth={2} />Add skill</button>
+    <button class="add" bind:this={addButton} class:on={adding} onclick={() => (adding = true)}><Plus size={15} strokeWidth={2} />Add skill</button>
   </aside>
 
   <div class="main">

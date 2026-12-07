@@ -15,6 +15,8 @@
     focus = null,
     onfocused,
     usable = false,
+    onusable,
+    tally = $bindable(null),
   }: {
     onpick: (id: string, level: number) => void;
     q?: string;
@@ -24,6 +26,10 @@
     onfocused?: () => void;
     /** Only skills whose attribute requirements the character meets now. */
     usable?: boolean;
+    /** The summary line's "Show only the N you can use" turns `usable` on. */
+    onusable?: () => void;
+    /** While `usable` is on, how many listed skills it leaves of how many: the chip says so. */
+    tally?: { shown: number; of: number } | null;
   } = $props();
 
   // What the list is ranked by; remembered between visits.
@@ -41,13 +47,14 @@
 
   const all = $derived(suggestions(every));
   const later = $derived(every ? 0 : suggestions(true).length - all.length);
-  const shown = $derived.by(() => {
+  /** The search and the color filter applied; `shown` then leaves out what the character can't use. */
+  const found = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     return all
       .filter((c) => color === null || c.gem.color === color)
-      .filter((c) => !usable || !unmetOf(c).length)
       .filter((c) => !needle || c.gem.name.toLowerCase().includes(needle) || c.gem.tags.some((t) => t.toLowerCase().includes(needle)) || c.gem.description.toLowerCase().includes(needle));
   });
+  const shown = $derived(usable ? found.filter((c) => !unmetOf(c).length) : found);
 
   // Score the Spirit skills first (what free Spirit is spent on), then the rest; again whenever
   // the build changes (the cache starts over for a new build and keeps what it has otherwise).
@@ -66,6 +73,13 @@
   const can = $derived(rankable(all.map(gainOf)));
   const ranking = $derived<Rank>(can[rank] ? rank : "damage");
   const secs = $derived(sections(shown, gainOf, ranking));
+  // The rows listed, with and without the usable-only filter: the sections leave out attacks and
+  // spells that do nothing for this build, so these, not `found`, are what the counts are of.
+  const listed = $derived(secs.flatMap((s) => s.rows));
+  const listedAll = $derived(usable ? sections(found, gainOf, ranking).flatMap((s) => s.rows) : listed);
+  $effect(() => {
+    tally = usable ? { shown: listed.length, of: listedAll.length } : null;
+  });
   /** Whether any other skill helps, whatever the search and filters show. */
   const anySynergy = $derived(all.some((c) => c.role === "other" && synergy(gainOf(c))));
   const about = (r: string) => ROLES.find((x) => x.role === r)!;
@@ -79,18 +93,24 @@
   // every row, so it goes in the tooltip.
   const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
   const unmetOf = (c: Candidate) => gemShort(c.gem, c.level, attrs);
-  /** Said once above the list when most rows lack the same attribute ("46 of 91 need more Int
-   *  than your 69"), rather than left to be read off badge after badge. */
+  /** Said once above the list when most rows need an attribute the character lacks ("84 of 91
+   *  need an attribute you lack, most of them Int (you have 69)"), rather than left to be read
+   *  off badge after badge, with how many the usable-only filter would leave. */
   const short = $derived.by(() => {
-    // The rows listed: the sections leave out attacks and spells that do nothing for this build.
-    const rows = secs.flatMap((s) => s.rows);
-    if (rows.length < 4) return "";
-    const counts = [0, 0, 0];
-    for (const c of rows) for (const u of unmetOf(c)) counts[["Str", "Dex", "Int"].indexOf(u.attr)]++;
-    return ["Str", "Dex", "Int"]
-      .map((a, i) => (counts[i] * 2 > rows.length ? `${counts[i]} of ${rows.length} need more ${a} than your ${attrs[i]}` : ""))
-      .filter(Boolean)
-      .join("; ");
+    const rows = listed;
+    if (usable || rows.length < 4) return null;
+    const lacking = rows.map(unmetOf).filter((u) => u.length);
+    const n = lacking.length;
+    if (n * 2 <= rows.length) return null;
+    const names = ["Str", "Dex", "Int"];
+    const counts = names.map((a) => lacking.filter((u) => u.some((x) => x.attr === a)).length);
+    const top = counts.indexOf(Math.max(...counts));
+    const what =
+      counts.filter(Boolean).length === 1
+        ? `more ${names[top]} than your ${attrs[top]}`
+        : `an attribute you lack, ${counts[top] * 2 > n ? "most of them" : "most often"} ${names[top]} (you have ${attrs[top]})`;
+    const can = rows.length - n;
+    return can ? { text: `${n} of ${rows.length} need ${what}.`, can } : { text: `None of these ${n} is one you can use now: they need ${what}.`, can };
   });
 
   // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
@@ -162,7 +182,7 @@
   {#if !engine}<p class="note why">Not ranked: Path of Building's engine isn't running, so there is nothing measured. The skills are listed by role.</p>
   {:else if skillScores.failed}<p class="note why">Not ranked: Path of Building couldn't score these ({skillScores.failed}).</p>
   {:else if skillScores.scoring}<p class="note">Measuring with Path of Building…</p>{/if}
-  {#if short}<p class="note short">{short}. "Only what I can use now" leaves the rest out.</p>{/if}
+  {#if short}<p class="note short">{short.text}{#if short.can}{" "}<button class="link" onclick={() => onusable?.()}>Show only the {short.can} you can use</button>{/if}</p>{/if}
 
   {#each secs as s (s.role)}
     <section>
@@ -223,6 +243,8 @@
   .note { margin: 6px 24px; font-size: var(--t-sm); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
   .note.why, .note.short { color: var(--ink-2); }
+  /* An action inside a note, as the Explanatory note's. */
+  .note .link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   section { padding: 10px 18px 4px; }
   h3 {
     display: flex; align-items: baseline; gap: 10px; margin: 0 6px 4px; font-size: var(--t-xs); font-weight: 600;

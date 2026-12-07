@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** The build "Only what I can use now" was left on for: Add skill opens with it on again there
+   *  (the picker is drawn anew each time it opens), and off for any other build. */
+  let usableKept: string | undefined;
+</script>
+
 <script lang="ts">
   import GemIcon from "./GemIcon.svelte";
   import SkillSuggestions from "./SkillSuggestions.svelte";
@@ -54,9 +60,15 @@
   let kind = $state("All");
   let color = $state<number | null>(null);
   /** Suggestions only: just the skills whose attributes the character has now. */
-  let usable = $state(false);
-  // It hides skills without saying how many, so it is for the character it was turned on for:
-  // another build opens with it off.
+  let usable = $state(usableKept !== undefined && usableKept === app.view?.buildId);
+  $effect(() => {
+    usableKept = usable ? app.view?.buildId : undefined;
+  });
+  /** While it is on, how many skills it leaves of how many, from the suggestions. */
+  let tally = $state<{ shown: number; of: number } | null>(null);
+  let usableChip = $state<HTMLButtonElement>();
+  // It hides skills by what one character's attributes allow, so it is for the character it was
+  // turned on for: another build opens with it off.
   let usableFor = app.view?.buildId;
   $effect(() => {
     const id = app.view?.buildId;
@@ -144,7 +156,9 @@
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
       {#if suggesting}
-        <button class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now</button>
+        <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
+        <span class="sep"></span>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
       {/if}
       {#if !suggesting}
       <span class="sep"></span>
@@ -161,7 +175,11 @@
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} />
+    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
+      // The link goes once the chip is on: the keyboard moves to the chip, which now says how many it leaves.
+      usableChip?.focus();
+      usable = true;
+    }} bind:tally />
   {:else}
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>
@@ -223,6 +241,8 @@
   .chips button:hover { color: var(--ink); }
   .chips button.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .chips i { width: 8px; height: 8px; border-radius: 50%; }
+  /* How many the usable-only chip leaves, quieter than its name. */
+  .chips .count { margin-left: 2px; padding-left: 8px; border-left: 1px solid var(--rule-strong); color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
   .tier {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
