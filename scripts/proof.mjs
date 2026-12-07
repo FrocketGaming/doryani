@@ -614,7 +614,12 @@ figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; 
 figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
-.fb { margin: 8px 0 40px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.fball { margin: 24px 0 40px; }
+.fball > h3 { margin: 0 0 12px; font: italic 600 22px Georgia, serif; }
+.fball > h3 small { margin-left: 12px; font: 400 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
+.fbref { margin: 0 0 18px; }
+.fbref a { color: var(--gold); }
+.fb { margin: 8px 0 16px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
 .fb h5 { margin: 0 0 4px; font: italic 600 18px Georgia, serif; }
 .fb h5 small { margin-left: 10px; font: 400 12px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
 .fb h6 { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
@@ -680,6 +685,8 @@ document.addEventListener("change", async (event) => {
   box.closest("li").classList.toggle("picked", box.checked);
   const list = box.closest(".fb");
   list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  const all = box.closest(".fball");
+  if (all) all.querySelector("h3 .count").textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
 });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
@@ -724,8 +731,9 @@ function figure(issue, p) {
   return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
-/** An issue's Feedback list: each item on a line of its own, with a box to tick it and its pictures. */
-function feedbackBlock(key, items) {
+/** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
+ *  tick it and its pictures. */
+function feedbackBlock(key, items, heading) {
   const k = encodeURIComponent(key);
   const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
   const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}" alt="${esc(alt)}"></a></figure>`;
@@ -738,12 +746,26 @@ function feedbackBlock(key, items) {
     return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
   };
   const ticked = items.filter((f) => f.picked).length;
-  return `<div class="fb"><h5>Feedback<small>Tick what you want built: <span class="count">${ticked} ticked</span></small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
+  return `<div class="fb"><h5>${heading}<small><span class="count">${ticked} ticked</span> of ${items.length}</small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
 }
 
-/** One issue of a change: its heading, state and labels, what it was about, then its feedback
- *  (first, so that the owner sees what is waiting to be ticked), then its pictures. */
-function issueBlock(issue, hub) {
+/** A change's feedback in one place, above its issues: every issue's list, so that nothing waiting
+ *  to be ticked hides among the pictures further down. Empty when no issue has any. */
+function feedbackSection(change, hub, id) {
+  const lists = change.issues.map((issue) => ({ issue, items: feedbackOf(issue.key) })).filter((l) => l.items.length);
+  if (!lists.length) return "";
+  const all = lists.reduce((n, l) => n + l.items.length, 0);
+  const ticked = lists.reduce((n, l) => n + l.items.filter((f) => f.picked).length, 0);
+  const blocks = lists.map(({ issue, items }) => {
+    const title = hub.issues.get(issue.key)?.title;
+    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`);
+  });
+  return `<div class="fball" id="${esc(id)}"><h3>Feedback<small>${count(all, "item")} on ${count(lists.length, "issue")} · <span class="count">${ticked} ticked</span> · tick what you want built</small></h3>${blocks.join("")}</div>`;
+}
+
+/** One issue of a change: its heading, state and labels, what it was about, a pointer to its
+ *  feedback (in the change's Feedback section, above), then its pictures. */
+function issueBlock(issue, hub, fbId) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
   const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
@@ -760,7 +782,7 @@ function issueBlock(issue, hub) {
   const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
   const items = feedbackOf(issue.key);
-  const feedback = items.length ? feedbackBlock(issue.key, items) : "";
+  const feedback = items.length ? `<p class="fbref"><a href="#${esc(fbId)}">${count(items.length, "feedback item")} for this issue, ${items.filter((f) => f.picked).length} ticked: in Feedback above</a></p>` : "";
   return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
 }
 
@@ -829,7 +851,8 @@ function page(hub, token) {
       const top = `<header><h2>${title}</h2><span class="chip ${change.status}">${STATUS[change.status]}</span><span class="meta">${count(change.issues.length, "issue")} · ${count(pictures(change), "picture")}</span></header>`;
       const state = change.pr ? standing(change) : '<p class="empty">No pull request closes this issue yet, so there is nothing to accept.</p>';
       const decide = change.pr?.state === "OPEN" ? decision(change) : "";
-      return `<section id="${esc(anchor(change))}">${top}${state}${decide}${change.issues.map((issue) => issueBlock(issue, hub)).join("")}</section>`;
+      const fbId = `${anchor(change)}-feedback`;
+      return `<section id="${esc(anchor(change))}">${top}${state}${decide}${feedbackSection(change, hub, fbId)}${change.issues.map((issue) => issueBlock(issue, hub, fbId)).join("")}</section>`;
     })
     .join("");
   const problem = hub.error ? `<p class="problem">GitHub could not be asked (${esc(hub.error)}), so issues show without their state and nothing can be accepted. Reload to try again.</p>` : "";

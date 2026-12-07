@@ -235,6 +235,10 @@ try {
   html = await get();
   check("page: the feedback list, each item with a box, its pictures and a marked mock-up", html.includes('data-pick="/pick/7/1"') && html.includes("Keep names put &lt;i&gt;") && html.includes('src="/fb/7/today.png"') && html.includes("Mock-up: not built, not proof") && html.includes("<pre>line one\nline &lt;two&gt;</pre>") && html.includes("No picture: It is about timing") && !html.includes('src="/img/7/today.png"'));
   check("page: the feedback list comes before the issue's pictures", html.includes('data-pick="/pick/7/1"') && html.indexOf('data-pick="/pick/7/1"') < html.indexOf('src="/img/7/01-first.png"'));
+  // One Feedback section for the change, above its issues, with each issue's list under the issue's name.
+  const fbSection = /<div class="fball" id="([^"]+)"><h3>Feedback<small>4 items on 1 issue · <span class="count">0 ticked<\/span>/.exec(html);
+  check("page: the change's Feedback section gathers its issues' feedback, headed by each issue, counted", !!fbSection && /<div class="fb"><h5>#7[^<]*<small><span class="count">0 ticked<\/span> of 4<\/small><\/h5>/.test(html) && html.indexOf('class="fball"') < html.indexOf('data-pick="/pick/7/1"'), html.slice(html.indexOf("fball") - 40, html.indexOf("fball") + 300));
+  check("page: the issue points to its feedback in that section instead of listing it again", !!fbSection && html.includes(`<p class="fbref"><a href="#${fbSection?.[1]}">4 feedback items for this issue, 0 ticked: in Feedback above</a></p>`) && html.split('data-pick="/pick/7/1"').length === 2);
   check("feedback pictures are served", (await fetch(`${base}/fb/7/today.png`)).status === 200 && (await fetch(`${base}/fb/7/none.png`)).status === 404);
   check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
   const ticked = await post("/pick/7/2", token, "1");
