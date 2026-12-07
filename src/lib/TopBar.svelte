@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { dialogOpen } from "./escape";
   import { RotateCcw, Import, Upload, FilePlus, Copy, ChevronDown, Trash2, Undo2, Redo2, ClipboardCopy, Gamepad2, Sparkles } from "@lucide/svelte";
   import { app } from "./state.svelte";
@@ -11,6 +12,69 @@
   import SettingsMenu from "./SettingsMenu.svelte";
 
   let importing = $state(false);
+
+  // The build name's field fits its name (up to 360px, see .name). The bar goes compact (buttons
+  // without their words, the logo without the word Doryani, tighter gaps) only when the full bar
+  // would squeeze the name below the smaller of its whole width and 220px. A fixed window width
+  // can't decide this: the name, the Loadout control and the Ascendancy field are as wide as their
+  // words, so where the name gets squeezed differs from build to build. Going compact records the
+  // bar width the full bar needed. Once the bar is at least that wide, it lays itself out full for
+  // a moment, unpainted, and measures: only if the name then keeps all the width it has in the
+  // compact bar does it go back to full (otherwise it records the larger need and stays compact).
+  // So widening the window never shortens the name, not even for a frame.
+  const NAME_WIDTH = 220;
+  let barEl = $state<HTMLElement>();
+  let nameEl = $state<HTMLInputElement>();
+  let compact = $state(false);
+  $effect(() => {
+    const bar = barEl, name = nameEl;
+    if (!bar) return;
+    let need = 0;
+    /** How far the bar runs past its own width (when even a name squeezed to nothing doesn't fit). */
+    const over = () => Math.max(0, bar.scrollWidth - bar.clientWidth);
+    /** The name's whole width: its text, padding and border, however narrow the field is now. */
+    const whole = () => (name ? name.scrollWidth + name.offsetWidth - name.clientWidth : 0);
+    let named = -1;
+    const fit = () => {
+      const width = bar.clientWidth;
+      // A renamed build changes what the full bar needs: try it afresh.
+      if (whole() !== named) {
+        named = whole();
+        need = 0;
+      }
+      if (!compact) {
+        // What the full bar lacks: the name's shortfall from its due width, plus any overflow.
+        const s = (name ? Math.max(0, Math.min(whole(), NAME_WIDTH) - name.offsetWidth) : 0) + over();
+        if (s > 1) {
+          need = width + s;
+          compact = true;
+        }
+      } else if (width >= need) {
+        // Try the full bar without painting it: reading sizes lays it out at once.
+        const had = name?.offsetWidth ?? 0;
+        bar.classList.remove("compact");
+        const s = (name ? Math.max(0, had - name.offsetWidth) : 0) + over();
+        bar.classList.add("compact");
+        if (s > 1) need = width + s;
+        else compact = false;
+      }
+    };
+    // Next frame, not inside the observer's callback: changing the bar there resizes what it watches.
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    watch.observe(bar);
+    if (name) watch.observe(name);
+    // At once, before the first paint, so a narrow window never starts on the full bar. Untracked:
+    // fit reads and writes `compact`, which this effect must not come to depend on.
+    untrack(fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  });
 
   // The build list: a menu under the build name.
   let listOpen = $state(false);
@@ -100,7 +164,7 @@
   }
 </script>
 
-<header class="bar-top">
+<header class="bar-top" class:compact bind:this={barEl}>
   <div class="brand">
     <svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">
       <circle r="9.5" fill="none" stroke="var(--gold)" stroke-opacity=".45" stroke-width="1.2" />
@@ -112,7 +176,7 @@
 
   {#if b && app.tree}
     <div class="builds" bind:this={listEl}>
-      <input class="name" value={b.name} onchange={commitName} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Build name" spellcheck="false" />
+      <input class="name" bind:this={nameEl} value={b.name} onchange={commitName} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Build name" spellcheck="false" />
       <button class="open-list" class:on={listOpen} onclick={() => (listOpen = !listOpen)} aria-haspopup="menu" aria-expanded={listOpen} title="Your builds">
         <ChevronDown size={16} strokeWidth={1.8} />
       </button>
@@ -291,10 +355,12 @@
   }
   .actions button:hover { background: var(--panel-3); color: var(--ink); }
 
-  /* The name is what gives way when the bar runs short: it narrows and ends in an ellipsis rather
-     than spilling over the Loadout control beside it. */
+  /* The field fits its name, so the list chevron sits just after it, up to 360px, so a long name
+     uses room the bar has to spare. It is what gives way when the bar runs short: it narrows and
+     ends in an ellipsis rather than spilling over the Loadout control beside it. */
   .name {
-    width: 220px; min-width: 0; flex: 0 1 220px; text-overflow: ellipsis; height: 32px; padding: 0 8px; margin-left: -4px;
+    field-sizing: content; width: auto; min-width: 0; max-width: 360px; flex: 0 1 auto;
+    text-overflow: ellipsis; height: 32px; padding: 0 8px; margin-left: -4px;
     border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
     font: italic 600 17px var(--serif); color: var(--ink);
   }
@@ -322,14 +388,6 @@
 
   .spacer { flex: 1; }
 
-  /* Narrower windows: the buttons keep their icons (each has a tooltip) and drop the words, so the
-     bar never runs off the screen. */
-  @media (max-width: 1500px) {
-    .reset .txt:not(.keep) { display: none; }
-    .reset { padding: 0 9px; }
-    .bar-top { gap: 12px; }
-  }
-
   .reset {
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
     border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: transparent;
@@ -340,13 +398,16 @@
   .reset:disabled { opacity: 0.4; cursor: default; }
   .reset.icon { padding: 0 8px; }
   .reset.armed { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
-  /* Narrower still (down to the 1000px window minimum): the wordmark gives way to the logo alone
-     (still read out), the gaps tighten and the buttons go square, so the build name keeps room.
-     It comes after .reset's own rule so that it wins. */
-  @media (max-width: 1200px) {
-    .bar-top { gap: 8px; }
-    .fields { gap: 6px; }
-    .reset { padding: 0 8px; }
-    .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  }
+  /* Compact (see `compact` in the script: when the full bar would squeeze the build name): the
+     buttons keep their icons (each has a tooltip) and drop the words, going square; the wordmark
+     gives way to the logo alone (still read out); the gaps tighten. */
+  .bar-top.compact { gap: 8px; }
+  .compact .fields { gap: 6px; }
+  .compact .reset { padding: 0 8px; }
+  .compact .reset .txt:not(.keep) { display: none; }
+  /* With their words gone, the buttons keep their groups by space: undo and redo, the build
+     actions, then Reset tree on its own before Settings (16px between groups, 8px within). */
+  .compact .reset[aria-label="Redo"], .compact .reset[aria-label="Reset tree"] { margin-right: 8px; }
+  .compact .reset[aria-label="Reset tree"] { margin-left: 8px; }
+  .compact .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
