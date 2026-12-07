@@ -89,6 +89,26 @@
     app.focus(m[app.searchCursor]);
   }
 
+  /** Where focus was before it went into the message, to put it back when the message closes. */
+  let returnTo: HTMLElement | null = null;
+  function intoMessage(e: FocusEvent) {
+    if (!returnTo && e.relatedTarget instanceof HTMLElement) returnTo = e.relatedTarget;
+  }
+  function outOfMessage(e: FocusEvent) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) returnTo = null;
+  }
+  /** Close the message, from its button or with Escape, and give focus back where it was. */
+  function closeMessage() {
+    const back = returnTo;
+    returnTo = null;
+    app.dismissMessage();
+    if (back?.isConnected) back.focus();
+  }
+  /** Escape closes a message on screen, after anything that took Escape for itself. */
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+  }
+
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -104,6 +124,8 @@
     app.searchCursor = -1;
   });
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="shell">
   <TopBar />
@@ -184,17 +206,17 @@
   </main>
 
   {#if app.error}
-    <div class="toast" role="alert">
+    <div class="toast" role="alert" onfocusin={intoMessage} onfocusout={outOfMessage}>
       {app.error}
-      <button class="dismiss" onclick={() => (app.error = null)} aria-label="Close message" title="Close"><X size={14} /></button>
+      <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>
   {:else if app.notice}
-    <div class="toast note" role="status">
+    <div class="toast note" role="status" onfocusin={intoMessage} onfocusout={outOfMessage}>
       {app.notice}
       {#if app.undo}
         <button onclick={() => { const u = app.undo; app.undo = null; app.notice = null; u?.run(); }}>{app.undo.label}</button>
       {/if}
-      <button class="dismiss" onclick={() => { app.notice = null; app.undo = null; }} aria-label="Close message" title="Close"><X size={14} /></button>
+      <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>
   {/if}
 </div>

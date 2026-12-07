@@ -831,6 +831,18 @@ class AppState {
   }
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Close the message on screen now: the error, if one shows, else the note. */
+  dismissMessage() {
+    if (this.error) {
+      clearTimeout(this.errorTimer);
+      this.error = null;
+    } else {
+      clearTimeout(this.noticeTimer);
+      this.notice = null;
+      this.undo = null;
+    }
+  }
+
   /** Delete an item, keeping it recoverable for a few seconds. */
   async deleteItem(item: Item, slot: Slot | null) {
     if (await this.itemOp(api.deleteItem(item.id))) {
