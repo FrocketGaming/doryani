@@ -200,7 +200,7 @@
   {:else}
     <p class="note">{q || color !== null ? "No suggested skill matches." : usable ? "None of these is one your character can use now." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
   {/each}
-  {#if scored && !anySynergy && !q.trim() && color === null}
+  {#if scored && !anySynergy && !q.trim() && color === null && !usable}
     <p class="note">Other attacks and spells are listed under Synergy only when Path of Building finds they raise {mainGem?.name ?? "your main skill"}'s damage or your defense; none does in this build.</p>
   {/if}
   {#if later}
@@ -234,11 +234,10 @@
     display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: baseline;
     padding: 8px 6px; border-radius: var(--r-sm);
   }
-  /* The row the check-up sent the player to, for a moment after it opens. */
-  /* The mark comes on at once and fades away (the row's own transition), as the eye moves off. */
   .row { transition: background-color 120ms var(--ease-out); }
-  /* The landing mark is a layer of its own under the row's content, so it can fade gently as it
-     leaves while hover keeps the house 120ms. */
+  /* The row the check-up sent the player to is marked for a moment after it opens. The mark is a
+     layer of its own under the row's content, so it can fade gently as it leaves while hover
+     keeps the house 120ms. */
   .row { position: relative; isolation: isolate; }
   .row::before {
     content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
