@@ -20,8 +20,9 @@
   const mainActive = $derived(Math.max(0, Number(group.pob?.mainActiveSkill ?? 1) - 1));
   const isMainGroup = $derived(app.view?.mainSkill === group.id);
   /** Path of Building calculates the main skill only. For any other skill the figure Doryani
-   *  holds is its own rough estimate, which mustn't stand where PoB's number would. */
-  const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held) && !isMainGroup);
+   *  holds is its own rough estimate, which mustn't stand where PoB's number would: nor while PoB
+   *  works out a newly opened build, when it is about to take over. */
+  const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held ?? app.awaitingEngine) && !isMainGroup);
   let armRemove = $state(false);
 
   // Weapon sets: a skill is used with set I, set II or both.
@@ -119,6 +120,12 @@
           <span class="label">Damage</span>
           <small class="why">Path of Building works out the main skill's damage. Make this the main skill to see its numbers.</small>
         </div>
+      {:else if dmg && dmg.kind !== "None" && app.awaitingEngine}
+        <div class="fig" title="Path of Building is working out this skill's damage">
+          <span class="label">Damage</span>
+          <strong class="coming"><span class="spin" aria-hidden="true"></span></strong>
+          <small>Path of Building is working this out.</small>
+        </div>
       {:else if dmg && dmg.kind !== "None"}
         <div class="fig">
           <span class="label">{dmg.headline?.label ?? "Hit DPS"}</span>
@@ -129,7 +136,7 @@
       {/if}
       <div class="fig">
         <span class="label">Cost</span>
-        <strong>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
+        <strong class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
         {#if view.spirit && lvl?.spirit && view.spirit !== lvl.spirit}<small>{lvl.spirit} base, changed by supports</small>{/if}
         {#if view.manaCost && lvl?.mana && view.manaCost !== lvl.mana}<small title="The gem's own cost at this level, before supports and your other cost modifiers">{lvl.mana} before supports and modifiers</small>{/if}
         {#if !view.spirit && !view.manaCost && view.manaPerSecond}
@@ -264,6 +271,9 @@
   .fig small { font-size: var(--t-xs); color: var(--ink-3); }
   .fig .why { font-size: var(--t-sm); max-width: 34ch; color: var(--ink-2); }
   .fig .state { color: var(--ink-2); }
+  /* A figure Path of Building has yet to work out for a newly opened build: dimmed like a held one. */
+  .fig .pending { opacity: 0.6; }
+  .fig .coming { display: flex; align-items: center; min-height: 1.5em; }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
   /* The work on the left (header included), the gem's card on the right from the top; the card
      goes underneath when it's narrow, and out of the way of the list of supports to add. */
