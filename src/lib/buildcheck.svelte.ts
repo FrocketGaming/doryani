@@ -15,6 +15,9 @@ export interface Finding {
   group: "problem" | "unused" | "upgrade";
   title: string;
   detail?: string;
+  /** What the fix costs (the Spirit a skill reserves): shown after the detail in plain ink, so an
+   *  upgrade's gold is only what it gives. */
+  cost?: string;
   /** Where the fix is. */
   go?: () => void;
   /** A fix that can be made from here. */
@@ -273,7 +276,8 @@ class Checkup {
       gain: top.score,
       f: {
         id: "spirit-skill", group: "upgrade" as const, title: `Spend free Spirit on ${name}`,
-        detail: `${parts.join(", ")} · reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} Spirit`,
+        detail: parts.join(", "),
+        cost: `reserves ${c.gem.levels[c.level - 1]?.spirit ?? 0} Spirit`,
         go: () => (app.tab = "skills"),
         act: { label: "Add", title: `Add ${name} at level ${c.level}`, run: () => app.skillOp(api.addSkill(c.gem.id, c.level)) },
       },

@@ -58,7 +58,7 @@
             <div class="row {g}">
               <button class="what" disabled={!f.go} onclick={f.go} title={f.go ? "Show me" : ""}>
                 <span class="title"><Explained text={f.title} /></span>
-                {#if f.detail}<span class="detail"><Explained text={f.detail} /></span>{/if}
+                {#if f.detail || f.cost}<span class="detail">{#if f.detail}<Explained text={f.detail} />{/if}{#if f.cost}<span class="cost">{f.detail ? " · " : ""}<Explained text={f.cost} /></span>{/if}</span>{/if}
               </button>
               {#if f.act}<button class="act" onclick={f.act.run} title={f.act.title}>{f.act.label}</button>{/if}
             </div>
@@ -99,6 +99,8 @@
   /* Under the eye the figure turns amber, as a hovered stat row's does: gold on the amber wash
      falls short of 4.5:1 in the light theme. */
   .upgrade .what:hover:not(:disabled) .detail, .upgrade .what:focus-visible .detail { color: var(--amber); }
+  /* What an upgrade costs is not what it gives: plain ink, not the gain's gold or amber. */
+  .detail .cost { color: var(--ink-2); font-weight: 400; }
   .act {
     flex: none; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: none; color: var(--ink-2); font-size: var(--t-sm); white-space: nowrap; cursor: pointer;
