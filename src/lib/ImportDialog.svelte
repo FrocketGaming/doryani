@@ -2,6 +2,7 @@
   import { X, TriangleAlert, Check } from "@lucide/svelte";
   import { api, type ImportReport } from "./api";
   import { app } from "./state.svelte";
+  import { isLink, withScheme } from "./links";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -17,7 +18,6 @@
     return () => dialog.close();
   });
 
-  const isLink = (s: string) => /^https?:\/\//i.test(s.trim());
 
   // Read what was pasted: links are downloaded first, then the code is previewed.
   let seq = 0;
@@ -31,7 +31,7 @@
     try {
       let c = input.trim();
       if (isLink(c)) {
-        const url = await api.linkUrl(c);
+        const url = await api.linkUrl(withScheme(c));
         c = await api.fetchBuildCode(url);
       }
       const r = await api.importPreview(c);

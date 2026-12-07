@@ -103,6 +103,7 @@
         <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
         Include campaign quest spirit (+100)
       </label>
+      <p class="from">More Spirit comes from gear (a sceptre, or Spirit on body armour or an amulet) and from passives. <button class="to-items" onclick={() => (app.tab = "items")}>Go to Items</button></p>
     </div>
 
     <h2 class="label">Skills<span>{groups.length}</span></h2>
@@ -190,6 +191,9 @@
   .warn { margin: 6px 0 0; font-size: var(--t-xs); color: var(--rose); }
   .quest { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--t-xs); color: var(--ink-3); cursor: pointer; }
   .quest input { accent-color: var(--ink-2); }
+  /* DESIGN.md, "Explanatory note": ink-2 text, its action an underlined ink link at 600. */
+  .from { margin: 6px 0 0; font-size: var(--t-xs); color: var(--ink-2); line-height: 1.5; }
+  .to-items { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
   h2 { display: flex; justify-content: space-between; margin: 18px 2px 8px; }
   h2 span { font-weight: 500; letter-spacing: 0; }

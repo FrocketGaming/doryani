@@ -6,11 +6,13 @@
 
   let { onpick, oncancel, title = "Add a skill" }: { onpick: (id: string) => void; oncancel?: () => void; title?: string } = $props();
 
+  /** Skills that reserve Spirit while active (auras, heralds, persistent minions and the like). */
+  const usesSpirit = (g: GemDef): boolean => g.types.includes("Persistent") || g.levels.some((l) => (l.spirit ?? 0) > 0);
   const KINDS: [string, (g: GemDef) => boolean][] = [
     ["All", () => true],
     ["Spells", (g) => g.gemType === "Spell"],
     ["Attacks", (g) => g.gemType === "Attack"],
-    ["Persistent", (g) => g.types.includes("Persistent") || (g.levels[0]?.spirit ?? 0) > 0],
+    ["Spirit", (g) => usesSpirit(g)],
     ["Minions", (g) => g.gemType === "Minion" || g.types.includes("Minion")],
     ["Other", (g) => !["Spell", "Attack", "Minion"].includes(g.gemType)],
   ];
@@ -40,7 +42,7 @@
     return pickable
       .filter(test)
       .filter((g) => color === null || g.color === color)
-      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.tags.some((t) => t.toLowerCase().includes(needle)) || (g.weaponReq ?? "").toLowerCase().includes(needle));
+      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.tags.some((t) => t.toLowerCase().includes(needle)) || (g.weaponReq ?? "").toLowerCase().includes(needle) || (usesSpirit(g) && "spirit".includes(needle)));
   });
   const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
   /** Skills the uncut gem level keeps out of the list. */

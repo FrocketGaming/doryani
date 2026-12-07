@@ -4,6 +4,7 @@
 // side (and item comparisons), so the two columns are measured the same way.
 import { api, engineCalc, enginePreview, type ConfigOption, type ImportReport, type StatMeta, type VersusView } from "./api";
 import { app } from "./state.svelte";
+import { isLink, withScheme } from "./links";
 import { compare, type Values } from "./items/compare.svelte";
 
 class VersusStore {
@@ -40,7 +41,7 @@ class VersusStore {
     this.error = null;
     try {
       let code = text;
-      if (/^https?:\/\//i.test(code)) code = await api.fetchBuildCode(await api.linkUrl(code));
+      if (isLink(code)) code = await api.fetchBuildCode(await api.linkUrl(withScheme(code)));
       const r = await api.versusLoad(code);
       if (mine !== this.loadSeq) return;
       this.view = r.view;
