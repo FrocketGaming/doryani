@@ -930,7 +930,7 @@
 
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && closeMenu()} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && menu) { e.preventDefault(); closeMenu(); } }} />
 
 <div class="chart" bind:this={host}>
   <canvas

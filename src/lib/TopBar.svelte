@@ -223,7 +223,7 @@
   <SettingsMenu />
 </header>
 
-<svelte:window onpointerdown={closeList} onkeydown={(e) => e.key === "Escape" && ((listOpen = false), (exportOpen = false))} />
+<svelte:window onpointerdown={closeList} onkeydown={(e) => { if (e.key === "Escape" && (listOpen || exportOpen)) { e.preventDefault(); listOpen = false; exportOpen = false; } }} />
 
 {#if starter.open}
   <StartGuide />

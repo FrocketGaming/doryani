@@ -121,6 +121,7 @@
       if (e.key !== "Escape" || app.tab !== "items" || !showingCard || e.defaultPrevented) return;
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+      e.preventDefault();
       back();
     };
     window.addEventListener("paste", onPaste);

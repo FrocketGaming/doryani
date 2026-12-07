@@ -107,9 +107,16 @@
     app.dismissMessage();
     if (back?.isConnected) back.focus();
   }
-  /** Escape closes a message on screen, after anything that took Escape for itself. */
+  /** Escape closes a message on screen, but only an Escape nothing else took: whatever is open over
+   *  it goes first (a dialog closes itself; a menu, a picker, an open item or the search box marks
+   *  the key as used), and a second press closes the message. The check waits until every handler
+   *  has seen the key, since the order of the window's handlers isn't fixed. */
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+    if (e.key !== "Escape" || !(app.error || app.notice)) return;
+    const dialogOpen = !!document.querySelector("dialog[open]");
+    setTimeout(() => {
+      if (!dialogOpen && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+    });
   }
 
   function onSearchKey(e: KeyboardEvent) {
@@ -117,6 +124,7 @@
       e.preventDefault();
       step(e.shiftKey ? -1 : 1);
     } else if (e.key === "Escape") {
+      e.preventDefault();
       app.search = "";
       searchEl?.blur();
     }

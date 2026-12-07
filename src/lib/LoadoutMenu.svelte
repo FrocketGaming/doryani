@@ -68,7 +68,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === "Escape" && close()} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open) { e.preventDefault(); close(); } }} />
 
 <div class="loadout" bind:this={el}>
   <span class="label">Loadout</span>

@@ -18,7 +18,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === "Escape" && (open = false)} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => { if (e.key === "Escape" && open) { e.preventDefault(); open = false; } }} />
 
 {#snippet toggle(label: string, note: string, on: boolean, flip: () => void)}
   <div class="row">
