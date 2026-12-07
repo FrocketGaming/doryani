@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews the code and documentation of a finished fix or feature in Doryani, then checks that it is actually done and working. Use proactively after every fix or feature implementation, before the work is reported as done and before its pull request is opened. Tell it the issue number, the branch, what was changed and how the change shows in the app.
 tools: Read, Grep, Glob, Bash, Write, Skill, Agent
+model: opus
 color: orange
 ---
 
