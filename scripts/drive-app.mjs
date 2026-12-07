@@ -68,9 +68,12 @@ drag <x1> <y1> <x2> <y2>  press, move and release
 wheel <x> <y> <dy> [alt]  scroll at a point (negative dy zooms the tree in)
 type <text>               type into whatever has focus
 fill <target> <text>      click a field, replace what is in it
-key <keys>                Enter, Escape, Tab, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
+key <keys>                Enter, Escape, Tab, F6, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
                           Git Bash turns a lone / into a folder path)
-shot <file.png>           a picture of the window's contents
+shot <file.png> [targets] a picture of the window's contents. With one or more targets, each is
+                          marked with a magenta box and the picture is cut down to them, with
+                          a margin (--pad <pixels>, 48 if not given), so it shows at once what it
+                          is about; --whole keeps the whole window, boxes drawn
 errors                    console errors and uncaught exceptions since the last look (kept from the
                           moment start finishes; what the app logged while starting is not seen)
 size <width> <height>     resize the window
@@ -83,13 +86,17 @@ run <file>                several of the commands above from a file, one a line,
                           what would follow "drive-app.mjs" on the command line: words split at spaces,
                           "double" or 'single' quotes around anything with a space in it. The quotes
                           themselves are dropped, so put a selector or a script that has double quotes
-                          in it inside single quotes. A line starting with # is a note. Each
+                          in it inside single quotes. An eval line keeps the rest of the line as
+                          it is written, spaces and quotes too. A line starting with # is a note. Each
                           line is printed before its result, and the run stops at the first line that
                           fails: the lines after it are not done. Not for start or stop.
 
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
 a tooltip; the whole of it if anything matches whole, then a whole word of it (so Import is the
 button whose tooltip starts "Import a build", not the message "Imported a build"), then a part.
+A message or a status bar (role status or alert: the message at the bottom of the window, the
+guided start's bar, the tree update banner, Game data's progress line) matches only by its whole
+text; a button in it, such as Undo, matches as any button does.
 Or css=<selector>. Every
 action prints what it landed on: read that line. Add #2, #3 ... to take the
 second or third match. Actions marked SCRIPTED are not something a hand can do: say so when you
@@ -454,8 +461,15 @@ const LOCATE = String((target) => {
     found = [...document.querySelectorAll(target.slice(4))].filter(seen);
   } else {
     const want = target.trim().toLowerCase();
+    // An element's own words: those of a message inside it (the toast, a live region) are left out,
+    // so the window around a message doesn't match what only the message says.
+    const own = (el) => {
+      let text = el.innerText;
+      for (const m of el.querySelectorAll("[role=status], [role=alert]")) text = text.replace(m.innerText, " ");
+      return text;
+    };
     const lower = (...texts) => texts.filter(Boolean).map((t) => t.trim().toLowerCase());
-    const shown = (el) => lower(el.getAttribute("aria-label"), el.innerText, el.getAttribute("placeholder"));
+    const shown = (el) => lower(el.getAttribute("aria-label"), own(el), el.getAttribute("placeholder"));
     const tip = (el) => lower(el.getAttribute("title"));
     const controls = [...document.querySelectorAll("button, a, input, select, textarea, label, summary, [role], [title], [aria-label], [tabindex]")].filter(seen);
     const everything = [...document.querySelectorAll("body *")].filter((el) => seen(el) && el.innerText);
@@ -473,24 +487,61 @@ const LOCATE = String((target) => {
     // and that before a part of a word.
     const tries = [
       () => controls.filter((el) => shown(el).includes(want)),
-      () => everything.filter((el) => el.innerText.trim().toLowerCase() === want),
+      () => everything.filter((el) => own(el).trim().toLowerCase() === want),
       () => controls.filter((el) => tip(el).includes(want)),
       () => controls.filter((el) => word(shown(el))),
-      () => everything.filter((el) => word(lower(el.innerText))),
+      () => everything.filter((el) => word(lower(own(el)))),
       () => controls.filter((el) => word(tip(el))),
       () => controls.filter((el) => shown(el).some((t) => t.includes(want))),
-      () => everything.filter((el) => el.innerText.trim().toLowerCase().includes(want)),
+      () => everything.filter((el) => own(el).trim().toLowerCase().includes(want)),
       () => controls.filter((el) => tip(el).some((t) => t.includes(want))),
     ];
+    // A message's own words (the toast, a live region) are matched only whole: "New build" is not
+    // the message "Imported ... as a new build". A button in it (Undo) is a control like any other.
+    const message = (el) => !el.matches("button, a, input, select, textarea") && el.closest("[role=status], [role=alert]");
     found = [];
-    for (const attempt of tries) {
+    for (const [i, attempt] of tries.entries()) {
       found = attempt();
+      if (i > 2) found = found.filter((el) => !message(el));
       if (found.length) break;
     }
     // An element that holds another match is the wider one: keep the innermost.
     found = found.filter((el) => !found.some((other) => other !== el && el.contains(other)));
   }
   return { found, nth };
+});
+
+/** Runs in the page: draws a box around what each target matches (above everything, not in the
+ *  way of the pointer) and gives back the area they cover, for cutting a picture down to it. A
+ *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring. */
+const MARK = String((targets, locate) => {
+  const says = [];
+  const boxes = [];
+  for (const target of targets) {
+    const { found, nth } = locate(target);
+    const el = found[nth - 1];
+    if (!el) return { missing: target };
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    says.push((el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 80));
+    boxes.push(el);
+  }
+  const rects = boxes.map((el) => el.getBoundingClientRect());
+  for (const r of rects) {
+    const m = document.createElement("div");
+    m.dataset.driveMark = "";
+    Object.assign(m.style, {
+      position: "fixed", left: r.left - 8 + "px", top: r.top - 8 + "px", width: r.width + 16 + "px", height: r.height + 16 + "px",
+      border: "3px solid #ff2bd6", borderRadius: "6px", boxShadow: "0 0 0 2px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.7)",
+      boxSizing: "border-box", pointerEvents: "none", zIndex: "2147483647",
+    });
+    document.body.appendChild(m);
+  }
+  return {
+    says,
+    left: Math.min(...rects.map((r) => r.left - 8)), top: Math.min(...rects.map((r) => r.top - 8)),
+    right: Math.max(...rects.map((r) => r.right + 8)), bottom: Math.max(...rects.map((r) => r.bottom + 8)),
+    width: innerWidth, height: innerHeight, scrollX, scrollY, dpr: devicePixelRatio,
+  };
 });
 
 /** Where a target is in the window, scrolled into view. Fails when nothing or no such match. */
@@ -530,6 +581,7 @@ async function press(page, combo) {
   if (KEYS[name.toLowerCase()]) [key, code, vk, text] = KEYS[name.toLowerCase()];
   else if (/^[a-z]$/i.test(name)) [key, code, vk, text] = [modifiers & 8 ? name.toUpperCase() : name.toLowerCase(), `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0), modifiers & 8 ? name.toUpperCase() : name.toLowerCase()];
   else if (/^[0-9]$/.test(name)) [key, code, vk, text] = [name, `Digit${name}`, name.charCodeAt(0), name];
+  else if (/^f([1-9]|1[0-2])$/i.test(name)) [key, code, vk] = [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))];
   else fail(`Unknown key "${name}".`);
   // With Ctrl, Alt or Meta held a key types nothing.
   const types = text && !(modifiers & 7);
@@ -611,9 +663,30 @@ async function act(command, args) {
       console.log(list.length ? list.map((l, i) => `#${i + 1} ${l}`).join("\n") : "Nothing on screen matches.");
     } else if (command === "shot") {
       need(1);
-      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       const file = path.resolve(args[0]);
       if (mode() === "dev" && proofPath(file)) fail(`${file} is in the proof folder, and this is the development copy. Proof pictures are taken from the built app: stop, build it, and start without "dev".`);
+      const whole = args.includes("--whole");
+      const padAt = args.indexOf("--pad");
+      const pad = padAt > 0 ? number(args[padAt + 1]) : 48;
+      const targets = args.slice(1).filter((a, i) => a !== "--whole" && a !== "--pad" && args[i] !== "--pad");
+      let clip;
+      if (targets.length) {
+        const marked = await page.evaluate(`(${MARK})(${JSON.stringify(targets)}, ${LOCATE})`);
+        if (marked.missing) fail(`"${marked.missing}": nothing on screen matches.`);
+        await sleep(60);
+        if (!whole) {
+          const [l, t, r, b] = [marked.left - pad, marked.top - pad, marked.right + pad, marked.bottom + pad].map(Math.round);
+          const x = Math.max(0, l), y = Math.max(0, t);
+          clip = { x: x + marked.scrollX, y: y + marked.scrollY, width: Math.min(marked.width, r) - x, height: Math.min(marked.height, b) - y, scale: 1 };
+        }
+        for (const s of marked.says) console.log(`marked "${s}"`);
+      }
+      let data;
+      try {
+        ({ data } = await page.send("Page.captureScreenshot", clip ? { format: "png", clip, captureBeyondViewport: false } : { format: "png" }));
+      } finally {
+        if (targets.length) await page.evaluate("document.querySelectorAll('[data-drive-mark]').forEach((m) => m.remove())");
+      }
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data, "base64"));
       console.log(file);
@@ -702,6 +775,14 @@ function words(line) {
   return out;
 }
 
+/** An eval line's script: the text as written, or, when it is one quoted string from end to end
+ *  (the old way of writing it, 'a b', with no quote of its kind inside), what is inside the quotes. 'a'+'b' is two
+ *  strings, not one, and stays as written. */
+function script(text) {
+  const quoted = /^'[^']*'$/s.test(text) || /^"[^"]*"$/s.test(text);
+  return quoted ? words(text)[0] : text;
+}
+
 /** Pauses: the milliseconds asked for, which must be a number from 0 to 60000. */
 async function wait(ms) {
   const n = Number(ms);
@@ -723,6 +804,12 @@ async function run(file) {
   for (const [i, line] of lines.entries()) {
     if (!line || line.startsWith("#")) continue;
     console.log(`> ${i + 1}: ${line}`);
+    // eval takes the rest of its line as it is, before the line is split into words, so a script
+    // keeps its spaces and quotes, an unpaired one too.
+    if (/^eval(\s|$)/.test(line)) {
+      await act("eval", [script(line.slice(4).trim())]);
+      continue;
+    }
     const split = words(line);
     if (!split) fail(`Line ${i + 1}: a quote is opened and never closed.`);
     const [step, ...rest] = split;

@@ -121,6 +121,14 @@ enhancement: a walk-through, one picture a step, in the order a player would do 
 who never opened the app could follow it. Name the files in order (`01-open-import.png`,
 `02-preview.png`).
 
+Mark what a picture is about, so the owner sees it at once rather than searching the window:
+`shot <file.png> <target> [<target> ...]` draws a box around each target and cuts the picture down
+to them, with a margin (`--pad <pixels>` for more of the surroundings). Use it for every picture
+of one control, figure or line, and for every Feedback picture. Where the surroundings are the
+point (a layout, a whole panel, where something sits on the screen), take the whole window with
+the box still drawn (`--whole`), or a marked close-up and a whole picture both. Say in the note
+what the box is around.
+
 The proof pictures of a change go in the issue's proof folder, which
 `node scripts/proof.mjs dir <issue>` prints (it is outside the repository): name them in the order
 of the walk-through, and give each its details:
