@@ -110,6 +110,7 @@ The pictures that prove a change are kept outside the repository, in `doryani-pr
 node scripts/proof.mjs dir 86          # prints the folder for issue 86: save pictures in it
 node scripts/proof.mjs add 86 a.png    # or move pictures in that were saved elsewhere
 node scripts/proof.mjs note 86 01-build.png "The Build tab: every control has a visible edge" --theme dark --window 1442x880 --stage after --by playtester
+node scripts/proof.mjs note 86 00-before.png "Before: the edges were too faint" --theme dark --window 1442x880 --stage before --by maker   # maker: whoever made the change
 node scripts/proof.mjs about 86 --problem "Control edges were too faint to see" --fix "Every control has an edge at 3:1 or better"
 node scripts/proof.mjs verdict 86,98 playtester "It worked"   # an agent's verdict on the change
 node scripts/proof.mjs verdict 86 playtester "It partly worked" --note "The name still lies on gold at the far zoom (picture 04)"
