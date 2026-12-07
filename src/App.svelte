@@ -321,11 +321,12 @@
 
   .toast.note { border-color: var(--rule-strong); }
   /* On the tree, the tree's controls hold the corner (SkyChart's .ctl, 14px in, 38px tall): the
-     message sits just above them rather than over them. */
-  .toast.above-modes { bottom: 60px; }
+     message sits just above them, lined up with their left edge (SkyChart gives it as
+     --tree-ctl-left). */
+  .toast.above-modes { left: var(--tree-ctl-left, 16px); bottom: 60px; }
   /* While a guided start's review bar is up (StartReview, which gives its top as --review-top),
-     the message sits just above the bar, on every tab. */
-  .toast.above-review { bottom: calc(var(--review-top, 138px) + 8px); }
+     the message sits just above the bar and lines up with it (22px in), on every tab. */
+  .toast.above-review { left: 22px; bottom: calc(var(--review-top, 138px) + 8px); }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
     display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;

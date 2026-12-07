@@ -9,6 +9,21 @@
   import { TreeArt } from "../art";
 
   let host: HTMLDivElement;
+  let ctl: HTMLDivElement;
+
+  // App's message stacks above the controls at the bottom left and lines up with them: give it
+  // their left edge in the window as --tree-ctl-left, kept up as the chart moves or resizes.
+  $effect(() => {
+    const root = document.documentElement;
+    const place = () => root.style.setProperty("--tree-ctl-left", `${Math.round(ctl.getBoundingClientRect().left)}px`);
+    const watch = new ResizeObserver(place);
+    watch.observe(host);
+    place();
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--tree-ctl-left");
+    };
+  });
   let canvas: HTMLCanvasElement;
   let ctx: CanvasRenderingContext2D;
   let W = $state(0), H = $state(0);
@@ -962,7 +977,7 @@
   {/if}
 
   <!-- The chart's controls: where clicks allocate, and the graticule. -->
-  <div class="ctl">
+  <div class="ctl" bind:this={ctl}>
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
       {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }] as o}
         <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as 0 | 1 | 2)}>{o.label}</button>
