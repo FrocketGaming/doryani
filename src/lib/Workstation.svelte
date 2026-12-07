@@ -223,7 +223,7 @@
               {/if}
             </button>
             <p class="facts">
-              Lv {g.active.level}{#if g.active.quality}&ensp;·&ensp;{g.active.quality}% quality{/if}{#if v?.spirit}&ensp;·&ensp;{v.spirit} spirit{:else if v?.manaCost}&ensp;·&ensp;{v.manaCost} mana{:else if v?.manaPerSecond}&ensp;·&ensp;{v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}{#if setOnly(v)}&ensp;·&ensp;<span title="Used with this weapon set only">{setOnly(v)}</span>{/if}{#if !g.enabled}&ensp;·&ensp;off{/if}
+              Lv {g.active.level}{#if g.active.quality}&ensp;·&ensp;{g.active.quality}% quality{/if}{#if v?.spirit || v?.manaCost || v?.manaPerSecond}&ensp;·&ensp;<span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span>{/if}{#if setOnly(v)}&ensp;·&ensp;<span title="Used with this weapon set only">{setOnly(v)}</span>{/if}{#if !g.enabled}&ensp;·&ensp;off{/if}
             </p>
             <!-- Skills socketed in a meta gem (Blasphemy's curse, Cast on Critical's spells) go by
                  name: they are skills of their own, not supports, and each takes a socket. -->
@@ -329,6 +329,8 @@
   .meta b { color: var(--ink-2); font-weight: 600; }
   .meta b.main { color: var(--gold); font-weight: 700; }
   .meta b.held { opacity: 0.6; }
+  /* A cost Path of Building has yet to work out for a newly opened build: dimmed like a held figure. */
+  .facts .pending { opacity: 0.6; }
   /* The main skill's DPS on its way from Path of Building: the place it will fill, quietly turning. */
   /* A DPS keeps one width, the placeholder's and the figure's alike (up to "123.4K DPS"), so Main
    *  beside it stays put when the figure arrives. */

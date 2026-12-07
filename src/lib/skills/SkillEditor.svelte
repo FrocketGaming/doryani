@@ -129,7 +129,7 @@
       {/if}
       <div class="fig">
         <span class="label">Cost</span>
-        <strong>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
+        <strong class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if view.spirit}{view.spirit} spirit{:else if view.manaCost}{view.manaCost} mana{:else if view.manaPerSecond}{perSec(view.manaPerSecond)} mana per second{:else}None{/if}</strong>
         {#if view.spirit && lvl?.spirit && view.spirit !== lvl.spirit}<small>{lvl.spirit} base, changed by supports</small>{/if}
         {#if view.manaCost && lvl?.mana && view.manaCost !== lvl.mana}<small title="The gem's own cost at this level, before supports and your other cost modifiers">{lvl.mana} before supports and modifiers</small>{/if}
         {#if !view.spirit && !view.manaCost && view.manaPerSecond}
@@ -264,6 +264,8 @@
   .fig small { font-size: var(--t-xs); color: var(--ink-3); }
   .fig .why { font-size: var(--t-sm); max-width: 34ch; color: var(--ink-2); }
   .fig .state { color: var(--ink-2); }
+  /* A figure Path of Building has yet to work out for a newly opened build: dimmed like a held one. */
+  .fig .pending { opacity: 0.6; }
   .fig.bad strong, .fig.bad small { color: var(--rose); }
   /* The work on the left (header included), the gem's card on the right from the top; the card
      goes underneath when it's narrow, and out of the way of the list of supports to add. */

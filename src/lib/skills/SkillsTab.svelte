@@ -123,7 +123,7 @@
               {:else if main && app.awaitingEngine}<span class="it coming" title="Path of Building is working out this skill's DPS">{"· "}<span class="spin small" aria-hidden="true"></span> DPS</span>{/if}
               <span class="it">{#if off || main || dps}{"· "}{/if}Lv {g.active.level}</span>
               <span class="it">· {g.supports.length + (g.socketed?.length ?? 0)}/5 sockets</span>
-              {#if v?.spirit}<span class="it">· {v.spirit} spirit</span>{:else if v?.manaCost}<span class="it">· {v.manaCost} mana</span>{:else if v?.manaPerSecond}<span class="it">· {v.manaPerSecond.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s</span>{/if}
+              {#if v?.spirit || v?.manaCost || v?.manaPerSecond}<span class="it">· <span class:pending={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's cost" : undefined}>{#if v?.spirit}{v.spirit} spirit{:else if v?.manaCost}{v.manaCost} mana{:else}{(v?.manaPerSecond ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{/if}</span></span>{/if}
               {#if setOnly(v)}<span class="it">· <span class="ws" title="Used with this weapon set only">{setOnly(v)}</span></span>{/if}
             </span>
             {#if v && (v.supportOk.some((ok) => !ok) || v.supportDupe.some((d) => d))}<span class="flag" title="Has an incompatible or duplicated support"></span>
@@ -185,7 +185,7 @@
   .spirit:not(:has(.set)).over b, .set.over b { color: var(--rose); }
   .set + .set { margin-top: 10px; }
   .spirit .nums, .spirit .bar, .dps { transition: opacity 150ms var(--ease-out); }
-  .spirit.held .nums, .spirit.held .bar, .held-dps { opacity: 0.6; }
+  .spirit.held .nums, .spirit.held .bar, .held-dps, .pending { opacity: 0.6; }
   .ws { color: var(--ink-2); }
   .warn { margin: 6px 0 0; font-size: var(--t-xs); color: var(--rose); }
   .quest { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--t-xs); color: var(--ink-3); cursor: pointer; }
