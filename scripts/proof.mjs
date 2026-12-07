@@ -292,7 +292,6 @@ function folderOf(given) {
   return path.join(ROOT, key);
 }
 
-/** The pictures of one issue, in name order, each with its size and caption. */
 /** A PNG's width and height from its header, as ` width="…" height="…"` for its <img>, so the page
  *  keeps its room before it loads (a link to an issue further down then lands where it should, not
  *  short of it as pictures above load); empty for anything else. */
@@ -310,6 +309,7 @@ function sizeAttrs(file) {
   }
 }
 
+/** The pictures of one issue, in name order, each with its size and caption. */
 function picturesOf(key) {
   const dir = path.join(ROOT, key);
   let names;
