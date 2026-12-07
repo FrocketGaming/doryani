@@ -68,7 +68,7 @@ drag <x1> <y1> <x2> <y2>  press, move and release
 wheel <x> <y> <dy> [alt]  scroll at a point (negative dy zooms the tree in)
 type <text>               type into whatever has focus
 fill <target> <text>      click a field, replace what is in it
-key <keys>                Enter, Escape, Tab, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
+key <keys>                Enter, Escape, Tab, F6, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
                           Git Bash turns a lone / into a folder path)
 shot <file.png>           a picture of the window's contents
 errors                    console errors and uncaught exceptions since the last look (kept from the
@@ -544,6 +544,7 @@ async function press(page, combo) {
   if (KEYS[name.toLowerCase()]) [key, code, vk, text] = KEYS[name.toLowerCase()];
   else if (/^[a-z]$/i.test(name)) [key, code, vk, text] = [modifiers & 8 ? name.toUpperCase() : name.toLowerCase(), `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0), modifiers & 8 ? name.toUpperCase() : name.toLowerCase()];
   else if (/^[0-9]$/.test(name)) [key, code, vk, text] = [name, `Digit${name}`, name.charCodeAt(0), name];
+  else if (/^f([1-9]|1[0-2])$/i.test(name)) [key, code, vk] = [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))];
   else fail(`Unknown key "${name}".`);
   // With Ctrl, Alt or Meta held a key types nothing.
   const types = text && !(modifiers & 7);
