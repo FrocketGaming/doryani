@@ -104,7 +104,7 @@
     <SkillSuggestions {onpick} {q} {color} />
   {:else}
   <table>
-    <thead><tr><th>Skill</th><th class="num">Tier</th><th>Type</th><th>Tags</th><th class="num">Cost</th></tr></thead>
+    <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>
     <tbody>
       {#each gems as g (g.id)}
         {@const l20 = g.levels[Math.min(g.levels.length, 20) - 1]}
@@ -114,7 +114,7 @@
             {#if g.weaponReq}<span class="weap">{g.weaponReq}</span>{/if}
           </td>
           <td class="num dim">{g.tier || "–"}</td>
-          <td class="dim">{g.gemType}</td>
+          <td class="dim type">{g.gemType}</td>
           <td class="dim tags">{g.tags.join(", ")}</td>
           <td class="num dim">{#if l20?.spirit}{l20.spirit} spirit{:else if l20?.mana}{l20.mana} mana{:else if l20?.manaPerSec}{l20.manaPerSec.toLocaleString("en-US", { maximumFractionDigits: 1 })} mana/s{:else}–{/if}</td>
         </tr>
@@ -130,7 +130,8 @@
 </section>
 
 <style>
-  .picker { min-height: 100%; }
+  /* Sized by the pane it sits in, so the table can drop its Tags column when the pane is narrow. */
+  .picker { min-height: 100%; container-type: inline-size; }
   header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
   .titlebar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   h2 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
@@ -184,6 +185,17 @@
   .weap { display: block; padding-left: 32px; font-size: var(--t-xs); color: var(--ink-3); }
   .dim { color: var(--ink-2); font-size: var(--t-sm); }
   .tags { max-width: 260px; }
+  /* In a narrow pane (a small window with the side panel open) the tags would push the table past
+     its edge and cut off the cost: they go, and the search still finds skills by them. */
+  @container (max-width: 640px) {
+    .tags { display: none; }
+  }
+  /* Narrower still, the type goes too (the Spells, Attacks and Minions chips filter by it). */
+  @container (max-width: 380px) {
+    .type { display: none; }
+    th:first-child, td:first-child { padding-left: 16px; }
+    th:last-child, td:last-child { padding-right: 16px; }
+  }
   .num { text-align: right; white-space: nowrap; }
   th.num { text-align: right; }
   .empty { padding: 18px 24px; color: var(--ink-2); }
