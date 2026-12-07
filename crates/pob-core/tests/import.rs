@@ -193,7 +193,14 @@ fn a_pob_code_imports_tree_items_and_skills() {
 
 #[test]
 fn bad_input_gets_a_clear_message() {
-    assert!(decode_code("hello there!").unwrap_err().contains("doesn't look like a build code"));
+    // Words that aren't base64, and words that happen to be ("test", "Witch build lvl 90"), say the same.
+    for words in ["hello there!", "test", "help", "Witch build lvl 90"] {
+        assert!(decode_code(words).unwrap_err().contains("doesn't look like a build code"), "{words}");
+    }
+    // A real code cut short says so.
+    let (t0, it0, g0) = (tree(), items(), gems());
+    let code = pob_code(&fixture(&t0, &it0, &g0).xml);
+    assert!(decode_code(&code[..code.len() / 2]).unwrap_err().contains("cut short"));
     let (t, it, g) = (tree(), items(), gems());
     let e = import_xml("<PathOfBuilding><Build/></PathOfBuilding>", &[("0_5", &t)], "0_5", &it, &g).unwrap_err();
     assert!(e.contains("Path of Exile 1"));

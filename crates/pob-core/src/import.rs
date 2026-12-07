@@ -67,6 +67,8 @@ pub struct ImportReport {
     pub kept: Vec<String>,
 }
 
+const NOT_A_CODE: &str = "That doesn't look like a build code. Paste the whole code from Path of Building's Import/Export tab, or a pobb.in, poe.ninja, Maxroll or Pastebin link.";
+
 /// Decode a PoB build code (or raw XML) into XML text.
 pub fn decode_code(code: &str) -> Result<String, String> {
     let code = code.trim();
@@ -81,16 +83,22 @@ pub fn decode_code(code: &str) -> Result<String, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(&cleaned)
         .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(cleaned.trim_end_matches('=')))
-        .map_err(|_| "That doesn't look like a build code. Paste the whole code from Path of Building's Import/Export tab, or a pobb.in, poe.ninja, Maxroll or Pastebin link.".to_string())?;
+        .map_err(|_| NOT_A_CODE.to_string())?;
     let mut xml = String::new();
     if flate2::read::ZlibDecoder::new(&bytes[..]).read_to_string(&mut xml).is_ok() && xml.contains('<') {
         return Ok(xml);
     }
+    // Path of Building's codes are zlib streams, which start with 0x78 ("eN" in the code): one that
+    // starts so and still doesn't open is a real code cut short. Anything else that happens to be
+    // valid base64 (plain words such as "test") isn't a code at all.
+    if bytes.first() == Some(&0x78) {
+        return Err("That code is cut short. Copy the whole code from Path of Building again and paste it here.".to_string());
+    }
     xml.clear();
-    flate2::read::DeflateDecoder::new(&bytes[..])
-        .read_to_string(&mut xml)
-        .map_err(|_| "The code decoded, but didn't decompress into a build. Is it complete?".to_string())?;
-    Ok(xml)
+    match flate2::read::DeflateDecoder::new(&bytes[..]).read_to_string(&mut xml) {
+        Ok(_) if xml.contains('<') => Ok(xml),
+        _ => Err(NOT_A_CODE.to_string()),
+    }
 }
 
 /// PoB slot names → ours.
