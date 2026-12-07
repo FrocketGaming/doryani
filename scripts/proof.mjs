@@ -894,8 +894,6 @@ function figure(issue, p) {
   return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}"${p.dims} alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
-/** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
- *  tick it and its pictures. */
 /** One line naming a ticked item in the question Accept asks: its issue, its kind and who gave it. */
 function unbuiltLine(key, f) {
   return `- ${label(key)}, ${FEEDBACK[f.agent][f.kind]} (${f.agent}): ${f.text.length > 90 ? `${f.text.slice(0, 89)}…` : f.text}`;
@@ -906,6 +904,8 @@ function unbuiltSay(n) {
   return n === 1 ? "1 ticked item isn't built yet: nothing has been pushed since you ticked it." : `${n} ticked items aren't built yet: nothing has been pushed since you ticked them.`;
 }
 
+/** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
+ *  tick it and its pictures. */
 function feedbackBlock(key, items, heading, head = "") {
   const k = encodeURIComponent(key);
   const on = head ? `?head=${head}` : "";
