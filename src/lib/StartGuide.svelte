@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   // Start from a skill: pick a class and a skill, and Path of Building builds the first version
   // around it (see start.svelte.ts). The steps stay on screen with what each one added.
   import { X, Check, Swords, Gem, Sparkles, Star, Ruler, Shirt } from "@lucide/svelte";
@@ -28,6 +29,20 @@
   });
   let gemId = $state<string | null>(null);
   let picking = $state(false);
+  /** Leave the skill list for the guide (by a pick, Escape or its close button), with focus
+   *  back on the button that opened it. */
+  async function stopPicking() {
+    picking = false;
+    await tick();
+    dialog?.querySelector<HTMLElement>("button.skill")?.focus();
+  }
+  /** Escape while choosing a skill closes the list, not the whole guide: the browser closes a
+   *  dialog on Escape only when nothing took the key first. A second Escape closes the guide. */
+  function pickerEscape(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !picking) return;
+    e.preventDefault();
+    void stopPicking();
+  }
   let points = $state(30);
   let defence = $state(true);
   /** Support sockets to fill; 0: what a character of that level usually has. */
@@ -103,16 +118,16 @@
   });
 </script>
 
-<dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()} aria-labelledby="start-title" class:wide={picking}>
+<dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()} onkeydown={pickerEscape} aria-labelledby="start-title" class:wide={picking}>
   {#if picking}
     <div class="pickwrap">
       <GemPicker
         title="Which skill is the build about?"
         onpick={(id) => {
           gemId = id;
-          picking = false;
+          void stopPicking();
         }}
-        oncancel={() => (picking = false)}
+        oncancel={stopPicking}
       />
     </div>
   {:else}

@@ -152,11 +152,20 @@
           aria-expanded={open === "DPS"}
         >
           <span class="flabel">{headLabel}</span>
-          <span class="fval big">
-            {fmt1(head?.value ?? main.dps)}
-            {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
+          <span class="fval big" class:waiting={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's DPS" : undefined}>
+            {#if app.awaitingEngine}
+              <!-- A newly opened build: Doryani's rough figure would change under the player when PoB's lands.
+                   The zero-width space gives the line the figure's height, so the cards below don't move. -->
+              <span class="spin" aria-hidden="true"></span>&#8203;
+            {:else}
+              {fmt1(head?.value ?? main.dps)}
+              {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
+            {/if}
           </span>
-          {#if main.dps > 0}
+          {#if app.awaitingEngine}
+            <!-- The line above the cards already says Path of Building is calculating; the empty line keeps the card's height. -->
+            <span class="cap" aria-hidden="true">&#8203;</span>
+          {:else if main.dps > 0}
             <span class="cap">{fmt1(main.effectiveHit)} per hit · {fmt1(main.critChance)}% crit (+{fmt1(main.critBonus)}%) · {main.speed.toFixed(2)}/s</span>
           {:else if head?.kind === "minion"}
             <span class="cap">dealt by its minions</span>
@@ -355,6 +364,7 @@
   .main-off button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .fig.dps { width: 100%; }
   .fval.big { font-size: var(--t-xl); }
+  .fval.waiting { align-items: center; }
   .types { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: var(--t-sm); }
   .types th { text-align: left; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 0 4px 4px; }
   .types td { padding: 2px 4px; color: var(--ink-2); white-space: nowrap; }
