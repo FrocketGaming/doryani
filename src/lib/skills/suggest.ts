@@ -71,11 +71,15 @@ export interface Gain {
 export function gainOf(base: SkillStats, v: SkillScore): Gain {
   if (v.error !== undefined) return { dmg: 0, own: 0, ownDps: 0, ehp: 0, regen: 0, spiritShort: 0, error: v.error, none: true };
   const frac = (now: number, was: number) => (was > 0 ? now / was - 1 : 0);
-  const ownDps = v.own ?? 0;
+  // A skill's own damage counts from 1 DPS, and from half a percent of the main skill's where
+  // there is one: a herald's stray hit isn't damage of its own worth showing.
+  const raw = v.own ?? 0;
+  const share = base.damage > 0 ? raw / base.damage : 0;
+  const counts = raw >= 1 && (base.damage <= 0 || share >= FLOOR);
   const g: Gain = {
     dmg: frac(v.damage, base.damage),
-    own: base.damage > 0 ? ownDps / base.damage : 0,
-    ownDps,
+    own: counts ? share : 0,
+    ownDps: counts ? raw : 0,
     ehp: frac(v.ehp, base.ehp),
     regen: v.manaRegen - base.manaRegen,
     // Only the Spirit this skill adds to a shortfall, not one the build already has.
@@ -83,8 +87,19 @@ export function gainOf(base: SkillStats, v: SkillScore): Gain {
     disabled: v.disabled,
     none: false,
   };
-  g.none = !g.disabled && Math.abs(g.dmg) < FLOOR && g.own < FLOOR && ownDps <= 0 && Math.abs(g.ehp) < FLOOR && Math.abs(g.regen) < 0.05;
+  g.none = !g.disabled && Math.abs(g.dmg) < FLOOR && !counts && Math.abs(g.ehp) < FLOOR && Math.abs(g.regen) < 0.05;
   return g;
+}
+
+/** Which rankings have something behind them: Defense only where some skill changes the
+ *  Effective Hit Pool, Mana only where some skill changes mana regeneration. */
+export function rankable(gains: (Gain | undefined)[]): Record<Rank, boolean> {
+  const ok = gains.filter((g): g is Gain => !!g && !g.error && !g.disabled);
+  return {
+    damage: true,
+    defense: ok.some((g) => Math.abs(g.ehp) >= FLOOR),
+    mana: ok.some((g) => Math.abs(g.regen) >= 0.05),
+  };
 }
 
 /** Higher sorts first. Damage counts a minion's own damage (a second source of it); a herald's

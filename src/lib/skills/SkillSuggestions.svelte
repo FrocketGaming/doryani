@@ -3,7 +3,7 @@
   import Explained from "../Explained.svelte";
   import { Plus } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { ROLES, RANKS, FLOOR, sections, synergy, type Candidate, type Rank } from "./suggest";
+  import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
 
   /** The picker's search and color filter apply here too. */
@@ -42,7 +42,14 @@
   });
 
   const scored = $derived(engine && !!skillScores.base);
-  const secs = $derived(sections(shown, (c) => (scored ? skillScores.gain(c) : undefined), rank));
+  const gainOf = (c: Candidate) => (scored ? skillScores.gain(c) : undefined);
+  // Defense and Mana only where some skill in the build changes them (most defensive buffs act
+  // only under a Config condition); otherwise the list ranks by damage and the menu says why.
+  const can = $derived(rankable(all.map(gainOf)));
+  const ranking = $derived<Rank>(can[rank] ? rank : "damage");
+  const secs = $derived(sections(shown, gainOf, ranking));
+  /** Whether any other skill helps, whatever the search and filters show. */
+  const anySynergy = $derived(all.some((c) => c.role === "other" && synergy(gainOf(c))));
   const about = (r: string) => ROLES.find((x) => x.role === r)!;
 
   /** "+12%", "+3.5%", "−20%"; empty for rounding noise. */
@@ -60,9 +67,9 @@
       {#if scored}Path of Building's numbers for this build, with each skill added.{/if}
     </p>
     {#if scored}
-      <label class="rank" title="What the list is ordered by, best first: your main skill's damage (and a minion's own), your Effective Hit Pool, or mana regenerated each second">
+      <label class="rank" title="What the list is ordered by, best first: your main skill's damage (and a minion's own), your Effective Hit Pool, or mana regenerated each second. Defense and Mana are offered when a skill changes them in this build: most defensive buffs only act under a condition set in Config.">
         <span>Rank by</span>
-        <select bind:value={rank}>{#each RANKS as [r, label]}<option value={r}>{label}</option>{/each}</select>
+        <select value={ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>{#each RANKS as [r, label]}<option value={r} disabled={!can[r]}>{label}{can[r] ? "" : " (none measured)"}</option>{/each}</select>
       </label>
     {/if}
   </div>
@@ -82,10 +89,10 @@
             <span class="name" style:color="var(--g-{c.gem.color})">{c.gem.name}{#if c.gem.weaponReq}<span class="weap">{c.gem.weaponReq}</span>{/if}</span>
             <span class="tags">
               {#if g && !g.error && !g.disabled}
-                {#if pct(g.dmg)}<span class="gain" class:loss={g.dmg < 0} class:second={rank !== "damage"} title="What adding it does to {mainGem?.name ?? 'your main skill'}'s damage, from Path of Building">{pct(g.dmg)} damage</span>{/if}
-                {#if g.ownDps > 0}<span class="gain second" class:lead={rank === "damage" && c.role === "minion"} title="Its own damage per second, from Path of Building">{num(g.ownDps)} DPS of its own</span>{/if}
-                {#if pct(g.ehp)}<span class="gain" class:loss={g.ehp < 0} class:second={rank !== "defense"} title="What adding it does to your Effective Hit Pool, from Path of Building">{pct(g.ehp)} Effective Hit Pool</span>{/if}
-                {#if Math.abs(g.regen) >= 0.05}<span class="gain" class:loss={g.regen < 0} class:second={rank !== "mana"} title="Mana regenerated each second, from Path of Building">{g.regen > 0 ? "+" : "−"}{Math.abs(g.regen).toFixed(1)} mana/s</span>{/if}
+                {#if pct(g.dmg)}<span class="gain" class:loss={g.dmg < 0} class:second={ranking !== "damage"} title="What adding it does to {mainGem?.name ?? 'your main skill'}'s damage, from Path of Building">{pct(g.dmg)} damage</span>{/if}
+                {#if g.ownDps > 0}<span class="gain second" class:lead={ranking === "damage" && c.role === "minion"} title="Its own damage per second, from Path of Building">{num(g.ownDps)} DPS of its own</span>{/if}
+                {#if pct(g.ehp)}<span class="gain" class:loss={g.ehp < 0} class:second={ranking !== "defense"} title="What adding it does to your Effective Hit Pool, from Path of Building">{pct(g.ehp)} Effective Hit Pool</span>{/if}
+                {#if Math.abs(g.regen) >= 0.05}<span class="gain" class:loss={g.regen < 0} class:second={ranking !== "mana"} title="Mana regenerated each second, from Path of Building">{g.regen > 0 ? "+" : "−"}{Math.abs(g.regen).toFixed(1)} mana/s</span>{/if}
                 {#if g.none}<span class="used">No change Path of Building can measure</span>{/if}
               {:else if g?.disabled}<span class="used">{g.disabled}</span>
               {:else if g?.error}<span class="used">Path of Building couldn't measure this</span>{/if}
@@ -102,7 +109,7 @@
   {:else}
     <p class="note">{q || color !== null ? "No suggested skill matches." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
   {/each}
-  {#if scored && !secs.some((s) => s.role === "other")}
+  {#if scored && !anySynergy && !q.trim() && color === null}
     <p class="note">Other attacks and spells are listed under Synergy only when Path of Building finds they raise {mainGem?.name ?? "your main skill"}'s damage or your defense; none does in this build.</p>
   {/if}
   {#if later}

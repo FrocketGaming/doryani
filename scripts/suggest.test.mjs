@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { roleOf, gainOf, rankKey, candidates, sections, synergy } from "../src/lib/skills/suggest.ts";
+import { roleOf, gainOf, rankKey, candidates, sections, synergy, rankable } from "../src/lib/skills/suggest.ts";
 import { gemLevelAt } from "../src/lib/skills/tiers.ts";
 
 const data = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../data/skills.json", import.meta.url)), "utf8"));
@@ -66,6 +66,20 @@ test("gains are measured against the build as it is", () => {
   assert.equal(gainOf(base, stats({})).none, true, "nothing changed");
   assert.equal(gainOf(base, { error: "boom" }).error, "boom");
   assert.equal(gainOf({ ...base, spiritLeft: -10 }, stats({ spiritLeft: -40 })).spiritShort, 30, "only the Spirit this skill adds to a shortfall");
+});
+
+test("a stray bit of a skill's own damage doesn't count", () => {
+  const herald = gainOf(base, stats({ own: 2 }));
+  assert.equal(herald.ownDps, 0, "2 DPS beside 1,000 is noise");
+  assert.equal(herald.none, true);
+  assert.equal(gainOf(base, stats({ own: 0.4 })).ownDps, 0);
+  assert.equal(gainOf({ ...base, damage: 0 }, stats({ damage: 0, own: 50 })).ownDps, 50, "with no main skill damage any real DPS counts");
+});
+
+test("Defense and Mana are offered only when something measured them", () => {
+  assert.deepEqual(rankable([gainOf(base, stats({ damage: 1200 })), undefined]), { damage: true, defense: false, mana: false });
+  assert.deepEqual(rankable([gainOf(base, stats({ ehp: 2200 })), gainOf(base, stats({ manaRegen: 6 }))]), { damage: true, defense: true, mana: true });
+  assert.equal(rankable([gainOf(base, stats({ ehp: 2200, disabled: "No weapon" }))]).defense, false);
 });
 
 test("a minion's own damage ranks it; a herald's doesn't", () => {
