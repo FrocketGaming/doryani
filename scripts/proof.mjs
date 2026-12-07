@@ -669,7 +669,9 @@ figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline:
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
 .jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
-.jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
+.jump .which { color: var(--ink-3); font-size: 13px; }
+/* The keys that step through the bar, shown rather than left to a hover. */
+.jump .keys { margin: 0 8px 0 2px; padding: 0 5px; border: 1px solid var(--edge); border-radius: 4px; color: var(--ink-3); font: 12px/18px ui-monospace, Consolas, monospace; cursor: help; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
 /* The part being read (where it stands, the Feedback or an issue) is the bar's only gold box, filled as the Accept button is (no bolder weight, so the bar does not shift as it moves). */
@@ -960,7 +962,7 @@ function jumpBar(change, hub, fbId, issueId) {
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
     }),
   ];
-  return `<div class="jump"><span class="which" title="[ and ] step through these">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
+  return `<div class="jump"><span class="which">${esc(which)}</span><kbd class="keys" title="Press [ and ] to step back and forward through these">[ ]</kbd>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
