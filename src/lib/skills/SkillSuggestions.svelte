@@ -5,6 +5,7 @@
   import { app } from "../state.svelte";
   import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
+  import { gemUnmet } from "./requirements";
 
   /** The picker's search and color filter apply here too. */
   let {
@@ -69,6 +70,10 @@
   const pct = (v: number) => (Math.abs(v) < FLOOR || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
   const num = (v: number) => Math.round(v).toLocaleString("en-US");
   const spiritOf = (c: Candidate) => c.gem.levels[c.level - 1]?.spirit ?? 0;
+  // The attributes a skill needs at the level it would go in that the character lacks: Path of
+  // Building measures it all the same, so the row says so.
+  const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
+  const unmetOf = (c: Candidate) => gemUnmet(c.gem, c.level, attrs);
 
   // The skill the check-up asked to show: marked a moment once its row is drawn, and kept in view
   // while marked, as scores arriving can reorder the list under it.
@@ -133,6 +138,7 @@
         {#each s.rows as c (c.gem.id)}
           {@const g = scored ? skillScores.gain(c) : undefined}
           {@const spirit = spiritOf(c)}
+          {@const unmet = unmetOf(c)}
           <li class="row" class:dim={g?.none || g?.disabled || g?.error} class:marked={marked === c.gem.id} data-gem={c.gem.id}>
             <span class="dot"><GemIcon gem={c.gem} size={22} /></span>
             <span class="head">
@@ -148,6 +154,7 @@
               {:else if g?.error}<span class="used wrap">Path of Building couldn't measure this</span>{/if}
               {#if g && g.spiritShort > 0}<span class="used over" title="Spirit this skill reserves beyond what your build has free">Needs {g.spiritShort} more Spirit</span>
               {:else if spirit}<span class="used">{spirit} Spirit</span>{/if}
+              {#if unmet.length}<span class="used over" title="Attributes this skill needs at level {c.level} that your character doesn't have">Needs {unmet.join(", ")}</span>{/if}
               <span class="used">Level {c.level}</span>
             </span>
             </span>
