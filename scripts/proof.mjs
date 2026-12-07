@@ -671,7 +671,8 @@ img { display: block; width: 100%; height: auto; }
 .jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
 .jump .which { color: var(--ink-3); font-size: 13px; }
 /* The keys that step through the bar, shown rather than left to a hover. */
-.jump .keys { margin: 0 8px 0 2px; padding: 0 5px; border: 1px solid var(--edge); border-radius: 4px; color: var(--ink-3); font: 12px/18px ui-monospace, Consolas, monospace; cursor: help; }
+.jump .keys { display: inline-flex; gap: 3px; margin: 0 8px 0 2px; cursor: help; }
+.jump .keys kbd { min-width: 18px; padding: 0 4px; border: 1px solid var(--edge); border-radius: 4px; color: var(--ink-2); font: 12px/18px ui-monospace, Consolas, monospace; text-align: center; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
 /* The part being read (where it stands, the Feedback or an issue) is the bar's only gold box, filled as the Accept button is (no bolder weight, so the bar does not shift as it moves). */
@@ -786,7 +787,9 @@ function current() {
     for (const link of bar.querySelectorAll("a[data-for]")) link.classList.toggle("on", link === on);
   }
 }
-// [ and ] step back and forward through the bar of the change on screen, as its links would.
+// [ and ] step back and forward through the parts of the page, as the bars' links would: through the
+// change on screen, and on from its last part to the next change (or back from its first to the
+// change above). At the top and the bottom of the page they do nothing.
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
@@ -795,9 +798,12 @@ document.addEventListener("keydown", (event) => {
   const bars = [...document.querySelectorAll(".jump")];
   const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= innerHeight / 3).pop() ?? bars[0];
   if (!bar) return;
-  const links = [...bar.querySelectorAll("a[data-for]")];
-  const at = links.findIndex((l) => l.classList.contains("on"));
-  const next = links[event.key === "]" ? Math.min(at + 1, links.length - 1) : Math.max(at - 1, 0)];
+  // Every bar's links in page order, from the part lit in this bar (or, with none lit, from
+  // just before its first part).
+  const links = bars.flatMap((b) => [...b.querySelectorAll("a[data-for]")]);
+  const lit = bar.querySelector("a[data-for].on");
+  const at = lit ? links.indexOf(lit) : links.indexOf(bar.querySelector("a[data-for]")) - (event.key === "]" ? 1 : 0);
+  const next = links[event.key === "]" ? at + 1 : at - 1];
   if (!next) return;
   event.preventDefault();
   next.click();
@@ -964,7 +970,7 @@ function jumpBar(change, hub, fbId, issueId) {
       return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
     }),
   ];
-  return `<div class="jump"><span class="which">${esc(which)}</span><kbd class="keys" title="Press [ and ] to step back and forward through these">[ ]</kbd>${links.filter(Boolean).join("")}</div>`;
+  return `<div class="jump"><span class="which">${esc(which)}</span><span class="keys" title="Press [ and ] to step back and forward through these"><kbd>[</kbd><kbd>]</kbd></span>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
