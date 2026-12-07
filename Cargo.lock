@@ -895,7 +895,7 @@ dependencies = [
 
 [[package]]
 name = "doryani"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "pob-bundle",
  "pob-core",
