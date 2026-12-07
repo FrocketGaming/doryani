@@ -276,7 +276,7 @@ try {
   fs.mkdirSync(path.join(proof, "77"), { recursive: true });
   fs.writeFileSync(path.join(proof, "77", "01-first.png"), PNG);
   prs([open(41, [5]), open(42, [77])]);
-  check("working records an agent at work, and the page and status say so", run("working", "77", "designer").ok && /The designer is at work on #77, since .*, 0 min ago\./.test(run("status").out) && (await get()).includes('<span class="chip running">Working</span>'), run("status").out);
+  check("working records an agent at work, and the page and status say so", run("working", "77", "designer").ok && /The designer is at work on #77, since .*, just now\./.test(run("status").out) && (await get()).includes('<span class="chip running">Working</span>'), run("status").out);
   check("working refuses an unknown agent", !run("working", "77", "tester").ok);
   check("working records nothing when one of its issues is bad", !run("working", "79,../x", "designer").ok && !fs.existsSync(path.join(proof, "79", "working.json")));
   check("working --done clears it", run("working", "77", "designer", "--done").ok && !run("status").out.includes("The designer is at work on #77") && run("status").out.includes("No designer verdict is recorded for #77"));
