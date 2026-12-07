@@ -136,7 +136,7 @@ Guide: [Skills](docs/guide/skills.md). The Skills tab.
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
 | Skill list and editor | Each skill with its damage, cost, requirements and five support sockets. Set level and quality, switch a skill on or off, **Make main skill**. **Remove** takes a skill out (a second click confirms), with an Undo on its message. The main skill is listed first. | `ui/skills/SkillsTab.svelte`, `ui/skills/SkillEditor.svelte`, `core/skills.rs`, `core/session/skills.rs` | `core:skills` |
-| Add skill | A searchable gem list, filtered by spells, attacks, persistent, minions or gem color. | `ui/skills/GemPicker.svelte`, `core/session/skills.rs` (`add_skill`) | `core:skills` |
+| Add skill | A searchable gem list, filtered by spells, attacks, Spirit, minions or gem color; searching "spirit" finds the skills that reserve Spirit. | `ui/skills/GemPicker.svelte`, `core/session/skills.rs` (`add_skill`) | `core:skills` |
 | Support compatibility | The support picker lists only supports that work with the skill, and says which other skills use the same one. | `ui/skills/SupportPicker.svelte`, `core/skills.rs`, `core/session/skills.rs` (`compatible_supports`) | `core:skills` |
 | Support suggestions | Supports are ranked by what they add, each tagged with its gain and what it does to the mana cost. **Rank by** Damage, Damage per mana or Lowest cost. Needs the engine. | `ui/skills/SupportPicker.svelte`, `engine/lua/power.rs`, `shell/commands/engine.rs` (`pob_support_power`) | `engine:support_power` |
 | Supports for your level | The picker starts with the supports a character of your level can have found; **Show every tier** and **Uncut gem level** widen it. | `ui/skills/tiers.ts`, `ui/skills/SupportPicker.svelte` | None |
