@@ -13,14 +13,15 @@
 
   let importing = $state(false);
 
-  // The bar goes compact (buttons without their words, the logo without the word Doryani, tighter
-  // gaps) only when the full bar would leave the build name less than its 220px. A fixed window
-  // width can't decide this: the Loadout control and the Ascendancy field are as wide as their
-  // names, so where the name gets squeezed differs from build to build. Going compact records the
+  // The build name's field fits its name (up to 360px, see .name). The bar goes compact (buttons
+  // without their words, the logo without the word Doryani, tighter gaps) only when the full bar
+  // would squeeze the name below the smaller of its whole width and 220px. A fixed window width
+  // can't decide this: the name, the Loadout control and the Ascendancy field are as wide as their
+  // words, so where the name gets squeezed differs from build to build. Going compact records the
   // bar width the full bar needed. Once the bar is at least that wide, it lays itself out full for
-  // a moment, unpainted, and measures: only if the name then has its whole width does it go back
-  // to full (otherwise it records the larger need and stays compact). So widening the window never
-  // shortens the name, not even for a frame.
+  // a moment, unpainted, and measures: only if the name then keeps all the width it has in the
+  // compact bar does it go back to full (otherwise it records the larger need and stays compact).
+  // So widening the window never shortens the name, not even for a frame.
   const NAME_WIDTH = 220;
   let barEl = $state<HTMLElement>();
   let nameEl = $state<HTMLInputElement>();
@@ -29,21 +30,30 @@
     const bar = barEl, name = nameEl;
     if (!bar) return;
     let need = 0;
-    // The extra room the full bar (as it is laid out now) needs: what the name lacks, plus however
-    // far the bar runs past its own width when even a name squeezed to nothing doesn't make it fit.
-    const short = () => (name ? NAME_WIDTH - name.offsetWidth : 0) + Math.max(0, bar.scrollWidth - bar.clientWidth);
+    /** How far the bar runs past its own width (when even a name squeezed to nothing doesn't fit). */
+    const over = () => Math.max(0, bar.scrollWidth - bar.clientWidth);
+    /** The name's whole width: its text, padding and border, however narrow the field is now. */
+    const whole = () => (name ? name.scrollWidth + name.offsetWidth - name.clientWidth : 0);
+    let named = -1;
     const fit = () => {
       const width = bar.clientWidth;
+      // A renamed build changes what the full bar needs: try it afresh.
+      if (whole() !== named) {
+        named = whole();
+        need = 0;
+      }
       if (!compact) {
-        const s = short();
+        // What the full bar lacks: the name's shortfall from its due width, plus any overflow.
+        const s = (name ? Math.max(0, Math.min(whole(), NAME_WIDTH) - name.offsetWidth) : 0) + over();
         if (s > 1) {
           need = width + s;
           compact = true;
         }
       } else if (width >= need) {
         // Try the full bar without painting it: reading sizes lays it out at once.
+        const had = name?.offsetWidth ?? 0;
         bar.classList.remove("compact");
-        const s = short();
+        const s = (name ? Math.max(0, had - name.offsetWidth) : 0) + over();
         bar.classList.add("compact");
         if (s > 1) need = width + s;
         else compact = false;
@@ -345,10 +355,12 @@
   }
   .actions button:hover { background: var(--panel-3); color: var(--ink); }
 
-  /* The name is what gives way when the bar runs short: it narrows and ends in an ellipsis rather
-     than spilling over the Loadout control beside it. */
+  /* The field fits its name, so the list chevron sits just after it, up to 360px, so a long name
+     uses room the bar has to spare. It is what gives way when the bar runs short: it narrows and
+     ends in an ellipsis rather than spilling over the Loadout control beside it. */
   .name {
-    width: 220px; min-width: 0; flex: 0 1 220px; text-overflow: ellipsis; height: 32px; padding: 0 8px; margin-left: -4px;
+    field-sizing: content; width: auto; min-width: 0; max-width: 360px; flex: 0 1 auto;
+    text-overflow: ellipsis; height: 32px; padding: 0 8px; margin-left: -4px;
     border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
     font: italic 600 17px var(--serif); color: var(--ink);
   }
