@@ -36,8 +36,9 @@
       { text: `${g} upgrade${g > 1 ? "s" : ""}`, n: g, bad: false },
     ].filter((x) => x.n);
   });
-  // An upgrade whose Add was pressed stays on screen until the build is scored again, but stops
-  // answering: a second click would add it twice or show a skill that is already in.
+  // An upgrade whose Add or Swap was pressed stays on screen until the build is scored again, but
+  // stops answering: a second click would add it twice or show a skill that is already in. An
+  // action that edits nothing (Find upgrades, which opens a trade search) answers again at once.
   let pressed = $state<string | null>(null);
   $effect(() => {
     void checkup.upgrades;
@@ -45,7 +46,7 @@
   });
   async function press(f: Finding) {
     pressed = f.id;
-    if ((await f.act?.run()) === false) pressed = null;
+    if ((await f.act?.run()) !== true) pressed = null;
   }
   /** What stands in for upgrade rows when there are none to show. */
   const upgradeNote = $derived(
