@@ -195,6 +195,43 @@ function commandLine(pid) {
   }
 }
 
+/** Resizes the app's own window (pid) through Windows so that the area inside it, the page, is
+ *  about width x height device pixels: restores it first if it is maximized or minimized, and keeps
+ *  its top-left corner. The browser protocol's Browser.setWindowBounds can't be used for this: in
+ *  WebView2 it shrinks and moves the page inside the window and leaves the window as it was (#260). */
+function resizeWindow(pid, width, height) {
+  const script = `
+$ErrorActionPreference = "Stop"
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class DoryaniWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+}
+"@
+[void][DoryaniWin]::SetThreadDpiAwarenessContext([IntPtr](-4))
+$h = (Get-Process -Id ${Number(pid)}).MainWindowHandle
+if ($h -eq [IntPtr]::Zero) { throw "the app has no window" }
+if ([DoryaniWin]::IsZoomed($h) -or [DoryaniWin]::IsIconic($h)) { [void][DoryaniWin]::ShowWindow($h, 9); Start-Sleep -Milliseconds 300 }
+$w = New-Object DoryaniWin+RECT; $c = New-Object DoryaniWin+RECT
+[void][DoryaniWin]::GetWindowRect($h, [ref]$w); [void][DoryaniWin]::GetClientRect($h, [ref]$c)
+$ow = ${Math.round(width)} + ($w.Right - $w.Left) - ($c.Right - $c.Left)
+$oh = ${Math.round(height)} + ($w.Bottom - $w.Top) - ($c.Bottom - $c.Top)
+if (-not [DoryaniWin]::SetWindowPos($h, [IntPtr]::Zero, $w.Left, $w.Top, $ow, $oh, 0x0014)) { throw "SetWindowPos failed" }`;
+  try {
+    execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+  } catch (e) {
+    fail(`Couldn't resize Doryani's window (pid ${pid}): ${String(e.stderr || e.message).trim().split("\n")[0]}`);
+  }
+}
+
 /** Whether the Vite server answers. */
 async function serving() {
   try {
@@ -703,11 +740,29 @@ Commit them (or put them aside) first, so that the picture shows the commit unde
       console.log(errors.length ? errors.join("\n") : "No errors since the last look.");
     } else if (command === "size") {
       need(2);
-      const { windowId } = await page.send("Browser.getWindowForTarget");
-      await page.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
-      await page.send("Browser.setWindowBounds", { windowId, bounds: { width: number(args[0]), height: number(args[1]) } });
-      await sleep(300);
-      console.log(`The page is now ${await page.evaluate("innerWidth + ' x ' + innerHeight")}.`);
+      // The window itself is resized, through Windows, so that the page inside it is width x height
+      // in the page's own pixels (as innerWidth counts them). A second step takes up any rounding.
+      const want = [number(args[0]), number(args[1])];
+      // Windows lets the window be resized below the app's smallest size (src-tauri/tauri.conf.json),
+      // which no player can do, so such a size is refused. The smallest size is in window units; the
+      // page's own pixels are those divided by the app's interface scale (Settings).
+      const conf = JSON.parse(fs.readFileSync(path.join(ROOT, "src-tauri", "tauri.conf.json"), "utf8")).app?.windows?.[0] ?? {};
+      const scale = Number(await page.evaluate(`Number(localStorage.getItem("doryani.scale")) || 1`)) || 1;
+      const least = [Math.ceil((conf.minWidth ?? 0) / scale), Math.ceil((conf.minHeight ?? 0) / scale)];
+      if (want[0] < least[0] || want[1] < least[1]) fail(`The window can't be smaller than the app allows: at this interface scale the page is at least ${least[0]} x ${least[1]}.`);
+      const { pid } = JSON.parse(fs.readFileSync(STATE, "utf8"));
+      const ratio = Number(await page.evaluate("devicePixelRatio")) || 1;
+      let ask = want;
+      for (let step = 0; step < 2; step++) {
+        resizeWindow(pid, ask[0] * ratio, ask[1] * ratio);
+        await sleep(400);
+        const got = JSON.parse(await page.evaluate("JSON.stringify([innerWidth, innerHeight])"));
+        if (got[0] === want[0] && got[1] === want[1]) break;
+        ask = [ask[0] + want[0] - got[0], ask[1] + want[1] - got[1]];
+      }
+      const now = await page.evaluate("innerWidth + ' x ' + innerHeight");
+      // The screen can still stop the window short of the size asked for.
+      console.log(`The page is now ${now}${now === `${want[0]} x ${want[1]}` ? "" : ` (asked for ${want[0]} x ${want[1]}; the window won't go to that size, maybe for the screen)`}.`);
     } else if (command === "paste") {
       need(1);
       const text = args[0].startsWith("@") ? fs.readFileSync(args[0].slice(1), "utf8") : args[0];
