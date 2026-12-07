@@ -3,15 +3,19 @@
   import Explained from "../Explained.svelte";
   import { Plus } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank } from "./suggest";
+  import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank, type Role } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
   import { gemShort } from "./requirements";
+  import type { GemDef } from "../api";
 
-  /** The picker's search and color filter apply here too. */
+  /** The picker's search, kind, color, uncut gem level and role filters apply here too. */
   let {
     onpick,
     q = "",
     color = null,
+    allow = () => true,
+    role = null,
+    roles = $bindable([]),
     focus = null,
     onfocused,
     usable = false,
@@ -21,6 +25,12 @@
     onpick: (id: string, level: number) => void;
     q?: string;
     color?: number | null;
+    /** The picker's kind and uncut gem level filters. */
+    allow?: (g: GemDef) => boolean;
+    /** Only the skills of this role (one heading). */
+    role?: Role | null;
+    /** The roles that have rows, whatever `role` says: the picker offers a chip for each. */
+    roles?: Role[];
     /** A skill to scroll to and mark once its row is drawn; `onfocused` then. */
     focus?: { id: string } | null;
     onfocused?: () => void;
@@ -47,13 +57,18 @@
 
   const all = $derived(suggestions(every));
   const later = $derived(every ? 0 : suggestions(true).length - all.length);
-  /** The search and the color filter applied; `shown` then leaves out what the character can't use. */
-  const found = $derived.by(() => {
+  /** The search and the color filter applied; `found` then keeps the chosen role, and `shown` leaves
+   *  out what the character can't use. */
+  const matched = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     return all
+      .filter((c) => allow(c.gem))
       .filter((c) => color === null || c.gem.color === color)
       .filter((c) => !needle || c.gem.name.toLowerCase().includes(needle) || c.gem.tags.some((t) => t.toLowerCase().includes(needle)) || c.gem.description.toLowerCase().includes(needle));
   });
+  const found = $derived(role === null ? matched : matched.filter((c) => c.role === role));
+  /** Whether a filter of the picker's (not the usable-only one) leaves skills out. */
+  const narrowed = $derived(role !== null || matched.length < all.length);
   const shown = $derived(usable ? found.filter((c) => !unmetOf(c).length) : found);
 
   // Score the Spirit skills first (what free Spirit is spent on), then the rest; again whenever
@@ -79,6 +94,11 @@
   const listedAll = $derived(usable ? sections(found, gainOf, ranking).flatMap((s) => s.rows) : listed);
   $effect(() => {
     tally = usable ? { shown: listed.length, of: listedAll.length } : null;
+  });
+  // Which roles have rows with the other filters as they are, so that no role chip leads to nothing.
+  const present = $derived(sections(usable ? matched.filter((c) => !unmetOf(c).length) : matched, gainOf, ranking).map((s) => s.role));
+  $effect(() => {
+    if (present.join() !== roles.join()) roles = present;
   });
   /** Whether any other skill helps, whatever the search and filters show. */
   const anySynergy = $derived(all.some((c) => c.role === "other" && synergy(gainOf(c))));
@@ -218,9 +238,9 @@
       </ul>
     </section>
   {:else}
-    <p class="note">{q || color !== null ? "No suggested skill matches." : usable ? "None of these is one your character can use now." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
+    <p class="note">{narrowed ? "No suggested skill matches." : usable ? "None of these is one your character can use now." : scored ? "No skill Path of Building measured helps this build." : "No skills to suggest."}</p>
   {/each}
-  {#if scored && !anySynergy && !q.trim() && color === null && !usable}
+  {#if scored && !anySynergy && !narrowed && !usable}
     <p class="note">Other attacks and spells are listed under Synergy only when Path of Building finds they raise {mainGem?.name ?? "your main skill"}'s damage or your defense; none does in this build.</p>
   {/if}
   {#if later}

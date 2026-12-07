@@ -10,6 +10,7 @@
   import { Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
+  import { ROLES, type Role } from "./suggest";
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
    *  the full list. `onpick` gets the gem level a suggestion was measured at. */
@@ -49,6 +50,8 @@
     ["Other", (g) => !["Spell", "Attack", "Minion"].includes(g.gemType)],
   ];
   const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
+  /** Suggested's chips, one a role heading, named short so that the row fits beside the colors. */
+  const ROLE_CHIPS: Record<Role, string> = { aura: "Auras", herald: "Heralds", buff: "Buffs", curse: "Curses & marks", minion: "Minions", warcry: "Warcries", other: "Synergy", movement: "Movement" };
 
   let q = $state("");
   // The search hint drops its examples when the field is too narrow for them, so it is never cut off
@@ -59,6 +62,10 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
+  /** Suggestions only: just the skills under one role heading. */
+  let role = $state<Role | null>(null);
+  /** The roles with skills in the suggestions, as the other filters leave them. */
+  let roles = $state<Role[]>([]);
   /** Suggestions only: just the skills whose attributes the character has now. */
   let usable = $state(usableKept !== undefined && usableKept === app.view?.buildId);
   $effect(() => {
@@ -85,7 +92,10 @@
     q = "";
     kind = "All";
     color = null;
+    role = null;
     usable = false;
+    const tier = app.gemById.get(show.id)?.tier ?? 0;
+    if (maxTier && tier > maxTier) maxTier = 0;
     focus = show;
     onshown?.();
   });
@@ -126,6 +136,11 @@
   const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
   /** Skills the uncut gem level keeps out of the list. */
   const hidden = $derived(matching.length - gems.length);
+  /** What the kind and uncut gem level filters keep, for the suggestions. */
+  const allow = $derived.by(() => {
+    const test = KINDS.find(([k]) => k === kind)![1];
+    return (g: GemDef) => test(g) && (!maxTier || g.tier <= maxTier);
+  });
 </script>
 
 <section class="picker">
@@ -145,13 +160,12 @@
       <input bind:this={searchEl} bind:value={q} placeholder={room && hintWidth > room ? "Search skills, tags or weapons" : HINT} />
       <span class="measure" aria-hidden="true" bind:offsetWidth={hintWidth}>{HINT}</span>
     </label>
+    <!-- The same row in both views: kind, color, then what the view adds, then the uncut gem level. -->
     <div class="chips">
-      {#if !suggesting}
-        {#each KINDS as [k]}
-          <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
-        {/each}
-        <span class="sep"></span>
-      {/if}
+      {#each KINDS as [k]}
+        <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
+      {/each}
+      <span class="sep"></span>
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
@@ -160,7 +174,6 @@
         <span class="sep"></span>
         <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
       {/if}
-      {#if !suggesting}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
@@ -169,13 +182,20 @@
           {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden}<span class="hid">{hidden} hidden</span>{/if}
-      {/if}
+      {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
     </div>
+    {#if suggesting}
+      <!-- One chip a heading below, for the roles that have skills as the filters above leave them. -->
+      <div class="chips roles" role="group" aria-label="Show one kind of suggestion">
+        {#each ROLES.filter((r) => roles.includes(r.role) || r.role === role) as r (r.role)}
+          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
+        {/each}
+      </div>
+    {/if}
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
+    <SkillSuggestions {onpick} {q} {color} {allow} {role} bind:roles {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
       // The link goes once the chip is on: the keyboard moves to the chip, which now says how many it leaves.
       usableChip?.focus();
       usable = true;
@@ -234,6 +254,8 @@
   .search .measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
   .search input::placeholder { color: var(--ink-3); }
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+  /* The role chips sit close under the row above: they narrow the same list. */
+  .chips.roles { margin-top: 6px; }
   .chips button {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
