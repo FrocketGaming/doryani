@@ -775,12 +775,12 @@ function words(line) {
   return out;
 }
 
-/** An eval line's script: the text as written, or, wrapped whole in one pair of quotes, what is
- *  inside them. */
+/** An eval line's script: the text as written, or, when it is one quoted string from end to end
+ *  (the old way of writing it, 'a b', with no quote of its kind inside), what is inside the quotes. 'a'+'b' is two
+ *  strings, not one, and stays as written. */
 function script(text) {
-  const parsed = words(text);
-  const wrapped = /^(["']).*\1$/s.test(text) && parsed?.length === 1;
-  return wrapped ? parsed[0] : text;
+  const quoted = /^'[^']*'$/s.test(text) || /^"[^"]*"$/s.test(text);
+  return quoted ? words(text)[0] : text;
 }
 
 /** Pauses: the milliseconds asked for, which must be a number from 0 to 60000. */
@@ -804,12 +804,15 @@ async function run(file) {
   for (const [i, line] of lines.entries()) {
     if (!line || line.startsWith("#")) continue;
     console.log(`> ${i + 1}: ${line}`);
+    // eval takes the rest of its line as it is, before the line is split into words, so a script
+    // keeps its spaces and quotes, an unpaired one too.
+    if (/^eval(\s|$)/.test(line)) {
+      await act("eval", [script(line.slice(4).trim())]);
+      continue;
+    }
     const split = words(line);
     if (!split) fail(`Line ${i + 1}: a quote is opened and never closed.`);
-    let [step, ...rest] = split;
-    // eval takes the rest of its line as it is, so a script keeps its spaces and quotes. One that is
-    // wrapped whole in quotes, as before, is unwrapped.
-    if (step === "eval") rest = [script(line.slice(line.indexOf("eval") + 4).trim())];
+    const [step, ...rest] = split;
     if (["start", "stop", "run", "help", "build-dev"].includes(step)) fail(`Line ${i + 1}: "${step}" cannot be used in a run file.`);
     if (step === "wait") await wait(rest[0]);
     else await act(step, rest);
