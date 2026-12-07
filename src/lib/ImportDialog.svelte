@@ -17,7 +17,10 @@
     return () => dialog.close();
   });
 
-  const isLink = (s: string) => /^https?:\/\//i.test(s.trim());
+  // A link copied without its https:// (pobb.in/abc) is still a link to one of the sites Import reads.
+  const SITE = /^(www\.)?(pobb\.in|poe\.ninja|maxroll\.gg|pastebin\.com)\//i;
+  const isLink = (s: string) => /^https?:\/\//i.test(s.trim()) || SITE.test(s.trim());
+  const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s.replace(/^www\./i, "")}`);
 
   // Read what was pasted: links are downloaded first, then the code is previewed.
   let seq = 0;
@@ -31,7 +34,7 @@
     try {
       let c = input.trim();
       if (isLink(c)) {
-        const url = await api.linkUrl(c);
+        const url = await api.linkUrl(withScheme(c));
         c = await api.fetchBuildCode(url);
       }
       const r = await api.importPreview(c);
