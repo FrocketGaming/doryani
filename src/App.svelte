@@ -89,6 +89,29 @@
     app.focus(m[app.searchCursor]);
   }
 
+  /** Where focus was before it went into the message, to put it back when the message closes. */
+  let returnTo: HTMLElement | null = null;
+  function intoMessage(e: FocusEvent) {
+    if (!returnTo && e.relatedTarget instanceof HTMLElement) returnTo = e.relatedTarget;
+    app.holdMessage("focus", true);
+  }
+  function outOfMessage(e: FocusEvent) {
+    if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) return;
+    returnTo = null;
+    app.holdMessage("focus", false);
+  }
+  /** Close the message, from its button or with Escape, and give focus back where it was. */
+  function closeMessage() {
+    const back = returnTo;
+    returnTo = null;
+    app.dismissMessage();
+    if (back?.isConnected) back.focus();
+  }
+  /** Escape closes a message on screen, after anything that took Escape for itself. */
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && !e.defaultPrevented && (app.error || app.notice)) closeMessage();
+  }
+
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -104,6 +127,8 @@
     app.searchCursor = -1;
   });
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="shell">
   <TopBar />
@@ -183,18 +208,22 @@
     {/if}
   </main>
 
-  {#if app.error}
-    <div class="toast" role="alert">
-      {app.error}
-      <button class="dismiss" onclick={() => (app.error = null)} aria-label="Close message" title="Close"><X size={14} /></button>
-    </div>
-  {:else if app.notice}
-    <div class="toast note" role="status">
-      {app.notice}
-      {#if app.undo}
-        <button onclick={() => { const u = app.undo; app.undo = null; app.notice = null; u?.run(); }}>{app.undo.label}</button>
+  {#if app.error || app.notice}
+    <!-- One element for an error and a note, so that a pointer resting on it still holds it when one replaces the other. -->
+    <div
+      class="toast"
+      class:note={!app.error}
+      role={app.error ? "alert" : "status"}
+      onpointerenter={() => app.holdMessage("pointer", true)}
+      onpointerleave={() => app.holdMessage("pointer", false)}
+      onfocusin={intoMessage}
+      onfocusout={outOfMessage}
+    >
+      {app.error ?? app.notice}
+      {#if !app.error && app.undo}
+        <button onclick={() => app.undoFromMessage()}>{app.undo.label}</button>
       {/if}
-      <button class="dismiss" onclick={() => { app.notice = null; app.undo = null; }} aria-label="Close message" title="Close"><X size={14} /></button>
+      <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>
   {/if}
 </div>
@@ -256,7 +285,7 @@
   .toast.note { border-color: var(--rule-strong); }
   /* Closes the message at once, so it need not be waited out over what it covers. */
   .toast .dismiss {
-    display: grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; padding: 0;
+    display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; padding: 0;
     border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer;
   }
   .toast .dismiss:hover { color: var(--ink); background: var(--panel-3); }
