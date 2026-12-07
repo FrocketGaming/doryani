@@ -754,9 +754,13 @@ async function act(button, anyway = "") {
   }
   const said = await answer.text();
   if (answer.status === 428 && anyway !== "1") {
-    // Ticks the page did not know of (made in another window since it loaded): asked about once more.
+    // Ticks the page did not know of (made in another window since it loaded): asked about once more,
+    // opening with what is new so that it does not read as the first question again. The gallery's
+    // answer is its count line, then one line an item.
     button.disabled = false;
-    if (!confirm(said + "\\n\\n" + COST)) return;
+    const lines = said.split("\\n").slice(1);
+    const opening = lines.length === 1 ? "Since this page loaded, 1 more item was ticked, and it isn't built yet:" : "Since this page loaded, " + lines.length + " more items were ticked, and they aren't built yet:";
+    if (!confirm(opening + "\\n" + lines.join("\\n") + "\\n\\n" + COST)) return;
     return act(button, "1");
   }
   if (!answer.ok) {
