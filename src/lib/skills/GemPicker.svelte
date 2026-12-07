@@ -1,7 +1,7 @@
 <script module lang="ts">
-  /** The build "Only what I can use now" was left on for: Add skill opens with it on again there
-   *  (the picker is drawn anew each time it opens), and off for any other build. */
-  let usableKept: string | undefined;
+  /** The build "Only what I can use now" was turned off for: Add skill opens with it off again there
+   *  (the picker is drawn anew each time it opens), and on for any other build. */
+  let usableOffFor: string | undefined;
 </script>
 
 <script lang="ts">
@@ -66,22 +66,25 @@
   let role = $state<Role | null>(null);
   /** The roles with skills in the suggestions, as the other filters leave them. */
   let roles = $state<Role[]>([]);
-  /** Suggestions only: just the skills whose attributes the character has now. */
-  let usable = $state(usableKept !== undefined && usableKept === app.view?.buildId);
-  $effect(() => {
-    usableKept = usable ? app.view?.buildId : undefined;
-  });
+  /** Suggestions only: just the skills whose attributes the character has now. On unless turned
+   *  off for this build: the list opens on what the character can use. */
+  let usable = $state(usableOffFor === undefined || usableOffFor !== app.view?.buildId);
+  /** The chip and the summary line's link: what they choose is kept for this build. */
+  function setUsable(on: boolean) {
+    usable = on;
+    usableOffFor = on ? undefined : app.view?.buildId;
+  }
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
-  // It hides skills by what one character's attributes allow, so it is for the character it was
-  // turned on for: another build opens with it off.
+  // It hides skills by what one character's attributes allow, so turning it off is for the
+  // character it was turned off for: another build has it on.
   let usableFor = app.view?.buildId;
   $effect(() => {
     const id = app.view?.buildId;
     if (id === usableFor) return;
     usableFor = id;
-    usable = false;
+    usable = usableOffFor !== id;
   });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
@@ -172,7 +175,7 @@
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
       {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
@@ -198,7 +201,7 @@
     <SkillSuggestions {onpick} {q} {color} {allow} {role} bind:roles {usable} {focus} onfocused={() => (focus = null)} onusable={() => {
       // The link goes once the chip is on: the keyboard moves to the chip, which now says how many it leaves.
       usableChip?.focus();
-      usable = true;
+      setUsable(true);
     }} bind:tally />
   {:else}
   <table>
