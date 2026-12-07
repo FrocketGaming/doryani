@@ -235,6 +235,17 @@ try {
   html = await get();
   check("page: the feedback list, each item with a box, its pictures and a marked mock-up", html.includes('data-pick="/pick/7/1"') && html.includes("Keep names put &lt;i&gt;") && html.includes('src="/fb/7/today.png"') && html.includes("Mock-up: not built, not proof") && html.includes("<pre>line one\nline &lt;two&gt;</pre>") && html.includes("No picture: It is about timing") && !html.includes('src="/img/7/today.png"'));
   check("page: the feedback list comes before the issue's pictures", html.includes('data-pick="/pick/7/1"') && html.indexOf('data-pick="/pick/7/1"') < html.indexOf('src="/img/7/01-first.png"'));
+  // One Feedback section for the change, above its issues, with each issue's list under the issue's name.
+  const fbSection = /<div class="fball" id="([^"]+)"><h3>Feedback<small>4 items on 1 issue · <span class="count">0 ticked<\/span>/.exec(html);
+  check("page: the change's Feedback section gathers its issues' feedback, headed by each issue, counted", !!fbSection && /<div class="fb" data-key="7"><h5>#7[^<]*<small><span class="count">0 ticked<\/span> of 4<\/small><\/h5>/.test(html) && html.indexOf('class="fball"') < html.indexOf('data-pick="/pick/7/1"'), html.slice(html.indexOf("fball") - 40, html.indexOf("fball") + 300));
+  check("page: the issue points to its feedback in that section instead of listing it again", !!fbSection && html.includes(`<p class="fbref"><a href="#${fbSection?.[1]}">4 feedback items for this issue, <span class="ticked" data-key="7">0 ticked</span>: in Feedback above</a></p>`) && html.split('data-pick="/pick/7/1"').length === 2);
+  // A bar frozen at the top of each change, linking to its Feedback and to each issue's heading.
+  const bar = [...html.matchAll(/<div class="jump"><span class="which">[^<]+<\/span>(.*?)<\/div>/g)].map((m) => m[1]).find((b) => b.includes(">#7</a>")) ?? "";
+  const issueLink = /<a class="issue" href="#([^"]+)" data-for="\1"[^>]*>#7<\/a>/.exec(bar);
+  check("page: each change has a bar linking to its Feedback and to each issue's heading", !!fbSection && bar.includes(`<a class="fbjump" href="#${fbSection?.[1]}">Feedback`) && !!issueLink && html.includes(`<h4 id="${issueLink?.[1]}">`), bar);
+  check("page: a PNG is drawn with its width and height, so a link lands where it should before pictures load", /<img loading="lazy" src="\/img\/7\/01-first\.png" width="\d+" height="\d+"/.test(html));
+  html = await get();
+  check("an issue's link to its feedback carries a ticked count the page can update", /<div class="fb" data-key="7">/.test(html) && /<span class="ticked" data-key="7">\d+ ticked<\/span>: in Feedback above/.test(html));
   check("feedback pictures are served", (await fetch(`${base}/fb/7/today.png`)).status === 200 && (await fetch(`${base}/fb/7/none.png`)).status === 404);
   check("ticking needs the token, and 1 or 0", (await post("/pick/7/2", "nope", "1"))[0] === 403 && (await post("/pick/7/2", token, "yes"))[0] === 400 && (await post("/pick/7/99", token, "1"))[0] === 404);
   const ticked = await post("/pick/7/2", token, "1");
@@ -261,6 +272,22 @@ try {
   prs([open(41, [5])]);
 
   check("delete a picture removes its note and details", (await post("/delete/5/01-first.png", token))[0] === 200 && !fs.existsSync(path.join(proof, "5", "01-first.png.json")) && !fs.existsSync(path.join(proof, "5", "01-first.png.txt")));
+  // An agent at work: shown with since when in place of no verdict, and cleared by its verdict.
+  fs.mkdirSync(path.join(proof, "77"), { recursive: true });
+  fs.writeFileSync(path.join(proof, "77", "01-first.png"), PNG);
+  prs([open(41, [5]), open(42, [77])]);
+  check("working records an agent at work, and the page and status say so", run("working", "77", "designer").ok && /The designer is at work on #77, since .*, 0 min ago\./.test(run("status").out) && (await get()).includes('<span class="chip running">Working</span>'), run("status").out);
+  check("working refuses an unknown agent", !run("working", "77", "tester").ok);
+  check("working records nothing when one of its issues is bad", !run("working", "79,../x", "designer").ok && !fs.existsSync(path.join(proof, "79", "working.json")));
+  check("working --done clears it", run("working", "77", "designer", "--done").ok && !run("status").out.includes("The designer is at work on #77") && run("status").out.includes("No designer verdict is recorded for #77"));
+  fs.mkdirSync(path.join(proof, "78"), { recursive: true });
+  fs.writeFileSync(path.join(proof, "78", "01-first.png"), PNG);
+  prs([open(41, [5]), open(43, [77, 78])]);
+  check("issues started together read as one Working line", run("working", "77,78", "playtester").ok && (await get()).split('<span class="chip running">Working</span> <small>on #77, #78</small>').length === 2, (await get()).match(/<span class="chip running">[\s\S]{0,200}/g)?.join(" | "));
+  run("working", "77,78", "playtester", "--done");
+  prs([open(41, [5]), open(42, [77])]);
+  check("the agent's verdict ends its work", run("working", "77", "designer").ok && run("verdict", "77", "designer", "Good as it is").ok && !run("status").out.includes("The designer is at work on #77"), run("status").out);
+  prs([open(41, [5])]);
   setState({ issues: "broken" });
   fs.writeFileSync(stateFile, "not json");
   html = await get();

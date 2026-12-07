@@ -84,6 +84,11 @@ verdict <issue,issue,...> <reviewer|playtester|designer> <verdict> [--note <text
                                  short or is to improve, and where it shows (name the picture),
                                  in plain words for someone who has not read the issue; for
                                  "Not needed", why the change has nothing for that agent
+working <issue,issue,...> <reviewer|playtester|designer> [--done]
+                                 say that the agent has been started on those issues (run by
+                                 whoever starts it), so the gallery shows it at work, with since
+                                 when, rather than no verdict; its verdict clears it, and --done
+                                 clears it for an agent stopped without one
 feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mockup <file>]
      [--output <text>] [--why <text>]
                                  record one suggestion, idea, dislike or question for the
@@ -186,9 +191,32 @@ function verdictsOf(key) {
   for (const [agent, rule] of Object.entries(AGENTS)) {
     const v = raw[agent];
     if (!v || typeof v !== "object" || ![...rule.pass, ...rule.other].includes(v.verdict)) continue;
-    verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "" };
+    verdicts[agent] = { verdict: v.verdict, commit: typeof v.commit === "string" ? v.commit : "", note: typeof v.note === "string" ? v.note : "", at: typeof v.at === "string" ? v.at : "" };
   }
   return verdicts;
+}
+
+/** The agents at work on an issue, as `working` recorded them: { agent: start time }. One that
+ *  has given a verdict since is no longer at work. */
+function workingOf(key) {
+  const raw = ownFolder(key) ? readJson(path.join(ROOT, key, "working.json"), {}) : {};
+  const out = {};
+  for (const agent of Object.keys(AGENTS)) {
+    const since = Date.parse(raw[agent]?.since ?? "");
+    if (!Number.isFinite(since)) continue;
+    const at = Date.parse(verdictsOf(key)[agent]?.at ?? "");
+    if (Number.isFinite(at) && at >= since) continue;
+    out[agent] = since;
+  }
+  return out;
+}
+
+/** "since 20:05, 14 min ago"; past three hours it says the agent may have stopped. */
+function sinceText(since) {
+  const mins = Math.max(0, Math.round((Date.now() - since) / 60000));
+  const clock = new Date(since).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const ago = mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
+  return `since ${clock}, ${ago}${mins >= 180 ? "; no verdict since, so it may have stopped" : ""}`;
 }
 
 /** Where an issue's feedback list is kept. */
@@ -264,6 +292,23 @@ function folderOf(given) {
   return path.join(ROOT, key);
 }
 
+/** A PNG's width and height from its header, as ` width="…" height="…"` for its <img>, so the page
+ *  keeps its room before it loads (a link to an issue further down then lands where it should, not
+ *  short of it as pictures above load); empty for anything else. */
+function sizeAttrs(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+    const head = Buffer.alloc(24);
+    if (fs.readSync(fd, head, 0, 24, 0) < 24 || head.toString("latin1", 12, 16) !== "IHDR") return "";
+    return ` width="${head.readUInt32BE(16)}" height="${head.readUInt32BE(20)}"`;
+  } catch {
+    return "";
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 /** The pictures of one issue, in name order, each with its size and caption. */
 function picturesOf(key) {
   const dir = path.join(ROOT, key);
@@ -290,7 +335,7 @@ function picturesOf(key) {
       } catch {
         // Gone since it was listed.
       }
-      return { name, size, caption, details: cleanDetails(readJson(detailsOf(file), {})) };
+      return { name, size, caption, dims: sizeAttrs(file), details: cleanDetails(readJson(detailsOf(file), {})) };
     });
 }
 
@@ -491,14 +536,20 @@ function waitsOn(change) {
   if (pr.ci === "none") waits.push("CI has not run.");
   for (const [agent, rule] of Object.entries(AGENTS)) {
     const none = [];
+    const busy = new Map();
     for (const issue of change.issues) {
       const verdict = verdictsOf(issue.key)[agent]?.verdict;
-      if (!verdict) none.push(hash(issue.key));
+      const since = workingOf(issue.key)[agent];
+      if (!verdict && since) {
+        const when = sinceText(since);
+        busy.set(when, [...(busy.get(when) ?? []), hash(issue.key)]);
+      } else if (!verdict) none.push(hash(issue.key));
       else if (!rule.pass.includes(verdict)) {
         const note = verdictsOf(issue.key)[agent].note.replace(/\s+/g, " ").trim();
         waits.push(`The ${agent} answered "${verdict}" on ${hash(issue.key)}${note ? `: ${note}` : "."}`);
       }
     }
+    for (const [when, keys] of busy) waits.push(`The ${agent} is at work on ${keys.join(", ")}, ${when}.`);
     if (none.length) waits.push(`No ${agent} verdict is recorded for ${none.join(", ")}.`);
   }
   const untold = change.issues.filter((issue) => issue.pictures.length && !(aboutOf(issue.key)?.problem && aboutOf(issue.key)?.fix)).map((issue) => hash(issue.key));
@@ -545,8 +596,11 @@ function verdictLines(change, agent) {
   const groups = new Map();
   for (const issue of change.issues) {
     const v = verdictsOf(issue.key)[agent];
-    const id = v ? JSON.stringify([v.verdict, v.note ?? "", v.commit ?? ""]) : "";
-    if (!groups.has(id)) groups.set(id, { v, keys: [] });
+    const since = workingOf(issue.key)[agent] ?? 0;
+    // Issues started together read as one line, though their times differ by a few milliseconds.
+    const minute = Math.floor(since / 60000);
+    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", minute] : ["", minute]);
+    if (!groups.has(id)) groups.set(id, { v, since, keys: [] });
     groups.get(id).keys.push(issue.key);
   }
   return [...groups.values()];
@@ -568,7 +622,7 @@ nav a:hover, nav a:focus-visible { background: var(--panel-2); border-color: var
 nav a b { color: var(--ink); font-weight: 600; }
 nav a small { display: block; color: var(--ink-3); font-size: 12px; }
 main { padding: 28px 36px 80px; min-width: 0; max-width: 1500px; }
-section { margin-bottom: 64px; scroll-margin-top: 20px; }
+section { margin-bottom: 64px; }
 section > header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--rule); }
 h2 { margin: 0; font: italic 600 24px Georgia, serif; }
 h2 a, h4 a, td a { color: var(--gold); text-decoration: none; }
@@ -614,7 +668,22 @@ figure > a { display: block; border: 1px solid var(--rule); border-radius: 6px; 
 figure > a:hover, figure > a:focus-visible { border-color: var(--edge); outline: none; }
 img { display: block; width: 100%; height: auto; }
 .empty { color: var(--ink-3); padding: 12px 0; }
-.fb { margin: 8px 0 40px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
+.jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
+.jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
+.jump a.on { border-color: var(--gold); color: var(--gold); }
+.jump a small { color: var(--ink-3); font-size: 12px; }
+.jump a.fbjump { border-color: var(--gold); color: var(--ink); }
+/* After .on and .fbjump, which would otherwise hide where the keyboard is. */
+.jump a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+h4[id], .fball, section { scroll-margin-top: var(--jump, 72px); }
+.fball { margin: 24px 0 40px; }
+.fball > h3 { margin: 0 0 12px; font: italic 600 22px Georgia, serif; }
+.fball > h3 small { margin-left: 12px; font: 400 13px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
+.fbref { margin: 0 0 18px; }
+.fbref a { color: var(--gold); }
+.fb { margin: 8px 0 16px; padding: 16px 18px 4px; border: 1px solid var(--rule); border-left: 3px solid var(--edge); border-radius: 6px; background: var(--panel); }
 .fb h5 { margin: 0 0 4px; font: italic 600 18px Georgia, serif; }
 .fb h5 small { margin-left: 10px; font: 400 12px system-ui, "Segoe UI", sans-serif; color: var(--ink-3); }
 .fb h6 { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
@@ -679,12 +748,44 @@ document.addEventListener("change", async (event) => {
   box.disabled = false;
   box.closest("li").classList.toggle("picked", box.checked);
   const list = box.closest(".fb");
-  list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  const mine = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  list.querySelector(".count").textContent = mine;
+  for (const ref of box.closest("section")?.querySelectorAll(".fbref .ticked") ?? []) if (ref.dataset.key === list.dataset.key) ref.textContent = mine;
+  const all = box.closest(".fball");
+  if (all) all.querySelector("h3 .count").textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  const bar = box.closest("section")?.querySelector(".jump .fbjump .count");
+  if (bar && all) bar.textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
 });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-url]");
   if (button) act(button);
 });
+// A link to an issue or the Feedback lands just below the frozen bar, however many lines it wraps to.
+function clearance() {
+  const tallest = Math.max(0, ...[...document.querySelectorAll(".jump")].map((bar) => bar.offsetHeight));
+  document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
+}
+// The issue being read is marked in its change's bar: the last one whose heading has passed under it.
+function current() {
+  for (const bar of document.querySelectorAll(".jump")) {
+    const edge = bar.getBoundingClientRect().bottom + 24;
+    let on = null;
+    for (const link of bar.querySelectorAll("a.issue")) {
+      const head = document.getElementById(link.dataset.for);
+      if (head && head.getBoundingClientRect().top <= edge) on = link;
+    }
+    for (const link of bar.querySelectorAll("a.issue")) link.classList.toggle("on", link === on);
+  }
+}
+let queued = false;
+addEventListener("scroll", () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; current(); });
+}, { passive: true });
+addEventListener("resize", () => { clearance(); current(); });
+clearance();
+current();
 `;
 
 const STATUS = { ready: "Ready for you", waiting: "Not ready", bare: "No pictures yet", none: "No pull request", merged: "Merged" };
@@ -721,14 +822,15 @@ function figure(issue, p) {
     p.details.by ? (p.details.by === "maker" ? "taken by whoever made the change" : `taken by the ${p.details.by}`) : "",
   ].filter(Boolean);
   const lack = lacking(p);
-  return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}" alt="${esc(p.caption || words(p.name))}"></a></figure>`;
+  return `<figure><figcaption><div class="top"><span class="name">${esc(words(p.name))}</span><span class="facts">${esc(facts.join(" · "))}</span><span class="size">${human(p.size)}</span><button data-url="/delete/${key}/${encodeURIComponent(p.name)}" data-ask="Delete the picture ${esc(p.name)}?">Delete</button></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ""}${lack.length ? `<p class="lack">Not given for this picture: ${esc(lack.join(", "))}.</p>` : ""}</figcaption><a href="${src}" target="_blank" rel="noopener"><img loading="lazy" src="${src}"${p.dims} alt="${esc(p.caption || words(p.name))}"></a></figure>`;
 }
 
-/** An issue's Feedback list: each item on a line of its own, with a box to tick it and its pictures. */
-function feedbackBlock(key, items) {
+/** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
+ *  tick it and its pictures. */
+function feedbackBlock(key, items, heading) {
   const k = encodeURIComponent(key);
   const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
-  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}" alt="${esc(alt)}"></a></figure>`;
+  const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}"${sizeAttrs(path.join(feedbackDir(key), name))} alt="${esc(alt)}"></a></figure>`;
   const item = (f) => {
     const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
     return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}"${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
@@ -738,12 +840,26 @@ function feedbackBlock(key, items) {
     return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
   };
   const ticked = items.filter((f) => f.picked).length;
-  return `<div class="fb"><h5>Feedback<small>Tick what you want built: <span class="count">${ticked} ticked</span></small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
+  return `<div class="fb" data-key="${esc(key)}"><h5>${heading}<small><span class="count">${ticked} ticked</span> of ${items.length}</small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
 }
 
-/** One issue of a change: its heading, state and labels, what it was about, then its feedback
- *  (first, so that the owner sees what is waiting to be ticked), then its pictures. */
-function issueBlock(issue, hub) {
+/** A change's feedback in one place, above its issues: every issue's list, so that nothing waiting
+ *  to be ticked hides among the pictures further down. Empty when no issue has any. */
+function feedbackSection(change, hub, id) {
+  const lists = change.issues.map((issue) => ({ issue, items: feedbackOf(issue.key) })).filter((l) => l.items.length);
+  if (!lists.length) return "";
+  const all = lists.reduce((n, l) => n + l.items.length, 0);
+  const ticked = lists.reduce((n, l) => n + l.items.filter((f) => f.picked).length, 0);
+  const blocks = lists.map(({ issue, items }) => {
+    const title = hub.issues.get(issue.key)?.title;
+    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`);
+  });
+  return `<div class="fball" id="${esc(id)}"><h3>Feedback<small>${count(all, "item")} on ${count(lists.length, "issue")} · <span class="count">${ticked} ticked</span> · tick what you want built</small></h3>${blocks.join("")}</div>`;
+}
+
+/** One issue of a change: its heading, state and labels, what it was about, a pointer to its
+ *  feedback (in the change's Feedback section, above), then its pictures. */
+function issueBlock(issue, hub, fbId, id) {
   const known = hub.issues.get(issue.key);
   const key = encodeURIComponent(issue.key);
   const name = /^\d+$/.test(issue.key) ? `<a href="${REPO_URL}/issues/${key}" target="_blank" rel="noopener">${esc(label(issue.key))}</a> ${esc(known?.title ?? "")}` : esc(issue.key);
@@ -760,8 +876,8 @@ function issueBlock(issue, hub) {
   const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
   const items = feedbackOf(issue.key);
-  const feedback = items.length ? feedbackBlock(issue.key, items) : "";
-  return `<h4><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
+  const feedback = items.length ? `<p class="fbref"><a href="#${esc(fbId)}">${count(items.length, "feedback item")} for this issue, <span class="ticked" data-key="${esc(issue.key)}">${items.filter((f) => f.picked).length} ticked</span>: in Feedback above</a></p>` : "";
+  return `<h4 id="${esc(id)}"><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
 }
 
 /** The table that says where a change stands: its pull request, CI and each agent's verdict. */
@@ -773,13 +889,15 @@ function standing(change) {
     `<tr><th>CI</th><td><span class="chip ${pr.ci}">${ci}</span></td></tr>`,
   ];
   for (const [agent, rule] of Object.entries(AGENTS)) {
-    const lines = verdictLines(change, agent).map(({ v, keys }) => {
+    const lines = verdictLines(change, agent).map(({ v, since, keys }) => {
       const on = change.issues.length > 1 ? ` <small>on ${esc(keys.map(label).join(", "))}</small>` : "";
+      const busy = since ? ` <small class="busy">· ${v ? "checking again" : "at work"} ${esc(sinceText(since))}</small>` : "";
+      if (!v && since) return `<div class="line"><span class="chip running">Working</span>${on}${busy}</div>`;
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
       const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && !onHead(v.commit, pr.head) ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
       const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
       const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
-      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${why}</div>`;
+      return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${busy}${why}</div>`;
     });
     rows.push(`<tr><th>${agent[0].toUpperCase()}${agent.slice(1)}</th><td>${lines.join("")}</td></tr>`);
   }
@@ -803,6 +921,24 @@ function decision(change) {
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}&amp;limited=1" data-ask="Accept this change with its limitation?\n\n${esc(limits)}\n\nPull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept with this limitation</button>${sendBack}<div class="waits">Everything else has passed; only the playtester found it short of the issue:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>If you are fine with that, accept it with this limitation; otherwise send it back. ${old ? `<span class="old">${esc(old)}</span> ` : ""}${earlier}</div></div>`;
   }
   return `<div class="decide"><button class="accept" disabled>Accept change</button>${sendBack}<div class="waits">Not ready to accept:<ul>${change.waits.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${earlier}</div></div>`;
+}
+
+/** A change's bar, frozen at the top of the window while the change is on screen: which change it
+ *  is, then links to where it stands, to its Feedback (with how much is ticked) and to each issue,
+ *  so that any part of a long change is a click away. */
+function jumpBar(change, hub, fbId, issueId) {
+  const items = change.issues.flatMap((issue) => feedbackOf(issue.key));
+  const ticked = items.filter((f) => f.picked).length;
+  const which = change.pr ? `Pull request #${change.pr.number}` : label(change.issues[0].key);
+  const links = [
+    `<a href="#${esc(issueId({ key: "" }).replace(/-i-$/, ""))}">Where it stands</a>`,
+    items.length ? `<a class="fbjump" href="#${esc(fbId)}">Feedback <small><span class="count">${ticked} ticked</span> of ${items.length}</small></a>` : "",
+    ...change.issues.map((issue) => {
+      const title = hub.issues.get(issue.key)?.title ?? "";
+      return `<a class="issue" href="#${esc(issueId(issue))}" data-for="${esc(issueId(issue))}"${title ? ` title="${esc(title)}"` : ""}>${esc(label(issue.key))}</a>`;
+    }),
+  ];
+  return `<div class="jump"><span class="which">${esc(which)}</span>${links.filter(Boolean).join("")}</div>`;
 }
 
 /** The whole gallery as one page. */
@@ -829,7 +965,9 @@ function page(hub, token) {
       const top = `<header><h2>${title}</h2><span class="chip ${change.status}">${STATUS[change.status]}</span><span class="meta">${count(change.issues.length, "issue")} · ${count(pictures(change), "picture")}</span></header>`;
       const state = change.pr ? standing(change) : '<p class="empty">No pull request closes this issue yet, so there is nothing to accept.</p>';
       const decide = change.pr?.state === "OPEN" ? decision(change) : "";
-      return `<section id="${esc(anchor(change))}">${top}${state}${decide}${change.issues.map((issue) => issueBlock(issue, hub)).join("")}</section>`;
+      const fbId = `${anchor(change)}-feedback`;
+      const issueId = (issue) => `${anchor(change)}-i-${issue.key}`;
+      return `<section id="${esc(anchor(change))}">${top}${jumpBar(change, hub, fbId, issueId)}${state}${decide}${feedbackSection(change, hub, fbId)}${change.issues.map((issue) => issueBlock(issue, hub, fbId, issueId(issue))).join("")}</section>`;
     })
     .join("");
   const problem = hub.error ? `<p class="problem">GitHub could not be asked (${esc(hub.error)}), so issues show without their state and nothing can be accepted. Reload to try again.</p>` : "";
@@ -1143,6 +1281,24 @@ else if (command === "dir") {
     if (found.note) entry.note = found.note;
     fs.writeFileSync(file, `${JSON.stringify({ ...readJson(file, {}), [agent]: entry }, null, 2)}\n`);
     console.log(`${label(path.basename(dir))}: ${agent} "${verdict}"${commit ? ` on ${commit.slice(0, 7)}` : ""}`);
+  }
+} else if (command === "working") {
+  const done = args.includes("--done");
+  const rest = args.filter((a) => a !== "--done");
+  const keys = String(rest[0] ?? "").split(",").filter(Boolean);
+  const agent = rest[1];
+  const stamp = new Date().toISOString();
+  if (!keys.length || !AGENTS[agent] || rest.length > 2) fail("working needs the issues (86 or 86,87) and the agent (reviewer, playtester or designer), and --done to clear it.");
+  const dirs = keys.map(folderOf);
+  for (const dir of dirs) if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === false) fail(`${dir} is a link, not a folder of its own: nothing was recorded.`);
+  for (const dir of dirs) {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "working.json");
+    const now = readJson(file, {});
+    if (done) delete now[agent];
+    else now[agent] = { since: stamp };
+    fs.writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
+    console.log(`${label(path.basename(dir))}: ${agent} ${done ? "no longer at work" : "at work"}`);
   }
 } else if (command === "feedback") {
   const { rest, found } = options(args, ["picture", "mockup", "output", "why"]);
