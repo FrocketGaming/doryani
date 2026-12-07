@@ -65,8 +65,10 @@
   };
   /** The level the chosen skill is available from. */
   const unlock = $derived(gem ? skillUnlock(gem) : null);
-  /** The sockets a character with these points usually has (the same low-side level guess the run uses). */
-  const usual = $derived(supportSocketsAt(Math.max(1, Math.floor(count * 0.8))));
+  /** The sockets of the level the hint states: the run starts on a low guess but ends with the
+   *  sockets the finished character's level allows (start.svelte.ts). Until the quest levels
+   *  arrive, the run's own low guess. */
+  const usual = $derived(supportSocketsAt(questPointLevels.length ? levelFor(count) : Math.max(1, Math.floor(count * 0.8))));
 
   const stage = $derived(starter.running ? "running" : starter.ended || starter.error || starter.steps.length ? "result" : "form");
   const plan = $derived(planner.plan);
