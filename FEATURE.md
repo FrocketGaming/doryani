@@ -161,7 +161,7 @@ Guide: [Builds](docs/guide/builds.md#compare-builds). The Compare builds tab.
 
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
-| Someone else's build beside yours | Paste a code or link: both equipment frames side by side, PoB's numbers for both with the difference, skills and supports, the configuration settings that differ, and the keystones and notables only one has. Their build is never saved. Needs the engine for the numbers. | `ui/VersusTab.svelte`, `ui/versus.svelte.ts`, `core/session/import_export.rs` (`versus_load`, `versus_get`, `versus_clear`) | `core:import` |
+| Someone else's build beside yours | Paste a code or link (with or without its https://): both equipment frames side by side, PoB's numbers for both with the difference, skills and supports, the configuration settings that differ, and the keystones and notables only one has. Their build is never saved. Needs the engine for the numbers. | `ui/VersusTab.svelte`, `ui/versus.svelte.ts`, `core/session/import_export.rs` (`versus_load`, `versus_get`, `versus_clear`) | `core:import` |
 | Try and copy their item | Hover a slot to see what their item would do in your build, click to pin the two, and copy theirs to yours. Needs the engine. | `ui/VersusTab.svelte`, `ui/items/compare.svelte.ts`, `engine/lua/preview.rs` | `engine:preview` |
 
 ## Game data updates
