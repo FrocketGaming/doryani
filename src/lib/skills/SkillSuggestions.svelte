@@ -236,8 +236,15 @@
   }
   /* The row the check-up sent the player to, for a moment after it opens. */
   /* The mark comes on at once and fades away (the row's own transition), as the eye moves off. */
-  .row { transition: background-color 500ms var(--ease-out); }
-  .row.marked { background: var(--amber-wash); transition: none; }
+  .row { transition: background-color 120ms var(--ease-out); }
+  /* The landing mark is a layer of its own under the row's content, so it can fade gently as it
+     leaves while hover keeps the house 120ms. */
+  .row { position: relative; isolation: isolate; }
+  .row::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: var(--amber-wash); opacity: 0; transition: opacity 500ms ease-in-out;
+  }
+  .row.marked::before { opacity: 1; transition: none; }
   .row:hover { background: var(--panel-2); }
   /* A row with nothing measured steps back by its description's color, not by fading: faded text
      falls below AA contrast, and the row still has an Add. */
