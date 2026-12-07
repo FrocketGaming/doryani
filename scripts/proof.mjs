@@ -671,10 +671,12 @@ img { display: block; width: 100%; height: auto; }
 .jump { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 10px 0; background: var(--ground); border-bottom: 1px solid var(--rule); }
 .jump .which { margin-right: 6px; color: var(--ink-3); font-size: 13px; }
 .jump a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 5px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); outline: none; }
+.jump a:hover, .jump a:focus-visible { border-color: var(--ink-3); color: var(--ink); }
 .jump a.on { border-color: var(--gold); color: var(--gold); }
 .jump a small { color: var(--ink-3); font-size: 12px; }
 .jump a.fbjump { border-color: var(--gold); color: var(--ink); }
+/* After .on and .fbjump, which would otherwise hide where the keyboard is. */
+.jump a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 h4[id], .fball, section { scroll-margin-top: var(--jump, 72px); }
 .fball { margin: 24px 0 40px; }
 .fball > h3 { margin: 0 0 12px; font: italic 600 22px Georgia, serif; }
