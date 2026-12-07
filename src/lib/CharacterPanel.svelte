@@ -305,7 +305,9 @@
       </div>
     {/if}
 
-    {#if calc.conditional && !pob}
+    <!-- Only while the figures stay Doryani's own (Path of Building off): while its figures are on
+         their way the line would show for a moment and vanish as they land, moving the panel below. -->
+    {#if calc.conditional && !pob && !app.awaitingEngine}
       <p class="note">{calc.conditional} conditional line{calc.conditional === 1 ? "" : "s"} (while…, on kill, minions…) not counted yet.</p>
     {/if}
   </section>
