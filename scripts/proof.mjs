@@ -786,9 +786,10 @@ function current() {
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-  // The last change that has started under the bar: in the gap after a change, still that change.
+  // The change on screen: the last one that starts in the top third of the window, so once the
+  // next change's heading is in view the keys act on it, and in a gap before then, on the one above.
   const bars = [...document.querySelectorAll(".jump")];
-  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= b.offsetHeight + 24).pop() ?? bars[0];
+  const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= innerHeight / 3).pop() ?? bars[0];
   if (!bar) return;
   const links = [...bar.querySelectorAll("a[data-for]")];
   const at = links.findIndex((l) => l.classList.contains("on"));
