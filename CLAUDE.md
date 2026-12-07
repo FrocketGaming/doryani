@@ -26,14 +26,14 @@ change shows in the app.
    for a large change), runs the tests the change can affect and checks the work against its issue. It answers "Done and working", "Done and working, with
    corrections", "Not done" or "Not verified". On "Not done", fix what it lists and run it again.
 2. The `playtester` agent (`.claude/agents/playtester.md`) runs after the reviewer has passed the
-   work. It uses the change in the built desktop app (`scripts/drive-app.mjs`) as a player would and answers "It
+   work. It uses the change in the desktop app (`scripts/drive-app.mjs`; see "Which app" below) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
    it liked and disliked. Give it the reviewer's report as well. For a change no player can see (a
    refactor, a test, a script) it walks through the part of the app the change touches, to show
    that nothing broke. Only a change that touches no part of the app (documentation, an agent
    definition) has nothing to walk through; say that plainly.
 3. The `designer` agent (`.claude/agents/designer.md`) runs after the playtester on any change
-   that alters what is on screen. It looks at the changed screens in the built desktop app and
+   that alters what is on screen. It looks at the changed screens in the desktop app and
    gives UX and UI feedback: how clear, easy and good-looking they are, and whether they keep the
    app's own character. It answers "Good as it is", "Good, with things to improve" or "Needs
    work", with defects, ranked suggestions and quality-of-life ideas. Give it the playtester's
@@ -43,9 +43,15 @@ change shows in the app.
   screen. A batch of many changes is split before it is reviewed, not after.
 - Whoever makes a change to `src/` looks at it in the app before sending it to review, and
   again after each fix. The development copy of the app shows a saved change at once, with no
-  rebuild (`node scripts/drive-app.mjs build-dev` once, then `start dev`). It is for that and
-  nothing else: the reviewer, the playtester and the designer use the built app, built from the
-  commit under review, and every verdict and proof picture comes from the built app.
+  rebuild (`node scripts/drive-app.mjs build-dev` once, then `start dev`).
+- Which app: a change only to the screens' code (`src/`) is reviewed, played and pictured in
+  the development copy, whatever its size, so that no round waits on a release build. A change
+  to the Rust code (`crates/`, `src-tauri/`) or the game data (`data/`) is reviewed in the
+  built app, built from the commit under review (`start dev` refuses to run on such a change
+  until `build-dev` is run again, so the development copy cannot show it stale). Either way
+  the agents check the commit under review: the change is committed, with nothing uncommitted
+  in `src/`, before they start (`shot` refuses a proof picture from the development copy
+  otherwise), and each one's brief says which app to use.
 - A problem the reviewer or the playtester finds in the change is fixed, and both run again on the
   fix: on what the fix changed and what sits beside it, not on the whole change again. Tell them
   what changed since their last run.
@@ -84,7 +90,7 @@ A fix, feature or enhancement is not reported as done on someone's word, and not
 alone. The report to the owner, and the pull request, carry all three of these:
 
 1. The reviewer's verdict on the code and the documentation, with its findings.
-2. The playtester's verdict on the change itself, from using it in the built desktop app.
+2. The playtester's verdict on the change itself, from using it in the desktop app (see "Which app").
 3. Pictures from the desktop app: for a fix, the screen showing it fixed (and the wrong behavior
    before it, where that can still be shown); for a feature or enhancement, a walk-through, one
    picture a step, in the order a player would do it. Give each picture's path, and show the

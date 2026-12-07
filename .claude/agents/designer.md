@@ -92,15 +92,22 @@ say so in the report and cover its ground yourself. Say in the report whether yo
 
 ## How to look
 
-You review the built desktop app, because that is what players see, with
-`node scripts/drive-app.mjs` (`help` lists its commands).
+You review the desktop app with `node scripts/drive-app.mjs` (`help` lists its commands).
+Which copy of the desktop app you use depends on what the change touches (CLAUDE.md, "Which
+app"), and your brief says which. A change only to the screens' code (`src/`) is tested in the
+development copy (`start dev`): the same desktop app, which loads its screens from this checkout
+as they are, so it needs no release build. A change to the Rust code (`crates/`, `src-tauri/`)
+or the game data (`data/`) is tested in the built app (`start`). The development copy keeps its
+own saved theme and panel sizes, apart from the built app's: set the theme you report. Not the
+browser dev server (`npm run dev` in a browser) either way: it runs the core as WebAssembly, lacks
+the desktop-only features, and is slower.
 
-1. If the playtester has just run, the build is current. If you are not sure the app matches what
-   is checked out, build it: `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`.
-2. `node scripts/drive-app.mjs start`. It copies the owner's builds aside and refuses to start
-   while another Doryani is running: if it refuses, stop and report, do not close the other one.
-   Never `start dev`: that is the development copy, for whoever is making a change, and your
-   verdict and pictures are of the built app.
+1. For the built app only: if the playtester has just run, the build is current. If you are not
+   sure it matches what is checked out, build it:
+   `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`.
+2. `node scripts/drive-app.mjs start` (the built app) or `start dev` (the development copy). It
+   copies the owner's builds aside and refuses to start while another Doryani is running: if it
+   refuses, stop and report, do not close the other one. In your report, say which copy you used.
 3. Import a character from `examples/` (click **Import**, click the box,
    `paste @examples/<file>.txt`, import) so the screens are full, not empty. Leave the owner's own
    builds alone.

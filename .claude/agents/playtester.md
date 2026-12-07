@@ -33,20 +33,26 @@ files and notes, and the issue's proof folder, for pictures.
 
 ## 2. Get the app running
 
-You test the built desktop app, because that is what players run. Not the dev server: it runs the
-core as WebAssembly in a browser, lacks the desktop-only features, and is slower.
+Which copy of the desktop app you use depends on what the change touches (CLAUDE.md, "Which
+app"), and your brief says which. A change only to the screens' code (`src/`) is tested in the
+development copy (`start dev`): the same desktop app, which loads its screens from this checkout
+as they are, so it needs no release build. A change to the Rust code (`crates/`, `src-tauri/`)
+or the game data (`data/`) is tested in the built app (`start`). The development copy keeps its
+own saved theme and panel sizes, apart from the built app's: set the theme you report. Not the
+browser dev server (`npm run dev` in a browser) either way: it runs the core as WebAssembly, lacks
+the desktop-only features, and is slower.
 
-1. **Build what is checked out**, unless you were told the built app is current or
+1. **For the built app only, build what is checked out**, unless you were told it is current or
    `target/release/doryani.exe` is newer than every source file. `env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`
    from the repository root (about five minutes from cold, less after). The variable has to be
    removed or the LuaJIT build fails; that failure is the machine's, not the change's. This is a
    test build only; installers are made by GitHub Actions. If a dev server is running it holds
    files the build needs: report it, and do not stop processes you did not start.
-2. **Start it** with `node scripts/drive-app.mjs start`. This copies the app's two data folders
-   aside (they hold the owner's own builds), then opens the app with its debugging port on. It
-   refuses to start while another Doryani is running: if so, stop and report, do not close it.
-   Never `start dev`: that is the development copy, for whoever is making a change, and your
-   verdict and pictures are of the built app.
+2. **Start it** with `node scripts/drive-app.mjs start` (the built app) or `start dev` (the
+   development copy; if it says to run `build-dev` first, run it). Either copies the app's two
+   data folders aside (they hold the owner's own builds), then opens the app with its debugging
+   port on. It refuses to start while another Doryani is running: if so, stop and report, do not
+   close it. In your report, say which copy you used.
 3. **Always finish** with `node scripts/drive-app.mjs stop`, even when the run went wrong. It
    closes the app and puts the owner's data back, so nothing you did to the build list survives.
    Read its last line: if it does not say the folders were put back, say so at the top of your

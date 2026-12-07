@@ -17,12 +17,12 @@
 // afterwards. A run that is never stopped leaves the test's builds in place and the copies in the
 // state folder `start` prints; `stop` still works later.
 //
-// The development copy is for going round on a fix: it is the same app, built into target/dev so
-// that it never replaces the built app, and it loads its pages from a Vite server that `start dev`
-// runs and `stop` ends, so a saved change to src/ shows at once. It is not what people run: its
-// page has another address, so it does not see the built app's saved theme and panel sizes. What a
-// change is reported done on is still seen in the built app: `shot` will not save a picture from
-// the development copy into the proof folder.
+// The development copy is the same app, built into target/dev so that it never replaces the built
+// app, and it loads its pages from a Vite server that `start dev` runs and `stop` ends, so a saved
+// change to src/ shows at once. Its page has another address, so it does not see the built app's
+// saved theme and panel sizes. A change only to src/ is reviewed and pictured in it (CLAUDE.md,
+// "Which app"); because it shows src/ as saved, not as committed, `shot` saves a picture into the
+// proof folder from it only while src/ has nothing uncommitted.
 //
 // Needs Node 22 or newer (global fetch and WebSocket). No dependencies.
 
@@ -57,8 +57,8 @@ const HELP = `
 start                     back up the data folders and start the built app
 build-dev                 build the development copy (target/dev): once, and after Rust changes
 start dev                 back up the data folders and start the development copy, which shows
-                          src/ as it is saved. For going round on a fix: proof pictures are taken
-                          from the built app, and shot refuses the proof folder in this mode
+                          src/ as it is saved: for a change only to src/ (CLAUDE.md, "Which app").
+                          shot saves into the proof folder only while src/ has nothing uncommitted
 stop                      close the app and put the data folders back
 text [target]             the text on screen (of one element, with a target)
 find <target>             every element a target matches, with its place in the window
@@ -340,7 +340,7 @@ async function start(mode) {
   // Start keeping console errors now, not at the first command.
   (await connect()).close();
   console.log(`Started ${dev ? "the development copy of Doryani" : "Doryani"} (pid ${child.pid}). Its data folders are copied in ${path.join(STATE_DIR, "backup")}.`);
-  if (dev) console.log("DEVELOPMENT COPY: it shows src/ as it is saved. What you see here is not proof of done; take proof pictures from the built app.");
+  if (dev) console.log("DEVELOPMENT COPY: it shows src/ as it is saved. It is for a change only to src/; a change to the Rust code or the game data is checked in the built app.");
   console.log("A window is open on the screen. Finish with: node scripts/drive-app.mjs stop");
 }
 
@@ -666,7 +666,13 @@ async function act(command, args) {
     } else if (command === "shot") {
       need(1);
       const file = path.resolve(args[0]);
-      if (mode() === "dev" && proofPath(file)) fail(`${file} is in the proof folder, and this is the development copy. Proof pictures are taken from the built app: stop, build it, and start without "dev".`);
+      if (mode() === "dev" && proofPath(file)) {
+        // The development copy shows src/ as saved: a proof picture must show what is committed.
+        const loose = execFileSync("git", ["status", "--porcelain", "--", "src"], { cwd: ROOT, encoding: "utf8" }).trim();
+        if (loose) fail(`${file} is in the proof folder, and this development copy shows src/ with changes that are not committed:
+${loose}
+Commit them (or put them aside) first, so that the picture shows the commit under review.`);
+      }
       const whole = args.includes("--whole");
       const padAt = args.indexOf("--pad");
       const pad = padAt > 0 ? number(args[padAt + 1]) : 48;

@@ -147,8 +147,10 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
 - Open the app yourself only for a reason: to confirm a fault you suspect from reading the code,
   or to check a claim about behavior that cannot be settled from the code. Do not walk through
   the change on screen: that is the playtester's run, and doing it twice is paid for twice. When
-  you do open it, use the built desktop app, never the dev server: the desktop app is what players
-  run. If you were told the built app is current, or `target/release/doryani.exe` is newer than
+  you do open it, use the desktop app, never the browser dev server: for a change only to `src/`
+  the development copy (`node scripts/drive-app.mjs start dev`, after `build-dev` if it asks),
+  for a change to `crates/`, `src-tauri/` or `data/` the built app (CLAUDE.md, "Which app").
+  For the built app: if you were told it is current, or `target/release/doryani.exe` is newer than
   every source file, use it as it is. Otherwise build what is checked out
   (`env -u NoDefaultCurrentDirectoryInExePath npx tauri build --no-bundle`, about five minutes from
   cold; a test build only), then `node scripts/drive-app.mjs start`, the driver's commands
