@@ -55,6 +55,15 @@
   let color = $state<number | null>(null);
   /** Suggestions only: just the skills whose attributes the character has now. */
   let usable = $state(false);
+  // It hides skills without saying how many, so it is for the character it was turned on for:
+  // another build opens with it off.
+  let usableFor = app.view?.buildId;
+  $effect(() => {
+    const id = app.view?.buildId;
+    if (id === usableFor) return;
+    usableFor = id;
+    usable = false;
+  });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
   let focus = $state<{ id: string } | null>(null);
