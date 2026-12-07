@@ -32,3 +32,13 @@ export function skillUnlock(gem: GemDef): { gemLevel: number; level: number } {
   const gemLevel = Math.min(Math.max(gem.tier, 1), Math.max(gem.levels.length, 1));
   return { gemLevel, level: Math.max(1, gem.levels[gemLevel - 1]?.req ?? 1) };
 }
+
+/** The highest level of `gem` (up to 20) a character of `level` can use: never below the level the
+ *  gem comes at (the uncut gem that makes it). */
+export function gemLevelAt(gem: GemDef, level: number): number {
+  let l = skillUnlock(gem).gemLevel;
+  gem.levels.slice(0, 20).forEach((g, i) => {
+    if (g.req <= level && i + 1 > l) l = i + 1;
+  });
+  return l;
+}

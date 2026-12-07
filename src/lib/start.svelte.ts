@@ -9,7 +9,7 @@ import { planner } from "./tree/plan.svelte";
 import { scopeOf, filterOf } from "./tree/heatscope";
 import { reasonFor } from "./reasons";
 import { CLASS_ATTRS, SUGGESTED, baseAttributes } from "./items/util";
-import { skillUnlock, supportSocketsAt, supportTierAt } from "./skills/tiers";
+import { gemLevelAt, supportSocketsAt, supportTierAt } from "./skills/tiers";
 
 /** A mod the plan names for a slot: what it adds in percent, or why it is listed anyway. */
 export interface StartMod {
@@ -344,11 +344,7 @@ class Starter {
       await op(api.setMainGroup(group));
       /** The highest gem level the character's level allows. */
       const fitGem = async (level: number) => {
-        // Never below the level the gem comes at (the uncut gem that makes it).
-        let l = skillUnlock(gem).gemLevel;
-        gem.levels.slice(0, 20).forEach((g, i) => {
-          if (g.req <= level && i + 1 > l) l = i + 1;
-        });
+        const l = gemLevelAt(gem, level);
         const now = app.view?.build.skills.groups.find((g) => g.id === group)?.active;
         if (now && now.level !== l) await op(api.setGem(group, null, l, now.quality));
         return l;
