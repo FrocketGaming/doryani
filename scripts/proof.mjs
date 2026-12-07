@@ -772,10 +772,12 @@ function clearance() {
   document.documentElement.style.setProperty("--jump", tallest + 16 + "px");
 }
 // The part being read is lit in its change's bar (where it stands, the Feedback or an issue): the
-// last one whose start has passed under the bar.
+// last one whose start has passed under the bar. A link lands its part at --jump, set by the
+// tallest bar on the page, so a part just landed on counts as passed under a shorter bar too.
 function current() {
+  const landed = parseFloat(document.documentElement.style.getPropertyValue("--jump")) || 0;
   for (const bar of document.querySelectorAll(".jump")) {
-    const edge = bar.getBoundingClientRect().bottom + 24;
+    const edge = Math.max(bar.getBoundingClientRect().bottom + 24, landed + 4);
     let on = null;
     for (const link of bar.querySelectorAll("a[data-for]")) {
       const head = document.getElementById(link.dataset.for);
