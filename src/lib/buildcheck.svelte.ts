@@ -119,7 +119,7 @@ export function findings(): Finding[] {
   if (!over && spare >= SPIRIT_WORTH)
     out.push({
       id: "spirit", group: "unused", title: `${Math.round(spare)} Spirit not reserved`,
-      detail: held ? `${held.name} would help, but needs ${held.need}` : "Enough for a persistent skill",
+      detail: held ? `${held.name}: ${held.gain ? `${held.gain}, ` : ""}needs ${held.need}` : "Enough for a persistent skill",
       go: () => {
         app.tab = "skills";
         if (held) app.showSkill = held.id;
@@ -144,7 +144,7 @@ class Checkup {
   scoring = $state(false);
   /** The best Spirit skill, when it is one the character lacks the attributes for and nothing
    *  it can use is worth a row: named on the unused Spirit line. */
-  spiritHeld = $state.raw<{ id: string; name: string; need: string } | null>(null);
+  spiritHeld = $state.raw<{ id: string; name: string; gain: string; need: string } | null>(null);
   private held: Checkup["spiritHeld"] = null;
   private run = 0;
   /** The build the scores (or the run in hand) are for. */
@@ -276,7 +276,7 @@ class Checkup {
     // Only a skill the character can use: one whose attributes it has (Path of Building measures
     // a skill whatever it needs, so a 7-Dex character was offered a skill needing 147 Dex).
     const attrs = ["Str", "Dex", "Int"].map((k) => v.calc.stats[k]?.value ?? 0);
-    let held: { c: (typeof list)[number]; score: number; unmet: string[] } | null = null;
+    let held: { c: (typeof list)[number]; score: number; dmg: number; ehp: number; unmet: string[] } | null = null;
     for (const c of list) {
       const g = skillScores.gain(c);
       if (!g || g.error || g.disabled || g.none || g.spiritShort > 0) continue;
@@ -287,13 +287,20 @@ class Checkup {
         // Named for what it does for the main skill and the character, not a minion's own damage:
         // a skill the build can't use yet is worth naming only if it would help what is there.
         const helps = g.dmg + 0.5 * g.ehp;
-        if (!held || helps > held.score) held = { c, score: helps, unmet };
+        if (!held || helps > held.score) held = { c, score: helps, dmg: g.dmg, ehp: g.ehp, unmet };
         continue;
       }
       if (!top || score > top.score) top = { c, score, dmg: g.dmg, own, ehp: g.ehp };
     }
     if (!top || top.score < WORTH) {
-      if (held && held.score >= WORTH) this.held = { id: held.c.gem.id, name: held.c.gem.name, need: held.unmet.join(", ") };
+      if (held && held.score >= WORTH) {
+        // What it would do, worded as the upgrade rows below word theirs.
+        const gain = [
+          held.dmg >= WORTH ? `+${pct(held.dmg)} ${gemName(main.active.gem)} damage` : "",
+          held.ehp >= WORTH ? `+${pct(held.ehp)} Effective Hit Pool` : "",
+        ].filter(Boolean).join(", ");
+        this.held = { id: held.c.gem.id, name: held.c.gem.name, gain, need: held.unmet.join(", ") };
+      }
       return null;
     }
     const { c, dmg, own, ehp } = top;

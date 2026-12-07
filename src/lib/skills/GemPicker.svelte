@@ -53,6 +53,17 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
+  /** Suggestions only: just the skills whose attributes the character has now. */
+  let usable = $state(false);
+  // It hides skills without saying how many, so it is for the character it was turned on for:
+  // another build opens with it off.
+  let usableFor = app.view?.buildId;
+  $effect(() => {
+    const id = app.view?.buildId;
+    if (id === usableFor) return;
+    usableFor = id;
+    usable = false;
+  });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
   let focus = $state<{ id: string } | null>(null);
@@ -62,6 +73,7 @@
     q = "";
     kind = "All";
     color = null;
+    usable = false;
     focus = show;
     onshown?.();
   });
@@ -131,6 +143,9 @@
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
+      {#if suggesting}
+        <button class:on={usable} aria-pressed={usable} onclick={() => (usable = !usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now</button>
+      {/if}
       {#if !suggesting}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
@@ -146,7 +161,7 @@
   </header>
 
   {#if suggesting}
-    <SkillSuggestions {onpick} {q} {color} {focus} onfocused={() => (focus = null)} />
+    <SkillSuggestions {onpick} {q} {color} {usable} {focus} onfocused={() => (focus = null)} />
   {:else}
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>

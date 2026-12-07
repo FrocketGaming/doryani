@@ -251,7 +251,7 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
   - the brand mark in the top bar.
 
 ### Secondary
-- **Eyepiece Amber** (`amber`, with `amber-wash` behind it): "under the eye". The hovered or previewed thing and what it would change: a hovered stat row (wash behind, value turns amber), traced sources (an amber ring on the tree, an amber border on a gear slot, an amber mod line), the path a click would take, the points a preview would spend (`+2` and the ghost segment on a budget meter), lines that are new from a previewed change, a pinned stat row or pinned Calcs value, and the hover state of buttons whose click applies what is being previewed (Take, Add support, a mod tier, a check-up action). The row a check-up link lands on in Add skill's suggestions takes the wash for 2 s, as the place the click led to, then fades out: it is never amber at rest. The text caret in inputs is amber.
+- **Eyepiece Amber** (`amber`, with `amber-wash` behind it): "under the eye". The hovered or previewed thing and what it would change: a hovered stat row (wash behind, value turns amber), traced sources (an amber ring on the tree, an amber border on a gear slot, an amber mod line), the path a click would take, the points a preview would spend (`+2` and the ghost segment on a budget meter), lines that are new from a previewed change, a pinned stat row or pinned Calcs value, and the hover state of buttons whose click applies what is being previewed (Take, Add support, a mod tier, a check-up action). The row a check-up link lands on in Add skill's suggestions takes the wash for 2 s, as the place the click led to, then fades out over 500ms: it is never amber at rest. The text caret in inputs is amber.
 - Amber has one resting use: the caution note. All three warning boxes in the app (import warnings, a Game data problem, a guided start warning) are an `amber-wash` box with `ink-2` text, the first two with an amber warning icon.
 
 ### Tertiary
@@ -370,7 +370,7 @@ Quiet outlines that only fill when they mean something.
 - **Preview-and-apply:** a ghost button whose click applies what hovering it previews (Take, Add support, a mod tier, a check-up action) turns its border and text `amber` on hover, with `amber-wash` behind where it has a fill.
 - **Destructive:** a delete icon turns `rose` on `rose-wash` on hover. A destructive button that needs a second click is "armed": `rose` border and text on `rose-wash`.
 - **Add:** a dashed ghost button that turns solid on hover.
-- **Disabled:** reduced opacity and a default cursor. The value varies: 0.5 is the most common, 0.4 is used in the dialogs and the top bar, and 0.35, 0.55 and 0.6 each occur.
+- **Disabled:** reduced opacity and a default cursor. The value varies: 0.5 is the most common, 0.4 is used in the dialogs and the top bar, and 0.35, 0.55 and 0.6 each occur. A control that is disabled only for a moment after it is pressed (the check-up's Add and Swap, until the check-up is scored again) instead draws its text in `ink-3` on a `rule` border, which keeps the label above AA where opacity would drop it below.
 - **Focus:** the global ring: 2px solid `ink-2`, offset 2px.
 
 ### Switches and segments
@@ -514,7 +514,7 @@ The app was built before these rules were written down, and in the places below 
 - `GameData.svelte:163`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:164` pulses with `1.2s ease-in-out`.
 - `app.css:140`: the spinner turns at `0.9s linear`.
 - `items/TradeSearch.svelte:403`: an opacity transition with no easing named.
-- `skills/SkillSuggestions.svelte`: Add skill's suggested rows ease their background over 500ms, so the amber mark on the row a check-up link lands on fades out instead of vanishing; their hover wash eases the same way.
+- `skills/SkillSuggestions.svelte`: the amber mark on the row a check-up link lands on fades out over 500ms on `ease-in-out` instead of vanishing (a layer of its own under the row, so the row's hover keeps the house 120ms).
 
 **Type**
 - `StartGuide.svelte:307`: one uppercase label at 10px, under the smallest token.
