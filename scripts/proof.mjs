@@ -787,7 +787,9 @@ function current() {
     for (const link of bar.querySelectorAll("a[data-for]")) link.classList.toggle("on", link === on);
   }
 }
-// [ and ] step back and forward through the bar of the change on screen, as its links would.
+// [ and ] step back and forward through the parts of the page, as the bars' links would: through the
+// change on screen, and on from its last part to the next change (or back from its first to the
+// change above). At the top and the bottom of the page they do nothing.
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "[" && event.key !== "]") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
@@ -796,9 +798,12 @@ document.addEventListener("keydown", (event) => {
   const bars = [...document.querySelectorAll(".jump")];
   const bar = bars.filter((b) => b.closest("section").getBoundingClientRect().top <= innerHeight / 3).pop() ?? bars[0];
   if (!bar) return;
-  const links = [...bar.querySelectorAll("a[data-for]")];
-  const at = links.findIndex((l) => l.classList.contains("on"));
-  const next = links[event.key === "]" ? Math.min(at + 1, links.length - 1) : Math.max(at - 1, 0)];
+  // Every bar's links in page order, from the part lit in this bar (or, with none lit, from
+  // just before its first part).
+  const links = bars.flatMap((b) => [...b.querySelectorAll("a[data-for]")]);
+  const lit = bar.querySelector("a[data-for].on");
+  const at = lit ? links.indexOf(lit) : links.indexOf(bar.querySelector("a[data-for]")) - (event.key === "]" ? 1 : 0);
+  const next = links[event.key === "]" ? at + 1 : at - 1];
   if (!next) return;
   event.preventDefault();
   next.click();
