@@ -370,7 +370,7 @@ Quiet outlines that only fill when they mean something.
 - **Preview-and-apply:** a ghost button whose click applies what hovering it previews (Take, Add support, a mod tier, a check-up action) turns its border and text `amber` on hover, with `amber-wash` behind where it has a fill.
 - **Destructive:** a delete icon turns `rose` on `rose-wash` on hover. A destructive button that needs a second click is "armed": `rose` border and text on `rose-wash`.
 - **Add:** a dashed ghost button that turns solid on hover.
-- **Disabled:** reduced opacity and a default cursor. The value varies: 0.5 is the most common, 0.4 is used in the dialogs and the top bar, and 0.35, 0.55 and 0.6 each occur.
+- **Disabled:** reduced opacity and a default cursor. The value varies: 0.5 is the most common, 0.4 is used in the dialogs and the top bar, and 0.35, 0.55 and 0.6 each occur. A control that is disabled only for a moment after it is pressed (the check-up's Add and Swap, until the check-up is scored again) instead draws its text in `ink-3` on a `rule` border, which keeps the label above AA where opacity would drop it below.
 - **Focus:** the global ring: 2px solid `ink-2`, offset 2px.
 
 ### Switches and segments
