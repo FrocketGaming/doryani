@@ -56,6 +56,21 @@
     const n = o.type === "float" ? parseFloat(t) : parseInt(t, 10);
     if (Number.isFinite(n)) set(o, n);
   }
+  /** What a campaign quest's option gives, from Path of Building's tooltip ("^x88FFFFBeira^7\n+10% to
+   *  Cold Resistance"): the boss or item, then the reward; for a quest with a choice, how many
+   *  rewards its list offers. Shown under the option, so it reads without hovering. */
+  function questLine(o: ConfigOption): string | null {
+    if (!o.var.startsWith("quest") || !o.tooltip) return null;
+    const lines = o.tooltip.replace(/\^x[0-9a-fA-F]{6}|\^\d/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+    const [who, ...rest] = lines;
+    if (!who) return null;
+    if (o.type === "list") {
+      const n = (o.list?.length ?? 1) - 1;
+      return n > 0 ? `${who} · one of ${n} rewards` : who;
+    }
+    return rest.length ? `${who} · ${rest.join(", ")}` : who;
+  }
+
   const listIndex = (o: ConfigOption) => {
     const v = o.value ?? o.default;
     const i = (o.list ?? []).findIndex((x) => x.val === v);
@@ -108,14 +123,15 @@
         <div class="sec">
           <h3 class="label">{sec.name}</h3>
           {#each sec.items as o (o.var)}
-            <div class="opt" class:changed={changed(o)} title={o.tooltip ?? undefined}>
+            {@const gives = sec.name === "Quest Rewards" ? questLine(o) : null}
+            <div class="opt" class:changed={changed(o)} title={gives ? undefined : (o.tooltip ?? undefined)}>
               {#if o.type === "check"}
                 <label class="check">
                   <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
-                  <span>{o.label.replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>
+                  <span class="text"><span>{o.label.replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 </label>
               {:else}
-                <span class="olabel">{o.label.replace(/:$/, "")}</span>
+                <span class="text"><span class="olabel">{o.label.replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 {#if o.type === "list"}
                   <select value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
                     {#each o.list ?? [] as it, i}<option value={i}>{it.label}</option>{/each}
@@ -170,6 +186,8 @@
   .opt:has(.check) { grid-template-columns: 1fr 22px; }
   .check { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
   .olabel { font-size: var(--t-sm); color: var(--ink); }
+  .text { display: grid; min-width: 0; }
+  .gives { font-size: var(--t-xs); color: var(--ink-3); line-height: 1.35; }
   .changed .olabel, .changed .check span { color: var(--gold); }
   .num {
     width: 84px; height: 26px; padding: 0 8px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
