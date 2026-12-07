@@ -746,7 +746,9 @@ document.addEventListener("change", async (event) => {
   box.disabled = false;
   box.closest("li").classList.toggle("picked", box.checked);
   const list = box.closest(".fb");
-  list.querySelector(".count").textContent = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  const mine = list.querySelectorAll("input[data-pick]:checked").length + " ticked";
+  list.querySelector(".count").textContent = mine;
+  for (const ref of box.closest("section")?.querySelectorAll(".fbref .ticked") ?? []) if (ref.dataset.key === list.dataset.key) ref.textContent = mine;
   const all = box.closest(".fball");
   if (all) all.querySelector("h3 .count").textContent = all.querySelectorAll("input[data-pick]:checked").length + " ticked";
   const bar = box.closest("section")?.querySelector(".jump .fbjump .count");
@@ -836,7 +838,7 @@ function feedbackBlock(key, items, heading) {
     return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
   };
   const ticked = items.filter((f) => f.picked).length;
-  return `<div class="fb"><h5>${heading}<small><span class="count">${ticked} ticked</span> of ${items.length}</small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
+  return `<div class="fb" data-key="${esc(key)}"><h5>${heading}<small><span class="count">${ticked} ticked</span> of ${items.length}</small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
 }
 
 /** A change's feedback in one place, above its issues: every issue's list, so that nothing waiting
@@ -872,7 +874,7 @@ function issueBlock(issue, hub, fbId, id) {
   const intro = `${told ? `<dl class="about">${told}</dl>` : ""}${lack}`;
   const body = issue.pictures.map((p) => figure(issue, p)).join("") || `<p class="empty">No pictures for this issue.</p>`;
   const items = feedbackOf(issue.key);
-  const feedback = items.length ? `<p class="fbref"><a href="#${esc(fbId)}">${count(items.length, "feedback item")} for this issue, ${items.filter((f) => f.picked).length} ticked: in Feedback above</a></p>` : "";
+  const feedback = items.length ? `<p class="fbref"><a href="#${esc(fbId)}">${count(items.length, "feedback item")} for this issue, <span class="ticked" data-key="${esc(issue.key)}">${items.filter((f) => f.picked).length} ticked</span>: in Feedback above</a></p>` : "";
   return `<h4 id="${esc(id)}"><span>${name}</span>${chips}<span class="meta">${count(issue.pictures.length, "picture")}${issue.folder ? ` · ${size}` : ""}</span>${remove}</h4>${intro}${feedback}${body}`;
 }
 
