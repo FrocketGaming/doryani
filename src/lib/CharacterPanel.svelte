@@ -153,10 +153,17 @@
         >
           <span class="flabel">{headLabel}</span>
           <span class="fval big">
-            {fmt1(head?.value ?? main.dps)}
-            {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
+            {#if app.awaitingEngine}
+              <!-- A newly opened build: Doryani's rough figure would change under the player when PoB's lands. -->
+              <span class="spin" aria-hidden="true"></span>
+            {:else}
+              {fmt1(head?.value ?? main.dps)}
+              {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
+            {/if}
           </span>
-          {#if main.dps > 0}
+          {#if app.awaitingEngine}
+            <span class="cap" title="Path of Building is working out this skill's DPS">Path of Building is working this out.</span>
+          {:else if main.dps > 0}
             <span class="cap">{fmt1(main.effectiveHit)} per hit · {fmt1(main.critChance)}% crit (+{fmt1(main.critBonus)}%) · {main.speed.toFixed(2)}/s</span>
           {:else if head?.kind === "minion"}
             <span class="cap">dealt by its minions</span>
