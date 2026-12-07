@@ -462,6 +462,7 @@ const LOCATE = String((target) => {
     // The words standing alone, not inside a longer word: "import" in "import a build", not in "imported".
     const letter = /[\p{L}\p{N}]/u;
     const alone = (t) => {
+      if (!want) return false;
       for (let i = t.indexOf(want); i >= 0; i = t.indexOf(want, i + 1)) {
         if (!letter.test(t[i - 1] ?? "") && !letter.test(t[i + want.length] ?? "")) return true;
       }
