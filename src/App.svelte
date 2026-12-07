@@ -93,9 +93,12 @@
   let returnTo: HTMLElement | null = null;
   function intoMessage(e: FocusEvent) {
     if (!returnTo && e.relatedTarget instanceof HTMLElement) returnTo = e.relatedTarget;
+    app.holdMessage("focus", true);
   }
   function outOfMessage(e: FocusEvent) {
-    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) returnTo = null;
+    if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) return;
+    returnTo = null;
+    app.holdMessage("focus", false);
   }
   /** Close the message, from its button or with Escape, and give focus back where it was. */
   function closeMessage() {
@@ -205,16 +208,20 @@
     {/if}
   </main>
 
-  {#if app.error}
-    <div class="toast" role="alert" onfocusin={intoMessage} onfocusout={outOfMessage}>
-      {app.error}
-      <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
-    </div>
-  {:else if app.notice}
-    <div class="toast note" role="status" onfocusin={intoMessage} onfocusout={outOfMessage}>
-      {app.notice}
-      {#if app.undo}
-        <button onclick={() => { const u = app.undo; app.undo = null; app.notice = null; u?.run(); }}>{app.undo.label}</button>
+  {#if app.error || app.notice}
+    <!-- One element for an error and a note, so that a pointer resting on it still holds it when one replaces the other. -->
+    <div
+      class="toast"
+      class:note={!app.error}
+      role={app.error ? "alert" : "status"}
+      onpointerenter={() => app.holdMessage("pointer", true)}
+      onpointerleave={() => app.holdMessage("pointer", false)}
+      onfocusin={intoMessage}
+      onfocusout={outOfMessage}
+    >
+      {app.error ?? app.notice}
+      {#if !app.error && app.undo}
+        <button onclick={() => app.undoFromMessage()}>{app.undo.label}</button>
       {/if}
       <button class="dismiss" onclick={closeMessage} aria-label="Close message" title="Close (Esc)"><X size={14} /></button>
     </div>

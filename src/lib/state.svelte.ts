@@ -488,10 +488,13 @@ class AppState {
   /** Show an error for four seconds; a newer one starts its own four, not what is left of the last. */
   fail(e: unknown) {
     this.error = e instanceof Error ? e.message : String(e);
-    clearTimeout(this.errorTimer);
-    this.errorTimer = setTimeout(() => (this.error = null), 4000);
+    this.timeError();
   }
   private errorTimer: ReturnType<typeof setTimeout> | undefined;
+  private timeError() {
+    clearTimeout(this.errorTimer);
+    if (!this.messageHeld.size) this.errorTimer = setTimeout(() => (this.error = null), 4000);
+  }
 
   /** Undo the last change to the open build (Ctrl+Z), or redo the last one undone (Ctrl+Y). */
   async undoStep(redo = false) {
@@ -823,13 +826,33 @@ class AppState {
   tell(msg: string, undo?: { label: string; run: () => Promise<unknown> }) {
     this.notice = msg;
     this.undo = undo ?? null;
-    clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => {
-      this.notice = null;
-      this.undo = null;
-    }, undo ? 7000 : 3500);
+    this.timeNotice();
   }
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  private timeNotice() {
+    clearTimeout(this.noticeTimer);
+    if (!this.messageHeld.size) {
+      this.noticeTimer = setTimeout(() => {
+        this.notice = null;
+        this.undo = null;
+      }, this.undo ? 7000 : 3500);
+    }
+  }
+
+  /** What keeps the message on screen past its time: the pointer over it, focus inside it. */
+  private messageHeld = new Set<"pointer" | "focus">();
+  /** Hold the message while the player is on it; when they leave, it gets its full time again. */
+  holdMessage(by: "pointer" | "focus", on: boolean) {
+    if (on) this.messageHeld.add(by);
+    else this.messageHeld.delete(by);
+    if (this.messageHeld.size) {
+      clearTimeout(this.errorTimer);
+      clearTimeout(this.noticeTimer);
+    } else {
+      if (this.error) this.timeError();
+      if (this.notice) this.timeNotice();
+    }
+  }
 
   /** Close the message on screen now: the error, if one shows, else the note. */
   dismissMessage() {
@@ -841,6 +864,20 @@ class AppState {
       this.notice = null;
       this.undo = null;
     }
+    // Nothing is left on screen to hold, or a note under the error now shows: its time runs.
+    this.messageHeld.clear();
+    if (this.notice) this.timeNotice();
+  }
+
+  /** Run the message's Undo, which closes it. */
+  undoFromMessage() {
+    const undo = this.undo;
+    clearTimeout(this.noticeTimer);
+    this.undo = null;
+    this.notice = null;
+    this.messageHeld.clear();
+    if (this.error) this.timeError();
+    void undo?.run();
   }
 
   /** Delete an item, keeping it recoverable for a few seconds. */
