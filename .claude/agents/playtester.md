@@ -50,14 +50,15 @@ the desktop-only features, and is slower.
    test build only; installers are made by GitHub Actions. If a dev server is running it holds
    files the build needs: report it, and do not stop processes you did not start.
 2. **Start it** with `node scripts/drive-app.mjs start` (the built app) or `start dev` (the
-   development copy; if it says to run `build-dev` first, run it). Either copies the app's two
-   data folders aside (they hold the owner's own builds), then opens the app with its debugging
-   port on. It refuses to start while another Doryani is running: if so, stop and report, do not
-   close it. In your report, say which copy you used.
+   development copy; if it says to run `build-dev` first, run it). Either opens the app on a copy
+   of its data, with its debugging port on; the owner's own builds are never opened, and another
+   checkout's run (or the owner's own Doryani) can be open meanwhile. It refuses while a run of
+   this checkout is open ("A run is already open"): if so, stop and report, do not close it. In
+   your report, say which copy you used.
 3. **Always finish** with `node scripts/drive-app.mjs stop`, even when the run went wrong. It
-   closes the app and puts the owner's data back, so nothing you did to the build list survives.
-   Read its last line: if it does not say the folders were put back, say so at the top of your
-   report, with the path of the copies it printed.
+   closes the app and deletes the run's copy of the data, so nothing you did to the build list
+   survives. Read its last line: if it does not say the copy was deleted, say so at the top of your
+   report, with what it printed.
 
 The window opens on the owner's screen. Say in your report that you opened one.
 
@@ -98,7 +99,7 @@ feature that only works when called from a script does not work.
 Start from a real character. `examples/` has five as Path of Building codes (`.txt`): click
 **Import**, click the box, `paste @examples/<file>.txt`, and import it. Pick the one whose class
 and skill suit the change. The owner's own builds are in the list too: work only in builds you
-imported or made, and leave theirs alone, even though `stop` would put them back.
+imported or made, and leave theirs alone, even though the run works on a copy.
 
 Then, in this order:
 

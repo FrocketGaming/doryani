@@ -146,8 +146,9 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
   it runs alongside you. You check the code path behind the screen (the command it calls, the state it
   reads) and list under "What was not checked" exactly what is left for the playtester to try.
 - The playtester and then the designer have the app while you work, and only one run can be open
-  at a time: `start` refuses while theirs is ("A run is already open"), and so does rebuilding the
-  app they are using. Then wait for theirs to close, or leave the check under "What was not
+  in a checkout at a time: `start` refuses while theirs is ("A run is already open"), and so does
+  rebuilding the app they are using. (Each checkout has its own run, so one in another checkout
+  does not stand in the way.) Then wait for theirs to close, or leave the check under "What was not
   checked" for whoever made the change to pass on.
 - Open the app yourself only for a reason: to confirm a fault you suspect from reading the code,
   or to check a claim about behavior that cannot be settled from the code. Do not walk through
