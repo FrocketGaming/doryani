@@ -128,11 +128,13 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
         }
         // Jewels in an item's jewel sockets ("Gloves Jewel Socket 1"), counted as Path of Building
         // counts them: while the item holding the socket is worn (in the weapon set in use, for a
-        // weapon), and not a unique, which Path of Building doesn't take in an item socket. Tied
-        // to that item's slot, as the item's own lines are.
+        // weapon) and has that many jewel sockets (a jewel left behind by a swap to an item with
+        // fewer doesn't count), and not a unique, which Path of Building doesn't take in an item
+        // socket. Tied to that item's slot, as the item's own lines are.
         for (name, id) in &build.gear.other_slots {
-            let Some((parent, _)) = name.rsplit_once(" Jewel Socket ") else { continue };
-            let Some((slot, _)) = build.gear.equipped().find(|(s, _)| crate::export::pob_slot(*s) == parent) else { continue };
+            let Some((parent, n)) = name.rsplit_once(" Jewel Socket ") else { continue };
+            let Ok(n) = n.parse::<u32>() else { continue };
+            let Some((slot, _)) = build.gear.equipped().find(|(s, i)| crate::export::pob_slot(*s) == parent && i.jewel_sockets >= n) else { continue };
             let Some(jewel) = build.gear.items.get(id).filter(|j| j.rarity != Rarity::Unique) else { continue };
             for l in &jewel.lines {
                 out.push((StatSource { node: None, slot: Some(slot), name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));

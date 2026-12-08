@@ -583,4 +583,20 @@ fn item_socket_jewels_are_stat_index_sources() {
     assert!(from_jewel.iter().all(|x| x.slot == Some(Slot::Gloves) && x.node.is_none()));
     // 393% (#339: 22 passives and two tree jewels) and Dragon Scar's 17%.
     assert_eq!(es.text, "410% increased maximum Energy Shield");
+
+    // Gloves with no jewel socket leave the jewel behind uncounted, as in Path of Building
+    // (CalcSetup.lua: jewelSocketCount < slotNum drops it); so does a socket past the gloves' count.
+    let es_text = |s: &Session| {
+        let rows: Vec<_> = summarize(s.tree, Some(s.items), &s.build).into_iter().flat_map(|g| g.lines).collect();
+        let es = rows.iter().find(|l| l.template == "#% increased maximum Energy Shield").expect("an Energy Shield line").clone();
+        (es.text.clone(), es.sources.iter().any(|x| x.name == "Dragon Scar"))
+    };
+    let gloves = s.build.gear.slots[&Slot::Gloves];
+    assert_eq!(s.build.gear.items[&gloves].jewel_sockets, 1);
+    s.build.gear.items.get_mut(&gloves).unwrap().jewel_sockets = 0;
+    assert_eq!(es_text(&s), ("393% increased maximum Energy Shield".to_owned(), false));
+    s.build.gear.items.get_mut(&gloves).unwrap().jewel_sockets = 1;
+    let jewel = s.build.gear.other_slots.remove("Gloves Jewel Socket 1").unwrap();
+    s.build.gear.other_slots.insert("Gloves Jewel Socket 2".to_owned(), jewel);
+    assert_eq!(es_text(&s), ("393% increased maximum Energy Shield".to_owned(), false));
 }
