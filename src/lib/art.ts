@@ -17,9 +17,12 @@ interface LoadedSheet {
   cols: number;
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+/** `readable`: asked for with CORS, so its pixels can be read (`tint`) even from a synced set's own
+ *  tree art, which comes from another origin (gamedata.localhost, which allows any). */
+function loadImage(url: string, readable = false): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (readable) img.crossOrigin = "anonymous";
     img.decoding = "async";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`failed to load ${url}`));
@@ -85,7 +88,7 @@ export class TreeArt {
     if (art.sockets) {
       // A full path: a synced tree converted before the socket art borrows the built-in sheet.
       const file = art.sockets.file;
-      loadImage(file.startsWith("/") ? file : `${art.base}/${file}`).then(
+      loadImage(file.startsWith("/") ? file : `${art.base}/${file}`, true).then(
         (img) => { this.socketSheet = img; this.onReady(); },
         (e) => console.warn("[doryani] socket art unavailable:", e),
       );
@@ -149,7 +152,16 @@ export class TreeArt {
     c.width = c.height = n;
     const g = c.getContext("2d", { willReadFrequently: true })!;
     g.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, 0, 0, n, n);
-    const px = g.getImageData(0, 0, n, n).data;
+    let px: Uint8ClampedArray;
+    try {
+      px = g.getImageData(0, 0, n, n).data;
+    } catch (e) {
+      // Unreadable art (a sheet from another origin without CORS): the caller falls back to the
+      // rarity color, and the miss is kept, so the tree's drawing never stops on it.
+      console.warn("[doryani] jewel color unreadable:", e);
+      this.tints.set(name, null);
+      return null;
+    }
     let r = 0, gr = 0, b = 0, w = 0;
     for (let i = 0; i < px.length; i += 4) {
       const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
