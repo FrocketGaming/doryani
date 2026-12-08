@@ -137,8 +137,22 @@
   const refund = $derived.by(() => {
     if (!p?.remove.length) return { back: "", deps: "" };
     const d = pointsDelta([], p.remove);
-    const n = (k: number, kind: string) => (k > 0 ? `${k} ${kind} point${k === 1 ? "" : "s"}` : "");
-    const parts = [n(-d.main, "passive"), n(-d.asc, "ascendancy"), n(-d.set1, "Set I"), n(-d.set2, "Set II")].filter(Boolean);
+    // On a meter already over its limit, whether the refund brings it back: "(still 5 over)" or "(back within 118)".
+    const n = (k: number, kind: string, used: number, max: number) => {
+      if (k <= 0) return "";
+      const left = used - k - max;
+      const over = used <= max ? "" : left > 0 ? ` (still ${left} over)` : ` (back within ${max})`;
+      return `${k} ${kind} point${k === 1 ? "" : "s"}${over}`;
+    };
+    const pts = app.view?.points;
+    const [w1, w2] = pts?.weaponSet ?? [0, 0];
+    const ws = pts?.maxWeaponSet ?? Infinity;
+    const parts = [
+      n(-d.main, "passive", pts?.main ?? 0, pts?.maxMain ?? Infinity),
+      n(-d.asc, "ascendancy", pts?.ascendancy ?? 0, pts?.maxAscendancy ?? Infinity),
+      n(-d.set1, "Set I", w1, ws),
+      n(-d.set2, "Set II", w2, ws),
+    ].filter(Boolean);
     const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
     const deps = p.remove.length - 1;
     return { back, deps: deps > 0 ? `, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : "" };
