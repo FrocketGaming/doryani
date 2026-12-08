@@ -458,6 +458,15 @@
               ctx.beginPath();
               ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
               ctx.stroke();
+            } else if (!lit) {
+              // At rest the bronze frame sinks into the sky, where every passive beside it has a
+              // light rim: a faint one in the passives' color places it among them.
+              ctx.globalAlpha = dimF * MAG.normal.alpha;
+              ctx.strokeStyle = C.ink;
+              ctx.lineWidth = Math.max(1, r * 0.06);
+              ctx.beginPath();
+              ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
+              ctx.stroke();
             }
           } else {
             const lw = Math.max(1.5, r * 0.24);
