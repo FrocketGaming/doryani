@@ -1,5 +1,6 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
+import { idleReason } from "./items/itemSockets";
 import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
@@ -976,7 +977,8 @@ class AppState {
    * notable, since every one of them is just "Jewel Socket".
    */
   jewelSockets = $derived.by(() => {
-    const out: { target: JewelTarget; key: string; label: string; item: number | null; allocated: boolean; radius: JewelRadius | null }[] = [];
+    // `idle`: why a jewel in an item's socket adds nothing (its item lost the socket, say), or null.
+    const out: { target: JewelTarget; key: string; label: string; item: number | null; allocated: boolean; idle: string | null; radius: JewelRadius | null }[] = [];
     const g = this.view?.build.gear;
     if (!this.tree || !g) return out;
     const sockets = g.treeSockets ?? {};
@@ -998,12 +1000,14 @@ class AppState {
         label: n.name && n.name !== "Jewel Socket" ? n.name : near ? `Socket near ${near}` : "Tree socket",
         item,
         allocated,
+        idle: null,
         radius: this.view?.jewels.find((j) => j.socket === n.id) ?? null,
       });
     }
     for (const [name, item] of Object.entries(g.otherSlots ?? {})) {
       // "Gloves Jewel Socket 1" → "Gloves jewel socket 1"
-      out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, radius: null });
+      const idle = idleReason(g, name, item, (id) => this.view?.items[id]?.name ?? "The item");
+      out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, idle, radius: null });
     }
     return out;
   });

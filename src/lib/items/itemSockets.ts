@@ -27,3 +27,18 @@ export function jewelsIn(gear: Gear, slot: Slot): { n: number; item: number }[] 
     .sort((a, b) => a.n - b.n);
 }
 
+/** Why the jewel in an item socket adds nothing to the build, or null while it counts. The same rule
+ *  as the Stat index (pob-core `stats.rs`), which is Path of Building's: the item holding the socket is
+ *  worn, in the weapon set in use for a weapon, and has that many jewel sockets, and the jewel is not
+ *  a unique. `nameOf` gives an item's shown name. */
+export function idleReason(gear: Gear, name: string, jewel: number, nameOf: (id: number) => string): string | null {
+  const at = itemSocket(name);
+  if (!at) return null;
+  const worn = gear.slots[at.slot];
+  const set = at.slot === "Weapon" || at.slot === "Offhand" ? 0 : at.slot === "Weapon2" || at.slot === "Offhand2" ? 1 : null;
+  if (worn === undefined) return "nothing is worn there, so it does nothing";
+  if (set !== null && set !== gear.weaponSet) return `weapon set ${set === 0 ? "I" : "II"} isn't in use, so it does nothing`;
+  if ((gear.items[worn]?.jewelSockets ?? 0) < at.n) return `${nameOf(worn)} has no jewel socket ${at.n}, so it does nothing`;
+  if (gear.items[jewel]?.rarity === "Unique") return "a unique jewel does nothing in an item's socket";
+  return null;
+}

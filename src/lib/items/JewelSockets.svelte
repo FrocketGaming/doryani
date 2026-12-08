@@ -50,7 +50,7 @@
             <span class="jname none">Empty socket</span>
           {/if}
           <span class="where">
-            {s.label}{#if !s.allocated}&ensp;·&ensp;<em>not allocated, so it does nothing</em>{/if}{#if s.radius?.label}&ensp;·&ensp;{s.radius.label} radius, {s.radius.nodes.length} passives{/if}
+            {s.label}{#if !s.allocated}&ensp;·&ensp;<em>not allocated, so it does nothing</em>{:else if s.idle}&ensp;·&ensp;<em>{s.idle}</em>{/if}{#if s.radius?.label}&ensp;·&ensp;{s.radius.label} radius, {s.radius.nodes.length} passives{/if}
           </span>
         </button>
         {#if s.target.kind === "tree"}
