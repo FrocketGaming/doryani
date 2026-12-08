@@ -328,6 +328,8 @@ export interface BuildView {
     ascendancy: number;
     maxMain: number;
     maxAscendancy: number;
+    /** The passive points at level 100, the most raising the level can give. */
+    capMain: number;
     /** Weapon-set passives in set I and set II, and how many a set can have. */
     weaponSet: [number, number];
     maxWeaponSet: number;

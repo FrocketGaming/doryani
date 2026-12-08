@@ -126,14 +126,14 @@
     const need = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
     // How many to free to take it, so the player needn't add "needs" and "over" up; levels give
     // passive points only, so raising the level is offered only when passive points alone are
-    // short, and never at level 100, the cap (pob-core clamps the level there).
+    // short, and only when the levels left to 100 give enough of them (none at 100 itself).
     const freeOf = (n: number, kind: string) => `${n} ${named(kind) ? `${kind} ` : ""}point${plural(n)}`;
     const free = both
       ? `${overMain} passive and ${overAsc} ascendancy point${plural(overAsc)}`
       : overMain > 0
         ? freeOf(overMain, "passive")
         : freeOf(overAsc, "ascendancy");
-    const levelHelps = overMain > 0 && overAsc <= 0 && (app.view?.build.level ?? 0) < 100;
+    const levelHelps = overMain > 0 && overAsc <= 0 && pts.capMain - pts.maxMain >= overMain;
     return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short, free, levelHelps };
   });
 

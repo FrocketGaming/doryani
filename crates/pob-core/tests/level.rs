@@ -146,6 +146,7 @@ fn each_loadout_keeps_its_level() {
     let v = call(&mut s, "switch_loadout", json!({ "index": 0 }));
     assert_eq!(v["build"]["level"], 30);
     assert_eq!(v["points"]["maxMain"], passive_points_at(30));
+    assert_eq!(v["points"]["capMain"], 123, "what raising the level can reach: the level 100 points");
     let v = call(&mut s, "switch_loadout", json!({ "index": end }));
     assert_eq!(v["build"]["level"], 95);
 

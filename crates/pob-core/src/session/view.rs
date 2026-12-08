@@ -20,6 +20,8 @@ pub struct Points {
     pub ascendancy: u32,
     pub max_main: u32,
     pub max_ascendancy: u32,
+    /// The passive points at level 100, the most raising the level can give.
+    pub cap_main: u32,
     /// Weapon-set passives in set I and set II, and how many a set can have.
     pub weapon_set: [u32; 2],
     pub max_weapon_set: u32,
@@ -250,6 +252,7 @@ impl<'a> Session<'a> {
                 // While the level follows the tree, everything can be planned: the level shows the cost.
                 max_main: self.build.limit().0,
                 max_ascendancy: MAX_ASCENDANCY_POINTS,
+                cap_main: self.build.cap_main(),
                 weapon_set: self.build.weapon_set_used(),
                 max_weapon_set: self.build.weapon_set_limit(),
             },
