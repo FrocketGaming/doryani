@@ -31,11 +31,11 @@ fn kind_of(t: &str) -> Option<Kind> {
 
 /// Where a PoB modifier came from, as a Doryani source the UI can trace.
 pub fn source(raw: &str, build: &Build, tree: &Tree, gems: &Gems) -> StatSource {
-    let plain = |name: String| StatSource { node: None, slot: None, text: raw.to_owned(), name };
+    let plain = |name: String| StatSource { jewel: None, node: None, slot: None, text: raw.to_owned(), name };
     let (kind, rest) = raw.split_once(':').unwrap_or((raw, ""));
     match kind {
         "Tree" => match rest.parse::<u32>() {
-            Ok(id) => StatSource { node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: raw.to_owned() },
+            Ok(id) => StatSource { jewel: None, node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: raw.to_owned() },
             Err(_) => plain(raw.to_owned()),
         },
         "Item" => {
@@ -46,7 +46,7 @@ pub fn source(raw: &str, build: &Build, tree: &Tree, gems: &Gems) -> StatSource 
             // A jewel in the tree points at its socket.
             let node = g.tree_sockets.iter().find(|(_, v)| **v == id).map(|(n, _)| *n);
             let name = name.split(", ").next().filter(|n| !n.is_empty()).unwrap_or("Item").to_owned();
-            StatSource { node, slot, name, text: raw.to_owned() }
+            StatSource { jewel: None, node, slot, name, text: raw.to_owned() }
         }
         "Skill" => plain(gems.gem(rest).map_or_else(|| rest.trim_end_matches("Player").to_owned(), |g| g.name.clone())),
         "Quest" => plain(format!("{rest} (quest)").trim().to_owned()),

@@ -265,7 +265,7 @@
                       onmouseenter={() => app.traceSources([s])}
                       onmouseleave={() => app.clearTrace()}
                       onclick={() => app.openSource(s)}
-                      title={s.slot ? "Open this item" : jewel ? "Show its socket on the tree" : "Show on the tree"}
+                      title={s.jewel !== undefined ? "Open this jewel" : s.slot ? "Open this item" : jewel ? "Show its socket on the tree" : "Show on the tree"}
                     >
                       {#if s.slot}<span class="slot">{SLOT_LABEL[s.slot]}</span>{:else if jewel}<span class="slot">Jewel</span>{/if}
                       <span class="sname" class:item={!!s.slot || jewel}>{s.name}</span>

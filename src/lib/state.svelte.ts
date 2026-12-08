@@ -908,6 +908,10 @@ class AppState {
     if (s.node !== undefined) {
       this.tab = "tree";
       this.focus(s.node);
+    } else if (s.jewel !== undefined) {
+      // A jewel in an item's socket opens the jewel, not the item holding it.
+      this.tab = "items";
+      this.selectedItem = s.jewel;
     } else if (s.slot) {
       this.tab = "items";
       this.selectedItem = this.view?.build.gear.slots[s.slot] ?? null;

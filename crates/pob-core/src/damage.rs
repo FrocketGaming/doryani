@@ -114,7 +114,7 @@ pub struct DamageLine {
 
 fn synthetic(name: impl Into<String>) -> StatSource {
     let name = name.into();
-    StatSource { node: None, slot: None, text: name.clone(), name }
+    StatSource { jewel: None, node: None, slot: None, text: name.clone(), name }
 }
 
 fn kind_of(t: &str) -> Option<Kind> {
@@ -325,7 +325,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     for &id in build.active_nodes() {
         for raw in build.node_stats(tree, id) {
             for line in raw.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                lines.push(StatSource { node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() });
+                lines.push(StatSource { jewel: None, node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() });
             }
         }
     }
@@ -338,7 +338,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
             }
             for (i, l) in item.lines.iter().enumerate() {
                 if !ls.local_lines.contains(&i) {
-                    lines.push(StatSource { node: None, slot: Some(slot), name: item.display_name(items), text: l.text.clone() });
+                    lines.push(StatSource { jewel: None, node: None, slot: Some(slot), name: item.display_name(items), text: l.text.clone() });
                 }
             }
         }
