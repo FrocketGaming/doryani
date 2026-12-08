@@ -907,6 +907,14 @@
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const n = hit(x, y);
     clicks++;
+    // An allocated jewel socket: off to the Items tab with it picked (its jewel open, if it has
+    // one), since a click there takes it off the tree.
+    if (n?.kind === "jewelSocket" && app.allocated.has(n.id)) {
+      menu = null;
+      const item = app.view?.build.gear.treeSockets?.[n.id];
+      app.goItemTarget({ jewel: { kind: "tree", node: n.id }, item });
+      return;
+    }
     if (!n || !n.options?.length) menu = null;
     else if (app.allocated.has(n.id)) menu = { id: n.id, x, y, nodes: [n.id], take: false };
     else if (n.id === app.hover && app.preview?.reachable !== false) askThenTake(n.id, x, y);
