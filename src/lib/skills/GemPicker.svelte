@@ -82,6 +82,12 @@
     const r = ROLES.find((k) => k.role === x)!;
     return suggesting ? `${r.label}: ${r.about}` : `${r.listLabel ?? r.label}: ${r.listAbout ?? r.about}`;
   }
+  /** Just what a role is for, for the line under the row: the chip it describes is already lit, and
+   *  its longer name there ("Buffs & offerings" under "Buffs") read as a different thing. */
+  function roleFor(x: Role): string {
+    const r = ROLES.find((k) => k.role === x)!;
+    return suggesting ? r.about : (r.listAbout ?? r.about);
+  }
   /** The roles with skills in the suggestions, as the other filters leave them. */
   let roles = $state<Role[]>([]);
   /** Just the skills the character can use now, at the gem level it can use: in the gem list, by its
@@ -307,7 +313,7 @@
           <!-- What a role is for, in words, for the chip under the pointer or the keyboard, else the
                chosen one: a keyboard player never sees the tooltip. Its line is kept, so the list
                below doesn't jump. Screen readers have it from the chip's title already. -->
-          <p class="role-about" aria-hidden="true">{about ? roleSays(about) : ""}</p>
+          <p class="role-about" aria-hidden="true">{about ? roleFor(about) : ""}</p>
         </div>
       </div>
     {/if}
