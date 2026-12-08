@@ -618,8 +618,8 @@ const MARK = String((targets, locate) => {
   // few passes, as taking in one piece can meet the next. If that would reach more than 40 pixels
   // past the element on any side, it takes in nothing and closes in on the element instead, each
   // edge 8, 6 or 4 pixels out, the farthest that crosses nothing. Nearer than 4 the border would
-  // cover the element's own edge, so where even 4 crosses text the edge stays at 4, on the
-  // neighboring line's top (the room above its letters) rather than on the element.
+  // cover the element's own edge, so where even 4 crosses text the edge stays at 4, on the near
+  // edge of the neighboring line's box (the room beside its letters) rather than on the element.
   const clear = (el, r) => {
     const pieces = [];
     const range = document.createRange();
