@@ -19,25 +19,27 @@ These apply to everyone who commits here, people and coding agents alike.
 ## Review
 
 After every fix or feature, the agents below look at the work before it is called done and before
-its pull request is opened. The reviewer and the playtester start together; the designer starts
-as soon as the playtester has reported, alongside the reviewer if it is still running. Give each
-the issue number, the branch, what was changed and how the change shows in the app.
+its pull request is opened. The reviewer, the playtester and the designer start together (the
+designer where the change alters what is on screen). The playtester and the designer each use the
+app, and a checkout runs one copy of it at a time (`scripts/drive-app.mjs`), so they work in two
+checkouts, the second checked out at the commit under review; each one's brief says which. Give
+each the issue number, the branch, what was changed and how the change shows in the app.
 
 1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code (with the code-review skill
    for a large change), runs the tests the change can affect and checks the work against its issue. It answers "Done and working", "Done and working, with
    corrections", "Not done" or "Not verified". On "Not done", fix what it lists and run it again.
-2. The `playtester` agent (`.claude/agents/playtester.md`) runs alongside the reviewer. It uses the change in the desktop app (`scripts/drive-app.mjs`; see "Which app" below) as a player would and answers "It
+2. The `playtester` agent (`.claude/agents/playtester.md`) runs alongside the reviewer and the designer. It uses the change in the desktop app (`scripts/drive-app.mjs`; see "Which app" below) as a player would and answers "It
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
    it liked and disliked. For a change no player can see (a
    refactor, a test, a script) it walks through the part of the app the change touches, to show
    that nothing broke. Only a change that touches no part of the app (documentation, an agent
    definition) has nothing to walk through; say that plainly.
-3. The `designer` agent (`.claude/agents/designer.md`) runs once the playtester has reported, on
-   any change that alters what is on screen. It looks at the changed screens in the desktop app and
+3. The `designer` agent (`.claude/agents/designer.md`) runs alongside the reviewer and the
+   playtester, on any change that alters what is on screen. It looks at the changed screens in the desktop app and
    gives UX and UI feedback: how clear, easy and good-looking they are, and whether they keep the
    app's own character. It answers "Good as it is", "Good, with things to improve" or "Needs
-   work", with defects, ranked suggestions and quality-of-life ideas. Give it the playtester's
-   report as well.
+   work", with defects, ranked suggestions and quality-of-life ideas. It does not wait for the
+   playtester's report: whoever made the change reads the two together.
 
 - Review goes a pull request at a time: one fix or feature, or a few small ones that share a
   screen. A batch of many changes is split before it is reviewed, not after.
@@ -53,7 +55,7 @@ the issue number, the branch, what was changed and how the change shows in the a
   in `src/`, before they start (`shot` refuses a proof picture from the development copy
   otherwise), and each one's brief says which app to use.
 - A problem the reviewer or the playtester finds in the change is fixed, and both run again on the
-  fix: on what the fix changed and what sits beside it, not on the whole change again. Tell them
+  fix (with the designer, where the fix changes what is on screen): on what the fix changed and what sits beside it, not on the whole change again. Tell them
   what changed since their last run.
 - "Done and working, with corrections" lists slips that change no behavior: a line of
   documentation, the wording of a commit message, a stale reference. Whoever made the change
@@ -63,8 +65,8 @@ the issue number, the branch, what was changed and how the change shows in the a
 - A problem that was there before the change (the playtester's and the designer's "Seen in
   passing") gets an issue of its own. It does not hold the change back and is not fixed in it.
 - A defect the designer lists (contrast below standard, clipped text, a control with no visible
-  focus) makes its verdict "Needs work". What it names is fixed, the reviewer and the playtester
-  run again on the fix, and then the designer looks again.
+  focus) makes its verdict "Needs work". What it names is fixed, and the reviewer, the playtester
+  and the designer run again on the fix, side by side.
 - The designer's suggestions and ideas are passed on to the owner as written, like the
   playtester's dislikes. They are the owner's to choose from: they are not built in the same
   change unless the owner asks.
