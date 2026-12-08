@@ -430,13 +430,17 @@
           // it can be picked out among the stars: a heavy ring over a dark center, filled in the
           // jewel's rarity color once socketed.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
-          const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : add.has(n.id) ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
+          const lit = on || add.has(n.id);
+          const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : lit ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
           if (frame) {
-            ctx.globalAlpha = dimF;
+            // The game's can-allocate frame differs from the plain one only by brighter studs: the
+            // plain frame is drawn a step dimmer, so a socket on the path stands out from it.
+            ctx.globalAlpha = dimF * (lit ? 1 : 0.75);
             // The frame's ring nearly fills its cell, so its outer edge lands at about r.
             const s = r * 2.2;
             ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - s / 2, y - s / 2, s, s);
             const gem = jewel ? (art?.socket(jewel.name) ?? art?.socket(jewel.base)) : null;
+            ctx.globalAlpha = dimF;
             if (gem) {
               const g = s * 0.6;
               ctx.drawImage(gem.src, gem.sx, gem.sy, gem.size, gem.size, x - g / 2, y - g / 2, g, g);
