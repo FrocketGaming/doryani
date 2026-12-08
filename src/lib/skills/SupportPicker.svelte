@@ -218,7 +218,10 @@
     {#if !socket && (ranking || scoring || unranked)}
       <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
-        <select value={ranking ?? rank} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+        <!-- A skill Path of Building can't rank reads None, as the line after it says; while it ranks,
+             the remembered choice shows, grayed, as what is coming. -->
+        <select value={unranked ? "" : (ranking ?? rank)} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+          {#if unranked}<option value="">None</option>{/if}
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
         </select>
       </label>
