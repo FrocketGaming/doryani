@@ -537,3 +537,24 @@ fn a_granted_skill_is_at_the_level_the_item_level_reaches() {
         assert_eq!(granted(&mut s, json!({ "name": name, "itemLevel": 25 }), "new_unique"), at_25);
     }
 }
+
+/// A jewel in a passive tree socket adds to the stat index like worn gear, tied to its socket so
+/// the line lights it (parity/builds/user-flicker.xml, whose Empyrean Cut adds 20% and 8%
+/// increased maximum Energy Shield; skipped without it). Issue #339.
+#[test]
+fn tree_jewels_are_stat_index_sources() {
+    use pob_core::session::{Session, leak_game_data};
+    use pob_core::summarize;
+    use serde_json::json;
+    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else { return };
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    s.call("import_build", &json!({ "code": xml })).unwrap();
+    let (&socket, _) = s.build.gear.tree_sockets.iter().find(|(_, id)| s.build.gear.items[id].name == "Empyrean Cut").expect("Empyrean Cut is socketed");
+    let rows: Vec<_> = summarize(s.tree, Some(s.items), &s.build).into_iter().flat_map(|g| g.lines).collect();
+    let es = rows.iter().find(|l| l.template == "#% increased maximum Energy Shield").expect("an Energy Shield line");
+    let from_jewel: Vec<_> = es.sources.iter().filter(|x| x.name == "Empyrean Cut").collect();
+    assert_eq!(from_jewel.len(), 2, "{:?}", es.sources.iter().map(|x| (&x.name, &x.text)).collect::<Vec<_>>());
+    assert!(from_jewel.iter().all(|x| x.node == Some(socket) && x.slot.is_none()));
+    // 355% from 22 passives, Empyrean Cut's 20% and 8%, and Maelstrom Lens's 10% in another socket.
+    assert_eq!(es.text, "393% increased maximum Energy Shield");
+}

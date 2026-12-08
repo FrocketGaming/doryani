@@ -96,7 +96,7 @@ struct Acc {
 }
 
 /// Every global stat line in the build: allocated passives, then equipped items
-/// (minus lines that only modify the item itself, like local armour).
+/// (minus lines that only modify the item itself, like local armour), then jewels in tree sockets.
 fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(StatSource, NodeKind)> {
     let mut out = vec![];
     // The main tree and the weapon set in use (the other set's passives don't count).
@@ -123,6 +123,15 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
                     StatSource { node: None, slot: Some(slot), name: item.display_name(items), text: l.text.clone() },
                     NodeKind::Normal,
                 ));
+            }
+        }
+        // Jewels in passive tree sockets, while the socket counts (allocated, and not in the
+        // weapon set put away). Tied to the socket, so the line lights it on the tree.
+        let counted: Vec<NodeId> = build.active_nodes().copied().collect();
+        for (&node, id) in &build.gear.tree_sockets {
+            let Some(jewel) = build.gear.items.get(id).filter(|_| counted.contains(&node)) else { continue };
+            for l in &jewel.lines {
+                out.push((StatSource { node: Some(node), slot: None, name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
             }
         }
     }
