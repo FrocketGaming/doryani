@@ -605,9 +605,10 @@ const LOCATE = String((target) => {
 
 /** Runs in the page: draws a box around what each target matches (above everything, not in the
  *  way of the pointer) and gives back the area they cover, for cutting a picture down to it. A
- *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring. Where its edge
- *  would cross text beside the element, it takes that text in, a whole piece at a time (a skill's
- *  level line under its name), or, where that is too much, closes in on the element instead. */
+ *  box sits 8 pixels outside its element, so it covers none of it, nor (as a rule) a focus ring.
+ *  Where its edge would cross text beside the element, it takes that text in, a whole piece at a
+ *  time (a skill's level line under its name), or, where that is too much, closes in on the element
+ *  instead, to no less than 4 pixels out, which still covers none of it. */
 const MARK = String((targets, locate) => {
   const says = [];
   const boxes = [];
@@ -616,7 +617,9 @@ const MARK = String((targets, locate) => {
   // a whole piece of text at a time (all the lines of a wrapped sentence, never half of one), in a
   // few passes, as taking in one piece can meet the next. If that would reach more than 40 pixels
   // past the element on any side, it takes in nothing and closes in on the element instead, each
-  // edge from 8 pixels out to as few as 2, the farthest that crosses nothing.
+  // edge 8, 6 or 4 pixels out, the farthest that crosses nothing. Nearer than 4 the border would
+  // cover the element's own edge, so where even 4 crosses text the edge stays at 4, on the
+  // neighboring line's top (the room above its letters) rather than on the element.
   const clear = (el, r) => {
     const pieces = [];
     const range = document.createRange();
@@ -657,7 +660,7 @@ const MARK = String((targets, locate) => {
     if (r.left - a.left <= 40 && a.top >= r.top - 40 && a.right - r.right <= 40 && a.bottom - r.bottom <= 40) return out();
     const o = { left: r.left - 8, top: r.top - 8, right: r.right + 8, bottom: r.bottom + 8 };
     for (const [side, sign] of [["bottom", 1], ["top", -1], ["right", 1], ["left", -1]]) {
-      for (const d of [8, 6, 4, 3, 2]) {
+      for (const d of [8, 6, 4]) {
         o[side] = r[side] + sign * d;
         if (!crossed(o, side)) break;
       }
