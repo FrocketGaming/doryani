@@ -72,6 +72,16 @@
   let color = $state<number | null>(null);
   /** Just the skills of one role (a heading in the suggestions). */
   let role = $state<Role | null>(null);
+  /** The role chip under the pointer, and the one with the keyboard on it, kept apart so that leaving
+   *  one doesn't clear the other: the meaning shown under the row is the pointer's, else the
+   *  keyboard's, else the chosen role's. */
+  let pointed = $state<Role | null>(null);
+  let keyed = $state<Role | null>(null);
+  /** A role chip's name and what the role is for ("Heralds: Reserve Spirit; act when you kill or hit"). */
+  function roleSays(x: Role): string {
+    const r = ROLES.find((k) => k.role === x)!;
+    return suggesting ? `${r.label}: ${r.about}` : `${r.listLabel ?? r.label}: ${r.listAbout ?? r.about}`;
+  }
   /** The roles with skills in the suggestions, as the other filters leave them. */
   let roles = $state<Role[]>([]);
   /** Just the skills the character can use now, at the gem level it can use: in the gem list, by its
@@ -209,6 +219,16 @@
   const inRole = $derived(role === null ? gems : gems.filter((g) => roleOf(g) === role));
   /** The role chips offered, in either view. */
   const shownRoles = $derived(suggesting ? roles : gemRoles);
+  /** The chips drawn: those offered, and the chosen one, so it can be turned off when it empties. */
+  const chipRoles = $derived([...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])]);
+  /** The role whose meaning shows under the row. */
+  const about = $derived([pointed, keyed, role].find((x) => x !== null && chipRoles.includes(x)) ?? null);
+  // A chip removed from under the pointer or the keyboard sends no leave or blur: forget it once it
+  // is gone, or its meaning would come back with it while the pointer is elsewhere.
+  $effect(() => {
+    if (pointed && !chipRoles.includes(pointed)) pointed = null;
+    if (keyed && !chipRoles.includes(keyed)) keyed = null;
+  });
   /** What the gem list shows. */
   const listed = $derived(usable ? inRole.filter(canUse) : inRole);
   /** Skills the uncut gem level keeps out of the list, that the other filters would show. */
@@ -269,11 +289,25 @@
     {#if character && (shownRoles.length || role)}
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
         <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
-        <!-- The chips wrap on their own, so a second line starts under the first chip, not the label. -->
-        <div class="role-chips">
-        {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
-          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={suggesting ? `${r.label}: ${r.about}` : `${r.listLabel ?? r.label}: ${r.listAbout ?? r.about}`}>{ROLE_CHIPS[r.role]}</button>
-        {/each}
+        <div class="role-side">
+          <!-- The chips wrap on their own, so a second line starts under the first chip, not the label. -->
+          <div class="role-chips">
+          {#each chipRoles.map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
+            <button
+              class:on={role === r.role}
+              aria-pressed={role === r.role}
+              onclick={() => (role = role === r.role ? null : r.role)}
+              onpointerenter={() => (pointed = r.role)}
+              onpointerleave={() => (pointed = null)}
+              onfocus={(e) => { if (e.currentTarget.matches(":focus-visible")) keyed = r.role; }}
+              onblur={() => (keyed = null)}
+              title={roleSays(r.role)}>{ROLE_CHIPS[r.role]}</button>
+          {/each}
+          </div>
+          <!-- What a role is for, in words, for the chip under the pointer or the keyboard, else the
+               chosen one: a keyboard player never sees the tooltip. Its line is kept, so the list
+               below doesn't jump. Screen readers have it from the chip's title already. -->
+          <p class="role-about" aria-hidden="true">{about ? roleSays(about) : ""}</p>
         </div>
       </div>
     {/if}
@@ -342,7 +376,9 @@
   /* The role chips sit close under the row above: they narrow the same list. */
   .chips.roles { margin-top: 6px; flex-wrap: nowrap; align-items: flex-start; }
   .chips.roles .label { flex: none; line-height: 26px; }
+  .role-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .role-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .role-about { margin: 0; min-height: 1lh; font-size: var(--t-xs); color: var(--ink-2); }
   /* Says the row picks a section of the list below, not a kind of gem like the row above. */
   .chips.roles .label { margin-right: 4px; }
   .chips button {
