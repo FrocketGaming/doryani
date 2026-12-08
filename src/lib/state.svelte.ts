@@ -1033,18 +1033,28 @@ class AppState {
 
   /** Run an item command; on success select the created/changed item. */
   async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>) {
-    const offBefore = { ...(this.view?.build.gear.slots ?? {}) };
+    const gearBefore = this.view?.build.gear;
+    const offBefore = { ...(gearBefore?.slots ?? {}) };
     try {
       const r = await p;
       const after = "item" in r ? r.view : r;
+      const notes: string[] = [];
       // A two-handed weapon can push the offhand out; say so rather than let it vanish.
       for (const [off, weap] of [["Offhand", "Weapon"], ["Offhand2", "Weapon2"]] as const) {
         const was = offBefore[off];
         if (was !== undefined && after.build.gear.slots[off] === undefined && after.build.gear.slots[weap] !== offBefore[weap]) {
           const name = after.items[was]?.name ?? "Your offhand";
-          queueMicrotask(() => this.tell(`${name} moved to Not equipped: it can't be held with your new weapon.`));
+          notes.push(`${name} moved to Not equipped: it can't be held with your new weapon.`);
         }
       }
+      // A jewel left in an item's socket stops counting when the item is swapped for one without that
+      // socket (or taken off); say so, since the only other sign is a figure dropping.
+      for (const [name, jewel] of Object.entries(after.build.gear.otherSlots ?? {})) {
+        if (!gearBefore || gearBefore.otherSlots?.[name] !== jewel || idleReason(gearBefore, name, jewel) !== null) continue;
+        const why = idleReason(after.build.gear, name, jewel);
+        if (why) notes.push(`${after.items[jewel]?.name ?? "A jewel"} now does nothing: ${why.replace(/, so it does nothing$/, "")}.`);
+      }
+      if (notes.length) queueMicrotask(() => this.tell(notes.join(" ")));
       if ("item" in r) {
         this.view = r.view;
         this.selectedItem = r.item;
