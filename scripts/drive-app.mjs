@@ -608,7 +608,8 @@ const LOCATE = String((target) => {
  *  box sits 8 pixels outside its element, so it covers none of it, nor (as a rule) a focus ring.
  *  Where its edge would cross text beside the element, it takes that text in, a whole piece at a
  *  time (a skill's level line under its name), or, where that is too much, closes in on the element
- *  instead, to no less than 4 pixels out, which still covers none of it. */
+ *  instead, to no less than 4 pixels out, which still covers none of it. In a picture with several
+ *  boxes, if any one has to close in, every one does, so they mark alike. */
 const MARK = String((targets, locate) => {
   const says = [];
   const boxes = [];
@@ -620,7 +621,8 @@ const MARK = String((targets, locate) => {
   // edge 8, 6 or 4 pixels out, the farthest that crosses nothing. Nearer than 4 the border would
   // cover the element's own edge, so where even 4 crosses text the edge stays at 4, on the near
   // edge of the neighboring line's box (the room beside its letters) rather than on the element.
-  const clear = (el, r) => {
+  // With close set, it closes in whatever the text beside it (see below, where boxes keep to one rule).
+  const clear = (el, r, close = false) => {
     const pieces = [];
     const range = document.createRange();
     const walk = document.createTreeWalker(el.closest("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
@@ -657,7 +659,7 @@ const MARK = String((targets, locate) => {
       }
       if (!grew) break;
     }
-    if (r.left - a.left <= 40 && a.top >= r.top - 40 && a.right - r.right <= 40 && a.bottom - r.bottom <= 40) return out();
+    if (!close && r.left - a.left <= 40 && a.top >= r.top - 40 && a.right - r.right <= 40 && a.bottom - r.bottom <= 40) return { ...out(), closed: false };
     const o = { left: r.left - 8, top: r.top - 8, right: r.right + 8, bottom: r.bottom + 8 };
     for (const [side, sign] of [["bottom", 1], ["top", -1], ["right", 1], ["left", -1]]) {
       for (const d of [8, 6, 4]) {
@@ -665,7 +667,7 @@ const MARK = String((targets, locate) => {
         if (!crossed(o, side)) break;
       }
     }
-    return o;
+    return { ...o, closed: true };
   };
   for (const target of targets) {
     const { found, nth } = locate(target);
@@ -675,7 +677,10 @@ const MARK = String((targets, locate) => {
     says.push((el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 80));
     boxes.push(el);
   }
-  const rects = boxes.map((el) => clear(el, el.getBoundingClientRect()));
+  let rects = boxes.map((el) => clear(el, el.getBoundingClientRect()));
+  // The boxes in one picture keep to one rule, so they mark alike: if one had to close in on its
+  // element, they all do, rather than one holding a name alone beside another that takes in text.
+  if (rects.length > 1 && rects.some((r) => r.closed)) rects = boxes.map((el) => clear(el, el.getBoundingClientRect(), true));
   for (const [i, r] of rects.entries()) {
     const m = document.createElement("div");
     m.dataset.driveMark = "";
