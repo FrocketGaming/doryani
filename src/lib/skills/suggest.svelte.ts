@@ -33,6 +33,11 @@ class SkillScores {
   private xml = "";
   private queue: Promise<unknown> = Promise.resolve();
 
+  /** Whether `c` has been measured for the build the scores are for. */
+  has(c: Candidate): boolean {
+    return this.scores.has(key(c));
+  }
+
   /** The gain Path of Building measured for `c`, once scored. */
   gain(c: Candidate): Gain | undefined {
     const s = this.scores.get(key(c));

@@ -100,7 +100,7 @@
     return { destroy: () => { cancelAnimationFrame(frame); sized.disconnect(); changed.disconnect(); } };
   }
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
-  let tally = $state<{ shown: number; of: number } | null>(null);
+  let tally = $state<{ shown: number; of: number; partial: boolean } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
   // It hides skills by what one character's attributes allow, so turning it off is for the
   // character it was turned off for: another build has it on.
@@ -213,7 +213,7 @@
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count" title={tally.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{tally.shown} of {tally.of}{#if tally.partial}<span class="so-far"> so far</span>{/if}</span>{/if}</button>
       {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
@@ -310,6 +310,8 @@
   .chips i { width: 8px; height: 8px; border-radius: 50%; }
   /* How many the usable-only chip leaves, quieter than its name. */
   .chips .count { margin-left: 2px; padding-left: 8px; border-left: 1px solid var(--rule-strong); color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+  /* While Path of Building is still measuring, the counts can grow: said quietly. */
+  .chips .so-far { color: var(--ink-3); }
   .tier {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;

@@ -3,7 +3,7 @@
   import Explained from "../Explained.svelte";
   import { Plus } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { ROLES, RANKS, FLOOR, rankable, sections, synergy, type Candidate, type Rank, type Role } from "./suggest";
+  import { ROLES, RANKS, FLOOR, measured, rankable, sections, synergy, type Candidate, type Rank, type Role } from "./suggest";
   import { skillScores, suggestions } from "./suggest.svelte";
   import { gemShort } from "./requirements";
   import type { GemDef } from "../api";
@@ -39,7 +39,7 @@
     /** The summary line's "Show only the N you can use" turns `usable` on. */
     onusable?: () => void;
     /** While `usable` is on, how many listed skills it leaves of how many: the chip says so. */
-    tally?: { shown: number; of: number } | null;
+    tally?: { shown: number; of: number; partial: boolean } | null;
   } = $props();
 
   // What the list is ranked by; remembered between visits.
@@ -91,9 +91,11 @@
   // The rows listed, with and without the usable-only filter: the sections leave out attacks and
   // spells that do nothing for this build, so these, not `found`, are what the counts are of.
   const listed = $derived(secs.flatMap((s) => s.rows));
+  // Synergy skills join the list only once measured, so the counts can still grow while some are not.
+  const measuring = $derived(engine && !!main && !skillScores.failed && all.some((c) => measured(c.role) && !skillScores.has(c)));
   const listedAll = $derived(usable ? sections(found, gainOf, ranking).flatMap((s) => s.rows) : listed);
   $effect(() => {
-    tally = usable ? { shown: listed.length, of: listedAll.length } : null;
+    tally = usable ? { shown: listed.length, of: listedAll.length, partial: measuring } : null;
   });
   // Which roles have rows with the other filters as they are, so that no role chip leads to nothing.
   const present = $derived(sections(usable ? matched.filter((c) => !unmetOf(c).length) : matched, gainOf, ranking).map((s) => s.role));
