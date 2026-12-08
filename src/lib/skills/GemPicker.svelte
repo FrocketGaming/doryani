@@ -10,7 +10,7 @@
   import { Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import type { GemDef } from "../api";
-  import { ROLES, type Role } from "./suggest";
+  import { ROLES, roleOf, type Role } from "./suggest";
   import { gemLevelAt } from "./tiers";
   import { gemShort } from "./requirements";
 
@@ -64,12 +64,12 @@
   let hintWidth = $state(0);
   let kind = $state("All");
   let color = $state<number | null>(null);
-  /** Suggestions only: just the skills under one role heading. */
+  /** Just the skills of one role (a heading in the suggestions). */
   let role = $state<Role | null>(null);
   /** The roles with skills in the suggestions, as the other filters leave them. */
   let roles = $state<Role[]>([]);
-  /** Suggestions only: just the skills whose attributes the character has now. On unless turned
-   *  off for this build: the list opens on what the character can use. */
+  /** Just the skills whose attributes the character has now, at the gem level it can use. On unless
+   *  turned off for this build: the list opens on what the character can use. */
   let usable = $state(usableOffFor === undefined || usableOffFor !== app.view?.buildId);
   /** The chip and the summary line's link: what they choose is kept for this build. */
   function setUsable(on: boolean) {
@@ -177,6 +177,20 @@
   const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
   /** Skills the uncut gem level keeps out of the list. */
   const hidden = $derived(matching.length - gems.length);
+  /** Whether the character's attributes meet a skill at the gem level it can use (what Add puts in). */
+  const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
+  const canUse = (g: GemDef) => !gemShort(g, gemLevelAt(g, app.view?.build.level ?? 1), attrs).length;
+  /** The gem list's role chips: the roles a skill can play beside another (not plain attacks and
+   *  spells, which are "other"), as the other filters leave them, in the headings' usual order. */
+  const usableGems = $derived(usable ? gems.filter(canUse) : gems);
+  const gemRoles = $derived(ROLES.map((r) => r.role).filter((r) => r !== "other" && usableGems.some((g) => roleOf(g) === r)));
+  const inRole = $derived(role === null ? gems : gems.filter((g) => roleOf(g) === role));
+  /** The role chips offered, in either view. */
+  const shownRoles = $derived(suggesting ? roles : gemRoles);
+  /** What the gem list shows. */
+  const listed = $derived(usable ? inRole.filter(canUse) : inRole);
+  /** What the usable-only chip says it leaves, in either view. */
+  const count = $derived(suggesting ? tally : usable ? { shown: listed.length, of: inRole.length, partial: false } : null);
   /** What the kind and uncut gem level filters keep, for the suggestions. */
   const allow = $derived.by(() => {
     const test = KINDS.find(([k]) => k === kind)![1];
@@ -210,11 +224,9 @@
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
-      {#if suggesting}
-        <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
-        <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count" title={tally.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{tally.shown} of {tally.of}{#if tally.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
-      {/if}
+      <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
+      <span class="sep"></span>
+      <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now, at the gem level it can use">Only what I can use now{#if usable && count}<span class="count" title={count.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{count.shown} of {count.of}{#if count.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
@@ -225,12 +237,13 @@
       </label>
       {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
     </div>
-    {#if suggesting}
-      <!-- One chip a heading below, in the headings' order, for the roles that have skills as the
-           filters above leave them (and the chosen one, so it can be turned off when it empties). -->
+    <!-- One chip a role, for the roles that have skills as the filters above leave them (and the
+         chosen one, so it can be turned off when it empties): in the suggestions, a chip a heading
+         below, in the headings' order; in the gem list, in the usual order. -->
+    {#if shownRoles.length || role}
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
-        <span class="label" id="role-row-label">Sections</span>
-        {#each [...roles, ...(role && !roles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
+        <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
+        {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
           <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
@@ -247,7 +260,7 @@
   <table>
     <thead><tr><th>Skill</th><th class="num">Tier</th><th class="type">Type</th><th class="tags">Tags</th><th class="num">Cost</th></tr></thead>
     <tbody>
-      {#each gems as g (g.id)}
+      {#each listed as g (g.id)}
         {@const l20 = g.levels[Math.min(g.levels.length, 20) - 1]}
         <tr>
           <td>
