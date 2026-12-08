@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import GemIcon from "./GemIcon.svelte";
   import { ArrowLeft, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
@@ -31,6 +32,14 @@
   const maxTier = $derived(tierChoice === "auto" ? levelTier : Number(tierChoice) || 0);
   let cursor = $state(0);
   let searchEl = $state<HTMLInputElement>();
+  let tierSelect = $state<HTMLSelectElement>();
+  /** "Show every tier" takes itself away once pressed: the keyboard goes to the choice it made
+   *  (Uncut gem level: Any), not back to the top of the window. */
+  async function showEveryTier() {
+    tierChoice = "0";
+    await tick();
+    tierSelect?.focus();
+  }
 
   $effect(() => {
     (socket ? api.socketableSkills(group.id) : api.compatibleSupports(group.id)).then((r) => (ids = r), (e) => app.fail(e));
@@ -196,7 +205,7 @@
     {#if !socket}
       <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
         <span>Uncut gem level</span>
-        <select bind:value={tierChoice}>
+        <select bind:value={tierChoice} bind:this={tierSelect}>
           <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : " only"})</option>
           <option value="0">Any</option>
           {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
@@ -255,7 +264,7 @@
     {#if hidden}
       <li class="hidden">
         <span>{#if tierChoice === "auto"}{hidden} more that a level {level} character can't have found yet.{:else}{hidden} more above tier {maxTier}.{/if}</span>
-        <button onclick={() => (tierChoice = "0")}>Show every tier</button>
+        <button onclick={showEveryTier}>Show every tier</button>
       </li>
     {/if}
   </ul>

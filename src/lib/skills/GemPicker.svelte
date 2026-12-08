@@ -347,7 +347,7 @@
         <tr><td colspan="5" class="empty">No skills match.</td></tr>
       {/each}
       {#if hidden}
-        <tr><td colspan="5" class="empty more"><div><span>{hidden} more above tier {maxTier}.</span><button onclick={() => (maxTier = 0)}>Show every tier</button></div></td></tr>
+        <tr><td colspan="5" class="empty more"><div><span>{hidden} more above tier {maxTier}.</span><button onclick={showEveryTier}>Show every tier</button></div></td></tr>
       {/if}
     </tbody>
   </table>
