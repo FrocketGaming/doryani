@@ -426,16 +426,21 @@
         } else if (n.kind === "jewelSocket") {
           // The game's socket frame (bright gold once yours, lit on the planned path), with the
           // socketed jewel's own picture in it: its unique's art, else its base's (Ruby, Time-Lost
-          // Emerald). Too small for the art, or without it, a dot: the jewel's rarity color, or the
-          // passive's.
+          // Emerald). Too small for the art, or without it, the socket keeps a shape of its own, so
+          // it can be picked out among the stars: a heavy ring over a dark center, filled in the
+          // jewel's rarity color once socketed.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
-          const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : add.has(n.id) ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
+          const lit = on || add.has(n.id);
+          const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : lit ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
           if (frame) {
-            ctx.globalAlpha = dimF;
+            // The game's can-allocate frame differs from the plain one only by brighter studs: the
+            // plain frame is drawn a step dimmer, so a socket on the path stands out from it.
+            ctx.globalAlpha = dimF * (lit ? 1 : 0.75);
             // The frame's ring nearly fills its cell, so its outer edge lands at about r.
             const s = r * 2.2;
             ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - s / 2, y - s / 2, s, s);
             const gem = jewel ? (art?.socket(jewel.name) ?? art?.socket(jewel.base)) : null;
+            ctx.globalAlpha = dimF;
             if (gem) {
               const g = s * 0.6;
               ctx.drawImage(gem.src, gem.sx, gem.sy, gem.size, gem.size, x - g / 2, y - g / 2, g, g);
@@ -453,12 +458,33 @@
               ctx.beginPath();
               ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
               ctx.stroke();
+            } else if (!lit) {
+              // At rest the bronze frame sinks into the sky, where every passive beside it has a
+              // light rim: a faint one in the passives' color places it among them.
+              ctx.globalAlpha = dimF * MAG.normal.alpha;
+              ctx.strokeStyle = C.ink;
+              ctx.lineWidth = Math.max(1, r * 0.06);
+              ctx.beginPath();
+              ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
+              ctx.stroke();
             }
           } else {
-            ctx.fillStyle = jewel ? (RARITY[jewel.rarity] ?? C.ink) : fill;
+            const lw = Math.max(1.5, r * 0.24);
+            ctx.fillStyle = SKY;
             ctx.beginPath();
-            ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+            ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
+            ctx.stroke();
+            if (jewel) {
+              ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+              ctx.beginPath();
+              ctx.arc(x, y, Math.max(1, r - lw - 0.5), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to
