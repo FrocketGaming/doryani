@@ -227,7 +227,7 @@
       </label>
     {/if}
     <!-- Last of the controls, so the row holds still when it goes (Uncut gem level set to Any). -->
-    {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
+    {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden by tier</button>{/if}
     {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
     {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
