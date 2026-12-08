@@ -66,6 +66,8 @@
   const choice = $derived(app.view?.build.attributeChoices[id]);
   const v = $derived(nodeView(n, app.asc, choice));
   const on = $derived(app.allocated.has(id));
+  // The kind under the name, unless the name already says it (every plain socket is "Jewel Socket").
+  const kindLabel = $derived(v.name.toLowerCase() === KIND[n.kind].toLowerCase() ? "" : KIND[n.kind]);
 
   // Icon as a CSS sprite from the same sheet the chart draws from.
   const sprite = $derived.by(() => {
@@ -164,7 +166,7 @@
     {/if}
     <div class="titles">
       <h3 class:on>{v.name}</h3>
-      <span class="label">{KIND[n.kind]}{#if n.ascendancy}&ensp;·&ensp;{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}&ensp;·&ensp;<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>
+      {#if kindLabel || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{kindLabel}{#if n.ascendancy}{#if kindLabel}&ensp;·&ensp;{/if}{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if kindLabel || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
     </div>
   </header>
 
