@@ -360,6 +360,8 @@
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
   }
+  /* The select inside draws no outline of its own: the whole control takes the app's focus ring. */
+  .tier:has(select:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }
