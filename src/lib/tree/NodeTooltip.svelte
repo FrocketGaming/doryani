@@ -300,7 +300,7 @@
 
   {#if pathDeltas.length}
     <section class="path" class:loss={on}>
-      <span class="label">{on ? `Removing all ${p!.remove.length} nodes loses` : `The whole path (${p!.add.length} nodes) grants`}</span>
+      <span class="label">{on ? `Removing all ${p!.remove.length} passives loses` : `The whole path (${p!.add.length} passives) grants`}</span>
       <ul>
         {#each pathDeltas.slice(0, CAP) as d}<li>{d.text}</li>{/each}
         {#if pathDeltas.length > CAP}<li class="more">+{pathDeltas.length - CAP} more in the stat index</li>{/if}
