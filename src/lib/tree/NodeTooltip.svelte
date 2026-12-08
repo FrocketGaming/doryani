@@ -135,9 +135,10 @@
     const main = p.add.length - asc;
     const overMain = pts.main + main - pts.maxMain;
     const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
-    // One sentence: how many of each kind to free, then why, each number given once. Short of one
-    // kind, the why spells out where the number comes from (the path's own points and how far the
-    // build is already over, or what it needs and what is left). Short of both, the kind the path
+    // One sentence: how many of each kind to free, then why, each number given once: where the
+    // number to free is the whole reason (none left, or over on a kind the path doesn't need), the
+    // why doesn't repeat it. Short of one kind, it spells out where a sum comes from (the path's own
+    // points and how far the build is already over, or what it needs and what is left). Short of both, the kind the path
     // needs comes first, and what it needs is said only where the numbers to free don't already show it.
     const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
     const plural = (n: number) => (n === 1 ? "" : "s");
@@ -155,13 +156,13 @@
       const path = pathOf(first.kind), left = first.left;
       why = path > 0 && left < 0 ? `${path} for this path and the ${-left} you are already over`
         : path > 0 && left > 0 ? `it needs ${path} and you have only ${left} left`
-        : path > 0 ? `it needs ${path} and you have none left`
-        : `you are already ${-left} over`;
+        : path > 0 ? "you have none left"
+        : "you are already over";
     } else if (second) {
-      const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : `are already ${pointsOf(-s.left, s.kind)} over`);
+      const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : pathOf(s.kind) > 0 ? `are already ${pointsOf(-s.left, s.kind)} over` : `are already over on ${s.kind} points`);
       // "have only 1 passive point left and no ascendancy points left": the verb is said once.
       const sameVerb = has[0].startsWith("have") === has[1].startsWith("have");
-      const both = `${has[0]} and ${sameVerb ? has[1].replace(/^(have|are already) /, "") : has[1]}`;
+      const both = `${has[0]} and ${sameVerb ? has[1].replace(/^(have|are) /, "") : has[1]}`;
       const shown = shortOf.every((s) => pathOf(s.kind) === 0 || s.left === 0);
       const needs = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
       why = `${shown ? "" : `it needs ${needs} point${plural(main + asc)}, and `}you ${both}`;
