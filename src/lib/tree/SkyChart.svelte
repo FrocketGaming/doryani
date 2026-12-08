@@ -428,7 +428,7 @@
           // socketed jewel's own picture in it: its unique's art, else its base's (Ruby, Time-Lost
           // Emerald). Too small for the art, or without it, the socket keeps a shape of its own, so
           // it can be picked out among the stars: a heavy ring over a dark center, filled in the
-          // jewel's rarity color once socketed.
+          // jewel's own color once socketed.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
           const lit = on || add.has(n.id);
           const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : lit ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
@@ -480,7 +480,9 @@
             ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
             ctx.stroke();
             if (jewel) {
-              ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+              // The jewel's own color (a Sapphire's blue), so it doesn't read as more gold beside
+              // the allocated ring and path; its rarity's where the art has no picture of it.
+              ctx.fillStyle = art?.tint(jewel.name) ?? art?.tint(jewel.base) ?? RARITY[jewel.rarity] ?? C.ink;
               ctx.beginPath();
               ctx.arc(x, y, Math.max(1, r - lw - 0.5), 0, Math.PI * 2);
               ctx.fill();

@@ -61,6 +61,19 @@ function maskSheet(img: HTMLImageElement, cell: number, cols: number, crops: Map
   return c;
 }
 
+/** The hue (degrees) and saturation (0 to 1) of an RGB color. */
+function hueSat(r: number, g: number, b: number): [number, number] {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d === 0) return [0, 0];
+  const l = (max + min) / 2;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s];
+}
+
 export class TreeArt {
   private sheets: (LoadedSheet | null)[] = [];
   private bgs = new Map<string, HTMLImageElement | "loading" | "failed">();
@@ -118,6 +131,43 @@ export class TreeArt {
     const i = name === undefined ? undefined : s?.cells[name];
     if (!s || i === undefined || !this.socketSheet) return null;
     return { src: this.socketSheet, sx: (i % s.cols) * s.cell, sy: Math.floor(i / s.cols) * s.cell, size: s.cell };
+  }
+
+  private tints = new Map<string, string | null>();
+
+  /** A jewel's own color, from its picture in the socket art (a Sapphire's blue, a Ruby's red),
+   *  for a dot too small to hold the picture; null until the sheet has loaded, or when this art
+   *  has no picture by that name. The colorful pixels count most, so a dark rim or a gray setting
+   *  doesn't wash it out, and it is brought to one lightness, so every jewel reads on the sky. */
+  tint(name: string | undefined): string | null {
+    if (name === undefined) return null;
+    if (this.tints.has(name)) return this.tints.get(name)!;
+    const sprite = this.socket(name);
+    if (!sprite) return null;
+    const n = 16;
+    const c = document.createElement("canvas");
+    c.width = c.height = n;
+    const g = c.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, 0, 0, n, n);
+    const px = g.getImageData(0, 0, n, n).data;
+    let r = 0, gr = 0, b = 0, w = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
+      const weight = (px[i + 3] / 255) * ((max - min) / 255 + 0.02);
+      r += px[i] * weight;
+      gr += px[i + 1] * weight;
+      b += px[i + 2] * weight;
+      w += weight;
+    }
+    let tint: string | null = null;
+    if (w > 0) {
+      const [h, s] = hueSat(r / w, gr / w, b / w);
+      // A colorless jewel stays gray rather than taking the hue of noise.
+      const sat = s < 0.08 ? 0 : Math.max(s, 0.5);
+      tint = `hsl(${Math.round(h)} ${Math.round(sat * 100)}% 62%)`;
+    }
+    this.tints.set(name, tint);
+    return tint;
   }
 
   background(image: string | undefined): HTMLImageElement | null {
