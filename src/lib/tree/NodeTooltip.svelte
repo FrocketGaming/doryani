@@ -133,14 +133,16 @@
     if (!p || !pts) return null;
     const asc = p.add.filter((i) => app.byId.get(i)?.ascendancy).length;
     const main = p.add.length - asc;
-    const overMain = pts.main + main - pts.maxMain;
-    const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
+    // A kind is short only where the path adds points of it: Path of Building refuses a change only
+    // when it takes a kind past its limit, so an ascendancy passive can be taken on a build already
+    // over on passive points, and the other way round.
+    const overMain = main > 0 ? pts.main + main - pts.maxMain : 0;
+    const overAsc = asc > 0 ? pts.ascendancy + asc - pts.maxAscendancy : 0;
     // One sentence: how many of each kind to free, then why, each number given once: where the
-    // number to free is the whole reason (none left, or over on a kind the path doesn't need), the
-    // why doesn't repeat it. Short of one kind, it spells out where a sum comes from (the path's own
-    // points and how far the build is already over, or what it needs and what is left). Short of both, the kind the path
-    // needs comes first, and what it needs is said only where the numbers to free don't already show it.
-    const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
+    // number to free is the whole reason (none left), the why doesn't repeat it. Short of one kind,
+    // it spells out where a sum comes from (the path's own points and how far the build is already
+    // over, or what it needs and what is left). Short of both, what the path needs is said only
+    // where the numbers to free don't already show it.
     const plural = (n: number) => (n === 1 ? "" : "s");
     // A no-break space keeps each number on the line with its kind ("6 passive points"), so a
     // wrapped note never ends a line on a bare number.
@@ -150,22 +152,21 @@
     const shortOf = [
       ...(overMain > 0 ? [{ kind: "passive", left: pts.maxMain - pts.main }] : []),
       ...(overAsc > 0 ? [{ kind: "ascendancy", left: pts.maxAscendancy - pts.ascendancy }] : []),
-    ].sort((x, y) => Number(y.kind === onlyNeeds) - Number(x.kind === onlyNeeds));
+    ];
     const [first, second] = shortOf;
     const free = shortOf.map((s) => pointsOf(overOf(s.kind), s.kind)).join(" and ");
     let why = "";
     if (first && !second) {
       const path = pathOf(first.kind), left = first.left;
-      why = path > 0 && left < 0 ? `${path} for this path and the ${-left} you are already over`
-        : path > 0 && left > 0 ? `it needs ${path} and you have only ${left} left`
-        : path > 0 ? "you have none left"
-        : "you are already over";
+      why = left < 0 ? `${path} for this path and the ${-left} you are already over`
+        : left > 0 ? `it needs ${path} and you have only ${left} left`
+        : "you have none left";
     } else if (second) {
-      const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : pathOf(s.kind) > 0 ? `are already ${pointsOf(-s.left, s.kind)} over` : `are already over on ${s.kind} points`);
+      const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : `are already ${pointsOf(-s.left, s.kind)} over`);
       // "have only 1 passive point left and no ascendancy points left": the verb is said once.
       const sameVerb = has[0].startsWith("have") === has[1].startsWith("have");
       const both = `${has[0]} and ${sameVerb ? has[1].replace(/^(have|are) /, "") : has[1]}`;
-      const shown = shortOf.every((s) => pathOf(s.kind) === 0 || s.left === 0);
+      const shown = shortOf.every((s) => s.left === 0);
       const needs = [main ? `${main}\u00a0passive` : "", asc ? `${asc}\u00a0ascendancy` : ""].filter(Boolean).join(" + ");
       why = `${shown ? "" : `it needs ${needs} point${plural(main + asc)}, and `}you ${both}`;
     }

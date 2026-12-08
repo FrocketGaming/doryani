@@ -816,7 +816,9 @@
     // click fails with its reason, as it does for any passive.
     const pts = app.view?.points;
     const asc = path.filter((n) => app.byId.get(n)?.ascendancy).length;
-    if (pts && (pts.main + path.length - asc > pts.maxMain || pts.ascendancy + asc > pts.maxAscendancy)) {
+    const main = path.length - asc;
+    // Short only of a kind the path adds, as Path of Building counts it (and the tooltip with it).
+    if (pts && ((main > 0 && pts.main + main > pts.maxMain) || (asc > 0 && pts.ascendancy + asc > pts.maxAscendancy))) {
       void app.toggle(id);
       return;
     }
