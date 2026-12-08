@@ -36,7 +36,8 @@ export function jewelsIn(gear: Gear, slot: Slot): { n: number; item: number }[] 
  *  a unique. `nameOf` gives an item's shown name. */
 export function idleReason(gear: Gear, name: string, jewel: number, nameOf: (id: number) => string): string | null {
   const at = itemSocket(name);
-  if (!at) return null;
+  // A socket on a slot Doryani has no place for (Path of Building's Ring 3) is never counted.
+  if (!at) return `Doryani has no ${name.replace(/ Jewel Socket \d+$/, "").toLowerCase()} slot, so it does nothing`;
   const worn = gear.slots[at.slot];
   const set = at.slot === "Weapon" || at.slot === "Offhand" ? 0 : at.slot === "Weapon2" || at.slot === "Offhand2" ? 1 : null;
   if (worn === undefined) return "nothing is worn there, so it does nothing";
