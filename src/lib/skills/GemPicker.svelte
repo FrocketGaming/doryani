@@ -270,7 +270,7 @@
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
         <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
         {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
-          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={`${r.label}: ${suggesting ? r.about : (r.listAbout ?? r.about)}`}>{ROLE_CHIPS[r.role]}</button>
+          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={suggesting ? `${r.label}: ${r.about}` : `${r.listLabel ?? r.label}: ${r.listAbout ?? r.about}`}>{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
     {/if}
