@@ -301,9 +301,10 @@
     display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
-  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border. */
+  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border, but as
+     tall as the chips beside it, so it is as easy to hit. */
   .chips .hid {
-    height: auto; padding: 0 2px; border: 0; align-self: center; color: var(--ink-3); font-weight: 400; white-space: nowrap;
+    height: 30px; padding: 0 2px; border: 0; color: var(--ink-3); font-weight: 400; white-space: nowrap;
     text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
   }
   .chips .hid:hover { color: var(--ink); text-decoration-color: currentColor; }
