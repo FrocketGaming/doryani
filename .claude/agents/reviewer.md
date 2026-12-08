@@ -162,7 +162,7 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
   cold; a test build only), then `node scripts/drive-app.mjs start`, the driver's commands
   (`node scripts/drive-app.mjs help`) to act and look, and `node scripts/drive-app.mjs stop` to
   finish. Put a sequence of steps in a file and do them in one call with `run <file>`: each
-  separate call costs a round trip. `start` copies the owner's builds aside and `stop` puts them back, so always run `stop`,
+  separate call costs a round trip. `start` opens the app on a copy of the owner's data and `stop` closes it and deletes the copy, so always run `stop`,
   and read its last line. The window opens on the owner's screen: say in your report that you
   opened one.
 - If you could not check the behavior (no engine, no build, nothing to drive it with), the change
