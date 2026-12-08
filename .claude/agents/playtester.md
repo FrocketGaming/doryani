@@ -64,7 +64,8 @@ The window opens on the owner's screen. Say in your report that you opened one.
 
 The app is ready when the Character panel says "Calculated by Path of Building". If it says "Rough
 estimate", the engine is not running: most features need it, so report that rather than testing
-without it.
+without it. The run keeps the owner's layout: when `start` says a panel is HIDDEN (the stat index,
+which holds the Character panel, or gear and skills), click the button it names to show it.
 
 ## 3. Use it like a player
 
