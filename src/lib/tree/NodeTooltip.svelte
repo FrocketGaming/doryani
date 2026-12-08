@@ -109,7 +109,15 @@
     const main = p.add.length - asc;
     const overMain = pts.main + main - pts.maxMain;
     const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
-    return { main, asc, over: Math.max(overMain, overAsc, 0) };
+    // For each kind of point the path is short of: what is left of it, or how far over it already is.
+    const remaining = (k: number, kind: string) =>
+      k > 0 ? `you have only ${k} ${kind} point${k === 1 ? "" : "s"} left` : k === 0 ? `you have no ${kind} points left` : `you are already ${-k} ${kind} point${k === -1 ? "" : "s"} over`;
+    const short = [
+      ...(overMain > 0 ? [remaining(pts.maxMain - pts.main, "passive")] : []),
+      ...(overAsc > 0 ? [remaining(pts.maxAscendancy - pts.ascendancy, "ascendancy")] : []),
+    ].join(", and ");
+    const need = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
+    return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short };
   });
 
   // What the click would change, as Path of Building's own node tooltips list it: every stat in
@@ -276,7 +284,7 @@
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
         <span class="meta">
-          needs {cost.main ? `${cost.main} passive` : ""}{cost.main && cost.asc ? " + " : ""}{cost.asc ? `${cost.asc} ascendancy` : ""}, {cost.over} more than you have. Raise your level or free some points.
+          Needs {cost.need}; {cost.short}. Raise your level or free some points.
         </span>
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
