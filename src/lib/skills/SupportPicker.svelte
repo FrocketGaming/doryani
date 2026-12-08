@@ -230,7 +230,7 @@
          come, and for a skill Path of Building can't rank, which the line after says), so Uncut gem
          level after it never moves. -->
     {#if !socket && (app.view?.engine || ranking || scoring || unranked)}
-      <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
+      <label class="tier" class:on={!!ranking} class:busy={scoring} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
         <!-- While Path of Building first ranks the list it reads "Ranking…", then the choice, or None
              for a skill it can't rank (as the line after it says): the word never claims a ranking to
@@ -355,6 +355,10 @@
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier:has(select:disabled) { opacity: 0.5; }
   .tier select:disabled { cursor: default; }
+  /* While ranking, Rank by is disabled only for a moment, as DESIGN.md has it: its words stay readable
+     in ink-3 on a rule border, where an off control fades to half. */
+  .tier.busy:has(select:disabled) { opacity: 1; background: none; border-color: var(--rule); }
+  .tier.busy, .tier.busy select:disabled { color: var(--ink-3); opacity: 1; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .hint { margin-left: 6px; font-size: var(--t-xs); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
