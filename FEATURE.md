@@ -74,7 +74,7 @@ Guide: [The passive tree](docs/guide/tree.md). The Build tab.
 
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
-| The chart | The tree drawn as a night sky: pan, zoom, game icons when zoomed in, the ascendancy in the center. Buttons on the chart zoom, show the whole tree, go to the class start and toggle the graticule. | `ui/tree/SkyChart.svelte`, `ui/art.ts`, `core/tree.rs` | None |
+| The chart | The tree drawn as a night sky: pan, zoom, game icons when zoomed in, jewel sockets in the game's socket frame with the socketed jewel's picture, the ascendancy in the center. Buttons on the chart zoom, show the whole tree, go to the class start and toggle the graticule. | `ui/tree/SkyChart.svelte`, `ui/art.ts`, `core/tree.rs` | None |
 | Allocate and remove | A click allocates the shortest path to a passive (preferring notables and passives with stats over plain attribute ones); a click on an allocated one removes it and what depended on it. | `core/build.rs`, `core/session/tree.rs` (`toggle_node`) | `core:tree_rules` |
 | Attribute passives | A menu asks Strength, Dexterity or Intelligence for the attribute passives a click takes; right-click changes a pick. | `core/session/tree.rs` (`choose_attribute`), `ui/tree/SkyChart.svelte` | `core:attributes` |
 | Tooltip with what would change | Hovering a passive lists every number PoB shows for the main skill that would move: for the passive alone, and for the whole path. Needs the engine. | `ui/tree/NodeTooltip.svelte`, `ui/delta.ts`, `engine/lua/preview.rs`, `core/session/tree.rs` (`preview`) | `engine:preview` |

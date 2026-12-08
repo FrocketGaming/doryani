@@ -235,6 +235,7 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 - Compact controls on a 5px radius; 8px for things that float and for large cards.
 - One floating shadow. Panels are separated by 1px rules and tone.
 - Two themes with the same token names; the tree is night in both.
+- Zoomed in, the tree wears the game's own art: passives show their icons in a rim of the app's colors, and a jewel socket is the game's socket frame (plain, lit on the previewed path, gold once allocated) holding the socketed jewel's picture. Zoomed out, both are stars again.
 
 ## Colors
 

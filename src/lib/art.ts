@@ -64,10 +64,17 @@ function maskSheet(img: HTMLImageElement, cell: number, cols: number, crops: Map
 export class TreeArt {
   private sheets: (LoadedSheet | null)[] = [];
   private bgs = new Map<string, HTMLImageElement | "loading" | "failed">();
+  private socketSheet: HTMLImageElement | null = null;
 
   constructor(private tree: TreeData, private onReady: () => void) {
     const art = tree.art;
     if (!art) return;
+    if (art.sockets) {
+      loadImage(`${art.base}/${art.sockets.file}`).then(
+        (img) => { this.socketSheet = img; this.onReady(); },
+        (e) => console.warn("[doryani] socket art unavailable:", e),
+      );
+    }
     this.sheets = art.sheets.map(() => null);
     art.sheets.forEach(async (s, i) => {
       try {
@@ -100,6 +107,15 @@ export class TreeArt {
       sy: Math.floor(i / sheet.cols) * sheet.cell,
       size: sheet.cell,
     };
+  }
+
+  /** A jewel socket sprite (a frame, or a jewel by base or unique name), drawn as it is; null
+   *  until the sheet has loaded, or when this art has none by that name. */
+  socket(name: string | undefined): IconSprite | null {
+    const s = this.tree.art?.sockets;
+    const i = name === undefined ? undefined : s?.cells[name];
+    if (!s || i === undefined || !this.socketSheet) return null;
+    return { src: this.socketSheet, sx: (i % s.cols) * s.cell, sy: Math.floor(i / s.cols) * s.cell, size: s.cell };
   }
 
   background(image: string | undefined): HTMLImageElement | null {
