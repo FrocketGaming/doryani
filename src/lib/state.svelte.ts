@@ -1006,7 +1006,7 @@ class AppState {
     }
     for (const [name, item] of Object.entries(g.otherSlots ?? {})) {
       // "Gloves Jewel Socket 1" → "Gloves jewel socket 1"
-      const idle = idleReason(g, name, item, (id) => this.view?.items[id]?.name ?? "The item");
+      const idle = idleReason(g, name, item);
       out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, idle, radius: null });
     }
     return out;
