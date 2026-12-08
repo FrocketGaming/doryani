@@ -102,6 +102,10 @@
   const jewel = $derived(jewelId !== undefined ? app.view?.build.gear.items[jewelId] : undefined);
   const jewelRadius = $derived(app.view?.jewels.find((j) => j.socket === id));
   const RARITY: Record<string, string> = { Normal: "var(--r-normal)", Magic: "var(--r-magic)", Rare: "var(--r-rare)", Unique: "var(--r-unique)" };
+  // A filled socket's card is titled with its jewel, in the jewel's rarity color, as a notable's is
+  // with its own name; the socket's name becomes the kind under it.
+  const jewelName = $derived(jewel ? app.view?.items[jewel.id]?.name : undefined);
+  const label = $derived(jewelName ? v.name : kindLabel);
   // A filled socket shows its jewel, as the chart does: the game's socket frame with the jewel's own
   // picture in it (its unique's art, else its base's), or a dot in its rarity's color where the art
   // has no picture of it. Without the socket art the header keeps the socket's icon.
@@ -135,7 +139,6 @@
     // The kind is named unless "Needs" has just named it alone (a build over on one kind while the
     // path needs the other would otherwise read wrong). Short of both, the kind the path needs comes
     // first, joined to "Needs", and the other follows with "also".
-    const both = overMain > 0 && overAsc > 0;
     const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
     const named = (kind: string) => onlyNeeds !== kind;
     const plural = (n: number) => (n === 1 ? "" : "s");
@@ -157,15 +160,21 @@
       : first
         ? `Needs ${need}; ${clause(first.left, first.kind, false)}`
         : "";
-    // How many to free to take it, so the player needn't add "needs" and "over" up; levels give
-    // passive points only, so raising the level is offered only when passive points alone are
-    // short, and only when the levels left to 100 give enough of them (none at 100 itself).
-    const freeOf = (n: number, kind: string) => `${n} ${named(kind) ? `${kind} ` : ""}point${plural(n)}`;
-    const free = both
-      ? `${pointsOf(overMain, "passive")} and ${pointsOf(overAsc, "ascendancy")}`
-      : overMain > 0
-        ? freeOf(overMain, "passive")
-        : freeOf(overAsc, "ascendancy");
+    // How many to free to take it, each kind named, in the order the sentence named them. Of one
+    // kind, when the build is already over on it as well as the path needing it, the sum is spelled
+    // out so the player needn't add it up. Levels give passive points only, so raising the level is
+    // offered only when passive points alone are short, and only when the levels left to 100 give
+    // enough of them (none at 100 itself).
+    const overOf = (kind: string) => (kind === "passive" ? overMain : overAsc);
+    const sum = (s: { kind: string; left: number }) => {
+      const path = s.kind === "passive" ? main : asc;
+      return path > 0 && s.left < 0 ? ` (${path} for this path, ${-s.left} you are already over)` : "";
+    };
+    const free = second
+      ? shortOf.map((s) => pointsOf(overOf(s.kind), s.kind)).join(" and ")
+      : first
+        ? `${pointsOf(overOf(first.kind), first.kind)}${sum(first)}`
+        : "";
     const levelHelps = overMain > 0 && overAsc <= 0 && pts.capMain - pts.maxMain >= overMain;
     return { main, asc, over: Math.max(overMain, overAsc, 0), lead, free, levelHelps };
   });
@@ -228,8 +237,8 @@
       <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
     {/if}
     <div class="titles">
-      <h3 class:on>{v.name}</h3>
-      {#if kindLabel || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{kindLabel}{#if n.ascendancy}{#if kindLabel}&ensp;·&ensp;{/if}{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if kindLabel || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
+      <h3 class:on={on && !jewelName} style:color={jewel && jewelName ? RARITY[jewel.rarity] : undefined}>{jewelName ?? v.name}</h3>
+      {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
     </div>
   </header>
 
@@ -247,7 +256,6 @@
   {#if n.kind === "jewelSocket"}
     {#if jewel}
       <section class="jewel">
-        <h4 style:color={RARITY[jewel.rarity]}>{app.view?.items[jewel.id]?.name}</h4>
         {#if jewelRadius?.label}
           <span class="label">{jewelRadius.label} radius&ensp;·&ensp;{jewelRadius.nodes.filter((i) => app.allocated.has(i)).length} of your passives inside</span>
         {/if}
@@ -418,7 +426,6 @@
   .amber { color: var(--amber); font-weight: 600; }
   .rose { color: var(--rose); font-weight: 600; }
   .jewel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
-  .jewel h4 { margin: 0 0 2px; font: italic 600 14px/1.3 var(--serif); }
   .ws.s1 { color: var(--set1); }
   .ws.s2 { color: var(--set2); }
 </style>
