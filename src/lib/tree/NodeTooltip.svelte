@@ -135,48 +135,41 @@
     const main = p.add.length - asc;
     const overMain = pts.main + main - pts.maxMain;
     const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
-    // For each kind of point the path is short of: what is left of it, or how far over it already is.
-    // The kind is named unless "Needs" has just named it alone (a build over on one kind while the
-    // path needs the other would otherwise read wrong). Short of both, the kind the path needs comes
-    // first, joined to "Needs", and the other follows with "also".
+    // One sentence: how many of each kind to free, then why, each number given once. Short of one
+    // kind, the why spells out where the number comes from (the path's own points and how far the
+    // build is already over, or what it needs and what is left). Short of both, the kind the path
+    // needs comes first, and what it needs is said only where the numbers to free don't already show it.
     const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
-    const named = (kind: string) => onlyNeeds !== kind;
     const plural = (n: number) => (n === 1 ? "" : "s");
     const pointsOf = (n: number, kind: string) => `${n} ${kind} point${plural(n)}`;
-    const clause = (k: number, kind: string, also: boolean) => {
-      const n = (x: number) => (named(kind) ? pointsOf(x, kind) : `${x}`);
-      const a = also ? "also " : "";
-      return k > 0 ? `you ${a}have only ${n(k)} left` : k === 0 ? `you ${a}have ${named(kind) ? `no ${kind} points` : "none"} left` : `you are ${also ? "also" : "already"} ${n(-k)} over`;
-    };
+    const pathOf = (kind: string) => (kind === "passive" ? main : asc);
+    const overOf = (kind: string) => (kind === "passive" ? overMain : overAsc);
     const shortOf = [
       ...(overMain > 0 ? [{ kind: "passive", left: pts.maxMain - pts.main }] : []),
       ...(overAsc > 0 ? [{ kind: "ascendancy", left: pts.maxAscendancy - pts.ascendancy }] : []),
     ].sort((x, y) => Number(y.kind === onlyNeeds) - Number(x.kind === onlyNeeds));
-    const needs = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
-    const need = `${needs} point${main + asc === 1 ? "" : "s"}`;
     const [first, second] = shortOf;
-    const lead = second
-      ? `Needs ${need}, and ${clause(first.left, first.kind, false)}; ${clause(second.left, second.kind, true)}`
-      : first
-        ? `Needs ${need}; ${clause(first.left, first.kind, false)}`
-        : "";
-    // How many to free to take it, each kind named, in the order the sentence named them. Of one
-    // kind, when the build is already over on it as well as the path needing it, the sum is spelled
-    // out so the player needn't add it up. Levels give passive points only, so raising the level is
-    // offered only when passive points alone are short, and only when the levels left to 100 give
-    // enough of them (none at 100 itself).
-    const overOf = (kind: string) => (kind === "passive" ? overMain : overAsc);
-    const sum = (s: { kind: string; left: number }) => {
-      const path = s.kind === "passive" ? main : asc;
-      return path > 0 && s.left < 0 ? ` (${path} for this path, ${-s.left} you are already over)` : "";
-    };
-    const free = second
-      ? shortOf.map((s) => pointsOf(overOf(s.kind), s.kind)).join(" and ")
-      : first
-        ? `${pointsOf(overOf(first.kind), first.kind)}${sum(first)}`
-        : "";
+    const free = shortOf.map((s) => pointsOf(overOf(s.kind), s.kind)).join(" and ");
+    let why = "";
+    if (first && !second) {
+      const path = pathOf(first.kind), left = first.left;
+      why = path > 0 && left < 0 ? `${path} for this path and the ${-left} you are already over`
+        : path > 0 && left > 0 ? `it needs ${path} and you have only ${left} left`
+        : path > 0 ? `it needs ${path} and you have none left`
+        : `you are already ${-left} over`;
+    } else if (second) {
+      const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : `are already ${pointsOf(-s.left, s.kind)} over`);
+      // "have only 1 passive point left and no ascendancy points left": the verb is said once.
+      const sameVerb = has[0].startsWith("have") === has[1].startsWith("have");
+      const both = `${has[0]} and ${sameVerb ? has[1].replace(/^(have|are already) /, "") : has[1]}`;
+      const shown = shortOf.every((s) => pathOf(s.kind) === 0 || s.left === 0);
+      const needs = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
+      why = `${shown ? "" : `it needs ${needs} point${plural(main + asc)}, and `}you ${both}`;
+    }
+    // Levels give passive points only, so raising the level is offered only when passive points
+    // alone are short, and only when the levels left to 100 give enough of them (none at 100 itself).
     const levelHelps = overMain > 0 && overAsc <= 0 && pts.capMain - pts.maxMain >= overMain;
-    return { main, asc, over: Math.max(overMain, overAsc, 0), lead, free, levelHelps };
+    return { main, asc, over: Math.max(overMain, overAsc, 0), free, why, levelHelps };
   });
 
   // What the click would change, as Path of Building's own node tooltips list it: every stat in
@@ -347,7 +340,7 @@
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
         <span class="meta">
-          {cost.lead}. Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it.
+          Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it: {cost.why}.
         </span>
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
