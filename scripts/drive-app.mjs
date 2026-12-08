@@ -605,39 +605,64 @@ const LOCATE = String((target) => {
 
 /** Runs in the page: draws a box around what each target matches (above everything, not in the
  *  way of the pointer) and gives back the area they cover, for cutting a picture down to it. A
- *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring, and grows past
- *  a line of text its edge would cross (a skill's level line under its name), so it hides none. */
+ *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring. Where its edge
+ *  would cross text beside the element, it takes that text in, a whole piece at a time (a skill's
+ *  level line under its name), or, where that is too much, closes in on the element instead. */
 const MARK = String((targets, locate) => {
   const says = [];
   const boxes = [];
-  // The area the box goes around: the element's, grown on each side past any line of text (not the
-  // element's own) that the box's edge (3 pixels of border and 2 of shadow, 8 pixels out) would
-  // run across, by at most 40 pixels a side. A few passes, as growing past one line can meet the next.
+  // Where the box's edges go. Its edge (3 pixels of border, 1 of inner and 2 of outer shadow) must
+  // run across no line of text but the element's own. First it grows past any text it would cross,
+  // a whole piece of text at a time (all the lines of a wrapped sentence, never half of one), in a
+  // few passes, as taking in one piece can meet the next. If that would reach more than 40 pixels
+  // past the element on any side, it takes in nothing and closes in on the element instead, each
+  // edge from 8 pixels out to as few as 2, the farthest that crosses nothing.
   const clear = (el, r) => {
-    const a = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    const lines = [];
+    const pieces = [];
     const range = document.createRange();
     const walk = document.createTreeWalker(el.closest("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode()); ) {
       if (!n.textContent.trim() || el.contains(n) || n.parentElement?.closest("[data-drive-mark]")) continue;
       range.selectNodeContents(n);
-      for (const l of range.getClientRects()) if (l.width && l.height) lines.push(l);
+      const lines = [...range.getClientRects()].filter((l) => l.width && l.height);
+      if (lines.length) pieces.push(lines);
     }
-    const max = { left: r.left - 40, top: r.top - 40, right: r.right + 40, bottom: r.bottom + 40 };
-    for (let pass = 0; pass < 4; pass++) {
+    // Whether a line of text runs under the box edge on that side, the box's edges at o.
+    const hits = (l, o, side) => {
+      const across = l.right > o.left && l.left < o.right, along = l.bottom > o.top && l.top < o.bottom;
+      if (side === "bottom") return across && l.top < o.bottom + 2 && l.bottom > o.bottom - 4;
+      if (side === "top") return across && l.bottom > o.top - 2 && l.top < o.top + 4;
+      if (side === "right") return along && l.left < o.right + 2 && l.right > o.right - 4;
+      return along && l.right > o.left - 2 && l.left < o.left + 4;
+    };
+    const crossed = (o, side) => pieces.some((piece) => piece.some((l) => hits(l, o, side)));
+    const a = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    const out = () => ({ left: a.left - 8, top: a.top - 8, right: a.right + 8, bottom: a.bottom + 8 });
+    for (let pass = 0; pass < 6; pass++) {
       let grew = false;
-      const out = { left: a.left - 8, top: a.top - 8, right: a.right + 8, bottom: a.bottom + 8 };
-      for (const l of lines) {
-        const across = l.right > out.left && l.left < out.right;
-        const along = l.bottom > out.top && l.top < out.bottom;
-        if (across && l.top < out.bottom + 2 && l.bottom > out.bottom - 4 && l.bottom - 4 > a.bottom && l.bottom - 4 <= max.bottom) { a.bottom = l.bottom - 4; grew = true; }
-        if (across && l.bottom > out.top - 2 && l.top < out.top + 4 && l.top + 4 < a.top && l.top + 4 >= max.top) { a.top = l.top + 4; grew = true; }
-        if (along && l.left < out.right + 2 && l.right > out.right - 4 && l.right - 4 > a.right && l.right - 4 <= max.right) { a.right = l.right - 4; grew = true; }
-        if (along && l.right > out.left - 2 && l.left < out.left + 4 && l.left + 4 < a.left && l.left + 4 >= max.left) { a.left = l.left + 4; grew = true; }
+      for (const side of ["bottom", "top", "right", "left"]) {
+        const o = out();
+        const was = a[side];
+        for (const piece of pieces) {
+          if (!piece.some((l) => hits(l, o, side))) continue;
+          if (side === "bottom") a.bottom = Math.max(a.bottom, ...piece.map((l) => l.bottom - 4));
+          if (side === "top") a.top = Math.min(a.top, ...piece.map((l) => l.top + 4));
+          if (side === "right") a.right = Math.max(a.right, ...piece.map((l) => l.right - 4));
+          if (side === "left") a.left = Math.min(a.left, ...piece.map((l) => l.left + 4));
+        }
+        if (a[side] !== was) grew = true;
       }
       if (!grew) break;
     }
-    return { ...a, width: a.right - a.left, height: a.bottom - a.top };
+    if (r.left - a.left <= 40 && a.top >= r.top - 40 && a.right - r.right <= 40 && a.bottom - r.bottom <= 40) return out();
+    const o = { left: r.left - 8, top: r.top - 8, right: r.right + 8, bottom: r.bottom + 8 };
+    for (const [side, sign] of [["bottom", 1], ["top", -1], ["right", 1], ["left", -1]]) {
+      for (const d of [8, 6, 4, 3, 2]) {
+        o[side] = r[side] + sign * d;
+        if (!crossed(o, side)) break;
+      }
+    }
+    return o;
   };
   for (const target of targets) {
     const { found, nth } = locate(target);
@@ -652,7 +677,7 @@ const MARK = String((targets, locate) => {
     const m = document.createElement("div");
     m.dataset.driveMark = "";
     Object.assign(m.style, {
-      position: "fixed", left: r.left - 8 + "px", top: r.top - 8 + "px", width: r.width + 16 + "px", height: r.height + 16 + "px",
+      position: "fixed", left: r.left + "px", top: r.top + "px", width: r.right - r.left + "px", height: r.bottom - r.top + "px",
       border: "3px solid #ff2bd6", borderRadius: "6px", boxShadow: "0 0 0 2px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.7)",
       boxSizing: "border-box", pointerEvents: "none", zIndex: "2147483647",
     });
@@ -666,8 +691,8 @@ const MARK = String((targets, locate) => {
   }
   return {
     says,
-    left: Math.min(...rects.map((r) => r.left - 8)), top: Math.min(...rects.map((r) => r.top - 8)),
-    right: Math.max(...rects.map((r) => r.right + 8)), bottom: Math.max(...rects.map((r) => r.bottom + 8)),
+    left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
+    right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)),
     width: innerWidth, height: innerHeight, scrollX, scrollY, dpr: devicePixelRatio,
   };
 });
