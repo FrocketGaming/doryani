@@ -138,7 +138,7 @@ export function findings(): Finding[] {
     return n ? [{ id: id!, text: `${slotLabel(s)} (${n})` }] : [];
   });
   if (runes.length) out.push({ id: "runes", group: "unused", title: "Empty rune sockets", detail: runes.map((r) => r.text).join(", "), go: () => { app.selectedItem = runes[0].id; app.tab = "items"; } });
-  const jewels = app.jewelSockets.filter((s) => s.allocated && s.item === null);
+  const jewels = app.jewelSockets.filter((s) => s.allocated && s.item === null && !s.idle);
   if (jewels.length) out.push({ id: "jewels", group: "unused", title: `${jewels.length} jewel socket${jewels.length > 1 ? "s" : ""} with no jewel`, detail: jewels.map((s) => s.label).join(", "), go: () => app.goItemTarget({ jewel: jewels[0].target }) });
   return out;
 }

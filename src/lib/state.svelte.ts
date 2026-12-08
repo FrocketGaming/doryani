@@ -1,6 +1,6 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
-import { idleReason } from "./items/itemSockets";
+import { idleReason, itemSocketList } from "./items/itemSockets";
 import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
@@ -1004,9 +1004,10 @@ class AppState {
         radius: this.view?.jewels.find((j) => j.socket === n.id) ?? null,
       });
     }
-    for (const [name, item] of Object.entries(g.otherSlots ?? {})) {
-      // "Gloves Jewel Socket 1" → "Gloves jewel socket 1"
-      const idle = idleReason(g, name, item);
+    for (const { name, item } of itemSocketList(g)) {
+      // "Gloves Jewel Socket 1" → "Gloves jewel socket 1". An empty socket is on a worn item that has it,
+      // so the only reason it can be idle is a weapon set not in use.
+      const idle = idleReason(g, name, item ?? -1);
       out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, idle, radius: null });
     }
     return out;

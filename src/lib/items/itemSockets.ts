@@ -30,6 +30,31 @@ export function jewelsIn(gear: Gear, slot: Slot): { n: number; item: number }[] 
     .sort((a, b) => a.n - b.n);
 }
 
+/** Path of Building's name for socket `n` of the item worn in `slot` ("Gloves Jewel Socket 1"). */
+export function socketName(slot: Slot, n: number): string {
+  return `${POB_SLOT[slot]} Jewel Socket ${n}`;
+}
+
+/** Every item jewel socket to list, with the jewel in it or null: each worn item's sockets in slot
+ *  order, empty ones included (so a jewel can be put in them), then any other socket still holding a
+ *  jewel (one its item no longer has, or one on a slot Doryani has no place for). */
+export function itemSocketList(gear: Gear): { name: string; item: number | null }[] {
+  const held = gear.otherSlots ?? {};
+  const out: { name: string; item: number | null }[] = [];
+  const seen = new Set<string>();
+  for (const slot of Object.keys(POB_SLOT) as Slot[]) {
+    const worn = gear.slots[slot];
+    const has = worn === undefined ? 0 : (gear.items[worn]?.jewelSockets ?? 0);
+    for (let n = 1; n <= has; n++) {
+      const name = socketName(slot, n);
+      out.push({ name, item: held[name] ?? null });
+      seen.add(name);
+    }
+  }
+  for (const [name, item] of Object.entries(held)) if (!seen.has(name)) out.push({ name, item });
+  return out;
+}
+
 /** What a player calls the item in each slot, and whether the word is plural ("the gloves you wear have"). */
 const SLOT_NOUN: Partial<Record<Slot, [string, boolean]>> = {
   Weapon: ["weapon", false], Offhand: ["offhand", false], Weapon2: ["weapon", false], Offhand2: ["offhand", false],
