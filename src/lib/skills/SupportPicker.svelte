@@ -205,9 +205,10 @@
     {#if !socket}
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
-    <!-- Rank by holds its place from the moment scoring starts (off until the scores come, and for a
-         skill Path of Building can't rank, which the line after says), so nothing after it moves. -->
-    {#if !socket && (ranking || scoring || unranked)}
+    <!-- Rank by holds its place from the first frame while the engine runs (off until the scores
+         come, and for a skill Path of Building can't rank, which the line after says), so Uncut gem
+         level after it never moves. -->
+    {#if !socket && (app.view?.engine || ranking || scoring || unranked)}
       <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
         <!-- A skill Path of Building can't rank reads None, as the line after it says; while it ranks,
