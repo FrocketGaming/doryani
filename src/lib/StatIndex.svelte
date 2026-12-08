@@ -250,15 +250,17 @@
               {:else}
               <ul class="sources">
                 {#each l.sources as s}
+                  <!-- A jewel in a tree socket is an item, not a passive: labeled and named as worn gear is. -->
+                  {@const jewel = s.node !== undefined && s.node !== null && app.view?.build.gear.treeSockets?.[s.node] !== undefined}
                   <li>
                     <button
                       onmouseenter={() => app.traceSources([s])}
                       onmouseleave={() => app.clearTrace()}
                       onclick={() => app.openSource(s)}
-                      title={s.slot ? "Open this item" : "Show on the tree"}
+                      title={s.slot ? "Open this item" : jewel ? "Show its socket on the tree" : "Show on the tree"}
                     >
-                      {#if s.slot}<span class="slot">{SLOT_LABEL[s.slot]}</span>{/if}
-                      <span class="sname" class:item={!!s.slot}>{s.name}</span>
+                      {#if s.slot}<span class="slot">{SLOT_LABEL[s.slot]}</span>{:else if jewel}<span class="slot">Jewel</span>{/if}
+                      <span class="sname" class:item={!!s.slot || jewel}>{s.name}</span>
                       <span class="stext">{s.text}</span>
                     </button>
                   </li>
