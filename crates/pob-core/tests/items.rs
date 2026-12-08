@@ -555,9 +555,32 @@ fn tree_jewels_are_stat_index_sources() {
     let from_jewel: Vec<_> = es.sources.iter().filter(|x| x.name == "Empyrean Cut").collect();
     assert_eq!(from_jewel.len(), 2, "{:?}", es.sources.iter().map(|x| (&x.name, &x.text)).collect::<Vec<_>>());
     assert!(from_jewel.iter().all(|x| x.node == Some(socket) && x.slot.is_none()));
-    // 355% from 22 passives, Empyrean Cut's 20% and 8%, and Maelstrom Lens's 10% in another socket.
-    assert_eq!(es.text, "393% increased maximum Energy Shield");
+    // 355% from 22 passives, Empyrean Cut's 20% and 8%, Maelstrom Lens's 10% in another socket,
+    // and Dragon Scar's 17% in the gloves' jewel socket (#369).
+    assert_eq!(es.text, "410% increased maximum Energy Shield");
     // Jewels come after every passive in the list, not among them.
     let first_jewel = es.sources.iter().position(|x| s.build.gear.tree_sockets.contains_key(&x.node.unwrap_or(u32::MAX))).unwrap();
     assert!(es.sources[first_jewel..].iter().all(|x| x.node.is_some_and(|n| s.build.gear.tree_sockets.contains_key(&n))), "jewel sources are not last");
+}
+
+/// A jewel in an item's jewel socket adds to the stat index while the item is worn, tied to that
+/// item's slot (parity/builds/user-flicker.xml, whose Dragon Scar sits in the gloves' socket and
+/// adds 17% increased maximum Energy Shield; skipped without it). Issue #369.
+#[test]
+fn item_socket_jewels_are_stat_index_sources() {
+    use pob_core::items::Slot;
+    use pob_core::session::{Session, leak_game_data};
+    use pob_core::summarize;
+    use serde_json::json;
+    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else { return };
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    s.call("import_build", &json!({ "code": xml })).unwrap();
+    assert!(s.build.gear.other_slots.contains_key("Gloves Jewel Socket 1"), "Dragon Scar is in the gloves' socket");
+    let rows: Vec<_> = summarize(s.tree, Some(s.items), &s.build).into_iter().flat_map(|g| g.lines).collect();
+    let es = rows.iter().find(|l| l.template == "#% increased maximum Energy Shield").expect("an Energy Shield line");
+    let from_jewel: Vec<_> = es.sources.iter().filter(|x| x.name == "Dragon Scar").collect();
+    assert_eq!(from_jewel.len(), 1, "{:?}", es.sources.iter().map(|x| (&x.name, &x.text)).collect::<Vec<_>>());
+    assert!(from_jewel.iter().all(|x| x.slot == Some(Slot::Gloves) && x.node.is_none()));
+    // 393% (#339: 22 passives and two tree jewels) and Dragon Scar's 17%.
+    assert_eq!(es.text, "410% increased maximum Energy Shield");
 }
