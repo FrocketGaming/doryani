@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pointsDelta } from "./points";
   import { app } from "../state.svelte";
   import { glossary, termsIn } from "../glossary.svelte";
   import { nodeView, type NodeKind } from "../api";
@@ -127,6 +128,19 @@
       gem: css(jewel.name, 26) ?? css(jewel.base, 26),
       color: RARITY[jewel.rarity] ?? "var(--ink)",
     };
+  });
+
+  // What removing it gives back, meter by meter ("refunds 1 passive point and 5 Set II points"),
+  // as the meters above the tree preview it: a weapon-set passive refunds a set point, not always a
+  // passive point. Then how many passives come out with it.
+  const refund = $derived.by(() => {
+    if (!p?.remove.length) return "";
+    const d = pointsDelta([], p.remove);
+    const n = (k: number, kind: string) => (k > 0 ? `${k} ${kind} point${k === 1 ? "" : "s"}` : "");
+    const parts = [n(-d.main, "passive"), n(-d.asc, "ascendancy"), n(-d.set1, "Set I"), n(-d.set2, "Set II")].filter(Boolean);
+    const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
+    const deps = p.remove.length - 1;
+    return deps > 0 ? `${back}, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : back;
   });
 
   const cost = $derived.by(() => {
@@ -339,7 +353,7 @@
       {#if on}
         <span class="rose">Click to remove</span>
         <span class="meta">
-          refunds {p.remove.length} point{p.remove.length === 1 ? "" : "s"}{#if p.remove.length > 1}, including {p.remove.length - 1} node{p.remove.length === 2 ? "" : "s"} that depend on it{/if}
+          {refund}
         </span>
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
