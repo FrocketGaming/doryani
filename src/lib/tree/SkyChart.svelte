@@ -426,8 +426,9 @@
         } else if (n.kind === "jewelSocket") {
           // The game's socket frame (bright gold once yours, lit on the planned path), with the
           // socketed jewel's own picture in it: its unique's art, else its base's (Ruby, Time-Lost
-          // Emerald). Too small for the art, or without it, a dot: the jewel's rarity color, or the
-          // passive's.
+          // Emerald). Too small for the art, or without it, the socket keeps a shape of its own, so
+          // it can be picked out among the stars: a heavy ring over a dark center, filled in the
+          // jewel's rarity color once socketed.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
           const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : add.has(n.id) ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
           if (frame) {
@@ -455,10 +456,22 @@
               ctx.stroke();
             }
           } else {
-            ctx.fillStyle = jewel ? (RARITY[jewel.rarity] ?? C.ink) : fill;
+            const lw = Math.max(1.5, r * 0.24);
+            ctx.fillStyle = SKY;
             ctx.beginPath();
-            ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+            ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
+            ctx.stroke();
+            if (jewel) {
+              ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+              ctx.beginPath();
+              ctx.arc(x, y, Math.max(1, r - lw - 0.5), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to
