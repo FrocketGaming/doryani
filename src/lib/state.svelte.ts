@@ -1071,8 +1071,11 @@ class AppState {
     this.hover = null;
     this.hideMore();
     await this.load();
-    // A stat line pinned in one build says nothing about another.
-    if (this.view?.buildId !== before) this.unpin();
+    // A stat line pinned, or a tree compared, in one build says nothing about another.
+    if (this.view?.buildId !== before) {
+      this.unpin();
+      this.treeCompare = null;
+    }
   }
 
   /** Undo for adding a build: go back to the one that was open and remove the added one. */
@@ -1144,11 +1147,8 @@ class AppState {
   async switchBuild(id: string) {
     if (id === this.view?.buildId) return;
     try {
-      const from = this.view?.buildId;
       await api.switchBuild(id);
       await this.reopen();
-      // Comparing with the build just opened: compare the other way round instead.
-      if (from && this.treeCompare?.source === id) await this.compareTreeWith(from);
     } catch (e) {
       this.fail(e);
     }

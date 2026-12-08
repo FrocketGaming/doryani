@@ -27,7 +27,7 @@ Every step is listed with what it added ("+37% damage"), a sentence on why it he
 
 ## Loadouts
 
-A loadout is a passive tree, gear, skills and configuration you switch between as one, such as a leveling tree and an endgame one, or bossing and mapping. **Loadout** in the top bar switches between them; **New loadout** copies the current one, and changes then go to the copy. Under "… uses", each part can point at another loadout's set (shared: a change shows in both) or at its own copy. Items are one pool: a gear set only says what's equipped where. **Compare tree** offers your other loadouts, so two trees can be drawn together.
+A loadout is a passive tree, gear, skills and configuration you switch between as one, such as a leveling tree and an endgame one, or bossing and mapping. **Loadout** in the top bar switches between them; **New loadout** copies the current one, and changes then go to the copy. Under "… uses", each part can point at another loadout's set (shared: a change shows in both) or at its own copy. Items are one pool: a gear set only says what's equipped where. **Compare tree** offers your other loadouts, so two trees can be drawn together. Comparing stops when another build opens, since what to compare it with is chosen per build.
 
 Path of Building's loadouts come across on import (trees and sets matched by title or by PoB's `{n}` link tags, as PoB matches them), and export writes every loadout back so PoB lists the same ones.
 
