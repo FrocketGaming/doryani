@@ -126,7 +126,8 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
             }
         }
         // Jewels in passive tree sockets, while the socket counts (allocated, and not in the
-        // weapon set put away). Tied to the socket, so the line lights it on the tree.
+        // weapon set put away). Tied to the socket, so the line lights it on the tree. Gathered last,
+        // so a line lists its passives, then gear, then jewels (summarize keeps this order).
         let counted: Vec<NodeId> = build.active_nodes().copied().collect();
         for (&node, id) in &build.gear.tree_sockets {
             let Some(jewel) = build.gear.items.get(id).filter(|_| counted.contains(&node)) else { continue };

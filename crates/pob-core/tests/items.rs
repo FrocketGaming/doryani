@@ -557,4 +557,7 @@ fn tree_jewels_are_stat_index_sources() {
     assert!(from_jewel.iter().all(|x| x.node == Some(socket) && x.slot.is_none()));
     // 355% from 22 passives, Empyrean Cut's 20% and 8%, and Maelstrom Lens's 10% in another socket.
     assert_eq!(es.text, "393% increased maximum Energy Shield");
+    // Jewels come after every passive in the list, not among them.
+    let first_jewel = es.sources.iter().position(|x| s.build.gear.tree_sockets.contains_key(&x.node.unwrap_or(u32::MAX))).unwrap();
+    assert!(es.sources[first_jewel..].iter().all(|x| x.node.is_some_and(|n| s.build.gear.tree_sockets.contains_key(&n))), "jewel sources are not last");
 }
