@@ -581,6 +581,8 @@ fn item_socket_jewels_are_stat_index_sources() {
     let from_jewel: Vec<_> = es.sources.iter().filter(|x| x.name == "Dragon Scar").collect();
     assert_eq!(from_jewel.len(), 1, "{:?}", es.sources.iter().map(|x| (&x.name, &x.text)).collect::<Vec<_>>());
     assert!(from_jewel.iter().all(|x| x.slot == Some(Slot::Gloves) && x.node.is_none()));
+    // The row names the jewel itself, so a click can open it rather than the gloves (#441).
+    assert!(from_jewel.iter().all(|x| x.jewel == s.build.gear.other_slots.get("Gloves Jewel Socket 1").copied()));
     // 393% (#339: 22 passives and two tree jewels) and Dragon Scar's 17%.
     assert_eq!(es.text, "410% increased maximum Energy Shield");
 

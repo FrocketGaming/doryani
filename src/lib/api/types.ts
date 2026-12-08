@@ -255,7 +255,9 @@ export interface VersusView {
   xml: string;
 }
 
-export interface StatSource { node?: number; slot?: Slot; name: string; text: string }
+/** Where a stat line comes from: a passive (`node`), or the item in a gear `slot`; with `jewel` too, the jewel in that
+ *  item's jewel socket (its item id). */
+export interface StatSource { node?: number; slot?: Slot; jewel?: number; name: string; text: string }
 export interface StatLine { category: string; template: string; text: string; sources: StatSource[] }
 export interface StatGroup { category: string; lines: StatLine[] }
 

@@ -23,6 +23,9 @@ pub struct StatSource {
     /// …the gear slot whose item grants it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<Slot>,
+    /// With `slot`, a jewel in that item's jewel socket grants it, not the item: the jewel's item id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jewel: Option<u32>,
     pub name: String,
     pub text: String,
 }
@@ -107,7 +110,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
             // Multi-line stats arrive joined with newlines; each line is its own stat.
             for line in raw.lines().map(str::trim).filter(|l| !l.is_empty()) {
                 out.push((
-                    StatSource { node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() },
+                    StatSource { jewel: None, node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() },
                     node.kind,
                 ));
             }
@@ -121,7 +124,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
                     continue;
                 }
                 out.push((
-                    StatSource { node: None, slot: Some(slot), name: item.display_name(items), text: l.text.clone() },
+                    StatSource { jewel: None, node: None, slot: Some(slot), name: item.display_name(items), text: l.text.clone() },
                     NodeKind::Normal,
                 ));
             }
@@ -137,7 +140,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
             let Some((slot, _)) = build.gear.equipped().find(|(s, i)| crate::export::pob_slot(*s) == parent && i.jewel_sockets >= n) else { continue };
             let Some(jewel) = build.gear.items.get(id).filter(|j| j.rarity != Rarity::Unique) else { continue };
             for l in &jewel.lines {
-                out.push((StatSource { node: None, slot: Some(slot), name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
+                out.push((StatSource { jewel: Some(*id), node: None, slot: Some(slot), name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
             }
         }
         // Jewels in passive tree sockets, while the socket counts (allocated, and not in the
@@ -147,7 +150,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
         for (&node, id) in &build.gear.tree_sockets {
             let Some(jewel) = build.gear.items.get(id).filter(|_| counted.contains(&node)) else { continue };
             for l in &jewel.lines {
-                out.push((StatSource { node: Some(node), slot: None, name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
+                out.push((StatSource { jewel: None, node: Some(node), slot: None, name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
             }
         }
     }

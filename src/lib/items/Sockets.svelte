@@ -3,12 +3,19 @@
   // something on this item (with what they grant here).
   import { Minus, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { api, type Item, type RuneOption } from "../api";
+  import { api, type Item, type RuneOption, type Slot } from "../api";
+  import { jewelsIn } from "./itemSockets";
 
   let { item }: { item: Item } = $props();
 
   const base = $derived(app.itemData?.bases.find((b) => b.name === item.base));
   const sockets = $derived(item.sockets ?? []);
+  // The jewels in this item's jewel sockets, while it is worn (a socket belongs to the slot, as in Path of Building).
+  const held = $derived.by(() => {
+    const gear = app.view?.build.gear;
+    const slot = Object.entries(gear?.slots ?? {}).find(([, id]) => id === item.id)?.[0] as Slot | undefined;
+    return gear && slot ? jewelsIn(gear, slot) : [];
+  });
   const limit = $derived(Math.max(base?.socketLimit ?? 0, sockets.length));
   const runeArt = (name: string) => {
     const a = app.itemData?.art;
@@ -65,7 +72,10 @@
     {/if}
 
     {#if item.jewelSockets}
-      <p class="hint">{item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item: socket jewels from the Jewels list.</p>
+      <p class="hint">
+        {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}: socket jewels from the Jewels list.
+      </p>
     {/if}
 
     {#if picking !== null}
@@ -124,6 +134,8 @@
   .name { font-size: var(--t-xs); color: var(--ink-2); text-align: center; line-height: 1.25; }
   .socket:not(.filled) .name { color: var(--ink-3); }
   .hint { margin: 0 0 10px; font-size: var(--t-sm); color: var(--ink-3); }
+  /* An action inside an explanatory note: an underlined ink link at weight 600 (DESIGN.md). */
+  .jlink { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
   .picker { margin: 4px 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--ground); }
   .search { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--rule); color: var(--ink-3); }

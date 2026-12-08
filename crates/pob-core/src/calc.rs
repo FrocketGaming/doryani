@@ -312,7 +312,7 @@ impl Acc {
 
 fn synthetic(name: impl Into<String>) -> StatSource {
     let name = name.into();
-    StatSource { node: None, slot: None, text: name.clone(), name }
+    StatSource { jewel: None, node: None, slot: None, text: name.clone(), name }
 }
 
 pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutput {
@@ -333,7 +333,7 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
     for &id in build.active_nodes() {
         for raw in build.node_stats(tree, id) {
             for line in raw.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                sources.push(StatSource { node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() });
+                sources.push(StatSource { jewel: None, node: Some(id), slot: None, name: build.node_name(tree, id).to_owned(), text: line.to_owned() });
             }
         }
     }
@@ -349,11 +349,11 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
                     "Spirit" => "Spirit",
                     _ => continue,
                 };
-                acc.add(stat, Kind::Base, *v, StatSource { node: None, slot: Some(slot), name: name.clone(), text: format!("{v} {k} on {}", slot.label()) });
+                acc.add(stat, Kind::Base, *v, StatSource { jewel: None, node: None, slot: Some(slot), name: name.clone(), text: format!("{v} {k} on {}", slot.label()) });
             }
             for (i, l) in item.lines.iter().enumerate() {
                 if !ls.local_lines.contains(&i) {
-                    sources.push(StatSource { node: None, slot: Some(slot), name: name.clone(), text: l.text.clone() });
+                    sources.push(StatSource { jewel: None, node: None, slot: Some(slot), name: name.clone(), text: l.text.clone() });
                 }
             }
         }
@@ -365,7 +365,7 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
             continue;
         }
         for line in &q.stats {
-            sources.push(StatSource { node: None, slot: None, name: format!("{}: {}", q.act, q.area), text: line.clone() });
+            sources.push(StatSource { jewel: None, node: None, slot: None, name: format!("{}: {}", q.act, q.area), text: line.clone() });
         }
     }
     for s in sources {
