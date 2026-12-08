@@ -33,6 +33,26 @@
     }
   });
   let tipEl = $state<HTMLElement>();
+  // Its size is read a frame later, not inside the observer's callback: what the size changes
+  // (where the tooltip sits, how tight it is) would resize what is being watched, which the
+  // browser reports as a ResizeObserver loop.
+  $effect(() => {
+    const el = tipEl;
+    if (!el) return;
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        tw = el.offsetWidth;
+        th = el.offsetHeight;
+      });
+    });
+    watch.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  });
   $effect(() => {
     // `th` arrives a frame late (it is observed), and may still be the last passive's height:
     // it only says when to look again. The element's own height is what is compared.
@@ -46,6 +66,8 @@
   const choice = $derived(app.view?.build.attributeChoices[id]);
   const v = $derived(nodeView(n, app.asc, choice));
   const on = $derived(app.allocated.has(id));
+  // The kind under the name, unless the name already says it (every plain socket is "Jewel Socket").
+  const kindLabel = $derived(v.name.toLowerCase() === KIND[n.kind].toLowerCase() ? "" : KIND[n.kind]);
 
   // Icon as a CSS sprite from the same sheet the chart draws from.
   const sprite = $derived.by(() => {
@@ -137,14 +159,14 @@
   });
 </script>
 
-<div class="tip" bind:this={tipEl} bind:offsetWidth={tw} bind:offsetHeight={th} style:left="{left}px" style:top="{top}px" role="tooltip">
+<div class="tip" bind:this={tipEl} style:left="{left}px" style:top="{top}px" role="tooltip">
   <header>
     {#if sprite}
       <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
     {/if}
     <div class="titles">
       <h3 class:on>{v.name}</h3>
-      <span class="label">{KIND[n.kind]}{#if n.ascendancy}&ensp;·&ensp;{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}&ensp;·&ensp;<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>
+      {#if kindLabel || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{kindLabel}{#if n.ascendancy}{#if kindLabel}&ensp;·&ensp;{/if}{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if kindLabel || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
     </div>
   </header>
 

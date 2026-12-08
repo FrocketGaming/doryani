@@ -7,6 +7,14 @@
   import CharacterPanel from "./CharacterPanel.svelte";
 
   let open = $state(new Set<string>());
+  // Lines are keyed by their stat, which every build has: another build opens with none open.
+  let openFor: string | undefined;
+  $effect(() => {
+    const id = app.view?.buildId;
+    if (id === openFor) return;
+    if (openFor !== undefined) open = new Set();
+    openFor = id;
+  });
 
   // Categories folded to their heading, to cut a long index down to the parts in use. Remembered.
   const FOLDED = "doryani.indexFolded";
