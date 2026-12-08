@@ -6,16 +6,18 @@ import type { SkillScore, SkillStats } from "../api/engine";
 
 export type Role = "aura" | "herald" | "buff" | "curse" | "minion" | "warcry" | "other" | "movement";
 
-/** The roles, in the order they are shown when nothing ranks them, with what each is for. */
-export const ROLES: { role: Role; label: string; about: string }[] = [
+/** The roles, in the order they are shown when nothing ranks them, with what each is for.
+ *  `listLabel` and `listAbout`: the name and what it is for in the gem list, where the chip is
+ *  named otherwise or `about` says something true only of the suggestions. */
+export const ROLES: { role: Role; label: string; about: string; listLabel?: string; listAbout?: string }[] = [
   { role: "aura", label: "Auras & presence", about: "Reserve Spirit for an effect around you" },
   { role: "herald", label: "Heralds", about: "Reserve Spirit; act when you kill or hit" },
   { role: "buff", label: "Buffs & offerings", about: "A lasting effect on you; most reserve Spirit" },
   { role: "curse", label: "Curses & marks", about: "Weaken an enemy for every skill" },
-  { role: "minion", label: "Minions", about: "Reserve Spirit to fight beside you" },
+  { role: "minion", label: "Minions", about: "Reserve Spirit to fight beside you", listLabel: "Persistent minions" },
   { role: "warcry", label: "Warcries & banners", about: "Empower your attacks for a while" },
   { role: "other", label: "Synergy", about: "Other skills whose effect (exposure, a debuff, ground) raises your main skill's damage or defense" },
-  { role: "movement", label: "Movement", about: "Getting around; Path of Building doesn't measure these" },
+  { role: "movement", label: "Movement", about: "Getting around; Path of Building doesn't measure these", listAbout: "Dash, blink or leap to cross ground faster" },
 ];
 
 const has = (g: GemDef, ...types: string[]) => types.some((t) => g.types.includes(t));

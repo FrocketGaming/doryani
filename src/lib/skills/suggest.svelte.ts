@@ -7,6 +7,11 @@ import { app } from "../state.svelte";
 import { candidates, gainOf, measured, wantsOwn, type Candidate, type Gain } from "./suggest";
 import { gemLevelAt, skillUnlock } from "./tiers";
 
+/** Whether the app shows skill suggestions: Add skill's "Suggested for this build" and the
+ *  check-up's skill for free Spirit. Held back from releases until they are ready (#331); the
+ *  work goes on on the `skill-suggestions-wip` branch. */
+export const SUGGESTIONS_ON = false;
+
 const key = (c: Candidate) => `${c.gem.id}@${c.level}`;
 
 /** The skills to suggest for the open build. `every`: also those the character can't use yet

@@ -6,6 +6,7 @@
   import { api, type GroupView } from "../api";
   import SkillEditor from "./SkillEditor.svelte";
   import GemPicker from "./GemPicker.svelte";
+  import { SUGGESTIONS_ON } from "./suggest.svelte";
   import SupportPicker from "./SupportPicker.svelte";
   import { supportUnmet } from "./requirements";
 
@@ -46,6 +47,18 @@
   // or to Add skill, so a keyboard player goes on from here and not from the top bar.
   let lastFocused: HTMLElement | null = null;
   let addButton = $state<HTMLButtonElement>();
+  /** Leave Add skill without picking (its close button, or Escape anywhere in it), back to the
+   *  button that opened it. Only when the build has a skill to show instead. */
+  async function closeAdding() {
+    adding = false;
+    await tick();
+    addButton?.focus();
+  }
+  function addingKeys(e: KeyboardEvent) {
+    if (e.key !== "Escape" || e.defaultPrevented || !adding || !groups.length) return;
+    e.preventDefault();
+    void closeAdding();
+  }
   $effect(() => {
     void groups;
     void tick().then(() => {
@@ -176,11 +189,12 @@
     <button class="add" bind:this={addButton} class:on={adding} onclick={() => (adding = true)}><Plus size={15} strokeWidth={2} />Add skill</button>
   </aside>
 
-  <div class="main">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="main" onkeydown={addingKeys}>
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
-      <GemPicker suggest {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) { adding = false; await tick(); list?.querySelector<HTMLElement>(".row.selected")?.focus(); } }} oncancel={groups.length ? () => (adding = false) : undefined} />
+      <GemPicker suggest={SUGGESTIONS_ON} character {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) { adding = false; await tick(); list?.querySelector<HTMLElement>(".row.selected")?.focus(); } }} oncancel={groups.length ? closeAdding : undefined} />
     {:else if selected && selectedView}
       {#key selected.id}
         <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />

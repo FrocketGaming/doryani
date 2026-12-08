@@ -50,7 +50,7 @@ Game terms are underlined wherever the game's own text appears. Hover one for wh
 
 ### Get a check-up
 
-Open **Check-up** at the top of the Character panel for one list of what to look at: requirements you don't meet, resistances under the cap, empty sockets and slots, the support that would add the most to your main skill (or the best swap once its sockets are full), the skill that would do most with your free Spirit, and the piece of gear carrying the least. Click a row to go to the fix.
+Open **Check-up** at the top of the Character panel for one list of what to look at: requirements you don't meet, resistances under the cap, empty sockets and slots, the support that would add the most to your main skill (or the best swap once its sockets are full), spare Spirit, and the piece of gear carrying the least. Click a row to go to the fix.
 
 ### See what a passive does before you take it
 
@@ -100,7 +100,7 @@ The Skills tab shows each skill with its damage, cost, requirements and supports
 
 ![The support picker, listing supports by damage gained](docs/images/support-picker.png)
 
-**Add skill** opens on **Suggested for this build**: the skills that could go beside your main skill (curses and marks, buffs and offerings, minions, auras, heralds, warcries and banners, movement), each with what Path of Building calculates adding it would do for your build, best first. **Add** puts it in at the gem level your character can use. **All skills** lists every gem.
+**Add skill** lists every gem, with filters for spells, attacks, Spirit, minions, gem color, uncut gem level and role (auras, heralds, curses and marks, and so on). It opens on only what your character's level and attributes let it use now, and says how many that leaves.
 
 **Add support** lists only the supports that work with the skill, with the one that adds the most damage first. It starts with the supports a character of your level can have found; one click shows the rest.
 

@@ -8,7 +8,7 @@ import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
 import { gemUnmet, skillUnmet, supportUnmet } from "./skills/requirements";
 import { supportSocketsAt, supportTierAt } from "./skills/tiers";
-import { skillScores, suggestions } from "./skills/suggest.svelte";
+import { SUGGESTIONS_ON, skillScores, suggestions } from "./skills/suggest.svelte";
 
 export interface Finding {
   id: string;
@@ -174,7 +174,7 @@ class Checkup {
       const support = await this.support(xml, stale);
       if (stale()) return;
       if (support) out.push(support);
-      const spirit = await this.spiritSkill(stale);
+      const spirit = SUGGESTIONS_ON ? await this.spiritSkill(stale) : null;
       if (stale()) return;
       this.spiritHeld = this.held;
       if (spirit) out.push(spirit);
