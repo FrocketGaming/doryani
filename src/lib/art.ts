@@ -70,7 +70,9 @@ export class TreeArt {
     const art = tree.art;
     if (!art) return;
     if (art.sockets) {
-      loadImage(`${art.base}/${art.sockets.file}`).then(
+      // A full path: a synced tree converted before the socket art borrows the built-in sheet.
+      const file = art.sockets.file;
+      loadImage(file.startsWith("/") ? file : `${art.base}/${file}`).then(
         (img) => { this.socketSheet = img; this.onReady(); },
         (e) => console.warn("[doryani] socket art unavailable:", e),
       );

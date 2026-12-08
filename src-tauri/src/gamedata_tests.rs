@@ -94,6 +94,36 @@ fn a_set_with_its_own_tree_art_points_the_tree_at_it() {
 }
 
 #[test]
+fn a_set_synced_before_the_socket_art_borrows_the_built_in_sheet() {
+    let store = Store::new(&temp_dir("sockets"));
+    let dir = make_set(&store, "abcdef012345");
+    let version = pob_bundle::LATEST_TREE;
+    std::fs::create_dir_all(dir.join("tree").join(version)).unwrap();
+    // The set's tree as an older Sync wrote it: art of its own, no socket sheet.
+    let path = dir.join("data").join(format!("tree-{version}.json"));
+    let mut tree: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    tree["art"].as_object_mut().unwrap().remove("sockets");
+    std::fs::write(&path, tree.to_string()).unwrap();
+
+    let (data, _, _) = load(Some(&store));
+    let art = serde_json::from_str::<serde_json::Value>(data.tree(version).unwrap().json).unwrap()["art"].clone();
+    assert!(art["base"].as_str().unwrap().contains("abcdef012345"), "{}", art["base"]);
+    assert_eq!(art["sockets"]["file"], format!("/tree/{version}/sockets.webp"));
+    assert!(art["sockets"]["cells"]["JewelFrameAllocated"].is_u64());
+}
+
+#[test]
+fn a_set_with_its_own_socket_sheet_keeps_it() {
+    let store = Store::new(&temp_dir("own-sockets"));
+    let dir = make_set(&store, "abcdef012345");
+    let version = pob_bundle::LATEST_TREE;
+    std::fs::create_dir_all(dir.join("tree").join(version)).unwrap();
+    let (data, _, _) = load(Some(&store));
+    let tree = serde_json::from_str::<serde_json::Value>(data.tree(version).unwrap().json).unwrap();
+    assert_eq!(tree["art"]["sockets"]["file"], "sockets.webp");
+}
+
+#[test]
 fn pruning_keeps_the_sets_in_use() {
     let store = Store::new(&temp_dir("prune"));
     for id in ["aaaaaaa", "bbbbbbb", "ccccccc", "ddddddd"] {

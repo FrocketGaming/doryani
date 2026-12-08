@@ -205,20 +205,41 @@ fn art_url(id: &str, version: &str) -> String {
 }
 
 /// A set's trees as the frontend gets them: a tree whose art the set holds points at it; the
-/// others keep the built-in art (`/tree/<version>`, shipped inside the program).
+/// others keep the built-in art (`/tree/<version>`, shipped inside the program). A set synced
+/// before the jewel socket art was extracted has none: its tree borrows the built-in socket
+/// sheet of the same version, whose sprites are found by name.
 fn with_set_art(mut texts: Texts, id: &str, set_dir: &Path) -> Texts {
     for (version, json) in &mut texts.trees {
-        if !set_dir.join("tree").join(&*version).is_dir() {
+        let Ok(mut tree) = serde_json::from_str::<serde_json::Value>(json) else { continue };
+        if !tree["art"].is_object() {
             continue;
         }
-        if let Ok(mut tree) = serde_json::from_str::<serde_json::Value>(json) {
-            if tree["art"].is_object() {
-                tree["art"]["base"] = art_url(id, version).into();
-                *json = tree.to_string();
-            }
+        let own_art = set_dir.join("tree").join(&*version).is_dir();
+        let borrowed = if tree["art"]["sockets"].is_null() { built_in_sockets(version) } else { None };
+        if !own_art && borrowed.is_none() {
+            continue;
         }
+        if own_art {
+            tree["art"]["base"] = art_url(id, version).into();
+        }
+        if let Some(sockets) = borrowed {
+            tree["art"]["sockets"] = sockets;
+        }
+        *json = tree.to_string();
     }
     texts
+}
+
+/// The socket sheet of the built-in tree `version`, its file given in full (`/tree/<version>/…`)
+/// so that it loads from the built-in art whatever the borrowing tree's own art base.
+fn built_in_sockets(version: &str) -> Option<serde_json::Value> {
+    let (_, json) = pob_bundle::TREES.iter().find(|(v, _)| *v == version)?;
+    let tree = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let art = &tree["art"];
+    let mut sockets = art["sockets"].clone();
+    let file = format!("{}/{}", art["base"].as_str()?, sockets["file"].as_str()?);
+    sockets["file"] = file.into();
+    Some(sockets)
 }
 
 /// Answer the frontend's request for a set's tree art: `/<set>/tree/<version>/<file>`.

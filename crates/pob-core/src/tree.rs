@@ -182,6 +182,8 @@ pub struct ArtIndex {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SpriteSheet {
+    /// Relative to the art index's `base`; a full path (`/tree/<version>/…`) when a synced tree
+    /// borrows the built-in sheet.
     pub file: String,
     pub cell: u32,
     pub cols: u32,
