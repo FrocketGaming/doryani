@@ -142,7 +142,9 @@
     // needs comes first, and what it needs is said only where the numbers to free don't already show it.
     const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
     const plural = (n: number) => (n === 1 ? "" : "s");
-    const pointsOf = (n: number, kind: string) => `${n} ${kind} point${plural(n)}`;
+    // A no-break space keeps each number on the line with its kind ("6 passive points"), so a
+    // wrapped note never ends a line on a bare number.
+    const pointsOf = (n: number, kind: string) => `${n}\u00a0${kind} point${plural(n)}`;
     const pathOf = (kind: string) => (kind === "passive" ? main : asc);
     const overOf = (kind: string) => (kind === "passive" ? overMain : overAsc);
     const shortOf = [
@@ -164,7 +166,7 @@
       const sameVerb = has[0].startsWith("have") === has[1].startsWith("have");
       const both = `${has[0]} and ${sameVerb ? has[1].replace(/^(have|are) /, "") : has[1]}`;
       const shown = shortOf.every((s) => pathOf(s.kind) === 0 || s.left === 0);
-      const needs = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
+      const needs = [main ? `${main}\u00a0passive` : "", asc ? `${asc}\u00a0ascendancy` : ""].filter(Boolean).join(" + ");
       why = `${shown ? "" : `it needs ${needs} point${plural(main + asc)}, and `}you ${both}`;
     }
     // Levels give passive points only, so raising the level is offered only when passive points
