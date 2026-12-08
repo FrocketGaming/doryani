@@ -1066,10 +1066,13 @@ class AppState {
 
   /** After another build opens: its tree may be another version, and old previews are stale. */
   private async reopen() {
+    const before = this.view?.buildId;
     this.preview = null;
     this.hover = null;
     this.hideMore();
     await this.load();
+    // A stat line pinned in one build says nothing about another.
+    if (this.view?.buildId !== before) this.unpin();
   }
 
   /** Undo for adding a build: go back to the one that was open and remove the added one. */
