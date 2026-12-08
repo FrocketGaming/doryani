@@ -13,7 +13,7 @@ export const ROLES: { role: Role; label: string; about: string; listLabel?: stri
   { role: "aura", label: "Auras & presence", about: "Reserve Spirit for an effect around you" },
   { role: "herald", label: "Heralds", about: "Reserve Spirit; act when you kill or hit" },
   { role: "buff", label: "Buffs & offerings", about: "A lasting effect on you; most reserve Spirit" },
-  { role: "curse", label: "Curses & marks", about: "Weaken an enemy for every skill" },
+  { role: "curse", label: "Curses & marks", about: "Weaken an enemy, or mark it for a payoff when you hit it" },
   { role: "minion", label: "Minions", about: "Reserve Spirit to fight beside you", listLabel: "Persistent minions" },
   { role: "warcry", label: "Warcries & banners", about: "Empower your attacks for a while" },
   { role: "other", label: "Synergy", about: "Other skills whose effect (exposure, a debuff, ground) raises your main skill's damage or defense" },
