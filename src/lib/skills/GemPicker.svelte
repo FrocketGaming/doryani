@@ -15,7 +15,8 @@
   import { gemShort } from "./requirements";
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
-   *  the full list. `onpick` gets the gem level a suggestion was measured at. */
+   *  the full list. `onpick` gets the gem level to add the skill at: the one a character of the
+   *  build's level can use (what a suggestion was measured at). */
   let {
     onpick,
     oncancel,
@@ -270,7 +271,7 @@
         {@const l20 = g.levels[Math.min(g.levels.length, 20) - 1]}
         <tr>
           <td>
-            <button class="pick" onclick={() => onpick(g.id)}><GemIcon gem={g} size={24} /><span style:color="var(--g-{g.color})">{g.name}</span></button>
+            <button class="pick" onclick={() => onpick(g.id, gemLevelAt(g, app.view?.build.level ?? 1))}><GemIcon gem={g} size={24} /><span style:color="var(--g-{g.color})">{g.name}</span></button>
             {#if g.weaponReq}<span class="weap">{g.weaponReq}</span>{/if}
           </td>
           <td class="num dim">{g.tier || "–"}</td>
