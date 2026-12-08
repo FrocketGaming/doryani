@@ -110,8 +110,12 @@
     const overMain = pts.main + main - pts.maxMain;
     const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
     // For each kind of point the path is short of: what is left of it, or how far over it already is.
-    const remaining = (k: number, kind: string) =>
-      k > 0 ? `you have only ${k} ${kind} point${k === 1 ? "" : "s"} left` : k === 0 ? `you have no ${kind} points left` : `you are already ${-k} ${kind} point${k === -1 ? "" : "s"} over`;
+    // "Needs" has just named the points, so the kind is named again only when both kinds are short.
+    const both = overMain > 0 && overAsc > 0;
+    const remaining = (k: number, kind: string) => {
+      const count = (n: number) => (both ? `${n} ${kind} point${n === 1 ? "" : "s"}` : `${n}`);
+      return k > 0 ? `you have only ${count(k)} left` : k === 0 ? `you have ${both ? `no ${kind} points` : "none"} left` : `you are already ${count(-k)} over`;
+    };
     const short = [
       ...(overMain > 0 ? [remaining(pts.maxMain - pts.main, "passive")] : []),
       ...(overAsc > 0 ? [remaining(pts.maxAscendancy - pts.ascendancy, "ascendancy")] : []),
