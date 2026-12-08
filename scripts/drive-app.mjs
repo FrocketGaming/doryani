@@ -92,7 +92,9 @@ run <file>                several of the commands above from a file, one a line,
                           fails: the lines after it are not done. Not for start or stop.
 
 A target is the words on screen: a control's text, label or placeholder first, then any text, then
-a tooltip; the whole of it if anything matches whole, then a whole word of it (so Import is the
+a control's own label while it is hidden (the top bar's icons-only buttons: Start is the Start
+button, not New, whose tooltip says "Start a new..."), then a tooltip; the whole of it if anything
+matches whole, then a whole word of it (so Import is the
 button whose tooltip starts "Import a build", not the message "Imported a build"), then a part.
 A message or a status bar (role status or alert: the message at the bottom of the window, the
 guided start's bar, the tree update banner, Game data's progress line) matches only by its whole
@@ -521,10 +523,13 @@ const LOCATE = String((target) => {
     };
     const word = (texts) => texts.some(alone);
     // What is written on screen comes before a tooltip; the whole of it before a whole word of it,
-    // and that before a part of a word.
+    // and that before a part of a word. A control's own label, hidden while the top bar shows icons
+    // only, still beats a tooltip: "Start" is the Start button, not New, whose tooltip says "Start a new...".
+    const label = (el) => el.textContent.trim().toLowerCase();
     const tries = [
       () => controls.filter((el) => shown(el).includes(want)),
       () => everything.filter((el) => own(el).trim().toLowerCase() === want),
+      () => controls.filter((el) => label(el) === want),
       () => controls.filter((el) => tip(el).includes(want)),
       () => controls.filter((el) => word(shown(el))),
       () => everything.filter((el) => word(lower(own(el)))),
@@ -539,7 +544,7 @@ const LOCATE = String((target) => {
     found = [];
     for (const [i, attempt] of tries.entries()) {
       found = attempt();
-      if (i > 2) found = found.filter((el) => !message(el));
+      if (i > 3) found = found.filter((el) => !message(el));
       if (found.length) break;
     }
     // An element that holds another match is the wider one: keep the innermost.
@@ -594,7 +599,7 @@ async function locate(page, target) {
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     const top = document.elementFromPoint(x, y);
     const says = (e) => (e.getAttribute("aria-label") || e.innerText || e.getAttribute("title") || e.tagName).trim().replace(/\\s+/g, " ").slice(0, 80);
-    return { count: found.length, x, y, says: says(el), disabled: !!el.disabled, covered: top && !(el === top || el.contains(top) || top.contains(el)) ? says(top) : null };
+    return { count: found.length, nth, x, y, says: says(el), disabled: !!el.disabled, covered: top && !(el === top || el.contains(top) || top.contains(el)) ? says(top) : null };
   })()`);
   if (r.x === undefined) fail(r.count ? `"${target}": only ${r.count} match(es).` : `"${target}": nothing on screen matches.`);
   return r;
@@ -653,7 +658,7 @@ async function act(command, args) {
       if (at.disabled && command !== "hover") fail(`"${at.says}" is disabled.`);
       if (at.covered) console.log(`Note: "${at.says}" is under "${at.covered}" at that point; the pointer lands on what is on top.`);
       await mouse(page, at.x, at.y, POINTER[command]);
-      console.log(`${command} "${at.says}" at ${Math.round(at.x)},${Math.round(at.y)}${at.count > 1 ? ` (first of ${at.count} matches; add #2 for the next)` : ""}`);
+      console.log(`${command} "${at.says}" at ${Math.round(at.x)},${Math.round(at.y)}${at.count > 1 ? ` (match ${at.nth} of ${at.count}${at.nth < at.count ? `; add #${at.nth + 1} for the next` : ""})` : ""}`);
     } else if (command.endsWith("xy") && command.slice(0, -2) in POINTER) {
       need(2);
       await mouse(page, number(args[0]), number(args[1]), POINTER[command.slice(0, -2)]);
