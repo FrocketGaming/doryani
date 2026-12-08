@@ -599,7 +599,7 @@ async function locate(page, target) {
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     const top = document.elementFromPoint(x, y);
     const says = (e) => (e.getAttribute("aria-label") || e.innerText || e.getAttribute("title") || e.tagName).trim().replace(/\\s+/g, " ").slice(0, 80);
-    return { count: found.length, x, y, says: says(el), disabled: !!el.disabled, covered: top && !(el === top || el.contains(top) || top.contains(el)) ? says(top) : null };
+    return { count: found.length, nth, x, y, says: says(el), disabled: !!el.disabled, covered: top && !(el === top || el.contains(top) || top.contains(el)) ? says(top) : null };
   })()`);
   if (r.x === undefined) fail(r.count ? `"${target}": only ${r.count} match(es).` : `"${target}": nothing on screen matches.`);
   return r;
@@ -658,7 +658,7 @@ async function act(command, args) {
       if (at.disabled && command !== "hover") fail(`"${at.says}" is disabled.`);
       if (at.covered) console.log(`Note: "${at.says}" is under "${at.covered}" at that point; the pointer lands on what is on top.`);
       await mouse(page, at.x, at.y, POINTER[command]);
-      console.log(`${command} "${at.says}" at ${Math.round(at.x)},${Math.round(at.y)}${at.count > 1 ? ` (first of ${at.count} matches; add #2 for the next)` : ""}`);
+      console.log(`${command} "${at.says}" at ${Math.round(at.x)},${Math.round(at.y)}${at.count > 1 ? ` (match ${at.nth} of ${at.count}${at.nth < at.count ? `; add #${at.nth + 1} for the next` : ""})` : ""}`);
     } else if (command.endsWith("xy") && command.slice(0, -2) in POINTER) {
       need(2);
       await mouse(page, number(args[0]), number(args[1]), POINTER[command.slice(0, -2)]);
