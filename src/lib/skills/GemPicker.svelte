@@ -221,9 +221,14 @@
   const shownRoles = $derived(suggesting ? roles : gemRoles);
   /** The chips drawn: those offered, and the chosen one, so it can be turned off when it empties. */
   const chipRoles = $derived([...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])]);
-  /** The role whose meaning shows under the row. A chip removed from under the pointer or the
-   *  keyboard sends no leave, so one no longer drawn is passed over rather than shown stuck. */
+  /** The role whose meaning shows under the row. */
   const about = $derived([pointed, keyed, role].find((x) => x !== null && chipRoles.includes(x)) ?? null);
+  // A chip removed from under the pointer or the keyboard sends no leave or blur: forget it once it
+  // is gone, or its meaning would come back with it while the pointer is elsewhere.
+  $effect(() => {
+    if (pointed && !chipRoles.includes(pointed)) pointed = null;
+    if (keyed && !chipRoles.includes(keyed)) keyed = null;
+  });
   /** What the gem list shows. */
   const listed = $derived(usable ? inRole.filter(canUse) : inRole);
   /** Skills the uncut gem level keeps out of the list, that the other filters would show. */
