@@ -110,14 +110,31 @@
     const overMain = pts.main + main - pts.maxMain;
     const overAsc = pts.ascendancy + asc - pts.maxAscendancy;
     // For each kind of point the path is short of: what is left of it, or how far over it already is.
+    // When "Needs" has just named that kind alone, the number is enough; otherwise (both kinds
+    // short, or a build over on one kind while the path needs the other) the kind is named.
+    const both = overMain > 0 && overAsc > 0;
+    const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
+    const named = (kind: string) => both || onlyNeeds !== kind;
+    const plural = (n: number) => (n === 1 ? "" : "s");
+    const points = (n: number, kind: string) => (named(kind) ? `${n} ${kind} point${plural(n)}` : `${n}`);
     const remaining = (k: number, kind: string) =>
-      k > 0 ? `you have only ${k} ${kind} point${k === 1 ? "" : "s"} left` : k === 0 ? `you have no ${kind} points left` : `you are already ${-k} ${kind} point${k === -1 ? "" : "s"} over`;
+      k > 0 ? `you have only ${points(k, kind)} left` : k === 0 ? `you have ${named(kind) ? `no ${kind} points` : "none"} left` : `you are already ${points(-k, kind)} over`;
     const short = [
       ...(overMain > 0 ? [remaining(pts.maxMain - pts.main, "passive")] : []),
       ...(overAsc > 0 ? [remaining(pts.maxAscendancy - pts.ascendancy, "ascendancy")] : []),
     ].join(", and ");
     const need = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
-    return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short };
+    // How many to free to take it, so the player needn't add "needs" and "over" up; levels give
+    // passive points only, so raising the level is offered only when passive points alone are
+    // short, and never at level 100, the cap (pob-core clamps the level there).
+    const freeOf = (n: number, kind: string) => `${n} ${named(kind) ? `${kind} ` : ""}point${plural(n)}`;
+    const free = both
+      ? `${overMain} passive and ${overAsc} ascendancy point${plural(overAsc)}`
+      : overMain > 0
+        ? freeOf(overMain, "passive")
+        : freeOf(overAsc, "ascendancy");
+    const levelHelps = overMain > 0 && overAsc <= 0 && (app.view?.build.level ?? 0) < 100;
+    return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short, free, levelHelps };
   });
 
   // What the click would change, as Path of Building's own node tooltips list it: every stat in
@@ -284,7 +301,7 @@
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
         <span class="meta">
-          Needs {cost.need}; {cost.short}. Raise your level or free some points.
+          Needs {cost.need}; {cost.short}. Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it.
         </span>
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
