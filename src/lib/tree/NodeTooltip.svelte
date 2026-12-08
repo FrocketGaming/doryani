@@ -295,7 +295,7 @@
   {#if gainHere && gainHere.gain !== 0}
     <p class="power">{powerText(gainHere.gain)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}, from Path of Building</span></p>
   {:else if lossHere && lossHere.loss !== 0}
-    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that depend on it` : ""}</span></p>
+    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}</span></p>
   {/if}
 
   {#if pathDeltas.length}
@@ -326,7 +326,7 @@
   {#if changes && !isRoot}
     <section class="calc">
       <span class="label">
-        {#if on}Removing {p!.remove.length > 1 ? `it and the ${p!.remove.length - 1} that depend on it` : "this passive"} changes
+        {#if on}Removing {p!.remove.length > 1 ? `it and the ${p!.remove.length - 1} that ${p!.remove.length === 2 ? "depends" : "depend"} on it` : "this passive"} changes
         {:else}Allocating {p!.add.length > 1 ? `the whole path (${p!.add.length} passives)` : "this passive"} changes{/if}
       </span>
       {#if changes.length}
