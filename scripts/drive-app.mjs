@@ -605,10 +605,40 @@ const LOCATE = String((target) => {
 
 /** Runs in the page: draws a box around what each target matches (above everything, not in the
  *  way of the pointer) and gives back the area they cover, for cutting a picture down to it. A
- *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring. */
+ *  box sits 8 pixels outside its element, so it covers none of it, nor a focus ring, and grows past
+ *  a line of text its edge would cross (a skill's level line under its name), so it hides none. */
 const MARK = String((targets, locate) => {
   const says = [];
   const boxes = [];
+  // The area the box goes around: the element's, grown on each side past any line of text (not the
+  // element's own) that the box's edge (3 pixels of border and 2 of shadow, 8 pixels out) would
+  // run across, by at most 40 pixels a side. A few passes, as growing past one line can meet the next.
+  const clear = (el, r) => {
+    const a = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    const lines = [];
+    const range = document.createRange();
+    const walk = document.createTreeWalker(el.closest("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) {
+      if (!n.textContent.trim() || el.contains(n) || n.parentElement?.closest("[data-drive-mark]")) continue;
+      range.selectNodeContents(n);
+      for (const l of range.getClientRects()) if (l.width && l.height) lines.push(l);
+    }
+    const max = { left: r.left - 40, top: r.top - 40, right: r.right + 40, bottom: r.bottom + 40 };
+    for (let pass = 0; pass < 4; pass++) {
+      let grew = false;
+      const out = { left: a.left - 8, top: a.top - 8, right: a.right + 8, bottom: a.bottom + 8 };
+      for (const l of lines) {
+        const across = l.right > out.left && l.left < out.right;
+        const along = l.bottom > out.top && l.top < out.bottom;
+        if (across && l.top < out.bottom + 2 && l.bottom > out.bottom - 4 && l.bottom - 4 > a.bottom && l.bottom - 4 <= max.bottom) { a.bottom = l.bottom - 4; grew = true; }
+        if (across && l.bottom > out.top - 2 && l.top < out.top + 4 && l.top + 4 < a.top && l.top + 4 >= max.top) { a.top = l.top + 4; grew = true; }
+        if (along && l.left < out.right + 2 && l.right > out.right - 4 && l.right - 4 > a.right && l.right - 4 <= max.right) { a.right = l.right - 4; grew = true; }
+        if (along && l.right > out.left - 2 && l.left < out.left + 4 && l.left + 4 < a.left && l.left + 4 >= max.left) { a.left = l.left + 4; grew = true; }
+      }
+      if (!grew) break;
+    }
+    return { ...a, width: a.right - a.left, height: a.bottom - a.top };
+  };
   for (const target of targets) {
     const { found, nth } = locate(target);
     const el = found[nth - 1];
@@ -617,7 +647,7 @@ const MARK = String((targets, locate) => {
     says.push((el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 80));
     boxes.push(el);
   }
-  const rects = boxes.map((el) => el.getBoundingClientRect());
+  const rects = boxes.map((el) => clear(el, el.getBoundingClientRect()));
   for (const [i, r] of rects.entries()) {
     const m = document.createElement("div");
     m.dataset.driveMark = "";
