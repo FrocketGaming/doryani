@@ -27,13 +27,27 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Copies a sheet to a canvas and cuts every cell to a circle (with a 1px soft edge). */
-function maskSheet(img: HTMLImageElement, cell: number, cols: number): HTMLCanvasElement {
+/** Art with a frame of its own painted in: Mind Over Matter's sits in a glowing bubble, so inside
+ *  the rim it read as a smaller, blurred keystone (#328). Such a cell is drawn zoomed into the part
+ *  inside its frame, so the symbol fills the circle as the other keystones do. `s`: the share of
+ *  the cell kept; `cx`, `cy`: its center, as shares of the cell. */
+const CROP: Record<string, { s: number; cx: number; cy: number }> = {
+  "Art/2DArt/SkillIcons/passives/heroicspirit.dds": { s: 0.78, cx: 0.5, cy: 0.56 },
+};
+
+/** Copies a sheet to a canvas, zooms the cells in `crops` (cell index to crop), and cuts every
+ *  cell to a circle (with a 1px soft edge). */
+function maskSheet(img: HTMLImageElement, cell: number, cols: number, crops: Map<number, (typeof CROP)[string]>): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = img.width;
   c.height = img.height;
   const g = c.getContext("2d")!;
   g.drawImage(img, 0, 0);
+  for (const [i, k] of crops) {
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+    g.clearRect(x, y, cell, cell);
+    g.drawImage(img, x + (k.cx - k.s / 2) * cell, y + (k.cy - k.s / 2) * cell, k.s * cell, k.s * cell, x, y, cell, cell);
+  }
   g.globalCompositeOperation = "destination-in";
   const rows = Math.ceil(img.height / cell);
   g.beginPath();
@@ -61,7 +75,11 @@ export class TreeArt {
           loadImage(`${art.base}/${s.file}`),
           loadImage(`${art.base}/${s.dimFile}`),
         ]);
-        this.sheets[i] = { lit: maskSheet(lit, s.cell, s.cols), dim: maskSheet(dim, s.cell, s.cols), cell: s.cell, cols: s.cols };
+        const crops = new Map(Object.entries(CROP).flatMap(([path, k]) => {
+          const hit = art.icons[path];
+          return hit && hit[0] === i ? [[hit[1], k] as const] : [];
+        }));
+        this.sheets[i] = { lit: maskSheet(lit, s.cell, s.cols, crops), dim: maskSheet(dim, s.cell, s.cols, crops), cell: s.cell, cols: s.cols };
         this.onReady();
       } catch (e) {
         console.warn("[doryani] icon sheet unavailable:", e);
