@@ -213,7 +213,7 @@
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count" title={tally.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{tally.shown} of {tally.of}{#if tally.partial}<span class="so-far"> so far</span>{/if}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count" title={tally.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{tally.shown} of {tally.of}{#if tally.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
       {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
