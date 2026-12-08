@@ -339,7 +339,7 @@ Flat by default. Depth on the desk is tonal: `ground` is recessed, `panel` is th
 
 ### Shadow Vocabulary
 - **Float** (`--shadow-float`: `0 10px 30px -8px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.55)`; in light, `0 10px 30px -8px rgba(19, 26, 41, 0.22), 0 2px 6px rgba(19, 26, 41, 0.1)`): menus, tooltips, dialogs, toasts, the guided start's review bar and the search box over the tree. Always with the 8px radius and a 1px border: `rule-strong`, except an error toast (`rose`) and the review bar (`gold-dim`). The mode switch and zoom on the tree float without a shadow.
-- **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a gold ring on an allocated passive's icon, a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
+- **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a gold ring on an allocated passive's icon (not on a filled jewel socket's, whose game frame carries its own), a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
 - **Art shadow** (a `drop-shadow` filter in literal black): under item, gem and rune pictures only, to sit them in their slot. Its strength varies: `0 2px 3px` at 0.5 for gems and socketed runes, `0 3px 6px` at 0.55 in a gear slot, `0 4px 8px` at 0.6 in the item card's picture well.
 
 Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.

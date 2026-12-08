@@ -452,8 +452,10 @@
             }
             // A mark the frame can't carry (traced, taken off by a plan, only the compared build's):
             // a thin ring in its color, as the other passives' rims.
-            if (traced || traceOut.has(n.id) || remove.has(n.id) || onlyTheirs) {
-              ctx.strokeStyle = remove.has(n.id) && !traced ? C.rose : fill;
+            // The one under the cursor has the hover reticle, so a plan's mark on it would only repeat it.
+            const planned = remove.has(n.id) && n.id !== app.hover;
+            if (traced || traceOut.has(n.id) || planned || onlyTheirs) {
+              ctx.strokeStyle = planned && !traced ? C.rose : fill;
               ctx.lineWidth = Math.max(1.6, r * 0.12);
               ctx.beginPath();
               ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
@@ -582,8 +584,10 @@
     if (theirs) for (const id of alloc) if (!theirs.has(id)) ring(id, mineColor(mySet.get(id)), 3.5, 1.4);
     // In both, but they have it in another set: a ring in their set's color.
     if (theirs) for (const id of app.treeDiff?.otherSet ?? []) ring(id, theirColor(theirSet?.get(id)), 3.5, 1.6, [3, 2]);
-    for (const id of add) ring(id, C.amber, 3, 1.4);
-    for (const id of remove) ring(id, C.rose, 3, 1.4);
+    // The passive under the cursor is left to the hover reticle: its own path ring would stack a
+    // second circle inside it. The rest of the path keeps its rings.
+    for (const id of add) if (id !== app.hover) ring(id, C.amber, 3, 1.4);
+    for (const id of remove) if (id !== app.hover) ring(id, C.rose, 3, 1.4);
 
     if (current !== null) reticle(current, C.amber);
     // Just flown to on request: reticle plus two expanding pulses, so it's obvious which node it is.

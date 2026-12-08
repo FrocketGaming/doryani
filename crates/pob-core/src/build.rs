@@ -812,7 +812,11 @@ impl Build {
     /// What allocating is held to: the budget at this level, or, while the level follows the
     /// tree, everything a level 100 character has.
     pub fn limit(&self) -> (u32, u32) {
-        if self.level_auto { (MAX_PASSIVE_POINTS + u32::from(self.martyr_point), MAX_ASCENDANCY_POINTS) } else { self.budget() }
+        if self.level_auto { (self.cap_main(), MAX_ASCENDANCY_POINTS) } else { self.budget() }
+    }
+    /// The passive points a level 100 character has: what raising the level can reach.
+    pub fn cap_main(&self) -> u32 {
+        MAX_PASSIVE_POINTS + u32::from(self.martyr_point)
     }
     pub fn weapon_set_limit(&self) -> u32 {
         if self.level_auto { MAX_WEAPON_SET_POINTS } else { self.weapon_set_budget() }
