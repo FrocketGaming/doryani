@@ -117,6 +117,10 @@
     if (id === usableFor) return;
     usableFor = id;
     usable = character && usableOffFor !== id;
+    // The kind, color and role were chosen for the other build's character: the new one starts clear.
+    kind = "All";
+    color = null;
+    role = null;
   });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
