@@ -313,7 +313,9 @@
           <!-- What a role is for, in words, for the chip under the pointer or the keyboard, else the
                chosen one: a keyboard player never sees the tooltip. Its line is kept, so the list
                below doesn't jump. Screen readers have it from the chip's title already. -->
-          <p class="role-about" aria-hidden="true">{about ? roleFor(about) : ""}</p>
+          <!-- At rest it says how to fill it, quieter, so the space reads as meant and a player who
+               never hovers finds it. -->
+          <p class="role-about" class:hint={!about} aria-hidden="true">{about ? roleFor(about) : "Point at a role, or Tab to it, to see what it's for"}</p>
         </div>
       </div>
     {/if}
@@ -385,6 +387,7 @@
   .role-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .role-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .role-about { margin: 0; min-height: 1lh; font-size: var(--t-xs); color: var(--ink-2); }
+  .role-about.hint { color: var(--ink-3); }
   /* Says the row picks a section of the list below, not a kind of gem like the row above. */
   .chips.roles .label { margin-right: 4px; }
   .chips button {
