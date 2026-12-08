@@ -76,8 +76,31 @@
     usable = on;
     usableOffFor = on ? undefined : app.view?.buildId;
   }
+  /** A divider between groups of chips means nothing at the end of a line, where the row wraps:
+   *  hide it there (kept in place, so hiding it can't move the wrap). */
+  function lineEnds(row: HTMLElement) {
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        for (const sep of row.querySelectorAll<HTMLElement>(":scope > .sep")) {
+          const at = sep.getBoundingClientRect();
+          const next = sep.nextElementSibling?.getBoundingClientRect();
+          const prev = sep.previousElementSibling?.getBoundingClientRect();
+          // Last on its line, or (rarely) first on one.
+          sep.classList.toggle("cut", !next || next.top >= at.bottom || !prev || prev.bottom <= at.top);
+        }
+      });
+    };
+    const sized = new ResizeObserver(check);
+    sized.observe(row);
+    const changed = new MutationObserver(check);
+    changed.observe(row, { childList: true, subtree: true, characterData: true });
+    check();
+    return { destroy: () => { cancelAnimationFrame(frame); sized.disconnect(); changed.disconnect(); } };
+  }
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
-  let tally = $state<{ shown: number; of: number } | null>(null);
+  let tally = $state<{ shown: number; of: number; partial: boolean } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
   // It hides skills by what one character's attributes allow, so turning it off is for the
   // character it was turned off for: another build has it on.
@@ -179,7 +202,7 @@
       <span class="measure" aria-hidden="true" bind:offsetWidth={hintWidth}>{HINT}</span>
     </label>
     <!-- The same row in both views: kind, color, then what the view adds, then the uncut gem level. -->
-    <div class="chips">
+    <div class="chips" use:lineEnds>
       {#each KINDS as [k]}
         <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
       {/each}
@@ -190,7 +213,7 @@
       {#if suggesting}
         <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
         <span class="sep"></span>
-        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count">{tally.shown} of {tally.of}</span>{/if}</button>
+        <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now">Only what I can use now{#if usable && tally}<span class="count" title={tally.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{tally.shown} of {tally.of}{#if tally.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
       {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
@@ -203,9 +226,11 @@
       {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
     </div>
     {#if suggesting}
-      <!-- One chip a heading below, for the roles that have skills as the filters above leave them. -->
-      <div class="chips roles" role="group" aria-label="Show one kind of suggestion">
-        {#each ROLES.filter((r) => roles.includes(r.role) || r.role === role) as r (r.role)}
+      <!-- One chip a heading below, in the headings' order, for the roles that have skills as the
+           filters above leave them (and the chosen one, so it can be turned off when it empties). -->
+      <div class="chips roles" role="group" aria-labelledby="role-row-label">
+        <span class="label" id="role-row-label">Sections</span>
+        {#each [...roles, ...(role && !roles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
           <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
@@ -274,6 +299,8 @@
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
   /* The role chips sit close under the row above: they narrow the same list. */
   .chips.roles { margin-top: 6px; }
+  /* Says the row picks a section of the list below, not a kind of gem like the row above. */
+  .chips.roles .label { margin-right: 4px; }
   .chips button {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
@@ -283,6 +310,8 @@
   .chips i { width: 8px; height: 8px; border-radius: 50%; }
   /* How many the usable-only chip leaves, quieter than its name. */
   .chips .count { margin-left: 2px; padding-left: 8px; border-left: 1px solid var(--rule-strong); color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+  /* While Path of Building is still measuring, the counts can grow: said quietly. */
+  .chips .so-far { color: var(--ink-3); }
   .tier {
     display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--t-sm); font-weight: 600;
@@ -291,6 +320,7 @@
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
+  .sep:global(.cut) { visibility: hidden; }
 
   table { width: 100%; border-collapse: collapse; font-size: var(--t-md); }
   thead th {
