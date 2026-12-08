@@ -146,8 +146,9 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
   it runs alongside you. You check the code path behind the screen (the command it calls, the state it
   reads) and list under "What was not checked" exactly what is left for the playtester to try.
 - The playtester and then the designer have the app while you work, and only one run can be open
-  at a time: `start` refuses while theirs is ("A run is already open"), and so does rebuilding the
-  app they are using. Then wait for theirs to close, or leave the check under "What was not
+  in a checkout at a time: `start` refuses while theirs is ("A run is already open"), and so does
+  rebuilding the app they are using. (Each checkout has its own run, so one in another checkout
+  does not stand in the way.) Then wait for theirs to close, or leave the check under "What was not
   checked" for whoever made the change to pass on.
 - Open the app yourself only for a reason: to confirm a fault you suspect from reading the code,
   or to check a claim about behavior that cannot be settled from the code. Do not walk through
@@ -161,7 +162,7 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
   cold; a test build only), then `node scripts/drive-app.mjs start`, the driver's commands
   (`node scripts/drive-app.mjs help`) to act and look, and `node scripts/drive-app.mjs stop` to
   finish. Put a sequence of steps in a file and do them in one call with `run <file>`: each
-  separate call costs a round trip. `start` copies the owner's builds aside and `stop` puts them back, so always run `stop`,
+  separate call costs a round trip. `start` opens the app on a copy of the owner's data and `stop` closes it and deletes the copy, so always run `stop`,
   and read its last line. The window opens on the owner's screen: say in your report that you
   opened one.
 - If you could not check the behavior (no engine, no build, nothing to drive it with), the change

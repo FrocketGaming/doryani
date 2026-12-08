@@ -77,11 +77,23 @@ fn window_title(doryani: &str, pob: Option<&PobVersion>) -> String {
     }
 }
 
-/// Put the versions in the main window's title bar.
+/// Put the versions in the main window's title bar, and `DORYANI_WINDOW_NOTE` after them when set
+/// (a test run names its checkout, so two copies open at once can be told apart).
 fn show_versions(app: &AppHandle, pob: Option<&PobVersion>) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_title(&window_title(&app.package_info().version.to_string(), pob));
+        let mut title = window_title(&app.package_info().version.to_string(), pob);
+        if let Some(note) = std::env::var("DORYANI_WINDOW_NOTE").ok().filter(|n| !n.is_empty()) {
+            title = format!("{title} · {note}");
+        }
+        let _ = window.set_title(&title);
     }
+}
+
+/// Where the app keeps the player's builds and synced game data: `DORYANI_DATA_DIR` when set,
+/// else the app's data folder. Only a test run sets it (scripts/drive-app.mjs), to work on a copy
+/// of that folder and leave the player's own untouched.
+fn data_dir(app: &AppHandle) -> Option<PathBuf> {
+    std::env::var_os("DORYANI_DATA_DIR").filter(|d| !d.is_empty()).map(PathBuf::from).or_else(|| app.path().app_data_dir().ok())
 }
 
 /// The app's folders were named after `dev.pobv2.app` up to 0.4.0. Rename them, so saved builds,
@@ -101,14 +113,17 @@ fn adopt_old_folders() {
 }
 
 fn main() {
+    // A test run's copy (DORYANI_DATA_DIR) has no old folders to adopt.
     #[cfg(windows)]
-    adopt_old_folders();
+    if std::env::var_os("DORYANI_DATA_DIR").is_none() {
+        adopt_old_folders();
+    }
     tauri::Builder::default()
         // Opens trade searches in the player's browser (`open_trade`); the frontend has no access to it.
         .plugin(tauri_plugin_opener::init())
         // A synced set's tree art, for the frontend: http://gamedata.localhost/<set>/tree/<version>/<file>.
         .register_uri_scheme_protocol("gamedata", |ctx, request| {
-            let store = ctx.app_handle().path().app_data_dir().ok().map(|d| Store::new(&d));
+            let store = data_dir(ctx.app_handle()).map(|d| Store::new(&d));
             let response = tauri::http::Response::builder().header("Access-Control-Allow-Origin", "*");
             match store.and_then(|s| gamedata::serve_art(&s, request.uri().path())) {
                 Some((bytes, kind)) => response.header("Content-Type", kind).header("Cache-Control", "max-age=31536000, immutable").body(bytes),
@@ -117,7 +132,7 @@ fn main() {
             .expect("a valid response")
         })
         .setup(|app| {
-            let data_dir = app.path().app_data_dir().ok().inspect(|d| {
+            let data_dir = data_dir(app.handle()).inspect(|d| {
                 let _ = std::fs::create_dir_all(d);
             });
             let stored = data_dir.as_deref().map(commands::builds::load_stored).unwrap_or_default();

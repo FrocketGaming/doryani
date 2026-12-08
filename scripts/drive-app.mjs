@@ -2,20 +2,25 @@
 // people actually run. It starts target/release/doryani.exe with its webview's debugging port
 // open, and sends real mouse and keyboard input through that port (the Chrome DevTools Protocol).
 //
-//   node scripts/drive-app.mjs start            back up the app's data folders, start the app
+//   node scripts/drive-app.mjs start            copy the app's data for the run, start the app on it
 //   node scripts/drive-app.mjs build-dev        build the development copy of the app (once, and
 //                                               again after the Rust code changes)
 //   node scripts/drive-app.mjs start dev        the same as start, with the development copy:
 //                                               it shows src/ as it is saved, with no rebuild
 //   node scripts/drive-app.mjs <command> ...    one action or one look at the window (see `help`)
 //   node scripts/drive-app.mjs run <file>       several of those from a file, one a line
-//   node scripts/drive-app.mjs stop             close the app, put the data folders back
+//   node scripts/drive-app.mjs stop             close the app, delete the run's copy of the data
 //
 // The app keeps the player's own builds in %APPDATA%\dev.doryani.app and its webview's files in
-// %LOCALAPPDATA%\dev.doryani.app, and there is no way to point it elsewhere. So `start` copies both
-// aside first and `stop` puts the copies back: whatever a test run did to the build list is gone
-// afterwards. A run that is never stopped leaves the test's builds in place and the copies in the
-// state folder `start` prints; `stop` still works later.
+// %LOCALAPPDATA%\dev.doryani.app. A test run never opens those: `start` copies both into the run's
+// own folder and points the app there (DORYANI_DATA_DIR, WEBVIEW2_USER_DATA_FOLDER), and `stop`
+// deletes that copy, so whatever a test did to the build list is gone afterwards and the player's
+// own Doryani can stay open meanwhile.
+//
+// Each checkout of the repo (each line of `git worktree list`, the main checkout first) has its
+// own run: its own debugging port (9333, 9334, ...), its own Vite port for the development copy
+// (1420, 1421, ...) and its own run folder, so every checkout can have its copy of the app open at
+// once. The window's title names the checkout.
 //
 // The development copy is the same app, built into target/dev so that it never replaces the built
 // app, and it loads its pages from a Vite server that `start dev` runs and `stop` ends, so a saved
@@ -32,12 +37,25 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PORT = Number(process.env.DORYANI_DEBUG_PORT ?? 9333);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/** This checkout's place in `git worktree list` (the main checkout is 0): what keeps its run apart. */
+const SLOT = (() => {
+  try {
+    const roots = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: ROOT, encoding: "utf8" })
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("worktree "))
+      .map((l) => path.resolve(l.slice("worktree ".length)).toLowerCase());
+    return Math.max(0, roots.indexOf(ROOT.toLowerCase()));
+  } catch {
+    return 0;
+  }
+})();
+const PORT = Number(process.env.DORYANI_DEBUG_PORT ?? 9333 + SLOT);
 const EXE = path.join(ROOT, "target", "release", "doryani.exe");
 const DEV_TARGET = path.join(ROOT, "target", "dev");
 const DEV_EXE = path.join(DEV_TARGET, "release", "doryani.exe");
-const DEV_URL = "http://localhost:1420/";
+const VITE_PORT = 1420 + SLOT;
+const DEV_URL = `http://localhost:${VITE_PORT}/`;
 /** Written when build-dev succeeds: when, so that start dev can tell a later change to the sources. */
 const DEV_STAMP = path.join(DEV_TARGET, "doryani-dev-built.json");
 // Path of Building as staged for the app by every normal build, and the development copy's own.
@@ -45,21 +63,45 @@ const STAGED_POB = path.join(ROOT, "src-tauri", "pob");
 const DEV_POB = path.join(DEV_TARGET, "release", "pob");
 /** Where proof pictures are kept (scripts/proof.mjs): beside the main checkout, or where this points. */
 const PROOF_DIR = process.env.DORYANI_PROOF_DIR ? path.resolve(process.env.DORYANI_PROOF_DIR) : null;
-const STATE_DIR = path.join(os.tmpdir(), "doryani-drive");
+const STATE_DIR = path.join(os.tmpdir(), SLOT ? `doryani-drive-${SLOT}` : "doryani-drive");
 const STATE = path.join(STATE_DIR, "state.json");
 const APP = "dev.doryani.app";
-/** The app's two data folders: where each is, and where its copy is kept during a run. */
+/** The app's two data folders, and the run's copy of each, which the app is pointed at instead. */
 const FOLDERS = ["APPDATA", "LOCALAPPDATA"]
   .filter((v) => process.env[v])
-  .map((v) => ({ live: path.join(process.env[v], APP), copy: path.join(STATE_DIR, "backup", v), base: process.env[v] }));
+  .map((v) => ({ live: path.join(process.env[v], APP), copy: path.join(STATE_DIR, v === "APPDATA" ? "data" : "webview") }));
+const RUN_DATA = path.join(STATE_DIR, "data");
+const RUN_WEBVIEW = path.join(STATE_DIR, "webview");
+/** The webview's caches: rebuilt on demand, so not worth copying (and often locked while in use). */
+const CACHES = new Set(["Cache", "Code Cache", "GPUCache", "GrShaderCache", "ShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "Crashpad"]);
+
+/** Copies a folder, skipping the webview's caches and any file another program holds open. */
+function copyTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (CACHES.has(e.name)) continue;
+    const [a, b] = [path.join(from, e.name), path.join(to, e.name)];
+    try {
+      if (e.isDirectory()) copyTree(a, b);
+      else if (e.isFile()) fs.copyFileSync(a, b);
+    } catch (err) {
+      if (!["EBUSY", "EPERM", "EACCES"].includes(err.code)) throw err;
+    }
+  }
+}
+
+/** Whether this build of the app can be pointed at a run's copy of its data (DORYANI_DATA_DIR). */
+function takesDataDir(exe) {
+  return fs.readFileSync(exe).includes("DORYANI_DATA_DIR");
+}
 
 const HELP = `
-start                     back up the data folders and start the built app
+start                     start the built app on a copy of the data
 build-dev                 build the development copy (target/dev): once, and after Rust changes
-start dev                 back up the data folders and start the development copy, which shows
+start dev                 start the development copy on a copy of the data; it shows
                           src/ as it is saved: for a change only to src/ (CLAUDE.md, "Which app").
                           shot saves into the proof folder only while src/ has nothing uncommitted
-stop                      close the app and put the data folders back
+stop                      close the app and delete the run's copy of the data
 text [target]             the text on screen (of one element, with a target)
 find <target>             every element a target matches, with its place in the window
 click <target>            also: dblclick, rclick, hover
@@ -188,6 +230,15 @@ function devBuiltAt() {
   }
 }
 
+/** The Vite port the development copy loads its pages from (1420 for one built before it was recorded). */
+function devPort() {
+  try {
+    return JSON.parse(fs.readFileSync(DEV_STAMP, "utf8")).port ?? 1420;
+  } catch {
+    return 1420;
+  }
+}
+
 /** A process's command line, or "" if it is gone or cannot be read. */
 function commandLine(pid) {
   try {
@@ -258,7 +309,8 @@ function endVite(pid) {
 
 /** Builds the development copy: the app without its pages built in, in a folder of its own. */
 function buildDev() {
-  const env = { ...process.env, CARGO_TARGET_DIR: DEV_TARGET };
+  // The development copy loads its pages from this checkout's Vite port.
+  const env = { ...process.env, CARGO_TARGET_DIR: DEV_TARGET, TAURI_CONFIG: JSON.stringify({ build: { devUrl: DEV_URL.replace(/\/$/, "") } }) };
   // The vendored LuaJIT build runs a helper from the current folder; some shells forbid that.
   delete env.NoDefaultCurrentDirectoryInExePath;
   console.log(`Building the development copy into ${DEV_TARGET} (several minutes the first time).`);
@@ -276,7 +328,7 @@ function buildDev() {
     fs.rmSync(DEV_POB, { recursive: true, force: true });
     fs.cpSync(pob, DEV_POB, { recursive: true });
   }
-  fs.writeFileSync(DEV_STAMP, JSON.stringify({ at: began }));
+  fs.writeFileSync(DEV_STAMP, JSON.stringify({ at: began, port: VITE_PORT }));
   console.log(`Built ${DEV_EXE}. Start it with: node scripts/drive-app.mjs start dev`);
 }
 
@@ -286,27 +338,22 @@ async function start(mode) {
   const exe = dev ? DEV_EXE : EXE;
   if (process.platform !== "win32") fail("drive-app runs the Windows desktop app.");
   if (fs.existsSync(STATE)) fail(`A run is already open (${STATE}). Finish it with: node scripts/drive-app.mjs stop`);
-  if (running(DORYANI)) fail("Doryani is already running. Close it first: a test run must not share its data folder.");
   if (!dev && !fs.existsSync(EXE)) fail(`No built app at ${EXE}. Build it with: npx tauri build --no-bundle`);
   if (dev) {
     if (!devBuiltAt()) fail(`No development copy at ${DEV_EXE}. Build it with: node scripts/drive-app.mjs build-dev`);
+    if (devPort() !== VITE_PORT) fail(`The development copy was built to load its pages from port ${devPort()}, and this checkout's is ${VITE_PORT}. Build it again: node scripts/drive-app.mjs build-dev`);
     if (newest(...BUILT_FROM) > devBuiltAt()) fail("The Rust code or the game data changed since the development copy was built, so it could show the old behavior. Build it again (quick when little changed): node scripts/drive-app.mjs build-dev");
     const staged = pobVersion(STAGED_POB);
     if (staged && staged !== pobVersion(DEV_POB)) fail("The app now bundles another Path of Building than the development copy has. Build the app (npx tauri build --no-bundle), then the development copy again: node scripts/drive-app.mjs build-dev");
     if (!fs.existsSync(path.join(ROOT, "src", "wasm", "pob.wasm"))) fail("src/wasm/pob.wasm is missing. Build it with: npm run wasm");
     if (await serving()) fail(`Something already answers on ${DEV_URL}. Stop it first: the development copy must load this checkout's pages from a server this run starts.`);
   }
-  for (const f of FOLDERS) {
-    // The app renames this older folder into place when it starts; a test run must not cause that.
-    const old = path.join(f.base, "dev.pobv2.app");
-    if (fs.existsSync(old) && !fs.existsSync(f.live)) fail(`${old} would be renamed by starting the app. Start Doryani yourself once first.`);
-  }
+  if (!takesDataDir(exe)) fail(`${exe} was built before the app could run on a copy of its data, so it would use the player's own. Build it again: ${dev ? "node scripts/drive-app.mjs build-dev" : "npx tauri build --no-bundle"}`);
   await remove(STATE_DIR);
   fs.mkdirSync(STATE_DIR, { recursive: true });
-  const existed = [];
   for (const f of FOLDERS) {
-    existed.push(fs.existsSync(f.live));
-    if (fs.existsSync(f.live)) fs.cpSync(f.live, f.copy, { recursive: true });
+    if (fs.existsSync(f.live)) copyTree(f.live, f.copy);
+    else fs.mkdirSync(f.copy, { recursive: true });
   }
   let vite = null;
   // Until the run is recorded, nothing but this process knows about the Vite server: end it on any
@@ -319,7 +366,7 @@ async function start(mode) {
   if (dev) {
     // TAURI_ENV_PLATFORM tells the Vite config that the desktop app is the client, so it does not
     // start an engine of its own.
-    const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js")], {
+    const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "--port", String(VITE_PORT), "--strictPort"], {
       cwd: ROOT,
       detached: true,
       stdio: "ignore",
@@ -341,7 +388,13 @@ async function start(mode) {
       cwd: ROOT,
       detached: true,
       stdio: "ignore",
-      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+      env: {
+        ...process.env,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+        WEBVIEW2_USER_DATA_FOLDER: RUN_WEBVIEW,
+        DORYANI_DATA_DIR: RUN_DATA,
+        DORYANI_WINDOW_NOTE: `test run · ${path.basename(ROOT)}`,
+      },
     });
   } catch (e) {
     fail(`Couldn't start ${exe}: ${e.message}`);
@@ -350,7 +403,7 @@ async function start(mode) {
   // Nothing was changed yet: without a process there is no run to stop.
   if (!child.pid) fail(`Couldn't start ${exe}.`);
   child.unref();
-  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, vite, mode: dev ? "dev" : "built", existed, started: new Date().toISOString() }));
+  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, vite, mode: dev ? "dev" : "built", port: PORT, started: new Date().toISOString() }));
   recorded = true;
   for (let waited = 0; ; waited += 500) {
     try {
@@ -378,14 +431,14 @@ async function start(mode) {
   }
   // Start keeping console errors now, not at the first command.
   (await connect()).close();
-  console.log(`Started ${dev ? "the development copy of Doryani" : "Doryani"} (pid ${child.pid}). Its data folders are copied in ${path.join(STATE_DIR, "backup")}.`);
+  console.log(`Started ${dev ? "the development copy of Doryani" : "Doryani"} (pid ${child.pid}, debugging port ${PORT}) on a copy of the data in ${STATE_DIR}. The player's own data is not touched.`);
   if (dev) console.log("DEVELOPMENT COPY: it shows src/ as it is saved. It is for a change only to src/; a change to the Rust code or the game data is checked in the built app.");
   console.log("A window is open on the screen. Finish with: node scripts/drive-app.mjs stop");
 }
 
 async function stop() {
   if (!fs.existsSync(STATE)) fail("No run is open.");
-  const { pid, existed, vite } = JSON.parse(fs.readFileSync(STATE, "utf8"));
+  const { pid, vite } = JSON.parse(fs.readFileSync(STATE, "utf8"));
   // The saved id may have passed to some other program since: only a Doryani with it is ours.
   const ours = () => running(`PID eq ${pid}`, DORYANI);
   if (ours()) {
@@ -396,29 +449,13 @@ async function stop() {
     }
   }
   for (let waited = 0; ours(); waited += 250) {
-    if (waited > 15_000) fail(`The app (pid ${pid}) would not close. Nothing was put back; close it and run stop again.`);
+    if (waited > 15_000) fail(`The app (pid ${pid}) would not close. Close it and run stop again.`);
     await sleep(250);
   }
   endVite(vite);
-  // A Doryani this run didn't start (the app restarted itself, or someone opened it) is using the
-  // folders: putting them back under it would be overwritten by its next save.
-  if (running(DORYANI)) fail("Another Doryani is running. Nothing was put back; close it and run stop again.");
-  for (const [i, f] of FOLDERS.entries()) {
-    if (existed[i] && !fs.existsSync(f.copy)) fail(`The copy of ${f.live} is missing from ${f.copy}. Nothing was put back.`);
-  }
-  for (const [i, f] of FOLDERS.entries()) {
-    await remove(f.live);
-    if (existed[i]) fs.cpSync(f.copy, f.live, { recursive: true });
-  }
-  // Proof that the builds are back: the build list reads the same as its copy.
-  for (const [i, f] of FOLDERS.entries()) {
-    const list = path.join(f.copy, "library.json");
-    if (existed[i] && fs.existsSync(list) && !fs.readFileSync(list).equals(fs.readFileSync(path.join(f.live, "library.json")))) {
-      fail(`${f.live} does not match its copy in ${f.copy} after putting it back. The copy is still there.`);
-    }
-  }
-  fs.rmSync(STATE);
-  console.log(`Closed Doryani and put its data folders back. The copies stay in ${path.join(STATE_DIR, "backup")} until the next start.`);
+  // The run's copy of the data goes with it; the player's own folders were never opened.
+  await remove(STATE_DIR);
+  console.log(`Closed Doryani and deleted the run's copy of the data (${STATE_DIR}). The player's own data was not touched.`);
 }
 
 /** Which copy of the app the open run started: "built" or "dev". */

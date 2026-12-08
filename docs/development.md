@@ -92,25 +92,27 @@ A change is tried in the desktop app: the built app, or for a change only to `sr
 
 ```sh
 npx tauri build --no-bundle            # the app as it is checked out, without an installer
-node scripts/drive-app.mjs start       # copies your builds aside, opens the app
+node scripts/drive-app.mjs start       # opens the app on a copy of your data
 node scripts/drive-app.mjs click "Skills"
 node scripts/drive-app.mjs text        # the words on screen
 node scripts/drive-app.mjs shot out/skills.png
 node scripts/drive-app.mjs errors      # console errors since the last look
-node scripts/drive-app.mjs stop        # closes the app, puts your builds back
+node scripts/drive-app.mjs stop        # closes the app, deletes the run's copy
 ```
+
+A run never opens your own data: `start` copies the app's two folders (`%APPDATA%\dev.doryani.app`, `%LOCALAPPDATA%\dev.doryani.app`, less the webview's caches) into the run's own folder in `%TEMP%` and points the app at the copy (`DORYANI_DATA_DIR`, `WEBVIEW2_USER_DATA_FOLDER`), and `stop` deletes it. Your own Doryani can stay open meanwhile. Each checkout or worktree has its own run, so each can have its copy open at once: the checkouts are numbered in `git worktree list` order (the main one is 0), and checkout N uses debugging port 9333+N, Vite port 1420+N for the development copy and the run folder `%TEMP%\doryani-drive` (`doryani-drive-N` past the first). The window's title ends in "test run" and the checkout's folder name. An app built before this (one without `DORYANI_DATA_DIR`) is refused, since it would use your own data: build it again.
 
 While you are working on a change to `src/`, the development copy saves the rebuild between looks:
 
 ```sh
 node scripts/drive-app.mjs build-dev   # once, and again after the Rust code changes (about 5 minutes the first time)
 node scripts/drive-app.mjs start dev   # the same app, showing src/ as it is saved
-node scripts/drive-app.mjs stop        # closes it and its Vite server, puts your builds back
+node scripts/drive-app.mjs stop        # closes it and its Vite server, deletes the run's copy
 ```
 
-It is the same app built without its pages, into `target/dev` so that it never replaces the built app, loading them from a Vite server that `start dev` runs. Every other command works the same. It uses the same data folders and the same Path of Building as the built app, but its page has another address (`http://localhost:1420`, not `http://tauri.localhost`), so it does not see the built app's saved theme, panel sizes and toggles and starts each run with the defaults. `start dev` refuses when the Rust code, the game data under `data/` or the example builds under `parity/builds/` changed after the last `build-dev` (which is quick when little changed), when the app bundles another Path of Building than the development copy has (`build-dev` copies the built app's whenever it is another one; a normal build alone, which stages the same one again, does not count), when `src/wasm/pob.wasm` is missing (`npm run wasm`), or when something else already answers on port 1420. Each checkout or worktree has a development copy of its own: about 1.7 GB and five minutes the first time. A change only to `src/` is reviewed, played and pictured in the development copy; a change to the Rust code or the game data in the built app (CLAUDE.md, "Which app"). Since it shows `src/` as saved, `shot` saves into the proof folder from the development copy only while `src/` has nothing uncommitted.
+It is the same app built without its pages, into `target/dev` so that it never replaces the built app, loading them from a Vite server that `start dev` runs. Every other command works the same. It runs on a copy of the same data folders and the same Path of Building as the built app, but its page has another address (`http://localhost:1420`, or this checkout's Vite port, not `http://tauri.localhost`), so it does not see the built app's saved theme, panel sizes and toggles and starts each run with the defaults. `start dev` refuses when the Rust code, the game data under `data/` or the example builds under `parity/builds/` changed after the last `build-dev` (which is quick when little changed), when the app bundles another Path of Building than the development copy has (`build-dev` copies the built app's whenever it is another one; a normal build alone, which stages the same one again, does not count), when `src/wasm/pob.wasm` is missing (`npm run wasm`), when it was built for another checkout's Vite port, or when something else already answers on this checkout's Vite port. Each checkout or worktree has a development copy of its own: about 1.7 GB and five minutes the first time. A change only to `src/` is reviewed, played and pictured in the development copy; a change to the Rust code or the game data in the built app (CLAUDE.md, "Which app"). Since it shows `src/` as saved, `shot` saves into the proof folder from the development copy only while `src/` has nothing uncommitted.
 
-Several steps can go in one call: put them in a file, one a line as they would be typed after `drive-app.mjs`, and `node scripts/drive-app.mjs run steps.txt` does them in order and stops at the first that fails (`wait 500` pauses between two). `help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333; `DORYANI_DEBUG_PORT` changes it). The app has one data folder and no way to point it elsewhere, so `start` copies `%APPDATA%\dev.doryani.app` and `%LOCALAPPDATA%\dev.doryani.app` to a folder under the system's temporary folder and `stop` puts them back: nothing a test run does to the build list is kept. It refuses to start while Doryani is already running. Windows only.
+Several steps can go in one call: put them in a file, one a line as they would be typed after `drive-app.mjs`, and `node scripts/drive-app.mjs run steps.txt` does them in order and stops at the first that fails (`wait 500` pauses between two). `help` lists every command. Input is real mouse and keyboard input, sent through the webview's debugging port (9333+N for checkout N; `DORYANI_DEBUG_PORT` overrides it). Nothing a test run does to the build list is kept, since it works on a copy (above). Windows only.
 
 ### Proof pictures
 
