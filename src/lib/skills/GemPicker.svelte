@@ -56,8 +56,9 @@
     ["Other", (g) => !["Spell", "Attack", "Minion"].includes(g.gemType)],
   ];
   const COLORS: [number, string][] = [[1, "Str"], [2, "Dex"], [3, "Int"]];
-  /** Suggested's chips, one a role heading, named short so that the row fits beside the colors. */
-  const ROLE_CHIPS: Record<Role, string> = { aura: "Auras", herald: "Heralds", buff: "Buffs", curse: "Curses & marks", minion: "Minions", warcry: "Warcries", other: "Synergy", movement: "Movement" };
+  /** The role chips, named short so that the row fits. The minion role is only minions that stay,
+   *  so its chip says so: the kind row's Minions chip lists every minion skill. */
+  const ROLE_CHIPS: Record<Role, string> = { aura: "Auras", herald: "Heralds", buff: "Buffs", curse: "Curses & marks", minion: "Persistent minions", warcry: "Warcries", other: "Synergy", movement: "Movement" };
 
   let q = $state("");
   // The search hint drops its examples when the field is too narrow for them, so it is never cut off
@@ -257,7 +258,7 @@
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
         <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
         {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
-          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={suggesting ? `${r.label}: ${r.about}` : r.label}>{ROLE_CHIPS[r.role]}</button>
+          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={`${r.label}: ${suggesting ? r.about : (r.listAbout ?? r.about)}`}>{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
     {/if}
