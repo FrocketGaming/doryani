@@ -33,6 +33,26 @@
     }
   });
   let tipEl = $state<HTMLElement>();
+  // Its size is read a frame later, not inside the observer's callback: what the size changes
+  // (where the tooltip sits, how tight it is) would resize what is being watched, which the
+  // browser reports as a ResizeObserver loop.
+  $effect(() => {
+    const el = tipEl;
+    if (!el) return;
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        tw = el.offsetWidth;
+        th = el.offsetHeight;
+      });
+    });
+    watch.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  });
   $effect(() => {
     // `th` arrives a frame late (it is observed), and may still be the last passive's height:
     // it only says when to look again. The element's own height is what is compared.
@@ -137,7 +157,7 @@
   });
 </script>
 
-<div class="tip" bind:this={tipEl} bind:offsetWidth={tw} bind:offsetHeight={th} style:left="{left}px" style:top="{top}px" role="tooltip">
+<div class="tip" bind:this={tipEl} style:left="{left}px" style:top="{top}px" role="tooltip">
   <header>
     {#if sprite}
       <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
