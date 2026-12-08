@@ -58,7 +58,9 @@
    *  Null while scoring, or when PoB can't rank (no engine, or a skill with neither). */
   interface Score { dmg: number; cost: number }
   let scores = $state.raw<{ damage: boolean; cost: boolean; by: Map<string, Score> } | null>(null);
-  let scoring = $state(false);
+  // Ranking counts as under way from the first frame while the engine runs (the list's gems are still
+  // loading then), so Rank by reads "Ranking…" from the start rather than a choice it may not keep.
+  let scoring = $state(true);
   /** PoB answered, and the skill has neither damage nor a mana cost as the build stands (an
    *  attack with no weapon it can use, say): the list is left in alphabetical order, and says so. */
   let unranked = $state(false);
@@ -87,9 +89,16 @@
   const pct = (v: number) => (Math.abs(v) < 0.005 || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
 
   $effect(() => {
-    if (socket || !ids || !app.view?.engine) return;
+    if (socket || !app.view?.engine) {
+      scoring = false;
+      return;
+    }
+    if (!ids) return;
     const position = (app.view.build.skills.groups.findIndex((g) => g.id === group.id)) + 1;
-    if (position < 1) return;
+    if (position < 1) {
+      scoring = false;
+      return;
+    }
     const candidates = ids.filter((id) => !mine.has(id) && !app.gemById.get(id)?.granted);
     let live = true;
     scoring = true;
@@ -214,10 +223,10 @@
     {#if !socket && (app.view?.engine || ranking || scoring || unranked)}
       <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
-        <!-- A skill Path of Building can't rank reads None, as the line after it says; while it ranks,
-             the remembered choice shows, grayed, as what is coming. -->
-        <select value={unranked ? "" : (ranking ?? rank)} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
-          {#if unranked}<option value="">None</option>{/if}
+        <!-- While Path of Building ranks the list it reads "Ranking…", then the choice, or None for a
+             skill it can't rank (as the line after it says): the word never claims a ranking to come. -->
+        <select value={unranked || scoring ? "" : (ranking ?? rank)} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+          {#if unranked}<option value="">None</option>{:else if scoring}<option value="">Ranking…</option>{/if}
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
         </select>
       </label>
@@ -235,8 +244,7 @@
       </label>
     {/if}
     {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
-    {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
-    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
+    {#if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
 
   <ul>
