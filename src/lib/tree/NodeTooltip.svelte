@@ -121,7 +121,16 @@
       ...(overAsc > 0 ? [remaining(pts.maxAscendancy - pts.ascendancy, "ascendancy")] : []),
     ].join(", and ");
     const need = [main ? `${main} passive` : "", asc ? `${asc} ascendancy` : ""].filter(Boolean).join(" + ");
-    return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short };
+    // How many to free to take it, so the player needn't add "needs" and "over" up; levels give
+    // passive points only, so raising the level is offered only when passive points alone are short.
+    const plural = (n: number) => (n === 1 ? "" : "s");
+    const free = both
+      ? `${overMain} passive and ${overAsc} ascendancy point${plural(overAsc)}`
+      : overMain > 0
+        ? `${overMain} point${plural(overMain)}`
+        : `${overAsc} ascendancy point${plural(overAsc)}`;
+    const levelHelps = overMain > 0 && overAsc <= 0;
+    return { main, asc, over: Math.max(overMain, overAsc, 0), need: `${need} point${main + asc === 1 ? "" : "s"}`, short, free, levelHelps };
   });
 
   // What the click would change, as Path of Building's own node tooltips list it: every stat in
@@ -288,7 +297,7 @@
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
         <span class="meta">
-          Needs {cost.need}; {cost.short}. Raise your level or free some points.
+          Needs {cost.need}; {cost.short}. Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it.
         </span>
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
