@@ -264,7 +264,9 @@
     color: var(--ink-2); font-weight: 600; font-size: var(--t-sm); cursor: pointer;
   }
   .add:hover, .add.on { border-style: solid; background: var(--panel-2); color: var(--ink); }
-  .main { flex: 1; min-width: 0; overflow-y: auto; }
+  /* The scrollbar's room is kept whether or not the content overflows, so a list filling in (the
+     support picker's, as its rows load) can't narrow the pane and shift what is above it. */
+  .main { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; }
   /* Very wide windows: the working column keeps a readable width, with a rule where it ends. */
   .main > :global(*) { max-width: var(--col); }
   .main { background: linear-gradient(var(--rule), var(--rule)) var(--col) 0 / 1px 100% no-repeat var(--panel); }
