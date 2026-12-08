@@ -72,8 +72,9 @@
   let role = $state<Role | null>(null);
   /** The roles with skills in the suggestions, as the other filters leave them. */
   let roles = $state<Role[]>([]);
-  /** Just the skills whose attributes the character has now, at the gem level it can use. On unless
-   *  turned off for this build: the list opens on what the character can use. */
+  /** Just the skills the character can use now, at the gem level it can use: in the gem list, by its
+   *  level and attributes (the held-back suggestions check attributes only). On unless turned off
+   *  for this build: the list opens on what the character can use. */
   // svelte-ignore state_referenced_locally
   let usable = $state(character && (usableOffFor === undefined || usableOffFor !== app.view?.buildId));
   /** The chip and the summary line's link: what they choose is kept for this build. */
@@ -107,7 +108,7 @@
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number; partial: boolean } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
-  // It hides skills by what one character's attributes allow, so turning it off is for the
+  // It hides skills by what one character's level and attributes allow, so turning it off is for the
   // character it was turned off for: another build has it on.
   let usableFor = app.view?.buildId;
   $effect(() => {
