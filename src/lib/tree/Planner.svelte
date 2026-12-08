@@ -100,7 +100,7 @@
   const total = $derived(p && last !== null ? last - p.base : 0);
   const pointsTo = (i: number) => (p?.steps ?? []).slice(0, i + 1).reduce((n, s) => n + s.points, 0);
   const way = (s: PlanStep) => (s.points > 1 ? `Takes ${plural(s.points - 1, "passive")} on the way: ${s.path.slice(0, -1).map(name).join(", ")}` : "");
-  const dropTitle = (s: PlanSwap) => (s.nodes.length > 1 ? `Takes out ${plural(s.nodes.length - 1, "passive")} that depend on it: ${s.nodes.slice(1).map(name).join(", ")}` : "Show on the tree");
+  const dropTitle = (s: PlanSwap) => (s.nodes.length > 1 ? `Takes out ${plural(s.nodes.length - 1, "passive")} that ${s.nodes.length === 2 ? "depends" : "depend"} on it: ${s.nodes.slice(1).map(name).join(", ")}` : "Show on the tree");
 
   /** The headline numbers the plan moves, other than the one it was asked to raise. */
   const OTHERS: [string, string][] = [

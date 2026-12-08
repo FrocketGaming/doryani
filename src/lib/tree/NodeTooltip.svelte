@@ -132,15 +132,30 @@
 
   // What removing it gives back, meter by meter ("refunds 1 passive point and 5 Set II points"),
   // as the meters above the tree preview it: a weapon-set passive refunds a set point, not always a
-  // passive point. Then how many passives come out with it.
+  // passive point. Then how many passives come out with it. Each count keeps to its noun with no-break
+  // spaces ("5 Set II points"), so a wrap never leaves the number on the line before.
   const refund = $derived.by(() => {
-    if (!p?.remove.length) return "";
+    if (!p?.remove.length) return { back: "", deps: "" };
     const d = pointsDelta([], p.remove);
-    const n = (k: number, kind: string) => (k > 0 ? `${k} ${kind} point${k === 1 ? "" : "s"}` : "");
-    const parts = [n(-d.main, "passive"), n(-d.asc, "ascendancy"), n(-d.set1, "Set I"), n(-d.set2, "Set II")].filter(Boolean);
+    // On a meter already over its limit, whether the refund brings it back: "(still 5 over)" or "(back within 118)".
+    const n = (k: number, kind: string, used: number, max: number) => {
+      if (k <= 0) return "";
+      const left = used - k - max;
+      const over = used <= max ? "" : left > 0 ? ` (still ${left} over)` : ` (back within ${max})`;
+      return `${k} ${kind} point${k === 1 ? "" : "s"}${over}`;
+    };
+    const pts = app.view?.points;
+    const [w1, w2] = pts?.weaponSet ?? [0, 0];
+    const ws = pts?.maxWeaponSet ?? Infinity;
+    const parts = [
+      n(-d.main, "passive", pts?.main ?? 0, pts?.maxMain ?? Infinity),
+      n(-d.asc, "ascendancy", pts?.ascendancy ?? 0, pts?.maxAscendancy ?? Infinity),
+      n(-d.set1, "Set I", w1, ws),
+      n(-d.set2, "Set II", w2, ws),
+    ].filter(Boolean);
     const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
     const deps = p.remove.length - 1;
-    return deps > 0 ? `${back}, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : back;
+    return { back, deps: deps > 0 ? `, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : "" };
   });
 
   const cost = $derived.by(() => {
@@ -295,12 +310,12 @@
   {#if gainHere && gainHere.gain !== 0}
     <p class="power">{powerText(gainHere.gain)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}, from Path of Building</span></p>
   {:else if lossHere && lossHere.loss !== 0}
-    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that depend on it` : ""}</span></p>
+    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}</span></p>
   {/if}
 
   {#if pathDeltas.length}
     <section class="path" class:loss={on}>
-      <span class="label">{on ? `Removing all ${p!.remove.length} nodes loses` : `The whole path (${p!.add.length} nodes) grants`}</span>
+      <span class="label">{on ? `Removing all ${p!.remove.length} passives loses` : `The whole path (${p!.add.length} passives) grants`}</span>
       <ul>
         {#each pathDeltas.slice(0, CAP) as d}<li>{d.text}</li>{/each}
         {#if pathDeltas.length > CAP}<li class="more">+{pathDeltas.length - CAP} more in the stat index</li>{/if}
@@ -326,7 +341,7 @@
   {#if changes && !isRoot}
     <section class="calc">
       <span class="label">
-        {#if on}Removing {p!.remove.length > 1 ? `it and the ${p!.remove.length - 1} that depend on it` : "this passive"} changes
+        {#if on}Removing {p!.remove.length > 1 ? `it and the ${p!.remove.length - 1} that ${p!.remove.length === 2 ? "depends" : "depend"} on it` : "this passive"} changes
         {:else}Allocating {p!.add.length > 1 ? `the whole path (${p!.add.length} passives)` : "this passive"} changes{/if}
       </span>
       {#if changes.length}
@@ -352,8 +367,9 @@
     <footer>
       {#if on}
         <span class="rose">Click to remove</span>
+        <!-- The count of passives taken out with it is said once: here only where no section above says it. -->
         <span class="meta">
-          {refund}
+          {refund.back}{#if !pathDeltas.length && !changes}{refund.deps}{/if}
         </span>
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
@@ -363,7 +379,7 @@
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
         <span class="meta">
-          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy{/if}
+          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy point{cost.asc === 1 ? "" : "s"}{/if}
         </span>
       {:else if n.ascendancy && !app.asc}
         <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
