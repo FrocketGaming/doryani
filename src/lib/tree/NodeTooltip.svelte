@@ -363,7 +363,7 @@
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
         <span class="meta">
-          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy{/if}
+          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy point{cost.asc === 1 ? "" : "s"}{/if}
         </span>
       {:else if n.ascendancy && !app.asc}
         <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
