@@ -659,6 +659,10 @@ const MARK = String((targets, locate) => {
     // A modal dialog is drawn above everything else on the page: a box for a control in one goes
     // inside it, or the dialog would hide it.
     (boxes[i].closest("dialog[open]") ?? document.body).appendChild(m);
+    // The box's lengths are in window pixels, as the rectangle is; on a page with a CSS zoom the
+    // box would take that zoom too and land short of its element, so it undoes what it inherits.
+    const zoom = m.currentCSSZoom ?? 1;
+    if (zoom !== 1) m.style.zoom = String(1 / zoom);
   }
   return {
     says,
