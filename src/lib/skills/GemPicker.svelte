@@ -249,7 +249,7 @@
           {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden && !suggesting}<span class="hid">{hidden} hidden</span>{/if}
+      {#if hidden && !suggesting}<button class="hid" onclick={() => (maxTier = 0)} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     </div>
     <!-- One chip a role, for the roles that have skills as the filters above leave them (and the
          chosen one, so it can be turned off when it empties): in the suggestions, a chip a heading
@@ -378,7 +378,12 @@
   .num { text-align: right; white-space: nowrap; }
   th.num { text-align: right; }
   .empty { padding: 18px 24px; color: var(--ink-2); }
-  .hid { align-self: center; color: var(--ink-3); font-size: var(--t-sm); white-space: nowrap; }
+  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border. */
+  .chips .hid {
+    height: auto; padding: 0 2px; border: 0; align-self: center; color: var(--ink-3); font-weight: 400; white-space: nowrap;
+    text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
+  }
+  .chips .hid:hover { color: var(--ink); text-decoration-color: currentColor; }
   .more { color: var(--ink-3); font-size: var(--t-sm); }
   .more div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .more button {
