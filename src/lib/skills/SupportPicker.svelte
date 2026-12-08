@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lineEnds } from "./lineEnds";
   import { tick } from "svelte";
   import GemIcon from "./GemIcon.svelte";
   import { ArrowLeft, Plus, Search, X } from "@lucide/svelte";
@@ -194,7 +195,7 @@
     <h3>{#if socket}Socket a skill into {metaName}{:else}Add support to <em style:color="var(--g-{skill?.color ?? 0})">{skill?.name ?? "this skill"}</em>{/if}</h3>
     <span class="count" title={socket ? `Only skills ${metaName} can trigger are listed.` : "Only supports that work with this skill (or a skill socketed in it) are listed."}>{used} of 5 sockets used · {ids ? list.length : "…"} fit</span>
   </div>
-  <div class="chips">
+  <div class="chips" use:lineEnds>
   <label class="search">
     <Search size={14} strokeWidth={1.8} />
     <input bind:this={searchEl} bind:value={q} onkeydown={onKey} oninput={() => (keyed = q.trim() !== "")} placeholder="{socket ? 'Search skills' : 'Search supports'}  ·  ↑↓ to move, Enter to add" />
@@ -203,6 +204,8 @@
       <button class:on={color === c} onclick={() => (color = color === c ? null : (c as number))}><i style:background="var(--g-{c})"></i>{label}</button>
     {/each}
     {#if !socket}
+      <!-- Allow Lineage widens the list by rarity, where the color chips before it narrow it. -->
+      <span class="sep"></span>
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
     <!-- Rank by holds its place from the first frame while the engine runs (off until the scores
@@ -307,6 +310,8 @@
   }
   /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border, but as
      tall as the chips beside it, so it is as easy to hit. */
+  .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
+  .sep:global(.cut) { visibility: hidden; }
   .chips .hid {
     height: 30px; padding: 0 2px; border: 0; color: var(--ink-3); font-weight: 400; white-space: nowrap;
     text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
