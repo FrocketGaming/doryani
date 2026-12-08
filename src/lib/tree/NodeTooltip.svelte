@@ -139,7 +139,6 @@
     // The kind is named unless "Needs" has just named it alone (a build over on one kind while the
     // path needs the other would otherwise read wrong). Short of both, the kind the path needs comes
     // first, joined to "Needs", and the other follows with "also".
-    const both = overMain > 0 && overAsc > 0;
     const onlyNeeds = main > 0 && asc === 0 ? "passive" : asc > 0 && main === 0 ? "ascendancy" : null;
     const named = (kind: string) => onlyNeeds !== kind;
     const plural = (n: number) => (n === 1 ? "" : "s");
@@ -161,15 +160,21 @@
       : first
         ? `Needs ${need}; ${clause(first.left, first.kind, false)}`
         : "";
-    // How many to free to take it, so the player needn't add "needs" and "over" up; levels give
-    // passive points only, so raising the level is offered only when passive points alone are
-    // short, and only when the levels left to 100 give enough of them (none at 100 itself).
-    const freeOf = (n: number, kind: string) => `${n} ${named(kind) ? `${kind} ` : ""}point${plural(n)}`;
-    const free = both
-      ? shortOf.map((s) => pointsOf(s.kind === "passive" ? overMain : overAsc, s.kind)).join(" and ")
-      : overMain > 0
-        ? freeOf(overMain, "passive")
-        : freeOf(overAsc, "ascendancy");
+    // How many to free to take it, each kind named, in the order the sentence named them. Of one
+    // kind, when the build is already over on it as well as the path needing it, the sum is spelled
+    // out so the player needn't add it up. Levels give passive points only, so raising the level is
+    // offered only when passive points alone are short, and only when the levels left to 100 give
+    // enough of them (none at 100 itself).
+    const overOf = (kind: string) => (kind === "passive" ? overMain : overAsc);
+    const sum = (s: { kind: string; left: number }) => {
+      const path = s.kind === "passive" ? main : asc;
+      return path > 0 && s.left < 0 ? ` (${path} for this path, ${-s.left} you are already over)` : "";
+    };
+    const free = second
+      ? shortOf.map((s) => pointsOf(overOf(s.kind), s.kind)).join(" and ")
+      : first
+        ? `${pointsOf(overOf(first.kind), first.kind)}${sum(first)}`
+        : "";
     const levelHelps = overMain > 0 && overAsc <= 0 && pts.capMain - pts.maxMain >= overMain;
     return { main, asc, over: Math.max(overMain, overAsc, 0), lead, free, levelHelps };
   });
