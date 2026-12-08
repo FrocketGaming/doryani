@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from "svelte";
   import GemIcon from "./GemIcon.svelte";
   import SkillSuggestions from "./SkillSuggestions.svelte";
   import { Search, X } from "@lucide/svelte";
@@ -163,6 +164,13 @@
   /** Every uncut gem level up to the highest tier, though only some levels unlock new skills. */
   const tiers = $derived(Array.from({ length: Math.max(0, ...pickable.map((g) => g.tier)) }, (_, i) => i + 1));
   let searchEl = $state<HTMLInputElement>();
+  let tierSelect = $state<HTMLSelectElement>();
+  /** The hidden count's link: every tier, with the keyboard on the level it set (the link goes). */
+  async function showEveryTier() {
+    maxTier = 0;
+    await tick();
+    tierSelect?.focus();
+  }
   $effect(() => searchEl?.focus());
   $effect(() => {
     if (!searchEl) return;
@@ -248,12 +256,12 @@
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
-        <select bind:value={maxTier}>
+        <select bind:this={tierSelect} bind:value={maxTier}>
           <option value={0}>Any</option>
           {#each tiers as t}<option value={t}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden && !suggesting}<button class="hid" onclick={() => (maxTier = 0)} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
+      {#if hidden && !suggesting}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     </div>
     <!-- One chip a role, for the roles that have skills as the filters above leave them (and the
          chosen one, so it can be turned off when it empties): in the suggestions, a chip a heading
