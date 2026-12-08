@@ -100,7 +100,7 @@ The Skills tab shows each skill with its damage, cost, requirements and supports
 
 ![The support picker, listing supports by damage gained](docs/images/support-picker.png)
 
-**Add skill** lists every gem, with filters for spells, attacks, Spirit, minions, gem color, uncut gem level and role (auras, heralds, curses and marks, and so on). It opens on only what your character's attributes let it use now, and says how many that leaves.
+**Add skill** lists every gem, with filters for spells, attacks, Spirit, minions, gem color, uncut gem level and role (auras, heralds, curses and marks, and so on). It opens on only what your character's level and attributes let it use now, and says how many that leaves.
 
 **Add support** lists only the supports that work with the skill, with the one that adds the most damage first. It starts with the supports a character of your level can have found; one click shows the rest.
 

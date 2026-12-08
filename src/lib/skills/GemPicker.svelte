@@ -180,11 +180,14 @@
       .filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.tags.some((t) => t.toLowerCase().includes(needle)) || (g.weaponReq ?? "").toLowerCase().includes(needle) || (usesSpirit(g) && "spirit".includes(needle)));
   });
   const gems = $derived(matching.filter((g) => !maxTier || g.tier <= maxTier));
-  /** Skills the uncut gem level keeps out of the list. */
-  const hidden = $derived(matching.length - gems.length);
-  /** Whether the character's attributes meet a skill at the gem level it can use (what Add puts in). */
+  /** Whether the character can use a skill now: its level and attributes meet the skill at the gem
+   *  level it can use (what Add puts in). */
   const attrs = $derived(["Str", "Dex", "Int"].map((k) => app.view?.calc.stats[k]?.value ?? 0));
-  const canUse = (g: GemDef) => !gemShort(g, gemLevelAt(g, app.view?.build.level ?? 1), attrs).length;
+  const canUse = (g: GemDef) => {
+    const level = app.view?.build.level ?? 1;
+    const at = gemLevelAt(g, level);
+    return (g.levels[at - 1]?.req ?? 1) <= level && !gemShort(g, at, attrs).length;
+  };
   /** The gem list's role chips: the roles a skill can play beside another (not plain attacks and
    *  spells, which are "other"), as the other filters leave them, in the headings' usual order. */
   const usableGems = $derived(usable ? gems.filter(canUse) : gems);
@@ -194,6 +197,8 @@
   const shownRoles = $derived(suggesting ? roles : gemRoles);
   /** What the gem list shows. */
   const listed = $derived(usable ? inRole.filter(canUse) : inRole);
+  /** Skills the uncut gem level keeps out of the list, that the other filters would show. */
+  const hidden = $derived(matching.filter((g) => (role === null || roleOf(g) === role) && (!usable || canUse(g))).length - listed.length);
   /** What the usable-only chip says it leaves, in either view. */
   const count = $derived(suggesting ? tally : usable ? { shown: listed.length, of: inRole.length, partial: false } : null);
   /** What the kind and uncut gem level filters keep, for the suggestions. */
@@ -232,7 +237,7 @@
       {#if character}
       <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
       <span class="sep"></span>
-      <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now, at the gem level it can use">Only what I can use now{#if usable && count}<span class="count" title={count.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{count.shown} of {count.of}{#if count.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
+      <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills your character's level and attributes meet now, at the gem level it can use">Only what I can use now{#if usable && count}<span class="count" title={count.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{count.shown} of {count.of}{#if count.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
       {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
@@ -247,11 +252,11 @@
     <!-- One chip a role, for the roles that have skills as the filters above leave them (and the
          chosen one, so it can be turned off when it empties): in the suggestions, a chip a heading
          below, in the headings' order; in the gem list, in the usual order. -->
-    {#if shownRoles.length || role}
+    {#if character && (shownRoles.length || role)}
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
         <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
         {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
-          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title="{r.label}: {r.about}">{ROLE_CHIPS[r.role]}</button>
+          <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={suggesting ? `${r.label}: ${r.about}` : r.label}>{ROLE_CHIPS[r.role]}</button>
         {/each}
       </div>
     {/if}
