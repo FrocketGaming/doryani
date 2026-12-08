@@ -211,7 +211,7 @@
           {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden}<span class="hint" title="The line under the list says why, and shows them">{hidden} hidden</span>{/if}
+      {#if hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
     {#if !socket && ranking}
@@ -295,6 +295,12 @@
     display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
+  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border. */
+  .chips .hid {
+    height: auto; padding: 0 2px; border: 0; align-self: center; color: var(--ink-3); font-weight: 400; white-space: nowrap;
+    text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
+  }
+  .chips .hid:hover { color: var(--ink); text-decoration-color: currentColor; }
   .chips button.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .chips i { width: 8px; height: 8px; border-radius: 50%; }
   .tier {
