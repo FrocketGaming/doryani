@@ -324,10 +324,11 @@
     display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
-  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border, but as
-     tall as the chips beside it, so it is as easy to hit. */
+  /* Sets a filter of another kind apart from the chips before it; hidden at a line's end. */
   .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
   .sep:global(.cut) { visibility: hidden; }
+  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border, but as
+     tall as the chips beside it, so it is as easy to hit. */
   .chips .hid {
     height: 30px; padding: 0 2px; border: 0; color: var(--ink-3); font-weight: 400; white-space: nowrap;
     text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
