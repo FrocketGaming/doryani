@@ -17,12 +17,15 @@ export function itemSocket(name: string): { slot: Slot; n: number } | null {
   return slot ? { slot, n: Number(m[2]) } : null;
 }
 
-/** The jewels in the sockets of the item worn in `slot`, by socket number. */
+/** The jewels in the sockets of the item worn in `slot`, by socket number. A jewel left in a socket
+ *  number the worn item doesn't have (after a swap to an item with fewer) isn't in it, and isn't listed. */
 export function jewelsIn(gear: Gear, slot: Slot): { n: number; item: number }[] {
+  const worn = gear.slots[slot];
+  const has = worn === undefined ? 0 : (gear.items[worn]?.jewelSockets ?? 0);
   return Object.entries(gear.otherSlots ?? {})
     .flatMap(([name, item]) => {
       const at = itemSocket(name);
-      return at && at.slot === slot ? [{ n: at.n, item }] : [];
+      return at && at.slot === slot && at.n <= has ? [{ n: at.n, item }] : [];
     })
     .sort((a, b) => a.n - b.n);
 }
