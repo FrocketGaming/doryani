@@ -64,6 +64,9 @@ function maskSheet(img: HTMLImageElement, cell: number, cols: number, crops: Map
   return c;
 }
 
+/** The hue of the sky chart's gold, your allocated passives (#d9b45a). */
+const GOLD_HUE = hueSat(0xd9, 0xb4, 0x5a)[0];
+
 /** The hue (degrees) and saturation (0 to 1) of an RGB color. */
 function hueSat(r: number, g: number, b: number): [number, number] {
   r /= 255;
@@ -176,7 +179,10 @@ export class TreeArt {
       const [h, s] = hueSat(r / w, gr / w, b / w);
       // A colorless jewel stays gray rather than taking the hue of noise.
       const sat = s < 0.08 ? 0 : Math.max(s, 0.5);
-      tint = `hsl(${Math.round(h)} ${Math.round(sat * 100)}% 62%)`;
+      // A hue near the gold of allocation (about 43 degrees: the ring around it, the path to it)
+      // would read as more gold, so it is drawn a step darker to stand apart.
+      const nearGold = sat > 0 && Math.abs(((h - GOLD_HUE + 540) % 360) - 180) <= 25;
+      tint = `hsl(${Math.round(h)} ${Math.round(sat * 100)}% ${nearGold ? 48 : 62}%)`;
     }
     this.tints.set(name, tint);
     return tint;
