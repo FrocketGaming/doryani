@@ -166,7 +166,7 @@
     // short, and only when the levels left to 100 give enough of them (none at 100 itself).
     const freeOf = (n: number, kind: string) => `${n} ${named(kind) ? `${kind} ` : ""}point${plural(n)}`;
     const free = both
-      ? `${pointsOf(overMain, "passive")} and ${pointsOf(overAsc, "ascendancy")}`
+      ? shortOf.map((s) => pointsOf(s.kind === "passive" ? overMain : overAsc, s.kind)).join(" and ")
       : overMain > 0
         ? freeOf(overMain, "passive")
         : freeOf(overAsc, "ascendancy");
