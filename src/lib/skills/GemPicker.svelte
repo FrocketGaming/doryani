@@ -76,6 +76,29 @@
     usable = on;
     usableOffFor = on ? undefined : app.view?.buildId;
   }
+  /** A divider between groups of chips means nothing at the end of a line, where the row wraps:
+   *  hide it there (kept in place, so hiding it can't move the wrap). */
+  function lineEnds(row: HTMLElement) {
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        for (const sep of row.querySelectorAll<HTMLElement>(":scope > .sep")) {
+          const at = sep.getBoundingClientRect();
+          const next = sep.nextElementSibling?.getBoundingClientRect();
+          const prev = sep.previousElementSibling?.getBoundingClientRect();
+          // Last on its line, or (rarely) first on one.
+          sep.classList.toggle("cut", !next || next.top >= at.bottom || !prev || prev.bottom <= at.top);
+        }
+      });
+    };
+    const sized = new ResizeObserver(check);
+    sized.observe(row);
+    const changed = new MutationObserver(check);
+    changed.observe(row, { childList: true, subtree: true, characterData: true });
+    check();
+    return { destroy: () => { cancelAnimationFrame(frame); sized.disconnect(); changed.disconnect(); } };
+  }
   /** While it is on, how many skills it leaves of how many, from the suggestions. */
   let tally = $state<{ shown: number; of: number } | null>(null);
   let usableChip = $state<HTMLButtonElement>();
@@ -179,7 +202,7 @@
       <span class="measure" aria-hidden="true" bind:offsetWidth={hintWidth}>{HINT}</span>
     </label>
     <!-- The same row in both views: kind, color, then what the view adds, then the uncut gem level. -->
-    <div class="chips">
+    <div class="chips" use:lineEnds>
       {#each KINDS as [k]}
         <button class:on={kind === k} onclick={() => (kind = k)}>{k}</button>
       {/each}
@@ -295,6 +318,7 @@
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .sep { width: 1px; height: 18px; background: var(--rule-strong); margin: 0 4px; }
+  .sep:global(.cut) { visibility: hidden; }
 
   table { width: 100%; border-collapse: collapse; font-size: var(--t-md); }
   thead th {
