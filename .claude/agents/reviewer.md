@@ -86,8 +86,7 @@ Against the issue, one point at a time:
   a commit message too ("this closed #12 by mistake" closes #12 on merge).
 - The pull request's text, when you are given a draft of it or one is open: every issue after
   "close", "fix" or "resolve" in any form is one this change really finishes ("not fixed: #12"
-  closes #12 on merge). You run alongside the playtester (and the designer, once the playtester has
-  reported), so a draft handed to you before their reports has only your own part to check; where their reports were given to you as well,
+  closes #12 on merge). You run alongside the playtester and the designer, so a draft handed to you before their reports has only your own part to check; where their reports were given to you as well,
   what the text says was tested matches them.
 
 ## 4. Check that it works
@@ -145,7 +144,7 @@ Then check the behavior itself, not only the tests. Passing tests show the tests
 - For a change the player sees, using it as a player would is the `playtester` agent's job, and
   it runs alongside you. You check the code path behind the screen (the command it calls, the state it
   reads) and list under "What was not checked" exactly what is left for the playtester to try.
-- The playtester and then the designer have the app while you work, and only one run can be open
+- The playtester and the designer have the app while you work, each in its own checkout, and only one run can be open
   in a checkout at a time: `start` refuses while theirs is ("A run is already open"), and so does
   rebuilding the app they are using. (Each checkout has its own run, so one in another checkout
   does not stand in the way.) Then wait for theirs to close, or leave the check under "What was not
