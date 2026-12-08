@@ -269,9 +269,12 @@
     {#if character && (shownRoles.length || role)}
       <div class="chips roles" role="group" aria-labelledby="role-row-label">
         <span class="label" id="role-row-label">{suggesting ? "Sections" : "Role"}</span>
+        <!-- The chips wrap on their own, so a second line starts under the first chip, not the label. -->
+        <div class="role-chips">
         {#each [...shownRoles, ...(role && !shownRoles.includes(role) ? [role] : [])].map((x) => ROLES.find((r) => r.role === x)!) as r (r.role)}
           <button class:on={role === r.role} aria-pressed={role === r.role} onclick={() => (role = role === r.role ? null : r.role)} title={suggesting ? `${r.label}: ${r.about}` : `${r.listLabel ?? r.label}: ${r.listAbout ?? r.about}`}>{ROLE_CHIPS[r.role]}</button>
         {/each}
+        </div>
       </div>
     {/if}
   </header>
@@ -337,7 +340,9 @@
   .search input::placeholder { color: var(--ink-3); }
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
   /* The role chips sit close under the row above: they narrow the same list. */
-  .chips.roles { margin-top: 6px; }
+  .chips.roles { margin-top: 6px; flex-wrap: nowrap; align-items: flex-start; }
+  .chips.roles .label { flex: none; line-height: 26px; }
+  .role-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   /* Says the row picks a section of the list below, not a kind of gem like the row above. */
   .chips.roles .label { margin-right: 4px; }
   .chips button {
