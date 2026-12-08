@@ -159,10 +159,10 @@ class CompareStore {
   /** Take an item into the build: equipped in `slot`, or kept unequipped. */
   async take(e: Compared, slot?: Slot) {
     const before = app.selectedItem;
-    if (!(await app.itemOp(api.addItem($state.snapshot(e.item) as Item, slot)))) return;
+    const msg = slot ? `${e.view.name} equipped.` : `${e.view.name} kept under Not equipped.`;
+    if (!(await app.itemOp(api.addItem($state.snapshot(e.item) as Item, slot), { msg }))) return;
     app.selectedItem = before; // stay on the comparison
     this.remove(e.key);
-    app.tell(slot ? `${e.view.name} equipped.` : `${e.view.name} kept under Not equipped.`);
   }
 }
 

@@ -887,13 +887,11 @@ class AppState {
 
   /** Delete an item, keeping it recoverable for a few seconds. */
   async deleteItem(item: Item, slot: Slot | null) {
-    if (await this.itemOp(api.deleteItem(item.id))) {
-      this.selectedItem = null;
-      this.tell(`Deleted ${item.name || item.base}.`, {
-        label: "Undo",
-        run: () => this.itemOp(api.restoreItem(item, slot ?? undefined)).then(() => (this.selectedItem = item.id)),
-      });
-    }
+    const undo = {
+      label: "Undo",
+      run: () => this.itemOp(api.restoreItem(item, slot ?? undefined)).then(() => (this.selectedItem = item.id)),
+    };
+    if (await this.itemOp(api.deleteItem(item.id), { msg: `Deleted ${item.name || item.base}.`, undo })) this.selectedItem = null;
   }
 
   /** Remove a mod line, keeping the previous item for Undo. */
@@ -1031,8 +1029,10 @@ class AppState {
     return name !== undefined ? { kind: "item", name } : null;
   }
 
-  /** Run an item command; on success select the created/changed item. */
-  async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>) {
+  /** Run an item command; on success select the created/changed item. `say` is the caller's own message
+   *  (with its Undo), shown with what the command did besides (an offhand pushed out, a jewel stopped
+   *  counting): one message line holds one message, so a caller that spoke after this would hide them. */
+  async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>, say?: { msg: string; undo?: { label: string; run: () => Promise<unknown> } }) {
     const gearBefore = this.view?.build.gear;
     const offBefore = { ...(gearBefore?.slots ?? {}) };
     try {
@@ -1054,7 +1054,8 @@ class AppState {
         const why = idleReason(after.build.gear, name, jewel);
         if (why) notes.push(`${after.items[jewel]?.name ?? "A jewel"} now does nothing: ${why.replace(/, so it does nothing$/, "")}.`);
       }
-      if (notes.length) queueMicrotask(() => this.tell(notes.join(" ")));
+      if (say) notes.unshift(say.msg);
+      if (notes.length) queueMicrotask(() => this.tell(notes.join(" "), say?.undo));
       if ("item" in r) {
         this.view = r.view;
         this.selectedItem = r.item;
