@@ -211,17 +211,20 @@
           {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      {#if hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
-    {#if !socket && ranking}
-      <label class="tier on" title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
+    <!-- Rank by holds its place from the moment scoring starts (off until the scores come, and for a
+         skill Path of Building can't rank, which the line after says), so nothing after it moves. -->
+    {#if !socket && (ranking || scoring || unranked)}
+      <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
-        <select value={ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+        <select value={ranking ?? rank} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
         </select>
       </label>
     {/if}
+    <!-- Last of the controls, so the row holds still when it goes (Uncut gem level set to Any). -->
+    {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
     {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
@@ -316,6 +319,8 @@
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier:has(select:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .tier:has(select:disabled) { opacity: 0.5; }
+  .tier select:disabled { cursor: default; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .hint { margin-left: 6px; font-size: var(--t-xs); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
