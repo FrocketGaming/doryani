@@ -46,6 +46,15 @@ export interface ArtIndex {
   sheets: { file: string; dimFile: string; cell: number; cols: number }[];
   icons: Record<string, [number, number]>;
   backgrounds: Record<string, string>;
+  /** Jewel socket art, drawn as it is: the game's socket frames (`JewelFrameUnallocated`,
+   *  `JewelFrameCanAllocate`, `JewelFrameAllocated`) and each jewel by base or unique name. */
+  sockets?: {
+    /** Relative to `base`; a full path when a synced tree borrows the built-in sheet. */
+    file: string;
+    cell: number;
+    cols: number;
+    cells: Record<string, number>;
+  };
 }
 
 export interface TreeData {

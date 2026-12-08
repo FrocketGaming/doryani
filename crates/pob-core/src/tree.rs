@@ -169,6 +169,26 @@ pub struct ArtIndex {
     pub icons: BTreeMap<String, (u8, u32)>,
     /// Background image name (e.g. "ClassesDeadeye") → file.
     pub backgrounds: BTreeMap<String, String>,
+    /// Jewel socket art: the game's socket frames and the jewels drawn in a socket. Absent from
+    /// art converted before it was added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sockets: Option<SpriteSheet>,
+}
+
+/// Named sprites packed in one sheet of square cells, left-to-right, top-to-bottom, drawn as they
+/// are (not cut to a circle). Jewel sockets: `JewelFrameUnallocated`, `JewelFrameCanAllocate` and
+/// `JewelFrameAllocated`, and each jewel by the base or unique name the game draws it for ("Ruby",
+/// "Time-Lost Emerald", "Prism of Belief").
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpriteSheet {
+    /// Relative to the art index's `base`; a full path (`/tree/<version>/…`) when a synced tree
+    /// borrows the built-in sheet.
+    pub file: String,
+    pub cell: u32,
+    pub cols: u32,
+    /// Sprite name → cell index.
+    pub cells: BTreeMap<String, u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

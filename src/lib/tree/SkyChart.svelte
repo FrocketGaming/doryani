@@ -424,37 +424,41 @@
           ctx.arc(x, y, r * 0.48, 0, Math.PI * 2);
           ctx.fill();
         } else if (n.kind === "jewelSocket") {
-          // A socket is the one passive that stays a shape at every zoom: a heavy ring over a
-          // dark center (so the paths stop at it), holding a gem cut once there is room for one.
-          const lw = Math.max(1.5, r * 0.24);
-          ctx.fillStyle = SKY;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = fill;
-          ctx.lineWidth = lw;
-          ctx.beginPath();
-          ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
-          ctx.stroke();
-          // The gem is outlined in an empty socket and filled, in its rarity color, for a jewel.
+          // The game's socket frame (bright gold once yours, lit on the planned path), with the
+          // socketed jewel's own picture in it: its unique's art, else its base's (Ruby, Time-Lost
+          // Emerald). Too small for the art, or without it, a dot: the jewel's rarity color, or the
+          // passive's.
           const jewel = socketed[n.id] !== undefined ? app.view?.build.gear.items[socketed[n.id]] : undefined;
-          const g = (r - lw) * 0.72;
-          ctx.beginPath();
-          if (r >= 5) {
-            ctx.moveTo(x, y - g);
-            ctx.lineTo(x + g, y);
-            ctx.lineTo(x, y + g);
-            ctx.lineTo(x - g, y);
-            ctx.closePath();
+          const frame = r >= 4 ? art?.socket(on ? "JewelFrameAllocated" : add.has(n.id) ? "JewelFrameCanAllocate" : "JewelFrameUnallocated") : null;
+          if (frame) {
+            ctx.globalAlpha = dimF;
+            // The frame's ring nearly fills its cell, so its outer edge lands at about r.
+            const s = r * 2.2;
+            ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - s / 2, y - s / 2, s, s);
+            const gem = jewel ? (art?.socket(jewel.name) ?? art?.socket(jewel.base)) : null;
+            if (gem) {
+              const g = s * 0.6;
+              ctx.drawImage(gem.src, gem.sx, gem.sy, gem.size, gem.size, x - g / 2, y - g / 2, g, g);
+            } else if (jewel) {
+              ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+              ctx.beginPath();
+              ctx.arc(x, y, r * 0.35, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // A mark the frame can't carry (traced, taken off by a plan, only the compared build's):
+            // a thin ring in its color, as the other passives' rims.
+            if (traced || traceOut.has(n.id) || remove.has(n.id) || onlyTheirs) {
+              ctx.strokeStyle = remove.has(n.id) && !traced ? C.rose : fill;
+              ctx.lineWidth = Math.max(1.6, r * 0.12);
+              ctx.beginPath();
+              ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
+              ctx.stroke();
+            }
           } else {
-            ctx.arc(x, y, Math.max(1, r - lw - 0.5), 0, Math.PI * 2);
-          }
-          if (jewel) {
-            ctx.fillStyle = RARITY[jewel.rarity] ?? C.ink;
+            ctx.fillStyle = jewel ? (RARITY[jewel.rarity] ?? C.ink) : fill;
+            ctx.beginPath();
+            ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
             ctx.fill();
-          } else if (r >= 5) {
-            ctx.lineWidth = Math.max(1, r * 0.1);
-            ctx.stroke();
           }
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to

@@ -27,13 +27,27 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Copies a sheet to a canvas and cuts every cell to a circle (with a 1px soft edge). */
-function maskSheet(img: HTMLImageElement, cell: number, cols: number): HTMLCanvasElement {
+/** Art with a frame of its own painted in: Mind Over Matter's sits in a glowing bubble, so inside
+ *  the rim it read as a smaller, blurred keystone (#328). Such a cell is drawn zoomed into the part
+ *  inside its frame, so the symbol fills the circle as the other keystones do. `s`: the share of
+ *  the cell kept; `cx`, `cy`: its center, as shares of the cell. */
+const CROP: Record<string, { s: number; cx: number; cy: number }> = {
+  "Art/2DArt/SkillIcons/passives/heroicspirit.dds": { s: 0.78, cx: 0.5, cy: 0.56 },
+};
+
+/** Copies a sheet to a canvas, zooms the cells in `crops` (cell index to crop), and cuts every
+ *  cell to a circle (with a 1px soft edge). */
+function maskSheet(img: HTMLImageElement, cell: number, cols: number, crops: Map<number, (typeof CROP)[string]>): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = img.width;
   c.height = img.height;
   const g = c.getContext("2d")!;
   g.drawImage(img, 0, 0);
+  for (const [i, k] of crops) {
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+    g.clearRect(x, y, cell, cell);
+    g.drawImage(img, x + (k.cx - k.s / 2) * cell, y + (k.cy - k.s / 2) * cell, k.s * cell, k.s * cell, x, y, cell, cell);
+  }
   g.globalCompositeOperation = "destination-in";
   const rows = Math.ceil(img.height / cell);
   g.beginPath();
@@ -50,10 +64,19 @@ function maskSheet(img: HTMLImageElement, cell: number, cols: number): HTMLCanva
 export class TreeArt {
   private sheets: (LoadedSheet | null)[] = [];
   private bgs = new Map<string, HTMLImageElement | "loading" | "failed">();
+  private socketSheet: HTMLImageElement | null = null;
 
   constructor(private tree: TreeData, private onReady: () => void) {
     const art = tree.art;
     if (!art) return;
+    if (art.sockets) {
+      // A full path: a synced tree converted before the socket art borrows the built-in sheet.
+      const file = art.sockets.file;
+      loadImage(file.startsWith("/") ? file : `${art.base}/${file}`).then(
+        (img) => { this.socketSheet = img; this.onReady(); },
+        (e) => console.warn("[doryani] socket art unavailable:", e),
+      );
+    }
     this.sheets = art.sheets.map(() => null);
     art.sheets.forEach(async (s, i) => {
       try {
@@ -61,7 +84,11 @@ export class TreeArt {
           loadImage(`${art.base}/${s.file}`),
           loadImage(`${art.base}/${s.dimFile}`),
         ]);
-        this.sheets[i] = { lit: maskSheet(lit, s.cell, s.cols), dim: maskSheet(dim, s.cell, s.cols), cell: s.cell, cols: s.cols };
+        const crops = new Map(Object.entries(CROP).flatMap(([path, k]) => {
+          const hit = art.icons[path];
+          return hit && hit[0] === i ? [[hit[1], k] as const] : [];
+        }));
+        this.sheets[i] = { lit: maskSheet(lit, s.cell, s.cols, crops), dim: maskSheet(dim, s.cell, s.cols, crops), cell: s.cell, cols: s.cols };
         this.onReady();
       } catch (e) {
         console.warn("[doryani] icon sheet unavailable:", e);
@@ -82,6 +109,15 @@ export class TreeArt {
       sy: Math.floor(i / sheet.cols) * sheet.cell,
       size: sheet.cell,
     };
+  }
+
+  /** A jewel socket sprite (a frame, or a jewel by base or unique name), drawn as it is; null
+   *  until the sheet has loaded, or when this art has none by that name. */
+  socket(name: string | undefined): IconSprite | null {
+    const s = this.tree.art?.sockets;
+    const i = name === undefined ? undefined : s?.cells[name];
+    if (!s || i === undefined || !this.socketSheet) return null;
+    return { src: this.socketSheet, sx: (i % s.cols) * s.cell, sy: Math.floor(i / s.cols) * s.cell, size: s.cell };
   }
 
   background(image: string | undefined): HTMLImageElement | null {
