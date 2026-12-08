@@ -38,6 +38,14 @@ const pct = (v: number) => `${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 
 const share = (v: number) => (v < 0.0005 ? "none" : pct(v));
 const gemName = (id: string) => app.gemById.get(id)?.name ?? id;
 
+/** Spirit in the weapon set in use: what there is and what is reserved. The other set often has
+ *  less (no sceptre in it) and is never swapped to, so being short there is how most characters
+ *  are, not a fault. */
+function spiritInUse(v: NonNullable<typeof app.view>): { total: number; reserved: number } {
+  const sets = v.spiritSets;
+  return sets ? sets[v.build.gear.weaponSet === 1 ? 1 : 0] : { total: v.calc.stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
+}
+
 function goSkill(id: number) {
   app.selectedSkill = id;
   app.tab = "skills";
@@ -85,10 +93,7 @@ export function findings(): Finding[] {
   if (supports.length) out.push({ id: "req-supports", group: "problem", title: "Support gems need more than you have", detail: supports.join(", "), go: () => (app.tab = "skills") });
   short("req-skills", "skills", shortSkills);
   short("req-items", "items", shortItems);
-  const sets = v.spiritSets;
-  const spirit = sets ? sets[gear.weaponSet === 1 ? 1 : 0] : { total: stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
-  // Only the weapon set in use: the other one often has less spirit (no sceptre in it) and is
-  // never swapped to, so being short there is how most characters are, not a fault.
+  const spirit = spiritInUse(v);
   const over = spirit.reserved > spirit.total ? spirit : undefined;
   if (over) out.push({ id: "spirit-over", group: "problem", title: "More Spirit reserved than you have", detail: `${Math.round(over.reserved)} of ${Math.round(over.total)}`, go: () => (app.tab = "skills") });
   const low = RESISTS.flatMap(([k, name]) => {
@@ -268,7 +273,15 @@ class Checkup {
     const v = app.view;
     const main = v?.build.skills.groups.find((g) => g.id === v?.mainSkill);
     if (!v || !main?.enabled) return null;
-    const list = suggestions().filter((c) => (c.gem.levels[c.level - 1]?.spirit ?? 0) > 0);
+    // Only while there is Spirit to spend (as the guide promises), and only skills that fit in
+    // it: with none free, measuring every Spirit skill held up the engine to find nothing.
+    const { total, reserved } = spiritInUse(v);
+    const spare = total - reserved;
+    if (spare < SPIRIT_WORTH) return null;
+    const list = suggestions().filter((c) => {
+      const cost = c.gem.levels[c.level - 1]?.spirit ?? 0;
+      return cost > 0 && cost <= spare;
+    });
     if (!list.length) return null;
     await skillScores.ensure(list, true);
     if (stale()) return null;

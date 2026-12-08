@@ -29,18 +29,28 @@ export function suggestions(every = false): Candidate[] {
 }
 
 class SkillScores {
-  base = $state.raw<SkillStats | null>(null);
+  private _base = $state.raw<SkillStats | null>(null);
   private scores = $state.raw(new Map<string, SkillScore>());
   scoring = $state(false);
   /** Path of Building couldn't score (the reason). */
   failed = $state<string | null>(null);
   /** The build the scores are for. */
-  private xml = "";
+  private xml = $state("");
+  /** Whether the scores are for the build as Path of Building has it now: after a change they
+   *  are the last build's until scored again, and are not shown as this one's. */
+  private get current(): boolean {
+    return this.xml !== "" && this.xml === app.currentEngineXml;
+  }
+
+  /** Path of Building's figures for the build without any candidate, for the build as it is. */
+  get base(): SkillStats | null {
+    return this.current ? this._base : null;
+  }
   private queue: Promise<unknown> = Promise.resolve();
 
   /** Whether `c` has been measured for the build the scores are for. */
   has(c: Candidate): boolean {
-    return this.scores.has(key(c));
+    return this.current && this.scores.has(key(c));
   }
 
   /** The gain Path of Building measured for `c`, once scored. */
@@ -61,7 +71,7 @@ class SkillScores {
       const xml = await api.engineXml();
       if (xml !== this.xml) {
         this.xml = xml;
-        this.base = null;
+        this._base = null;
         this.scores = new Map();
       }
       const missing = list.filter((c) => measured(c.role) && !this.scores.has(key(c)));
@@ -70,10 +80,11 @@ class SkillScores {
       this.failed = null;
       try {
         const r = await engineSkillPower(xml, { group: position, alone, candidates: missing.map((c) => ({ skillId: c.gem.id, level: c.level, own: wantsOwn(c.role) })) });
-        if (xml !== this.xml) return;
+        // The build changed while Path of Building scored: these are the old build's.
+        if (xml !== this.xml || xml !== app.currentEngineXml) return;
         const next = new Map(this.scores);
         missing.forEach((c, i) => r.values[i] && next.set(key(c), r.values[i]));
-        this.base = r.base;
+        this._base = r.base;
         this.scores = next;
       } catch (e) {
         this.failed = e instanceof Error ? e.message : String(e);
