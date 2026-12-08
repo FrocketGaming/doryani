@@ -81,6 +81,8 @@
   let rank = $state<Rank>(RANKS.some(([r]) => r === savedRank) ? (savedRank as Rank) : "damage");
   $effect(() => localStorage.setItem(RANK_KEY, rank));
   const can = (r: Rank) => !!scores && (r === "damage" ? scores.damage : r === "cost" ? scores.cost : scores.damage && scores.cost);
+  /** Ranking with no earlier scores to show meanwhile: the picker's first rank. */
+  const firstRank = $derived(scoring && !scores);
   const ranking = $derived<Rank | null>(can(rank) ? rank : can("damage") ? "damage" : can("cost") ? "cost" : null);
 
   const NONE: Score = { dmg: 0, cost: 0 };
@@ -228,13 +230,15 @@
          come, and for a skill Path of Building can't rank, which the line after says), so Uncut gem
          level after it never moves. -->
     {#if !socket && (app.view?.engine || ranking || scoring || unranked)}
-      <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
+      <label class="tier" class:on={!!ranking} class:busy={scoring} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
         <span>Rank by</span>
-        <!-- While Path of Building ranks the list it reads "Ranking…", then the choice, or None for a
-             skill it can't rank (as the line after it says): the word never claims a ranking to come. -->
-        <select value={unranked || scoring ? "" : (ranking ?? rank)} disabled={!ranking || scoring} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+        <!-- While Path of Building first ranks the list it reads "Ranking…", then the choice, or None
+             for a skill it can't rank (as the line after it says): the word never claims a ranking to
+             come. A re-rank (after Add, in the picker that stays open) keeps the choice it has, grayed,
+             rather than flicking to "Ranking…" and back. -->
+        <select value={unranked || firstRank ? "" : (ranking ?? rank)} disabled={!ranking || scoring} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
           <!-- Neither placeholder can be chosen, so a choice made while it reads one is never lost. -->
-          {#if unranked}<option value="" disabled>None</option>{:else if scoring}<option value="" disabled>Ranking…</option>{/if}
+          {#if unranked}<option value="" disabled>None</option>{:else if firstRank}<option value="" disabled>Ranking…</option>{/if}
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
         </select>
       </label>
@@ -351,6 +355,10 @@
   .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier:has(select:disabled) { opacity: 0.5; }
   .tier select:disabled { cursor: default; }
+  /* While ranking, Rank by is disabled only for a moment, as DESIGN.md has it: its words stay readable
+     in ink-3 on a rule border, where an off control fades to half. */
+  .tier.busy:has(select:disabled) { opacity: 1; background: none; border-color: var(--rule); }
+  .tier.busy, .tier.busy select:disabled { color: var(--ink-3); opacity: 1; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .hint { margin-left: 6px; font-size: var(--t-xs); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
