@@ -203,6 +203,25 @@
       <button class:on={color === c} onclick={() => (color = color === c ? null : (c as number))}><i style:background="var(--g-{c})"></i>{label}</button>
     {/each}
     {#if !socket}
+      <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
+    {/if}
+    <!-- Rank by holds its place from the first frame while the engine runs (off until the scores
+         come, and for a skill Path of Building can't rank, which the line after says), so Uncut gem
+         level after it never moves. -->
+    {#if !socket && (app.view?.engine || ranking || scoring || unranked)}
+      <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
+        <span>Rank by</span>
+        <!-- A skill Path of Building can't rank reads None, as the line after it says; while it ranks,
+             the remembered choice shows, grayed, as what is coming. -->
+        <select value={unranked ? "" : (ranking ?? rank)} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+          {#if unranked}<option value="">None</option>{/if}
+          {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <!-- Uncut gem level is the last control and its count comes right after it, so the count reads as
+         the tier's and nothing moves when it goes (Uncut gem level set to Any). -->
+    {#if !socket}
       <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
         <span>Uncut gem level</span>
         <select bind:value={tierChoice} bind:this={tierSelect}>
@@ -211,19 +230,7 @@
           {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
         </select>
       </label>
-      <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
-    <!-- Rank by holds its place from the moment scoring starts (off until the scores come, and for a
-         skill Path of Building can't rank, which the line after says), so nothing after it moves. -->
-    {#if !socket && (ranking || scoring || unranked)}
-      <label class="tier" class:on={!!ranking} title="What the list is ordered by, best first. The gains are what Path of Building calculates for this skill with the support added. A skill with no damage or no mana cost is ranked by the number it has.">
-        <span>Rank by</span>
-        <select value={ranking ?? rank} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
-          {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    <!-- Last of the controls, so the row holds still when it goes (Uncut gem level set to Any). -->
     {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
     {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
@@ -298,9 +305,10 @@
     display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong);
     border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 600; cursor: pointer;
   }
-  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border. */
+  /* A quiet link: it widens the uncut gem level to Any. Not a chip, so it has no border, but as
+     tall as the chips beside it, so it is as easy to hit. */
   .chips .hid {
-    height: auto; padding: 0 2px; border: 0; align-self: center; color: var(--ink-3); font-weight: 400; white-space: nowrap;
+    height: 30px; padding: 0 2px; border: 0; color: var(--ink-3); font-weight: 400; white-space: nowrap;
     text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px;
   }
   .chips .hid:hover { color: var(--ink); text-decoration-color: currentColor; }
