@@ -6,6 +6,7 @@
   import { api, type GroupView } from "../api";
   import SkillEditor from "./SkillEditor.svelte";
   import GemPicker from "./GemPicker.svelte";
+  import { SUGGESTIONS_ON } from "./suggest.svelte";
   import SupportPicker from "./SupportPicker.svelte";
   import { supportUnmet } from "./requirements";
 
@@ -180,7 +181,7 @@
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
-      <GemPicker suggest {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) { adding = false; await tick(); list?.querySelector<HTMLElement>(".row.selected")?.focus(); } }} oncancel={groups.length ? () => (adding = false) : undefined} />
+      <GemPicker suggest={SUGGESTIONS_ON} {show} onshown={() => (show = null)} onpick={async (id, level) => { if (await app.skillOp(api.addSkill(id, level))) { adding = false; await tick(); list?.querySelector<HTMLElement>(".row.selected")?.focus(); } }} oncancel={groups.length ? () => (adding = false) : undefined} />
     {:else if selected && selectedView}
       {#key selected.id}
         <SkillEditor group={selected} view={selectedView} bind:picking beside={wide} />
