@@ -608,7 +608,8 @@ const LOCATE = String((target) => {
  *  box sits 8 pixels outside its element, so it covers none of it, nor (as a rule) a focus ring.
  *  Where its edge would cross text beside the element, it takes that text in, a whole piece at a
  *  time (a skill's level line under its name), or, where that is too much, closes in on the element
- *  instead, to no less than 4 pixels out, which still covers none of it. */
+ *  instead, to no less than 4 pixels out, which still covers none of it. In a picture with several
+ *  boxes, if any one has to close in, every one does, so they mark alike. */
 const MARK = String((targets, locate) => {
   const says = [];
   const boxes = [];
