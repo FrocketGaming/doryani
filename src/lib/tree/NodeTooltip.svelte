@@ -102,6 +102,28 @@
   const jewel = $derived(jewelId !== undefined ? app.view?.build.gear.items[jewelId] : undefined);
   const jewelRadius = $derived(app.view?.jewels.find((j) => j.socket === id));
   const RARITY: Record<string, string> = { Normal: "var(--r-normal)", Magic: "var(--r-magic)", Rare: "var(--r-rare)", Unique: "var(--r-unique)" };
+  // A filled socket shows its jewel, as the chart does: the game's socket frame with the jewel's own
+  // picture in it (its unique's art, else its base's), or a dot in its rarity's color where the art
+  // has no picture of it. Without the socket art the header keeps the socket's icon.
+  const socketArt = $derived.by(() => {
+    const a = app.tree?.art;
+    const s = a?.sockets;
+    if (!a || !s || !jewel) return null;
+    const css = (name: string | undefined, d: number) => {
+      const i = name === undefined ? undefined : s.cells[name];
+      if (i === undefined) return null;
+      const k = d / s.cell;
+      return { pos: `${-(i % s.cols) * s.cell * k}px ${-Math.floor(i / s.cols) * s.cell * k}px`, size: `${s.cols * s.cell * k}px auto` };
+    };
+    const frame = css(on ? "JewelFrameAllocated" : "JewelFrameUnallocated", 44);
+    if (!frame) return null;
+    return {
+      url: s.file.startsWith("/") ? s.file : `${a.base}/${s.file}`,
+      frame,
+      gem: css(jewel.name, 26) ?? css(jewel.base, 26),
+      color: RARITY[jewel.rarity] ?? "var(--ink)",
+    };
+  });
 
   const cost = $derived.by(() => {
     if (!p || !pts) return null;
@@ -197,7 +219,12 @@
 
 <div class="tip" bind:this={tipEl} style:left="{left}px" style:top="{top}px" role="tooltip">
   <header>
-    {#if sprite}
+    {#if socketArt}
+      <i class="icon socket" style:background-image="url('{socketArt.url}')" style:background-position={socketArt.frame.pos} style:background-size={socketArt.frame.size}>
+        {#if socketArt.gem}<i class="gem" style:background-image="url('{socketArt.url}')" style:background-position={socketArt.gem.pos} style:background-size={socketArt.gem.size}></i>
+        {:else}<i class="gem dot" style:background-color={socketArt.color}></i>{/if}
+      </i>
+    {:else if sprite}
       <i class="icon" class:on style:background-image="url('{sprite.url}')" style:background-position={sprite.pos} style:background-size={sprite.size}></i>
     {/if}
     <div class="titles">
@@ -355,6 +382,10 @@
     background-repeat: no-repeat; box-shadow: 0 0 0 1.5px var(--rule-strong);
   }
   .icon.on { box-shadow: 0 0 0 2px var(--gold); }
+  /* The socket frame carries its own ring (gold once allocated), so no edge is drawn around it. */
+  .icon.socket { position: relative; border-radius: 0; box-shadow: none; }
+  .gem { position: absolute; left: 9px; top: 9px; width: 26px; height: 26px; background-repeat: no-repeat; }
+  .gem.dot { left: 15px; top: 15px; width: 14px; height: 14px; border-radius: 50%; }
   h3 { margin: 0; font: italic 600 17px/1.2 var(--serif); color: var(--ink); }
   h3.on { color: var(--gold); }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; color: var(--ink); }
