@@ -429,10 +429,23 @@ async function start(mode) {
     if (waited > 60_000) fail(`The development copy started (pid ${child.pid}) but never showed its page from ${DEV_URL}. Run stop to clean up.`);
     await sleep(500);
   }
-  // Start keeping console errors now, not at the first command.
-  (await connect()).close();
+  // Start keeping console errors now, not at the first command. The run's copy keeps the player's
+  // layout too, and a panel they keep hidden is hidden here: say so, since what is on it (the
+  // Character panel's "Calculated by Path of Building") is what a run looks for first.
+  const page = await connect();
+  let hidden = [];
+  try {
+    hidden = JSON.parse(await page.evaluate(`JSON.stringify([
+      localStorage.getItem("doryani.indexCollapsed") === "1" && 'the stat index (with the Character panel and "Calculated by Path of Building"): click "Show the stat index"',
+      localStorage.getItem("doryani.benchCollapsed") === "1" && 'gear and skills: click "Show gear and skills"',
+    ].filter(Boolean))`));
+  } catch {
+    // Not readable yet: say nothing rather than guess.
+  }
+  page.close();
   console.log(`Started ${dev ? "the development copy of Doryani" : "Doryani"} (pid ${child.pid}, debugging port ${PORT}) on a copy of the data in ${STATE_DIR}. The player's own data is not touched.`);
   if (dev) console.log("DEVELOPMENT COPY: it shows src/ as it is saved. It is for a change only to src/; a change to the Rust code or the game data is checked in the built app.");
+  for (const h of hidden) console.log(`HIDDEN, as the player left it: ${h} to see it.`);
   console.log("A window is open on the screen. Finish with: node scripts/drive-app.mjs stop");
 }
 
