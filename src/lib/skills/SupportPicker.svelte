@@ -322,7 +322,9 @@
   .hidden button:hover { border-color: var(--ink-3); }
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier:has(select:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  /* As wide as the choice it shows, not its longest option, so the row keeps room for the hidden
+     count at its end. */
+  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; field-sizing: content; }
   .tier:has(select:disabled) { opacity: 0.5; }
   .tier select:disabled { cursor: default; }
   .tier select option { background: var(--panel); color: var(--ink); }
