@@ -140,7 +140,7 @@
     const parts = [n(-d.main, "passive"), n(-d.asc, "ascendancy"), n(-d.set1, "Set I"), n(-d.set2, "Set II")].filter(Boolean);
     const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
     const deps = p.remove.length - 1;
-    return deps > 0 ? `${back}, taking out ${deps} passive${deps === 1 ? "" : "s"} that depend on it` : back;
+    return deps > 0 ? `${back}, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : back;
   });
 
   const cost = $derived.by(() => {
