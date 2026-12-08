@@ -309,7 +309,7 @@
   .hidden button:hover { border-color: var(--ink-3); }
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier:has(select:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-  .tier select { border: 0; outline: 0;background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier select option { background: var(--panel); color: var(--ink); }
   .hint { margin-left: 6px; font-size: var(--t-xs); color: var(--ink-3); }
   /* Why the list isn't ranked: something to act on, so it reads a step louder than a note. */
