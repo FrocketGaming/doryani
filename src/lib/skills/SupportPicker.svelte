@@ -203,14 +203,6 @@
       <button class:on={color === c} onclick={() => (color = color === c ? null : (c as number))}><i style:background="var(--g-{c})"></i>{label}</button>
     {/each}
     {#if !socket}
-      <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
-        <span>Uncut gem level</span>
-        <select bind:value={tierChoice} bind:this={tierSelect}>
-          <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : " only"})</option>
-          <option value="0">Any</option>
-          {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
-        </select>
-      </label>
       <button class:on={app.allowLineage} aria-pressed={app.allowLineage} onclick={() => app.toggleLineage()} title="Lineage supports are rare drops that no uncut gem makes: late-game refinements for most builds. Off, this list and the check-up leave them out.">Allow Lineage</button>
     {/if}
     <!-- Rank by holds its place from the moment scoring starts (off until the scores come, and for a
@@ -226,8 +218,19 @@
         </select>
       </label>
     {/if}
-    <!-- Last of the controls, so the row holds still when it goes (Uncut gem level set to Any). -->
-    {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden by tier</button>{/if}
+    <!-- Uncut gem level is the last control and its count comes right after it, so the count reads as
+         the tier's and nothing moves when it goes (Uncut gem level set to Any). -->
+    {#if !socket}
+      <label class="tier" class:on={maxTier > 0} title="A support's tier is the level of Uncut Support Gem needed to make it. Higher uncut gems only drop in higher-level areas, so the list follows your character's level unless you choose otherwise.">
+        <span>Uncut gem level</span>
+        <select bind:value={tierChoice} bind:this={tierSelect}>
+          <option value="auto">Your level ({levelTier}{levelTier > 1 ? " or lower" : " only"})</option>
+          <option value="0">Any</option>
+          {#each TIERS as t}<option value={String(t)}>{t}{t > 1 ? " or lower" : " only"}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     {#if !socket && scoring}<span class="hint">Ranking with Path of Building…</span>
     {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
@@ -322,9 +325,7 @@
   .hidden button:hover { border-color: var(--ink-3); }
   .tier.on { background: var(--panel-3); color: var(--ink); border-color: var(--ink-3); }
   .tier:has(select:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-  /* As wide as the choice it shows, not its longest option, so the row keeps room for the hidden
-     count at its end. */
-  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; field-sizing: content; }
+  .tier select { border: 0; outline: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .tier:has(select:disabled) { opacity: 0.5; }
   .tier select:disabled { cursor: default; }
   .tier select option { background: var(--panel); color: var(--ink); }
