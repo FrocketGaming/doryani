@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, bail};
 use ddsfile::{D3DFormat, Dds, DxgiFormat};
 use image::{RgbaImage, imageops};
-use pob_core::tree::{ArtIndex, NodeKind, Sheet, TreeData};
+use pob_core::tree::{ArtIndex, NodeKind, Sheet, SpriteSheet, TreeData};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
@@ -56,8 +56,39 @@ impl TexArray {
     }
 }
 
+/// A sprite's 1-based array layer: the whole entry in older trees, the last of
+/// `[x, y, w, h, layer]` in newer ones.
 fn layer_index(v: &serde_json::Value) -> Option<u32> {
-    v.as_u64().map(|n| n as u32)
+    v.as_u64().or_else(|| v.as_array()?.last()?.as_u64()).map(|n| n as u32)
+}
+
+/// The part of its layer a sprite fills, when the tree says (`[x, y, w, h, layer]`).
+fn sprite_rect(v: &serde_json::Value) -> Option<(u32, u32, u32, u32)> {
+    let a = v.as_array()?;
+    let n = |i: usize| a.get(i)?.as_u64().map(|n| n as u32);
+    Some((n(0)?, n(1)?, n(2)?, n(3)?))
+}
+
+/// The game's jewel socket frames, as the tree names them.
+const SOCKET_FRAMES: [&str; 3] = ["JewelFrameUnallocated", "JewelFrameCanAllocate", "JewelFrameAllocated"];
+
+/// Where each jewel socket sprite is: (sprite name, sheet file). The frames sit in a
+/// `group-background` sheet; every jewel drawn in a socket, by base or unique name, in the
+/// `jewel-sockets` sheet.
+fn socket_sprites(coords: &DdsCoords) -> Vec<(String, &str)> {
+    let mut out = Vec::new();
+    for name in SOCKET_FRAMES {
+        let file = coords.iter().filter(|(k, _)| k.starts_with("group-background")).find(|(_, m)| m.contains_key(name)).map(|(k, _)| k.as_str());
+        if let Some(file) = file {
+            out.push((name.to_owned(), file));
+        }
+    }
+    if let Some((file, sprites)) = coords.iter().find(|(k, _)| k.starts_with("jewel-sockets")) {
+        let mut names: Vec<&String> = sprites.keys().collect();
+        names.sort();
+        out.extend(names.into_iter().map(|n| (n.clone(), file.as_str())));
+    }
+    out
 }
 
 fn write_webp(img: &RgbaImage, path: &Path, quality: f32) -> Result<()> {
@@ -133,6 +164,7 @@ pub fn texture_files(coords: &DdsCoords) -> Vec<String> {
     let mut files: BTreeSet<String> = sheets_by_size(coords, "skills").into_values().map(str::to_owned).collect();
     files.extend(sheets_by_size(coords, "skills-disabled").into_values().map(str::to_owned));
     files.extend(background_file(coords).cloned());
+    files.extend(socket_sprites(coords).into_iter().map(|(_, f)| f.to_owned()));
     files.into_iter().collect()
 }
 
@@ -152,7 +184,9 @@ pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex) -> bool {
         Some(file) => background_names(tree).iter().filter(|n| coords[file].contains_key(*n)).all(|n| have.backgrounds.contains_key(n)),
         None => true,
     };
-    icons && backgrounds
+    // Art converted before the sockets were drawn from the game's art has none: convert again.
+    let sockets = socket_sprites(coords).iter().all(|(name, _)| have.sockets.as_ref().is_some_and(|s| s.cells.contains_key(name)));
+    icons && backgrounds && sockets
 }
 
 pub fn convert(tree: &mut TreeData, coords: &DdsCoords, tree_dir: &Path, web_root: &Path) -> Result<()> {
@@ -226,6 +260,35 @@ pub fn convert(tree: &mut TreeData, coords: &DdsCoords, tree_dir: &Path, web_roo
             index.backgrounds.insert(name.clone(), fname);
         }
         println!("  backgrounds: {}", index.backgrounds.len());
+    }
+
+    // ---- Jewel sockets: the game's frames and the jewels drawn in them --------------------
+    let sprites = socket_sprites(coords);
+    if !sprites.is_empty() {
+        const CELL: u32 = 128;
+        let cols = (sprites.len() as f64).sqrt().ceil() as u32;
+        let rows = (sprites.len() as u32).div_ceil(cols);
+        let mut sheet = RgbaImage::new(cols * CELL, rows * CELL);
+        let mut arrays: HashMap<&str, TexArray> = HashMap::new();
+        let mut cells = BTreeMap::new();
+        for (i, (name, file)) in sprites.iter().enumerate() {
+            let entry = &coords[*file][name];
+            let Some(layer) = layer_index(entry) else { continue };
+            if !arrays.contains_key(file) {
+                arrays.insert(file, TexArray::open(&tree_dir.join(file))?);
+            }
+            let mut img = arrays[file].layer(layer)?;
+            if let Some((x, y, w, h)) = sprite_rect(entry).filter(|&(x, y, w, h)| w > 0 && h > 0 && x + w <= img.width() && y + h <= img.height()) {
+                img = imageops::crop_imm(&img, x, y, w, h).to_image();
+            }
+            let img = imageops::resize(&img, CELL, CELL, imageops::FilterType::Lanczos3);
+            let i = i as u32;
+            imageops::replace(&mut sheet, &img, ((i % cols) * CELL) as i64, ((i / cols) * CELL) as i64);
+            cells.insert(name.clone(), i);
+        }
+        write_webp(&sheet, &out.join("sockets.webp"), 88.0)?;
+        println!("  sockets: {} frames and jewels", cells.len());
+        index.sockets = Some(SpriteSheet { file: "sockets.webp".into(), cell: CELL, cols, cells });
     }
 
     tree.art = Some(index);
