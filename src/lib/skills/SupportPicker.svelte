@@ -43,7 +43,14 @@
   }
 
   $effect(() => {
-    (socket ? api.socketableSkills(group.id) : api.compatibleSupports(group.id)).then((r) => (ids = r), (e) => app.fail(e));
+    (socket ? api.socketableSkills(group.id) : api.compatibleSupports(group.id)).then(
+      (r) => (ids = r),
+      (e) => {
+        // With no list there is nothing to rank, so Rank by mustn't go on reading "Ranking…".
+        scoring = false;
+        app.fail(e);
+      },
+    );
   });
   $effect(() => searchEl?.focus());
 
@@ -225,8 +232,9 @@
         <span>Rank by</span>
         <!-- While Path of Building ranks the list it reads "Ranking…", then the choice, or None for a
              skill it can't rank (as the line after it says): the word never claims a ranking to come. -->
-        <select value={unranked || scoring ? "" : (ranking ?? rank)} disabled={!ranking} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
-          {#if unranked}<option value="">None</option>{:else if scoring}<option value="">Ranking…</option>{/if}
+        <select value={unranked || scoring ? "" : (ranking ?? rank)} disabled={!ranking || scoring} onchange={(e) => (rank = e.currentTarget.value as Rank)}>
+          <!-- Neither placeholder can be chosen, so a choice made while it reads one is never lost. -->
+          {#if unranked}<option value="" disabled>None</option>{:else if scoring}<option value="" disabled>Ranking…</option>{/if}
           {#each RANKS as [r, label]}<option value={r} disabled={!can(r)}>{label}</option>{/each}
         </select>
       </label>
