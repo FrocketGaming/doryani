@@ -171,6 +171,9 @@
           {#if jewel.lines.length > CAP}<li class="more">+{jewel.lines.length - CAP} more on the Items tab</li>{/if}
         </ul>
       </section>
+      {#if on}<p class="hint">Right-click to change it on the Items tab.</p>{/if}
+    {:else if on}
+      <p class="hint">Empty. Right-click to socket a jewel.</p>
     {:else}
       <p class="hint">Empty. Socket a jewel on the Items tab.</p>
     {/if}
