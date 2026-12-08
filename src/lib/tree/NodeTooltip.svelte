@@ -132,15 +132,16 @@
 
   // What removing it gives back, meter by meter ("refunds 1 passive point and 5 Set II points"),
   // as the meters above the tree preview it: a weapon-set passive refunds a set point, not always a
-  // passive point. Then how many passives come out with it.
+  // passive point. Then how many passives come out with it. Each count keeps to its noun with no-break
+  // spaces ("5 Set II points"), so a wrap never leaves the number on the line before.
   const refund = $derived.by(() => {
     if (!p?.remove.length) return "";
     const d = pointsDelta([], p.remove);
-    const n = (k: number, kind: string) => (k > 0 ? `${k} ${kind} point${k === 1 ? "" : "s"}` : "");
+    const n = (k: number, kind: string) => (k > 0 ? `${k} ${kind} point${k === 1 ? "" : "s"}` : "");
     const parts = [n(-d.main, "passive"), n(-d.asc, "ascendancy"), n(-d.set1, "Set I"), n(-d.set2, "Set II")].filter(Boolean);
     const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
     const deps = p.remove.length - 1;
-    return deps > 0 ? `${back}, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : back;
+    return deps > 0 ? `${back}, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : back;
   });
 
   const cost = $derived.by(() => {
