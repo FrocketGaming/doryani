@@ -21,6 +21,7 @@
     oncancel,
     title = "Add a skill",
     suggest = false,
+    character = false,
     show = null,
     onshown,
   }: {
@@ -28,6 +29,8 @@
     oncancel?: () => void;
     title?: string;
     suggest?: boolean;
+    /** The skill goes into the open build: offer "Only what I can use now", by its character. */
+    character?: boolean;
     /** A skill to show in the suggestions (from the check-up); `onshown` once it is taken up. */
     show?: { id: string } | null;
     onshown?: () => void;
@@ -70,7 +73,8 @@
   let roles = $state<Role[]>([]);
   /** Just the skills whose attributes the character has now, at the gem level it can use. On unless
    *  turned off for this build: the list opens on what the character can use. */
-  let usable = $state(usableOffFor === undefined || usableOffFor !== app.view?.buildId);
+  // svelte-ignore state_referenced_locally
+  let usable = $state(character && (usableOffFor === undefined || usableOffFor !== app.view?.buildId));
   /** The chip and the summary line's link: what they choose is kept for this build. */
   function setUsable(on: boolean) {
     usable = on;
@@ -109,7 +113,7 @@
     const id = app.view?.buildId;
     if (id === usableFor) return;
     usableFor = id;
-    usable = usableOffFor !== id;
+    usable = character && usableOffFor !== id;
   });
   // Asked to show a skill (from the check-up): open on Suggested, with nothing filtering it out,
   // and keep which skill to scroll to until the suggestions have drawn its row.
@@ -224,9 +228,11 @@
       {#each COLORS as [c, label]}
         <button class:on={color === c} onclick={() => (color = color === c ? null : c)}><i style:background="var(--g-{c})"></i>{label}</button>
       {/each}
+      {#if character}
       <!-- Apart from the colors: it filters by what the character has, not by gem color. -->
       <span class="sep"></span>
       <button bind:this={usableChip} class:on={usable} aria-pressed={usable} onclick={() => setUsable(!usable)} title="Only skills whose attribute requirements your character meets now, at the gem level it can use">Only what I can use now{#if usable && count}<span class="count" title={count.partial ? "Still measuring: Synergy skills join the list as Path of Building finds they help your main skill" : undefined}>{count.shown} of {count.of}{#if count.partial}{" "}<span class="so-far">so far</span>{/if}</span>{/if}</button>
+      {/if}
       <span class="sep"></span>
       <label class="tier" class:on={maxTier > 0} title="A skill's tier is the level of Uncut Skill Gem or Uncut Spirit Gem needed to unlock it">
         <span>Uncut gem level</span>
