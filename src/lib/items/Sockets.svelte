@@ -74,7 +74,7 @@
     {#if item.jewelSockets}
       <p class="hint">
         {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
-        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}: socket jewels from the Jewels list.
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else}: socket jewels from the Jewels list.{/if}
       </p>
     {/if}
 
