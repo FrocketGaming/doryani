@@ -178,7 +178,7 @@
               <button class="ghost" onclick={() => gd.use("previous")}><RotateCcw size={14} />Path of Building {s.previous.label}</button>
             {/if}
             {#if s.canUseBuiltin}
-              <button class="ghost" onclick={() => gd.use("builtin")}><RotateCcw size={14} />The data installed with Doryani</button>
+              <button class="ghost" onclick={() => gd.use("builtin")}><RotateCcw size={14} />{s.builtin ? `Path of Building ${s.builtin.label} · installed with Doryani` : "The data installed with Doryani"}</button>
             {/if}
           </div>
           <p class="quiet note">Takes effect at the next start.</p>

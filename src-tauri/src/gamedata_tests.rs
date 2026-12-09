@@ -143,3 +143,37 @@ fn set_ids_are_commit_ids() {
         assert!(!valid_id(bad), "{bad}");
     }
 }
+
+/// The data installed with a newer Doryani is newer than the synced set (#496): it is used, and
+/// the synced set is kept to go back to. Not for a player on released versions only, not when the
+/// synced set is as new or newer.
+#[test]
+fn newer_installed_data_takes_over_from_an_older_synced_set() {
+    let installed = |date: &str| PobVersion { commit: "0ed218c54".into(), number: "0.24.0".into(), date: date.into(), sha: String::new() };
+    // make_set's set is from 2027-01-02.
+    let store = Store::new(&temp_dir("newer-installed"));
+    make_set(&store, "abcdef012345");
+    let note = prefer_newer_installed(&store, &installed("2027-02-01"));
+    assert!(note.is_some_and(|n| n.contains("0.24.0 (0ed218c54, 2027-02-01)") && n.contains("0.99.0 (abcdef012, 2027-01-02)")));
+    let state = store.state();
+    assert_eq!((state.active, state.previous.as_deref()), (None, Some("abcdef012345")));
+    let (_, set, problem) = load(Some(&store));
+    assert_eq!((set, problem), (None, None));
+    store.prune(None);
+    assert!(store.set_dir("abcdef012345").unwrap().exists(), "kept to go back to");
+    // Going back to the synced set holds: the same installed data doesn't switch again.
+    store.update(|s| s.active = Some("abcdef012345".into())).unwrap();
+    assert!(prefer_newer_installed(&store, &installed("2027-02-01")).is_none());
+    assert_eq!(store.state().active.as_deref(), Some("abcdef012345"));
+    // An update installing yet newer data does.
+    let newer = PobVersion { commit: "1234567ab".into(), ..installed("2027-03-01") };
+    assert!(prefer_newer_installed(&store, &newer).is_some());
+
+    for (name, date, branch) in [("same-day", "2027-01-02", "dev"), ("older", "2026-12-09", "dev"), ("released-only", "2027-02-01", "master")] {
+        let store = Store::new(&temp_dir(name));
+        make_set(&store, "abcdef012345");
+        store.update(|s| s.branch = branch.into()).unwrap();
+        assert!(prefer_newer_installed(&store, &installed(date)).is_none(), "{name}");
+        assert_eq!(store.state().active.as_deref(), Some("abcdef012345"), "{name}");
+    }
+}
