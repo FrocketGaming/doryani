@@ -1,6 +1,7 @@
 //! Passive tree commands: allocating, previews, the heat map's and the planner's work lists.
 
 use super::{Reply, Session, arg, err};
+use crate::damage::calculate_all;
 use crate::{Build, NodeId};
 use serde_json::{Value, json};
 
@@ -89,8 +90,21 @@ impl<'a> Session<'a> {
                 let set = arg::<Option<u8>>(args, "set")?.unwrap_or(0);
                 let p = self.build.preview_in(t, node, set);
                 let mut after = self.build.clone();
-                let calc = if p.reachable && after.toggle_in(t, node, set).is_ok() { Some(self.values_of(&after)) } else { None };
-                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc }).to_string())
+                let toggled = p.reachable && after.toggle_in(t, node, set).is_ok();
+                // The skills the passives grant follow the click, as they do once it is made: taking
+                // off a passive whose skill is the main skill moves the main skill to another (#500).
+                let level = after.level;
+                after.skills.sync_tree_skills(self.gems, t, &after.allocated, level);
+                let calc = if toggled { Some(self.values_of(&after)) } else { None };
+                // For PoB's "what if", which keeps every skill group: where the main skill would be
+                // (1-based, among the groups left), when the click takes a passive's group away.
+                let gone = self.build.skills.groups.iter().any(|g| !after.skills.groups.iter().any(|a| a.id == g.id));
+                let main_after = (toggled && gone)
+                    .then(|| Self::main_skill(&after, &calculate_all(t, Some(self.items), self.gems, &after)))
+                    .flatten()
+                    .and_then(|id| after.skills.groups.iter().position(|g| g.id == id))
+                    .map(|i| i + 1);
+                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "mainAfter": main_after }).to_string())
             }
             // The power heat map's work list: every passive you could take in `set` with its path,
             // nearest first, and every allocated passive (that counts now) with what removing it

@@ -233,3 +233,46 @@ fn an_emptied_slot_matches_the_build_without_the_item() {
     assert!(checked > 0, "the build wears something to take off");
     assert_eq!(engine.preview(&xml, &json!({})).unwrap(), base, "the build is as it was");
 }
+
+/// Hovering a passive whose skill is the main skill (#500): PoB's "what if" keeps every skill
+/// group, so the preview takes the removed passive's group out and moves the main skill where
+/// Doryani says it would be (`mainAfter`). The result must equal a full calculation after the
+/// click, and differ from the build as it is.
+#[test]
+fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        eprintln!("skipped: no upstream checkout");
+        return;
+    }
+    let engine = Engine::start(&up).expect("PoB starts");
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    let gem = |s: &pob_core::session::Session, name: &str| s.gems.data.gems.iter().find(|g| g.name == name && !g.support).unwrap().id.clone();
+    let nova = gem(&s, "Ice Nova");
+    let kelari = gem(&s, "Kelari, the Tainted Sands");
+    s.call("add_skill", &json!({ "gem": nova })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let k = s.build.skills.groups.iter().find(|g| g.active.gem == kelari).unwrap().id;
+    s.call("set_main_group", &json!({ "group": k })).unwrap();
+    let xml = s.engine_xml();
+    let before = engine.calculate(&xml).unwrap();
+
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert!(p["mainAfter"].is_u64(), "{p}");
+    let pv = engine.preview(&xml, &json!({ "removeNodes": p["remove"], "mainAfter": p["mainAfter"] })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let real = engine.calculate(&s.engine_xml()).unwrap();
+    eprintln!("damage {} → preview {}, after the click {}", num(&before["damage"], "value"), num(&pv, "DPS"), num(&real["damage"], "value"));
+    let (a, b) = (num(&pv, "DPS"), num(&real["damage"], "value"));
+    assert!((a - b).abs() <= b.abs() * 1e-9, "damage {a} vs {b}");
+    assert_ne!(num(&pv, "DPS"), num(&before["damage"], "value"), "the main skill moved, so the damage moves");
+    for k in ["Life", "EnergyShield", "Mana", "Spirit"] {
+        assert_eq!(num(&pv, k), num(&real["output"], k), "{k}");
+    }
+    // The build PoB has is left as it was: the same preview with nothing changed is the build.
+    engine.calculate(&xml).unwrap();
+    let same = engine.preview(&xml, &json!({})).unwrap();
+    assert_eq!(num(&same, "DPS"), num(&before["damage"], "value"));
+}

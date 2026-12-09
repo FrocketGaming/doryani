@@ -27,7 +27,32 @@ return function(req)
     -- The slot with nothing in it: what the item worn there is carrying.
     override.repSlotName = req.slot
   end
-  local out = calcFunc(override, false)
+  -- PoB's "what if" keeps every skill group (its main calculation alone drops a passive's group
+  -- when the passive goes): take out the groups of the passives being removed, as the build will
+  -- once the click is made, with the main skill where Doryani says it would then be (#500).
+  local groups = build.skillsTab.socketGroupList
+  local kept, dropped = {}, false
+  if override.removeNodes then
+    local gone = {}
+    for n in pairs(override.removeNodes) do gone["Tree:" .. n.id] = true end
+    for _, g in ipairs(groups) do
+      if g.source and gone[g.source] then dropped = true else kept[#kept + 1] = g end
+    end
+  end
+  local out
+  if dropped then
+    local main = groups[build.mainSocketGroup]
+    local at = type(req.mainAfter) == "number" and req.mainAfter or nil
+    for i, g in ipairs(kept) do if g == main then at = i end end
+    override.mainSocketGroup = math.max(1, math.min(#kept, at or 1))
+    build.skillsTab.socketGroupList = kept
+    local ok, res = pcall(calcFunc, override, false)
+    build.skillsTab.socketGroupList = groups
+    if not ok then error(res, 0) end
+    out = res
+  else
+    out = calcFunc(override, false)
+  end
   local r = {}
   for _, k in ipairs({ "Life", "Mana", "EnergyShield", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
       "LightningResist", "ChaosResist", "Str", "Dex", "Int" }) do
