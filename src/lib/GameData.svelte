@@ -1,6 +1,6 @@
 <script lang="ts">
   import { X, RefreshCw, Download, RotateCcw, TriangleAlert, Check } from "@lucide/svelte";
-  import { gameData as gd } from "./updates.svelte";
+  import { appUpdate as au, gameData as gd } from "./updates.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
   let dialog: HTMLDialogElement;
@@ -14,12 +14,14 @@
   const s = $derived(gd.status);
   const where = (source: "builtin" | "synced") => (source === "synced" ? "synced from Path of Building's repository" : "installed with Doryani");
   const percent = $derived(gd.progress && gd.progress.total > 0 ? Math.round((gd.progress.done / gd.progress.total) * 100) : null);
+  const auPercent = $derived(au.progress?.total ? Math.round((au.progress.done / au.progress.total) * 100) : null);
+  const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 </script>
 
 <dialog bind:this={dialog} oncancel={(e) => { e.preventDefault(); onclose(); }} aria-labelledby="gd-title">
   <div class="sheet">
     <header>
-      <h2 id="gd-title">Game data</h2>
+      <h2 id="gd-title">Doryani and game data</h2>
       <button class="icon" onclick={onclose} aria-label="Close"><X size={16} /></button>
     </header>
 
@@ -46,7 +48,44 @@
       </section>
 
       <section>
-        <h3>Updates</h3>
+        <h3>Doryani</h3>
+        {#if au.installing}
+          <div class="progress" role="status">
+            <p>
+              {#if au.progress && au.progress.total && au.progress.done >= au.progress.total}Installing Doryani {au.found?.version}…
+              {:else}Downloading Doryani {au.found?.version}{#if au.progress?.total}{" "}({mb(au.progress.done)} of {mb(au.progress.total)} MB){/if}…{/if}
+            </p>
+            <div class="bar" class:busy={auPercent === null}><span style:width={auPercent === null ? "100%" : `${auPercent}%`}></span></div>
+            <p class="quiet">Doryani closes to install it and opens again when it's done. Your builds are saved as you go, so nothing is lost.</p>
+          </div>
+        {:else if au.found}
+          <div class="row">
+            <p>
+              Doryani <b>{au.found.version}</b> is out{#if au.found.date}{" "}({au.found.date}){/if}. You have {au.found.current}.
+              {#if au.found.version === au.dismissed}<span class="quiet">Not flagged.</span>{/if}
+            </p>
+            <button class="primary" onclick={() => au.install()}><Download size={14} />Update and restart</button>
+          </div>
+          {#if au.found.notes}
+            <!-- Focusable so that a keyboard can scroll long notes (a scrolling region must be reachable). -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div class="notes" tabindex="0" role="region" aria-label="What's new in Doryani {au.found.version}">{au.found.notes}</div>
+          {/if}
+        {:else}
+          <div class="row">
+            <p class="quiet">
+              {#if au.checking}Asking GitHub for a newer Doryani…
+              {:else if au.upToDate}You have the newest Doryani.
+              {:else}Not checked since Doryani started.{/if}
+            </p>
+            <button class="ghost" onclick={() => au.check()} disabled={au.checking}><RefreshCw size={14} />Check now</button>
+          </div>
+        {/if}
+        {#if au.error}<p class="problem"><TriangleAlert size={14} /><span>{au.error}</span></p>{/if}
+      </section>
+
+      <section>
+        <h3>Path of Building</h3>
         {#if s.syncing}
           <div class="progress" role="status">
             <p>
@@ -85,6 +124,10 @@
       <section>
         <h3>Settings</h3>
         <label class="check">
+          <input type="checkbox" checked={au.checkAtStart} onchange={(e) => au.setCheckAtStart(e.currentTarget.checked)} />
+          <span>Check for a newer Doryani when it starts <span class="quiet">(it only tells you; nothing downloads until you update)</span></span>
+        </label>
+        <label class="check">
           <input type="checkbox" checked={s.checkAtStartup} onchange={(e) => gd.set({ checkAtStartup: e.currentTarget.checked })} />
           <span>Check for a newer Path of Building when Doryani starts <span class="quiet">(it only tells you; nothing downloads until you sync)</span></span>
         </label>
@@ -116,8 +159,11 @@
     {/if}
 
     <footer>
+      {#if au.found && au.flagged && !au.installing}
+        <button class="ghost" onclick={() => au.dismiss()}>Don't flag Doryani {au.found.version}</button>
+      {/if}
       {#if s?.available && !s.available.dismissed && !s.syncing}
-        <button class="ghost" onclick={() => gd.set({ dismiss: s.available!.sha })}>Don't flag this version</button>
+        <button class="ghost" onclick={() => gd.set({ dismiss: s.available!.sha })}>Don't flag this Path of Building</button>
       {/if}
       <span class="grow"></span>
       <button class="ghost" onclick={onclose}>Close</button>
@@ -173,6 +219,11 @@
     background: var(--ground); color: var(--ink); font: inherit;
   }
   .back { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* The release notes, as written on GitHub (plain text: its own line breaks kept). */
+  .notes {
+    max-height: 180px; overflow-y: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--panel-2);
+    font-size: var(--t-sm); line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
 
   footer { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; }

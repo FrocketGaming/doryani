@@ -310,7 +310,11 @@ function endVite(pid) {
 /** Builds the development copy: the app without its pages built in, in a folder of its own. */
 function buildDev() {
   // The development copy loads its pages from this checkout's Vite port.
-  const env = { ...process.env, CARGO_TARGET_DIR: DEV_TARGET, TAURI_CONFIG: JSON.stringify({ build: { devUrl: DEV_URL.replace(/\/$/, "") } }) };
+  // It may also check a local test release for Doryani's own updates: DORYANI_DEV_COPY lets it read
+  // DORYANI_UPDATE_URL and DORYANI_UPDATE_PUBKEY (src-tauri/src/commands/app_update.rs), and plain
+  // http is allowed for that local server. A release build has neither.
+  const config = { build: { devUrl: DEV_URL.replace(/\/$/, "") }, plugins: { updater: { dangerousInsecureTransportProtocol: true } } };
+  const env = { ...process.env, CARGO_TARGET_DIR: DEV_TARGET, DORYANI_DEV_COPY: "1", TAURI_CONFIG: JSON.stringify(config) };
   // The vendored LuaJIT build runs a helper from the current folder; some shells forbid that.
   delete env.NoDefaultCurrentDirectoryInExePath;
   console.log(`Building the development copy into ${DEV_TARGET} (several minutes the first time).`);

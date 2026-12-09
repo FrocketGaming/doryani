@@ -5,6 +5,11 @@
 #   Run it by hand (Actions → Release → Run workflow): builds it as a downloadable artifact only.
 #
 # Input that isn't in the repo:
+# - The updater's signing key (#506): repository secrets TAURI_SIGNING_PRIVATE_KEY and
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD. The installer is signed with it, and the release gets a
+#   latest.json that installed copies of Doryani read to find it (only once the release is
+#   published: GitHub's "latest release" never serves a draft). The public half is in
+#   src-tauri/tauri.conf.json; without the private one no installed copy accepts an update.
 # - Path of Building: cloned at the commit the game data was extracted from (data/pob-upstream.txt,
 #   kept current by `npm run update-data`), and bundled into the installer.
 
@@ -59,14 +64,23 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           args: --bundles nsis
+          updaterJsonPreferNsis: true
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: Doryani __VERSION__ (test build)
+          # Doryani shows the text above "## Install" as what's new when it offers this update: write
+          # the notes there before publishing the draft.
           releaseBody: |
             Test build for Windows (x64).
 
-            **Install:** download `Doryani___VERSION___x64-setup.exe` and run it. Windows SmartScreen warns because the installer isn't code-signed yet: click **More info → Run anyway**. It installs for your user only (no admin needed).
+            ## Install
+
+            **First install, or from 0.1.5 or older:** download `Doryani___VERSION___x64-setup.exe` and run it. Windows SmartScreen warns because the installer isn't code-signed yet: click **More info → Run anyway**. It installs for your user only (no admin needed).
+
+            **Already have Doryani 0.1.6 or newer:** it offers this update itself (click the "Passive tree" label in the tab bar to check now).
           releaseDraft: true
 
       - uses: actions/upload-artifact@v6
