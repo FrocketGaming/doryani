@@ -248,12 +248,13 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
   - the "on" state of switches (gold knob, `gold-dim` track), checkbox accents, progress and point-budget fills, the spinner's lit arc;
   - the gain a candidate offers in a ranked list (see The Better and Worse Rule);
   - the filled primary button, and the border or text of the outlined main action in some tool panels (see Buttons);
-  - small confirmations: the tick beside "nothing was lost" in the import summary and "ready after a restart" in Game data, the "Yours:" line in a term tooltip;
+  - small confirmations: the tick beside "nothing was lost" in the import summary and "ready after a restart" in the Doryani and game data panel, the "Yours:" line in a term tooltip;
   - the brand mark in the top bar.
 
 ### Secondary
 - **Eyepiece Amber** (`amber`, with `amber-wash` behind it): "under the eye". The hovered or previewed thing and what it would change: a hovered stat row (wash behind, value turns amber), traced sources (an amber ring on the tree, an amber border on a gear slot, an amber mod line), the path a click would take, the points a preview would spend (`+2` and the ghost segment on a budget meter), lines that are new from a previewed change, a pinned stat row or pinned Calcs value, and the hover state of buttons whose click applies what is being previewed (Take, Add support, a mod tier, a check-up action). The row a check-up link lands on in Add skill's suggestions takes the wash for 2 s, as the place the click led to, then fades out over 500ms: it is never amber at rest. The text caret in inputs is amber.
-- Amber has one resting use: the caution note. All three warning boxes in the app (import warnings, a Game data problem, a guided start warning) are an `amber-wash` box with `ink-2` text, the first two with an amber warning icon.
+- Amber has one resting use: the caution note. All the warning boxes in the app (import warnings, a game data problem or a failed Doryani update or check in the Doryani and game data panel, a guided start warning) are an `amber-wash` box with `ink-2` text, the first two with an amber warning icon.
+- A new Doryani's release notes in the Doryani and game data panel sit in a `panel-2` well (the same fill as the "ready after a restart" row), `ink-2` text at 12.5px, the notes' own line breaks kept, at most 180px tall and scrolling past that (focusable, so a keyboard can scroll it).
 
 ### Tertiary
 - **Loss Rose** (`rose`, with `rose-wash` behind it): something is taken away, too much, wrong or worse.
