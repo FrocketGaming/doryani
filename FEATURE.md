@@ -214,6 +214,7 @@ Guide: [docs/development.md](docs/development.md#the-calculation-engine). These 
 | Desktop app | A Tauri shell for Windows: the engine on its own thread, autosave, link downloads, game data updates. | `src-tauri/` | `shell/gamedata_tests.rs`, `shell/sync_tests.rs` |
 | Browser build | `npm run dev`: the core as WebAssembly, with the engine as a local process the dev server starts and proxies to. For development; a hosted web version is planned. | `crates/pob-wasm/`, `ui/wasm.ts`, `ui/api/bridge.ts`, `engine/server.rs`, `vite.config.ts` | None |
 | Data folder carried over | On start the app renames the data folder of its old name (`dev.pobv2.app`) to `dev.doryani.app` when only the old one exists. | `src-tauri/src/main.rs` | None |
+| One Doryani at a time | Launching Doryani while it is already open brings the open window forward, and the second copy exits before it reads or writes anything, so two copies can never read or rewrite the same game data at once. A test run (`DORYANI_DATA_DIR`) is exempt, unless `DORYANI_ONE_INSTANCE=1` asks for it. | `src-tauri/src/main.rs` (tauri-plugin-single-instance) | None |
 | Data folder for a test run | `DORYANI_DATA_DIR` points the app at another data folder, and `DORYANI_WINDOW_NOTE` is added to its title: `scripts/drive-app.mjs` runs the app on a copy of the player's data, one run per checkout at once (docs/development.md). | `src-tauri/src/main.rs`, `scripts/drive-app.mjs` | None |
 
 ## Behind the app

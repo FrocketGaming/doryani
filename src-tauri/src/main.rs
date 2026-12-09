@@ -118,7 +118,23 @@ fn main() {
     if std::env::var_os("DORYANI_DATA_DIR").is_none() {
         adopt_old_folders();
     }
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // One Doryani at a time on the player's data (#497): a second launch, before it reads or
+    // writes anything, brings the first one's window forward and exits. Two copies on the same
+    // data could read a synced set again at once and drop it. Registered first, as the plugin
+    // asks. A test run's copy (DORYANI_DATA_DIR) has data of its own, so copies on different
+    // runs, and the player's own Doryani beside them, don't stop each other; one can ask for it
+    // (DORYANI_ONE_INSTANCE=1) to test it on its copy.
+    if std::env::var_os("DORYANI_DATA_DIR").is_none() || std::env::var_os("DORYANI_ONE_INSTANCE").is_some() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }));
+    }
+    builder
         // Opens trade searches in the player's browser (`open_trade`); the frontend has no access to it.
         .plugin(tauri_plugin_opener::init())
         // Doryani's own updates (`commands::app_update`); the frontend has no direct access to it.
