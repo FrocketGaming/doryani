@@ -508,6 +508,57 @@ fn build_and_check(job: &Job, work: &Path, say: &dyn Fn(&'static str, usize, usi
     Ok(())
 }
 
+/// Read a set's data again from its own PoB files, with the extractor compiled into this
+/// Doryani, and put it in place of what another version extracted (#495: a set synced before
+/// the extractor kept a minion skill's minion types had none, for as long as it was in use).
+/// Nothing downloads: each tree takes the art it had, or else the art the app was installed
+/// with for that tree (an older extractor's record of the art may not cover what this one
+/// reads), whichever covers what the tree draws; and the items keep their pictures. The new
+/// data has to load before it replaces the old; anything failing leaves the set as it was.
+pub fn reread(set_dir: &Path) -> Result<(), String> {
+    let old = Texts::read(set_dir)?;
+    let builtin = Texts::builtin();
+    let art_of = |json: Option<&str>| json.and_then(|j| serde_json::from_str::<TreeData>(j).ok()).and_then(|t| t.art);
+    let src = set_dir.join("pob").join("src");
+    let lua = pob_data::Lua::new();
+    let mut texts = Texts::default();
+    for (version, json) in &old.trees {
+        let mut read = pob_data::read_tree(&lua, &src, version).map_err(|e| format!("passive tree {version}: {}", text(e)))?;
+        // A set with its own art for the tree has it drawn from its own files (gamedata.rs,
+        // with_set_art): only that art's record goes with them.
+        let own_art = set_dir.join("tree").join(version).is_dir();
+        let installed = if own_art { None } else { art_of(builtin.tree(version)) };
+        let covered = [art_of(Some(json)), installed].into_iter().flatten().any(|art| read.reuse_art(&art));
+        if !covered {
+            return Err(format!("passive tree {version}: its art would have to be downloaded again"));
+        }
+        texts.trees.push((version.clone(), serde_json::to_string(&read.tree).map_err(text)?));
+    }
+    let latest = texts.trees.last().map(|(v, _)| v.clone()).ok_or("no passive tree")?;
+    let mut items = pob_data::extract_items(&lua, &src, &latest).map_err(|e| format!("items: {}", text(e)))?;
+    items.art = serde_json::from_str::<ItemData>(&old.items).ok().and_then(|i| i.art);
+    texts.items = serde_json::to_string(&items).map_err(text)?;
+    let skills = pob_data::extract_skills(&src, &latest).map_err(|e| format!("gems: {}", text(e)))?;
+    texts.skills = serde_json::to_string(&skills).map_err(text)?;
+    OwnedGameData::parse(texts.trees.clone(), texts.items.clone(), texts.skills.clone()).map_err(|e| format!("the data doesn't load: {e}"))?;
+
+    // Written beside the old data, then swapped in, so that a failure halfway leaves the old.
+    let fresh = set_dir.join("reread");
+    let data = set_dir.join("data");
+    let before = set_dir.join("data.before");
+    let _ = std::fs::remove_dir_all(&fresh);
+    let _ = std::fs::remove_dir_all(&before);
+    texts.write(&fresh)?;
+    std::fs::rename(&data, &before).map_err(text)?;
+    if let Err(e) = std::fs::rename(fresh.join("data"), &data) {
+        let _ = std::fs::rename(&before, &data);
+        return Err(text(e));
+    }
+    let _ = std::fs::remove_dir_all(&fresh);
+    let _ = std::fs::remove_dir_all(&before);
+    Ok(())
+}
+
 /// Builds every installer carries, to check a new set against: PoB has to calculate each, and
 /// to get the same numbers from Doryani's own export of it (the rule `npm run parity` holds
 /// every release to: whatever differs is something Doryani's build model lost).
