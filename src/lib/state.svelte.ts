@@ -68,7 +68,9 @@ class AppState {
     this.latest = v;
     if (v?.engine) this.lastEngine = v;
     this._view = v && !v.engine && this.engineState !== "off" ? holdEngine(v, this.lastEngine) : v;
-    if (v && !v.engine) this.requestEngine();
+    // PoB's results may come with no XML of ours to match them: the screen was reloaded while Rust
+    // kept them. Everything that asks PoB about this build needs that XML, so calculate again (#510).
+    if (v && (!v.engine || this.engineXml === null)) this.requestEngine();
   }
   /** The view exactly as Rust last returned it (`view` may hold PoB's previous figures over it). */
   private latest: BuildView | null = null;
