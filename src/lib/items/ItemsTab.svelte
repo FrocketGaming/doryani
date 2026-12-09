@@ -56,14 +56,6 @@
   $effect(() => {
     if (showingCard && item && main && !wide) main.scrollTop = 0;
   });
-  // An item opened by a control that went away as it opened (a jewel socketed from the offer)
-  // would leave keyboard focus at the top of the page: it lands on the item's Back (or Close).
-  $effect(() => {
-    if (!showingCard || app.selectedItem === null) return;
-    void tick().then(() => {
-      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".items .back-bar .back")?.focus();
-    });
-  });
   // A slot or socket picked in one build means nothing in another. Before the effect below, so a
   // target sent with the switch still lands.
   onBuildOpen(() => {
@@ -85,6 +77,16 @@
     if (t.jewel || t.slot) void tick().then(() => {
       const lost = !document.activeElement || document.activeElement === document.body;
       if (lost) (main?.querySelector<HTMLElement>(".spare-jewels button") ?? main?.querySelector<HTMLElement>(".create .where .label"))?.focus();
+    });
+  });
+  // An item opened by a control that went away as it opened (a jewel socketed from the offer)
+  // would leave keyboard focus at the top of the page: it lands on the item's Back (or Close).
+  // After the effect above, so that where a target is sent with an item, the target's own landing
+  // comes first and this one only catches focus it could not place (its list hidden under the card).
+  $effect(() => {
+    if (!showingCard || app.selectedItem === null) return;
+    void tick().then(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".items .back-bar .back")?.focus();
     });
   });
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
