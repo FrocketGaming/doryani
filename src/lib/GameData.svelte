@@ -15,6 +15,27 @@
   const where = (source: "builtin" | "synced") => (source === "synced" ? "synced from Path of Building's repository" : "installed with Doryani");
   const percent = $derived(gd.progress && gd.progress.total > 0 ? Math.round((gd.progress.done / gd.progress.total) * 100) : null);
   const auPercent = $derived(au.progress?.total ? Math.round((au.progress.done / au.progress.total) * 100) : null);
+  let updateButton = $state<HTMLButtonElement>();
+  let checkButton = $state<HTMLButtonElement>();
+  /** When the answer was had: the time of a check the player asked for, else the one at start. */
+  const when = $derived(au.checkedAt ? `Checked at ${au.checkedAt}.` : "Checked when Doryani started.");
+  /** What the Doryani section says about the last check, read out as it changes (one region that
+   *  stays, so the answer is heard even when the row it shows in is replaced). */
+  const auSays = $derived(
+    au.checking ? "Asking GitHub for a newer Doryani…"
+    : au.found ? `Doryani ${au.found.version} is out.`
+    : au.upToDate ? `You have the newest Doryani. ${when}`
+    : au.noRelease ? `No release is published yet. ${when}`
+    : au.failed && au.error ? `Couldn't check. ${au.error}`
+    : au.failed ? au.failed
+    : "",
+  );
+  /** Check now, then put focus back where it can go on: on Update and restart where it found a new
+   *  Doryani (Check now is gone), else on Check now itself (disabled while it asked, it lost focus). */
+  async function checkNow() {
+    await au.check();
+    (au.found ? updateButton : checkButton)?.focus();
+  }
   const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 </script>
 
@@ -49,6 +70,7 @@
 
       <section>
         <h3>Doryani</h3>
+        <p class="vh" role="status">{auSays}</p>
         {#if au.installing}
           <div class="progress" role="status">
             <p>
@@ -64,24 +86,29 @@
               Doryani <b>{au.found.version}</b> is out{#if au.found.date}{" "}({au.found.date}){/if}. You have {au.found.current}.
               {#if au.found.version === au.dismissed}<span class="quiet">Not flagged.</span>{/if}
             </p>
-            <button class="primary" onclick={() => au.install()}><Download size={14} />Update and restart</button>
+            <button class="primary" bind:this={updateButton} onclick={() => au.install()}><Download size={14} />Update and restart</button>
           </div>
           {#if au.found.notes}
             <!-- Focusable so that a keyboard can scroll long notes (a scrolling region must be reachable). -->
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div class="notes" tabindex="0" role="region" aria-label="What's new in Doryani {au.found.version}">{au.found.notes}</div>
           {/if}
+          {#if au.found.notes}
+            <p class="more">Links and pictures in these notes are on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
+          {:else}
+            <p class="more">What's new is on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
+          {/if}
         {:else}
           <div class="row">
             <p class="quiet">
               {#if au.checking}Asking GitHub for a newer Doryani…
-              {:else if au.upToDate}You have the newest Doryani.
-              {:else if au.noRelease}No release is published yet.
+              {:else if au.upToDate}You have the newest Doryani. {when}
+              {:else if au.noRelease}No release is published yet. {when}
               {:else if au.failed && au.error}Couldn't check.
               {:else if au.failed}{au.failed}
               {:else}Not checked since Doryani started.{/if}
             </p>
-            <button class="ghost" onclick={() => au.check()} disabled={au.checking}><RefreshCw size={14} />Check now</button>
+            <button class="ghost" bind:this={checkButton} onclick={checkNow} disabled={au.checking}><RefreshCw size={14} />Check now</button>
           </div>
         {/if}
         {#if au.error}<p class="problem"><TriangleAlert size={14} /><span>{au.error}</span></p>{/if}
@@ -222,6 +249,12 @@
     background: var(--ground); color: var(--ink); font: inherit;
   }
   .back { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Under the release notes: where their links and pictures are (an explanatory note's link). */
+  .more { margin: 0; font-size: var(--t-sm); color: var(--ink-2); }
+  .link { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
+  /* Read out, not shown: the section's answer for a screen reader. */
+  .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   /* The release notes, as written on GitHub (plain text: its own line breaks kept). */
   .notes {
     max-height: 180px; overflow-y: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--panel-2);

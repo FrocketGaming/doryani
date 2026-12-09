@@ -173,6 +173,8 @@ class AppUpdate {
   checking = $state(false);
   /** The last check ran and found nothing newer. */
   upToDate = $state(false);
+  /** When the player last asked (Check now) and got an answer, as "3:32 PM"; null for the check at start. */
+  checkedAt = $state<string | null>(null);
   /** The last check ran and GitHub has no release published yet. */
   noRelease = $state(false);
   /** Why the last check couldn't be made (offline, or GitHub didn't answer), or null. */
@@ -200,6 +202,8 @@ class AppUpdate {
     }
     if (!this.checkAtStart) return;
     setTimeout(async () => {
+      // The player asked already (Check now in the first seconds): their answer stands.
+      if (this.checkedAt !== null) return;
       await this.check(true);
       if (this.found && this.flagged) onfound(this.found);
     }, 5000);
@@ -216,6 +220,7 @@ class AppUpdate {
       this.found = answer && !("published" in answer) ? answer : null;
       this.upToDate = answer === null;
       this.failed = null;
+      this.checkedAt = quiet ? null : new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     } catch (e) {
       this.failed = message(e);
       this.upToDate = false;
@@ -223,6 +228,17 @@ class AppUpdate {
       if (!quiet) this.error = this.failed;
     } finally {
       this.checking = false;
+    }
+  }
+
+  /** Open the release found on GitHub, in the browser, for its notes with their links. */
+  async openRelease() {
+    if (!inTauri || !this.found) return;
+    this.error = null;
+    try {
+      await invoke("app_update_open_release");
+    } catch (e) {
+      this.error = message(e);
     }
   }
 

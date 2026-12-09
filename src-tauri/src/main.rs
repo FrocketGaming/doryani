@@ -184,7 +184,8 @@ fn main() {
             commands::updates::gamedata_settings,
             commands::updates::restart_app,
             commands::app_update::app_update_check,
-            commands::app_update::app_update_install
+            commands::app_update::app_update_install,
+            commands::app_update::app_update_open_release
         ])
         .run(tauri::generate_context!())
         .expect("error while running Doryani");
