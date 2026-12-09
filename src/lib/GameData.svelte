@@ -16,6 +16,7 @@
   const percent = $derived(gd.progress && gd.progress.total > 0 ? Math.round((gd.progress.done / gd.progress.total) * 100) : null);
   const auPercent = $derived(au.progress?.total ? Math.round((au.progress.done / au.progress.total) * 100) : null);
   let updateButton = $state<HTMLButtonElement>();
+  let checkButton = $state<HTMLButtonElement>();
   /** When the answer was had: the time of a check the player asked for, else the one at start. */
   const when = $derived(au.checkedAt ? `Checked at ${au.checkedAt}.` : "Checked when Doryani started.");
   /** What the Doryani section says about the last check, read out as it changes (one region that
@@ -29,10 +30,11 @@
     : au.failed ? au.failed
     : "",
   );
-  /** Check now, then, where it found a new Doryani, move to Update and restart (Check now is gone). */
+  /** Check now, then put focus back where it can go on: on Update and restart where it found a new
+   *  Doryani (Check now is gone), else on Check now itself (disabled while it asked, it lost focus). */
   async function checkNow() {
     await au.check();
-    if (au.found) updateButton?.focus();
+    (au.found ? updateButton : checkButton)?.focus();
   }
   const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 </script>
@@ -106,7 +108,7 @@
               {:else if au.failed}{au.failed}
               {:else}Not checked since Doryani started.{/if}
             </p>
-            <button class="ghost" onclick={checkNow} disabled={au.checking}><RefreshCw size={14} />Check now</button>
+            <button class="ghost" bind:this={checkButton} onclick={checkNow} disabled={au.checking}><RefreshCw size={14} />Check now</button>
           </div>
         {/if}
         {#if au.error}<p class="problem"><TriangleAlert size={14} /><span>{au.error}</span></p>{/if}

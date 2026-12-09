@@ -202,6 +202,8 @@ class AppUpdate {
     }
     if (!this.checkAtStart) return;
     setTimeout(async () => {
+      // The player asked already (Check now in the first seconds): their answer stands.
+      if (this.checkedAt !== null) return;
       await this.check(true);
       if (this.found && this.flagged) onfound(this.found);
     }, 5000);
