@@ -194,12 +194,16 @@ Start with one of these four lines, and nothing softer:
 - **It did not work.** The main thing fails, or fails some of the time.
 - **Could not test.** Say what stopped you.
 
-The verdict is about the change. A problem goes under "Seen in passing", and does not lower the
-verdict, only when it is known to be older than the change: an open issue already describes it
-(`gh issue list --search`), or you were told it is old, or it has been seen on a build of `main`.
-Being on another screen is not enough: a change can break a part of the app it does not look as
-if it touches, and step 5 is there to catch that. A problem nobody has shown to be old is counted,
-and reported as "cannot tell whether new".
+The verdict is about what the issue promises. A problem lowers it only when it is in that promise,
+or comes from the change itself: it shows in what the change does, or on a screen whose code the
+change touched (`git diff --stat main...HEAD` names the files). Anything else goes under "Seen in
+passing" and does not lower the verdict, whether or not it is known to be older: an open issue
+already describes it (`gh issue list --search`), or you were told it is old, or it has been seen
+on a build of `main`, or nobody has shown it either way. Where it is not known to be older, say so
+("not shown to be older"): whoever made the change checks it on `main` before the change goes to
+the owner, and fixes it in the change if it turns out to be new. A change can break a part of the
+app it does not look as if it touches, and step 5 is there to catch that; the check on `main` is
+where such a break is caught, not the verdict.
 
 If you are run again after a fix and told what changed, try that and what sits beside it, and say
 that your earlier run stands for the rest.
