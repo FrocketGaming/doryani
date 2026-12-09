@@ -44,7 +44,8 @@
     return `Socketed in ${slotLabel(at.slot)}${sockets > 1 ? `, socket ${at.n}` : ""}`;
   });
   const openSockets = $derived(isJewel && !jewelAt ? app.jewelSockets.filter((s) => s.item === null && s.allocated) : []);
-  const fits = $derived(base ? SLOTS.filter((s) => slotAccepts(s.slot, base)) : []);
+  // The third ring slot is offered only while a passive opens it.
+  const fits = $derived(base ? SLOTS.filter((s) => (s.slot !== "Ring3" || !!app.view?.ring3Open) && slotAccepts(s.slot, base)) : []);
   const art = $derived(itemArt(app.itemData, item));
   const isUnique = $derived(item.rarity === "Unique");
   // Amulets can be anointed with a notable: an enchant line, "Allocates <notable>".

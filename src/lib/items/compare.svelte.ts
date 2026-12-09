@@ -50,12 +50,14 @@ class CompareStore {
     this.entries = [];
   }
 
-  /** Slots the item could go in right now (only the active weapon set's hands). */
+  /** Slots the item could go in right now (only the active weapon set's hands, and the third ring
+   *  only while a passive opens it). */
   slotsFor(item: Item): Slot[] {
     const base = app.itemData?.bases.find((b) => b.name === item.base);
     const set = app.view?.build.gear.weaponSet ?? 0;
+    const ring3 = !!app.view?.ring3Open;
     if (!base) return [];
-    return SLOTS.filter((s) => (s.set === undefined || s.set === set) && slotAccepts(s.slot, base)).map((s) => s.slot);
+    return SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3) && slotAccepts(s.slot, base)).map((s) => s.slot);
   }
 
   /** Recalculate everything if the build changed since the results were made. */
