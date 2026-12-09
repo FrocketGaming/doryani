@@ -83,7 +83,74 @@ async fn published_notes(version: &str) -> Option<String> {
 /// "## Install" heading on): a player updating from inside Doryani doesn't need them.
 pub fn whats_new(notes: &str) -> String {
     let end = notes.lines().position(|l| l.trim().eq_ignore_ascii_case("## install")).unwrap_or(usize::MAX);
-    notes.lines().take(end).collect::<Vec<_>>().join("\n").trim().to_owned()
+    let mut out = Vec::new();
+    let mut in_comment = false;
+    for line in notes.lines().take(end) {
+        // One blank line at most between paragraphs, where a comment or a rule left more.
+        match plain_line(line, &mut in_comment) {
+            Some(line) if line.trim().is_empty() && out.last().is_some_and(|l: &String| l.is_empty()) => {}
+            Some(line) if line.trim().is_empty() => out.push(String::new()),
+            Some(line) => out.push(line),
+            None => {}
+        }
+    }
+    out.join("\n").trim().to_owned()
+}
+
+/// One line of the notes without its Markdown: headings lose their #s, list markers become "•",
+/// bold and code marks go, a link keeps its words, and comments and rules are dropped (None).
+fn plain_line(line: &str, in_comment: &mut bool) -> Option<String> {
+    let mut line = line.to_owned();
+    // <!-- comments -->, which GitHub doesn't show either, on one line or across several.
+    loop {
+        if *in_comment {
+            let end = line.find("-->")?;
+            line.replace_range(..end + 3, "");
+            *in_comment = false;
+        }
+        match line.find("<!--") {
+            Some(start) => match line[start..].find("-->") {
+                Some(len) => line.replace_range(start..start + len + 3, ""),
+                None => {
+                    line.truncate(start);
+                    *in_comment = true;
+                    return if line.trim().is_empty() { None } else { Some(inline(&line)) };
+                }
+            },
+            None => break,
+        }
+    }
+    let indent = line.len() - line.trim_start().len();
+    let body = line.trim_start();
+    if matches!(body.trim_end(), "---" | "***" | "___") {
+        return None;
+    }
+    let body = if body.starts_with('#') {
+        body.trim_start_matches('#').trim_start().to_owned()
+    } else if let Some(rest) = body.strip_prefix("- ").or_else(|| body.strip_prefix("* ")).or_else(|| body.strip_prefix("+ ")) {
+        format!("{}• {}", " ".repeat(indent), rest)
+    } else {
+        format!("{}{}", " ".repeat(indent), body)
+    };
+    Some(inline(&body))
+}
+
+/// Bold, code and link marks out of one line: `**a**` and `__a__` to a, `` `a` `` to a,
+/// `[a](url)` and `![a](url)` to a.
+fn inline(text: &str) -> String {
+    let text = text.replace("**", "").replace("__", "").replace('`', "");
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(open) = rest.find('[') {
+        let Some(close) = rest[open..].find("](").map(|i| open + i) else { break };
+        let Some(end) = rest[close..].find(')').map(|i| close + i) else { break };
+        let before = &rest[..open];
+        out.push_str(before.strip_suffix('!').unwrap_or(before));
+        out.push_str(&rest[open + 1..close]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Download the release the last check found, check its signature and install it, then start
@@ -121,5 +188,14 @@ mod tests {
         let notes = "Third ring slot for the Ritualist.\n\n## Install\n\nDownload the installer.";
         assert_eq!(whats_new(notes), "Third ring slot for the Ritualist.");
         assert_eq!(whats_new("Only notes.\n"), "Only notes.");
+    }
+
+    #[test]
+    fn what_s_new_is_shown_without_its_markdown() {
+        let notes = "## What's new\r\n\r\n<!-- write the notes here -->\r\n- The **third ring** for the `Ritualist`.\r\n  * See [the guide](https://example.com/guide).\r\n\r\n---\r\n<!-- a note\r\nacross lines -->\r\n![Ring](ring.png) **Full Changelog**: v0.1.5...v0.1.6\r\n\r\n## Install\r\nRun it.";
+        assert_eq!(
+            whats_new(notes),
+            "What's new\n\n• The third ring for the Ritualist.\n  • See the guide.\n\nRing Full Changelog: v0.1.5...v0.1.6"
+        );
     }
 }
