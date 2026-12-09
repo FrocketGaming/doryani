@@ -119,7 +119,7 @@ try {
   // A verdict recorded with a short ID of the head is on the head, not stale (#256).
   run("verdict", "7,8", "reviewer", "Done and working", "--commit", HEAD.slice(0, 7));
   html = await get();
-  check("page: a short ID of the latest commit is not called stale", html.includes("Ready for you") && !html.includes("not the latest") && !run("status").out.includes("another commit than the latest"));
+  check("page: a short ID of the latest commit is not called stale", html.includes("Ready for you") && !html.includes("a later commit changed") && !run("status").out.includes("a later commit changed"));
   run("verdict", "7", "playtester", "It partly worked", "--note", "Clear only from two steps in (picture 04).", "--commit", HEAD);
   html = await get();
   let held = run("status").out;
@@ -156,7 +156,27 @@ try {
   state.prs[0].headRefOid = NEW;
   fs.writeFileSync(stateFile, JSON.stringify(state));
   html = await get();
-  check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa, not the latest") && html.includes("The reviewer, the playtester and the designer gave their verdicts on another commit than the latest (ddddddd)") && /Ready for you\s+pull request #20[^\n]*\n\s+Note: The reviewer, the playtester and the designer gave their verdicts on another commit/.test(run("status").out) && html.includes(`data-url="/accept/20?head=${NEW}"`));
+  // Commits git doesn't know: nothing tells which issues they changed, so every verdict is old.
+  check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa; a later commit changed this issue") && html.includes("The reviewer, the playtester and the designer gave verdicts on an issue that a later commit changed (the latest is ddddddd)") && /Ready for you\s+pull request #20[^\n]*\n\s+Note: The reviewer, the playtester and the designer gave verdicts on an issue that a later commit changed/.test(run("status").out) && html.includes(`data-url="/accept/20?head=${NEW}"`));
+
+  // Real commits: e285805 ("Fixes #468") follows aea901c. A verdict on aea901c is out of date for
+  // #468, which that commit names, and stands for #7, which it doesn't.
+  const [BEFORE, AFTER] = ["aea901c0f3e08db0a6ddc182948f3adb5af7a3a9", "e285805e2e7641245961db11e1e6ba7fd792bd59"];
+  const named = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  named.issues.push({ number: 468, title: "Four sixty-eight", state: "OPEN", labels: [] });
+  named.prs[0].closingIssuesReferences = [{ number: 7 }, { number: 468 }];
+  named.prs[0].headRefOid = AFTER;
+  fs.writeFileSync(stateFile, JSON.stringify(named));
+  run("verdict", "7,468", "reviewer", "Done and working", "--commit", BEFORE);
+  html = await get();
+  const reviewerRow = /<th>Reviewer<\/th><td>(.*?)<\/td><\/tr>/s.exec(html)?.[1] ?? "";
+  const lineFor = (key) => reviewerRow.split('<div class="line">').find((line) => line.includes(`on #${key}</small>`)) ?? "";
+  check("page: a later commit marks only the issues it names", lineFor(7) !== "" && !lineFor(7).includes("a later commit changed") && lineFor(468).includes("given on commit aea901c; a later commit changed this issue"), reviewerRow);
+  const back = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  back.issues = back.issues.filter((i) => i.number !== 468);
+  back.prs[0].closingIssuesReferences = [{ number: 7 }, { number: 8 }];
+  back.prs[0].headRefOid = NEW;
+  fs.writeFileSync(stateFile, JSON.stringify(back));
 
   state.mergeFails = true;
   fs.writeFileSync(stateFile, JSON.stringify(state));

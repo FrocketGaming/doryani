@@ -105,8 +105,8 @@ feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mocku
 feedback <issue>                 the issue's feedback, ticked ones marked [x]
 picked                           every feedback item the owner has ticked, in every issue
 status                           every change with pictures: its pull request, CI, the verdicts
-                                 and what it still waits on; a ready change with a verdict from
-                                 another commit says so, and an open pull request with verdicts
+                                 and what it still waits on; a ready change with a verdict on an
+                                 issue a later commit names says so, and an open pull request with verdicts
                                  and no pictures yet is listed too
 list                             every issue's folder, with how many pictures and how large
 open [port] [--here]             serve the gallery on this machine and open it in the browser;
@@ -581,12 +581,44 @@ function onHead(commit, head) {
   return c.length >= 7 && /^[0-9a-f]+$/.test(c) && (head ?? "").toLowerCase().startsWith(c);
 }
 
-/** The agents whose verdict on an open pull request was given on another commit than its latest. */
+/** The commits after `commit` up to `head`, as { merge, message }, or null when git can't say
+ *  (a commit this checkout doesn't have). Kept for the life of the process: a range never changes. */
+const commitsAfter = new Map();
+function commitsBetween(commit, head) {
+  const key = `${commit}..${head}`;
+  if (!commitsAfter.has(key)) {
+    let list = null;
+    try {
+      const out = execFileSync("git", ["log", "--format=%P%x00%B%x1e", key], { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
+      list = out.split("\x1e").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+        const [parents, message = ""] = entry.split("\x00");
+        return { merge: parents.trim().split(/\s+/).length > 1, message };
+      });
+    } catch {
+      list = null;
+    }
+    commitsAfter.set(key, list);
+  }
+  return commitsAfter.get(key);
+}
+
+/** Whether a verdict on an issue is out of date on a pull request whose latest commit is `head`:
+ *  given on another commit, and a commit since then names the issue (every commit names its issue,
+ *  "Refs #12" or "Fixes #12"), or is a merge, which can bring in anything. A commit for another of
+ *  the pull request's issues leaves it standing. Where git can't tell, or the issue has a name
+ *  rather than a number, any other commit counts. */
+function outdated(v, issueKey, head) {
+  if (!v || v.verdict === "Not needed" || onHead(v.commit, head)) return false;
+  if (!/^\d+$/.test(issueKey) || !v.commit) return true;
+  const since = commitsBetween(v.commit, head);
+  if (!since) return true;
+  const names = new RegExp(`#${issueKey}(?!\\d)`);
+  return since.some((c) => c.merge || names.test(c.message));
+}
+
+/** The agents with a verdict on an open pull request that a later commit has made out of date. */
 function staleIn(change) {
-  return Object.keys(AGENTS).filter((agent) => change.issues.some((issue) => {
-    const v = verdictsOf(issue.key)[agent];
-    return v && v.verdict !== "Not needed" && !onHead(v.commit, change.pr.head);
-  }));
+  return Object.keys(AGENTS).filter((agent) => change.issues.some((issue) => outdated(verdictsOf(issue.key)[agent], issue.key, change.pr.head)));
 }
 
 /** "the reviewer", "the reviewer and the designer", "the reviewer, the playtester and the designer". */
@@ -603,7 +635,9 @@ function verdictLines(change, agent) {
     const since = workingOf(issue.key)[agent] ?? 0;
     // Issues started together read as one line, though their times differ by a few milliseconds.
     const minute = Math.floor(since / 60000);
-    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", minute] : ["", minute]);
+    // An issue a later commit changed reads apart from one it left alone, though the verdict is one.
+    const old = change.pr?.state === "OPEN" && outdated(v, issue.key, change.pr.head);
+    const id = JSON.stringify(v ? [v.verdict, v.note ?? "", v.commit ?? "", minute, old] : ["", minute]);
     if (!groups.has(id)) groups.set(id, { v, since, keys: [] });
     groups.get(id).keys.push(issue.key);
   }
@@ -868,7 +902,7 @@ function staleNote(change) {
   const { stale, pr } = change;
   if (!stale.length) return "";
   const who = named(stale);
-  return `${who[0].toUpperCase()}${who.slice(1)} gave ${stale.length > 1 ? "their verdicts" : "its verdict"} on another commit than the latest (${pr.head.slice(0, 7)}), and ${stale.length > 1 ? "have" : "has"} not seen what differs.`;
+  return `${who[0].toUpperCase()}${who.slice(1)} gave ${stale.length > 1 ? "verdicts" : "a verdict"} on an issue that a later commit changed (the latest is ${pr.head.slice(0, 7)}), and ${stale.length > 1 ? "have" : "has"} not seen what differs.`;
 }
 const REPO_URL = "https://github.com/FrocketGaming/doryani";
 
@@ -978,7 +1012,7 @@ function standing(change) {
       const busy = since ? ` <small class="busy">· ${v ? "checking again" : "at work"} ${esc(sinceText(since))}</small>` : "";
       if (!v && since) return `<div class="line"><span class="chip running">Working</span>${on}${busy}</div>`;
       if (!v) return `<div class="line"><span class="chip none">No verdict recorded</span>${on}</div>`;
-      const stale = pr.state === "OPEN" && v.verdict !== "Not needed" && !onHead(v.commit, pr.head) ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}, not the latest</small>` : "";
+      const stale = pr.state === "OPEN" && keys.some((key) => outdated(verdictsOf(key)[agent], key, pr.head)) ? ` <small class="old">· given on ${v.commit ? `commit ${esc(v.commit.slice(0, 7))}` : "an unknown commit"}; a later commit changed this issue</small>` : "";
       const why = v.note ? v.note.split(/\n+/).filter((line) => line.trim()).map((line) => `<p class="why">${esc(line.trim())}</p>`).join("") : "";
       const lack = !v.note && !CLEAN.includes(v.verdict) ? ` <small class="old">· no reason was given for it</small>` : "";
       return `<div class="line"><span class="chip ${rule.pass.includes(v.verdict) ? "pass" : "fail"}">${esc(v.verdict)}</span>${on}${stale}${lack}${busy}${why}</div>`;
