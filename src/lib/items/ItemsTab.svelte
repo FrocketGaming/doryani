@@ -89,6 +89,96 @@
       if (document.activeElement === document.body) document.querySelector<HTMLElement>(".items .back-bar .back")?.focus();
     });
   });
+  /**
+   * One rule for the whole tab: when the control that had keyboard focus goes away (removed, or
+   * hidden under an opening card) and focus falls to the page, it lands on the natural place in
+   * what is shown now, in the part of the tab the player was using: the gear panel, the list, or
+   * the open card. Where that part is still shown, on what is left of the lost control's row (the
+   * "Empty socket" row of a jewel taken out), else the nearest control still there. Where the list went under an opening card, on the card's Back
+   * (or Close). Where the card closed, on the slot or unequipped row of the item that was open, else
+   * the open view's heading or tab. The landings above for a particular case (a socket's offer, the
+   * item opened) go first: this one waits a task, and steps in only if focus is still on the page.
+   */
+  let tabEl = $state<HTMLDivElement>();
+  type Part = "doll" | "list" | "card";
+  const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const partOf = (el: Element): Part => (el.closest(".doll") ? "doll" : el.closest(".items-list") ? "list" : "card");
+  /** The controls a keyboard player can reach in one part of the tab, in order. */
+  function controlsIn(part: Part): HTMLElement[] {
+    const root = tabEl;
+    if (!root) return [];
+    const scope = part === "doll" ? root.querySelector(".doll") : part === "list" ? root.querySelector(".items-list") : (wide ? root.querySelector(".side") : root.querySelector(".main"));
+    if (!scope) return [];
+    return [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => partOf(el) === part && el.checkVisibility());
+  }
+  function keepFocus(): () => void {
+    let had: HTMLElement | null = null;
+    let hadPart: Part = "list";
+    // The row the focused control was in, the controls of its part when focus came in, and its
+    // place among them. Where it goes away from a part still shown, focus goes to what is left of
+    // its row (a jewel's take-out leaves the row, now "Empty socket"), else the nearest control
+    // after it that is still there, else before it (the controls around it moved, so its old place
+    // may be another's; the nearest new one may be a section that just came, as "Delete all").
+    let hadRow: HTMLElement | null = null;
+    let hadAll: HTMLElement[] = [];
+    let hadAt = 0;
+    // The item open when focus came in, and the slot it was worn in then (an item deleted from its
+    // card is in no slot by the time focus lands, but its slot is where to go back to).
+    let hadItem: number | null = null;
+    let hadSlot: string | undefined;
+    const onFocus = (e: FocusEvent) => {
+      had = e.target instanceof HTMLElement ? e.target : null;
+      if (had) {
+        hadPart = partOf(had);
+        hadRow = had.closest("li");
+        hadAll = controlsIn(hadPart);
+        hadAt = Math.max(0, hadAll.indexOf(had));
+      }
+      hadItem = app.selectedItem;
+      hadSlot = hadItem !== null ? Object.entries(app.view?.build.gear.slots ?? {}).find(([, id]) => id === hadItem)?.[0] : undefined;
+    };
+    const gone = (el: HTMLElement) => !el.isConnected || !el.checkVisibility();
+    const land = (part: Part, row: HTMLElement | null, all: HTMLElement[], index: number, wasOpen: number | null, wasIn: string | undefined) => {
+      const root = tabEl;
+      if (!root || app.tab !== "items") return;
+      const at = (sel: string) => root.querySelector<HTMLElement>(sel);
+      let to: HTMLElement | null = null;
+      const cardClosed = part === "card" && !showingCard;
+      const listCovered = part === "list" && showingCard && !wide;
+      // In the part still shown, what is left of the lost control's row, else the nearest control
+      // still there; else the card's Back.
+      if (!cardClosed && !listCovered) {
+        const now = controlsIn(part);
+        const kept = new Set(now);
+        const inRow = row?.isConnected ? now.find((el) => row.contains(el)) : undefined;
+        to = inRow ?? all.slice(index + 1).find((el) => kept.has(el)) ?? all.slice(0, index).reverse().find((el) => kept.has(el)) ?? now[0] ?? null;
+      }
+      if (!to && showingCard) to = at(".back-bar .back");
+      // The card closed: where the item came from.
+      else if (!to) {
+        if (wasIn) to = at(`button[data-slot="${wasIn}"]`);
+        else if (wasOpen !== null) to = at(`button.spare[data-item="${wasOpen}"]`);
+        to ??= mode === "new" ? at(".create .where .label") : at('.modes [aria-selected="true"]');
+      }
+      to?.focus();
+    };
+    const watch = new MutationObserver(() => {
+      if (!had || !gone(had)) return;
+      const args = [hadPart, hadRow, hadAll, hadAt, hadItem, hadSlot] as const;
+      had = null;
+      setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) land(...args);
+      });
+    });
+    const root = tabEl;
+    if (!root) return () => {};
+    root.addEventListener("focusin", onFocus);
+    watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    return () => {
+      root.removeEventListener("focusin", onFocus);
+      watch.disconnect();
+    };
+  }
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
 
   // One paste = one item: ignore the same text arriving again within a moment
@@ -151,14 +241,16 @@
     };
     window.addEventListener("paste", onPaste);
     window.addEventListener("keydown", onKey);
+    const stopKeepingFocus = keepFocus();
     return () => {
       window.removeEventListener("paste", onPaste);
       window.removeEventListener("keydown", onKey);
+      stopKeepingFocus();
     };
   });
 </script>
 
-<div class="items" class:wide bind:clientWidth={width}>
+<div class="items" class:wide bind:clientWidth={width} bind:this={tabEl}>
   <GearDoll bind:targetSlot bind:targetJewel onpaste={pasteButton} />
   <div class="main" bind:this={main} onscroll={() => { if ((!showingCard || wide) && main) listScroll = main.scrollTop; }}>
     {#if item && view && !wide}
@@ -171,7 +263,7 @@
         <ItemCard {item} {view} ontrade={findUpgrades} />
       {/key}
     {/if}
-    <div hidden={showingCard && !wide}>
+    <div class="items-list" hidden={showingCard && !wide}>
       <div class="modes" role="tablist" aria-label="Items view">
         <button role="tab" aria-selected={mode === "new"} class:on={mode === "new"} onclick={() => show("new")}>New item</button>
         <button role="tab" aria-selected={mode === "compare"} class:on={mode === "compare"} onclick={() => show("compare")}>

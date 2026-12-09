@@ -61,7 +61,7 @@ On patch day, in this order:
 
 What the in-app update does, from the user's side, is in the [user guide](guide/game-data.md).
 
-Synced sets live in the app's data folder (`%APPDATA%\dev.doryani.app\gamedata\`): `state.json`, and `sets/<commit>/` with PoB's engine files (`pob/`, with `VERSION` and `INDEX`), the extracted JSON (`data/`) and tree art only when it differs from the installer's. Deleting the folder returns to the installed data. Code: `src-tauri/src/gamedata.rs` (sets, loading, fallback), `src-tauri/src/sync.rs` (check, download, extract, on-device checks), `src/lib/GameData.svelte` (the panel). To test a sync without the network, set `DORYANI_POB_SOURCE` to a git checkout of PoB: it stands in for GitHub.
+Synced sets live in the app's data folder (`%APPDATA%\dev.doryani.app\gamedata\`): `state.json`, and `sets/<commit>/` with PoB's engine files (`pob/`, with `VERSION` and `INDEX`), the extracted JSON (`data/`, with `MADE_BY`, the Doryani version that extracted it: a set another version made is read again at start, `sync::reread`) and tree art only when it differs from the installer's. Deleting the folder returns to the installed data. Code: `src-tauri/src/gamedata.rs` (sets, loading, fallback), `src-tauri/src/sync.rs` (check, download, extract, on-device checks), `src/lib/GameData.svelte` (the panel). To test a sync without the network, set `DORYANI_POB_SOURCE` to a git checkout of PoB: it stands in for GitHub.
 
 Installers still ship a tested baseline: `npm run update-data` and the release workflow are unchanged.
 

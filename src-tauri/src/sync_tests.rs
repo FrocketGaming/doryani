@@ -115,6 +115,75 @@ fn syncing_to_the_commit_the_data_came_from_reproduces_it() {
     assert!(crate::gamedata::load(Some(&store)).1.is_some());
 }
 
+/// A set another Doryani extracted is read again when the app starts (#495): here one made
+/// before the extractor kept a minion skill's minion types, and before sets said who made them.
+/// The data read again is the built-in data, as a sync to the same commit gives. A set that
+/// can't be read again without downloading is marked bad, and the built-in data is used.
+#[test]
+fn a_set_another_doryani_made_is_read_again_at_start() {
+    let Some((upstream, target)) = checkout() else { return };
+    let store = Store::new(&temp_dir("reread"));
+    let source = Source::Local(upstream.clone());
+    let stages: Arc<Mutex<Vec<String>>> = Arc::default();
+    let id = run(&local_job(&store, &source, &upstream, target, &stages)).map_err(|f| f.message).expect("the sync goes through");
+    let (_, dir) = store.active().unwrap();
+    assert_eq!(Texts::made_by(&dir).as_deref(), Some(crate::gamedata::MADE_BY));
+
+    // As 0.1.2 left it: no minion types, no MADE_BY.
+    let skills_path = dir.join("data/skills.json");
+    let mut skills: Value = serde_json::from_str(&std::fs::read_to_string(&skills_path).unwrap()).unwrap();
+    for gem in skills["gems"].as_array_mut().unwrap() {
+        gem.as_object_mut().unwrap().remove("minionTypes");
+    }
+    std::fs::write(&skills_path, skills.to_string()).unwrap();
+    std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
+
+    let (_, used, problem) = crate::gamedata::load(Some(&store));
+    assert_eq!((used.map(|(u, _)| u), problem), (Some(id.clone()), None));
+    assert_eq!(Texts::made_by(&dir).as_deref(), Some(crate::gamedata::MADE_BY));
+    assert!(Texts::read(&dir).unwrap().skills == Texts::builtin().skills, "the minion types are back");
+    assert!(!dir.join("reread").exists() && !dir.join("data.before").exists());
+
+    // A tree whose record of its art doesn't cover what is read now (here it has none) takes
+    // the art the app was installed with.
+    let tree_path = std::fs::read_dir(dir.join("data")).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("tree-")).unwrap();
+    let version = tree_path.file_stem().unwrap().to_string_lossy().trim_start_matches("tree-").to_owned();
+    let unrecorded = || {
+        let mut tree: Value = serde_json::from_str(&std::fs::read_to_string(&tree_path).unwrap()).unwrap();
+        tree.as_object_mut().unwrap().remove("art");
+        std::fs::write(&tree_path, tree.to_string()).unwrap();
+        std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
+    };
+    unrecorded();
+    let (_, used, _) = crate::gamedata::load(Some(&store));
+    assert!(used.is_some());
+    let art = |texts: &Texts| serde_json::from_str::<Value>(texts.tree(&version).unwrap()).unwrap()["art"].clone();
+    assert!(!art(&Texts::builtin()).is_null());
+    assert_eq!(art(&Texts::read(&dir).unwrap()), art(&Texts::builtin()), "the installed art");
+
+    // A set drawing the tree from art of its own, whose record of it is from before the socket
+    // sheet (0.1.5), borrows the installed sheet for the check, as it does when it loads, and
+    // keeps its record as it was.
+    let mut tree: Value = serde_json::from_str(&std::fs::read_to_string(&tree_path).unwrap()).unwrap();
+    tree["art"].as_object_mut().unwrap().remove("sockets");
+    std::fs::write(&tree_path, tree.to_string()).unwrap();
+    std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
+    std::fs::create_dir_all(dir.join("tree").join(&version)).unwrap();
+    let (_, used, problem) = crate::gamedata::load(Some(&store));
+    assert_eq!((used.is_some(), problem), (true, None));
+    let reread: Value = serde_json::from_str(Texts::read(&dir).unwrap().tree(&version).unwrap()).unwrap();
+    assert!(reread["art"].is_object() && reread["art"]["sockets"].is_null(), "the record as the sync wrote it");
+
+    // But a set drawing the tree from art of its own with no record of it can't borrow the
+    // installed record, and isn't read again without downloading: the built-in data is used.
+    unrecorded();
+    std::fs::create_dir_all(dir.join("tree").join(&version)).unwrap();
+    let (_, used, problem) = crate::gamedata::load(Some(&store));
+    assert!(used.is_none());
+    assert!(problem.is_some_and(|p| p.contains("couldn't be read again")));
+    assert!(store.state().bad.contains(&id));
+}
+
 /// A tree whose source changed is extracted again, and keeps the art already here when PoB's
 /// textures for it are unchanged and hold everything it draws.
 #[test]

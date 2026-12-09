@@ -8,6 +8,7 @@
   import ModPicker from "./ModPicker.svelte";
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
+  import { itemSocket } from "./itemSockets";
   import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
@@ -27,6 +28,21 @@
   const isJewel = $derived(base?.itemType === "Jewel");
   const jewelAt = $derived(isJewel ? app.jewelPlace(item.id) : null);
   const jewelSocket = $derived(jewelAt ? app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewelAt)) : undefined);
+  /** Where a socketed jewel is, put as a worn item's place is ("Equipped in Gloves"): "Socketed in
+   *  Gloves" (", socket 2" where the item has more than one), "Socketed near <notable>". */
+  const socketedWhere = $derived.by(() => {
+    if (!jewelAt || !jewelSocket) return "";
+    if (jewelAt.kind === "tree") {
+      const label = jewelSocket.label;
+      return label.startsWith("Socket near ") ? `Socketed ${label.slice(7)}` : label === "Tree socket" ? "Socketed in the tree" : `Socketed in ${label}`;
+    }
+    const at = itemSocket(jewelAt.name);
+    if (!at) return `Socketed in ${jewelSocket.label}`;
+    const g = app.view?.build.gear;
+    const host = g?.slots[at.slot];
+    const sockets = host !== undefined ? (g?.items[host]?.jewelSockets ?? 0) : 0;
+    return `Socketed in ${slotLabel(at.slot)}${sockets > 1 ? `, socket ${at.n}` : ""}`;
+  });
   const openSockets = $derived(isJewel && !jewelAt ? app.jewelSockets.filter((s) => s.item === null && s.allocated) : []);
   const fits = $derived(base ? SLOTS.filter((s) => slotAccepts(s.slot, base)) : []);
   const art = $derived(itemArt(app.itemData, item));
@@ -244,7 +260,7 @@
           {/if}
         </select>
         <span class="where">
-          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
+          <span class="part">{typeLabel(view.itemType)}</span>{#if item.radius}&ensp;·&ensp;<span class="part">{item.radius} radius</span>{/if}&ensp;·&ensp;<span class="part">{#if jewelSocket}{socketedWhere}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}</span>{#if jewelSocket?.radius?.nodes.length}, <span class="part">affecting {jewelSocket.radius.nodes.length} passives</span>{/if}
         </span>
       </div>
       {#if item.rarity === "Rare"}
@@ -463,6 +479,9 @@
   .ident { min-width: 0; }
   .meta-row { display: flex; align-items: center; gap: 10px; }
   .where { color: var(--ink-3); font-size: var(--t-sm); }
+  /* Each part of the place moves to the next line whole where it fits there ("Socketed in / Gloves"
+     never), and wraps inside itself only where it does not. */
+  .where .part { display: inline-block; }
   .name {
     display: block; width: 100%; margin: 4px 0 0 -6px; padding: 1px 6px; border: 1px solid transparent; border-radius: var(--r-sm);
     background: transparent; font: italic 600 26px/1.2 var(--serif); color: var(--rc);
@@ -483,7 +502,8 @@
   .chip.toggle { cursor: pointer; }
   .chip.toggle input { position: absolute; opacity: 0; pointer-events: none; }
   .chip.toggle.on { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
-  .rarity { width: auto; color: var(--ink); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-xs); cursor: pointer; }
+  /* A set width: sized to its longest option ("Normal (remove mods first)") it squeezed the place beside it. */
+  .rarity { width: 130px; flex: none; color: var(--ink); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-xs); cursor: pointer; }
   .rarity option { background: var(--panel-2); text-transform: none; }
 
   .actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
