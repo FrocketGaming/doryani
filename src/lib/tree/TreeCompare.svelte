@@ -31,7 +31,8 @@
   /** This build's other loadouts. */
   const loadouts = $derived((app.view?.loadouts.list ?? []).map((l, i) => ({ ...l, i })).filter((l) => l.i !== app.view?.loadouts.active));
 
-  // Theirs that this tree can't show: not on your tree version, or another ascendancy's.
+  // Theirs that this tree can't show (not on your tree version), and theirs on another ascendancy,
+  // drawn in the ring around the tree.
   const hidden = $derived.by(() => {
     if (!d) return { missing: 0, asc: 0 };
     let missing = 0, asc = 0;
@@ -85,7 +86,7 @@
         <p class="note">Their build is on passive tree {c.treeVersion.replace("_", ".")}, yours on {app.view?.treeVersion.replace("_", ".")}.{hidden.missing ? ` ${hidden.missing} of their passives aren't on yours.` : ""}</p>
       {/if}
       {#if hidden.asc}
-        <p class="note">{hidden.asc} of their {c.ascendancy ?? "ascendancy"} passives aren't drawn: the tree shows your ascendancy.</p>
+        <p class="note">Their {hidden.asc} {c.ascendancy ?? "ascendancy"} passive{hidden.asc === 1 ? " is" : "s are"} lit on that ascendancy, in the ring around the tree.</p>
       {/if}
       {#if theirNotables.length}
         <div class="notables">

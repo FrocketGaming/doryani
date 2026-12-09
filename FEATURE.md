@@ -74,7 +74,7 @@ Guide: [The passive tree](docs/guide/tree.md). The Build tab.
 
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
-| The chart | The tree drawn as a night sky: pan, zoom, game icons when zoomed in, jewel sockets in the game's socket frame with the socketed jewel's picture, the ascendancy in the center. Buttons on the chart zoom, show the whole tree, go to the class start and toggle the graticule. | `ui/tree/SkyChart.svelte`, `ui/art.ts`, `core/tree.rs` | None |
+| The chart | The tree drawn as a night sky: pan, zoom, game icons when zoomed in, jewel sockets in the game's socket frame with the socketed jewel's picture, the ascendancy in the center. Every other ascendancy sits in a ring outside the tree, as in Path of Building, at half strength and with its name: hover one of its passives to read it (the tooltip names its ascendancy and class); a click takes nothing. Buttons on the chart zoom, show the whole tree, go to the class start and toggle the graticule. | `ui/tree/SkyChart.svelte`, `ui/art.ts`, `core/tree.rs` | None |
 | Allocate and remove | A click allocates the shortest path to a passive (preferring notables and passives with stats over plain attribute ones); a click on an allocated one removes it and what depended on it. | `core/build.rs`, `core/session/tree.rs` (`toggle_node`) | `core:tree_rules` |
 | Attribute passives | A menu asks Strength, Dexterity or Intelligence for the attribute passives a click takes; right-click changes a pick. | `core/session/tree.rs` (`choose_attribute`), `ui/tree/SkyChart.svelte` | `core:attributes` |
 | Tooltip with what would change | Hovering a passive lists every number PoB shows for the main skill that would move: for the passive alone, and for the whole path. Needs the engine. | `ui/tree/NodeTooltip.svelte`, `ui/delta.ts`, `engine/lua/preview.rs`, `core/session/tree.rs` (`preview`) | `engine:preview` |
@@ -84,7 +84,7 @@ Guide: [The passive tree](docs/guide/tree.md). The Build tab.
 | Jewels that change pathing | Split Personality and From Nothing are followed while the jewel sits in an allocated socket. | `core/build.rs` | `core:tree_rules` |
 | Radius jewels | A radius jewel shows its area on the tree. Needs the engine. | `ui/tree/SkyChart.svelte`, `core/session/view.rs`, `engine/lua/collect.rs` | `core:import` |
 | Tree versions | A build remembers its tree version; a banner offers to move it to a newer tree and lists the passives that no longer exist. | `core/build.rs`, `core/session/tree.rs` (`convert_preview`, `convert_tree`), `ui/tree/TreeUpdate.svelte` | `core:versions`, `core:undo` |
-| Compare tree | Draws another tree together with yours: another loadout's, another of your saved builds', or the other build's on Compare builds. Lists the notables and keystones theirs has and yours lacks. | `ui/tree/TreeCompare.svelte`, `ui/state.svelte.ts`, `core/session/library.rs` (`peek_build`), `core/session/loadouts.rs` (`peek_loadout`) | `core:library` (another build's tree); none for another loadout's |
+| Compare tree | Draws another tree together with yours: another loadout's, another of your saved builds', or the other build's on Compare builds. Lists the notables and keystones theirs has and yours lacks. Their passives of another ascendancy are lit on it in the ring around the tree. | `ui/tree/TreeCompare.svelte`, `ui/state.svelte.ts`, `core/session/library.rs` (`peek_build`), `core/session/loadouts.rs` (`peek_loadout`) | `core:library` (another build's tree); none for another loadout's |
 
 ## Heat map, planner and swaps
 
