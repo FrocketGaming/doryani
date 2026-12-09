@@ -86,7 +86,7 @@
         <p class="note">Their build is on passive tree {c.treeVersion.replace("_", ".")}, yours on {app.view?.treeVersion.replace("_", ".")}.{hidden.missing ? ` ${hidden.missing} of their passives aren't on yours.` : ""}</p>
       {/if}
       {#if hidden.asc}
-        <p class="note">Their {hidden.asc} {c.ascendancy ?? "ascendancy"} passives are lit on that ascendancy, in the ring around the tree.</p>
+        <p class="note">Their {hidden.asc} {c.ascendancy ?? "ascendancy"} passive{hidden.asc === 1 ? " is" : "s are"} lit on that ascendancy, in the ring around the tree.</p>
       {/if}
       {#if theirNotables.length}
         <div class="notables">

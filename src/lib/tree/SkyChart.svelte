@@ -745,14 +745,17 @@
     // Each ascendancy in the outer ring is named the same way, in plain ink: not the one chosen.
     for (const f of outerFields) {
       const label = f.name.toUpperCase();
-      const x = sx(f.x), y = sy(f.y + f.r * 0.86);
-      if (x < -200 || y < -40 || x > W + 200 || y > H + 40) continue;
+      const x = sx(f.x);
+      if (x < -200 || x > W + 200) continue;
       const w = ctx.measureText(label).width;
-      const b = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15];
-      // Zoomed out, neighbors' names would run together: one is left for zooming in to read.
-      if (placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) continue;
-      placed.push(b);
-      halo(label, x, y, C.ink3, dim ? 0.45 : 0.9);
+      // Inside the bottom of its field; zoomed out, where a neighbor's name is already there,
+      // inside the top instead, so the names stagger. With neither clear, it waits for zooming in.
+      const spot = [sy(f.y + f.r * 0.86), sy(f.y - f.r * 0.86) - 14]
+        .map((y) => [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15])
+        .find((b) => b[1] > 0 && b[3] < H && !placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]));
+      if (!spot) continue;
+      placed.push(spot);
+      halo(label, x, spot[1] + 1, C.ink3, dim ? 0.45 : 0.9);
     }
     ctx.letterSpacing = "0px";
 
