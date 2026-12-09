@@ -80,7 +80,7 @@ jobs:
 
             **First install, or from 0.1.5 or older:** download `Doryani___VERSION___x64-setup.exe` and run it. Windows SmartScreen warns because the installer isn't code-signed yet: click **More info → Run anyway**. It installs for your user only (no admin needed).
 
-            **Already have Doryani 0.1.6 or newer:** it offers this update itself (click the "Passive tree" label in the tab bar to check now).
+            **Already have Doryani 0.1.6 or newer:** it offers this update itself (to ask now, click the "Passive tree" label in the tab bar, then **Check now**).
           releaseDraft: true
 
       - uses: actions/upload-artifact@v6
