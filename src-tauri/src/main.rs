@@ -121,6 +121,9 @@ fn main() {
     tauri::Builder::default()
         // Opens trade searches in the player's browser (`open_trade`); the frontend has no access to it.
         .plugin(tauri_plugin_opener::init())
+        // Doryani's own updates (`commands::app_update`); the frontend has no direct access to it.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(commands::app_update::PendingUpdate::default())
         // A synced set's tree art, for the frontend: http://gamedata.localhost/<set>/tree/<version>/<file>.
         .register_uri_scheme_protocol("gamedata", |ctx, request| {
             let store = data_dir(ctx.app_handle()).map(|d| Store::new(&d));
@@ -179,7 +182,9 @@ fn main() {
             commands::updates::gamedata_sync,
             commands::updates::gamedata_use,
             commands::updates::gamedata_settings,
-            commands::updates::restart_app
+            commands::updates::restart_app,
+            commands::app_update::app_update_check,
+            commands::app_update::app_update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running Doryani");

@@ -148,3 +148,102 @@ class GameData {
 }
 
 export const gameData = new GameData();
+
+/** A newer Doryani, as the last check found it. */
+export interface AppRelease {
+  version: string;
+  /** The version running now. */
+  current: string;
+  /** What's new: the published release's notes, without its install steps. */
+  notes: string | null;
+  date: string | null;
+}
+
+const CHECK_KEY = "doryani.appUpdate.checkAtStart";
+const DISMISS_KEY = "doryani.appUpdate.dismissed";
+const stored = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
+
+/** Doryani's own updates (#506). At start it asks GitHub for a newer published release, unless
+ *  that is turned off, and only tells the player; nothing downloads until they press Update, which
+ *  downloads it, checks its signature, installs it and starts Doryani again. */
+class AppUpdate {
+  /** Whether this is the desktop app, which can update itself. */
+  readonly available = inTauri;
+  found = $state.raw<AppRelease | null>(null);
+  checking = $state(false);
+  /** The last check ran and found nothing newer. */
+  upToDate = $state(false);
+  installing = $state(false);
+  progress = $state.raw<{ done: number; total: number | null } | null>(null);
+  error = $state<string | null>(null);
+  checkAtStart = $state(stored(CHECK_KEY) !== "0");
+  dismissed = $state(stored(DISMISS_KEY));
+
+  /** A newer Doryani the player hasn't dismissed: the flag in the tab bar. */
+  get flagged(): boolean {
+    return !!this.found && this.found.version !== this.dismissed;
+  }
+
+  /** Called once at start: listen for progress, then check quietly unless that is turned off.
+   *  `onfound` is told of a newer version the player hasn't dismissed. */
+  async start(onfound: (release: AppRelease) => void) {
+    if (!inTauri) return;
+    try {
+      const events = await import("@tauri-apps/api/event");
+      await events.listen<{ done: number; total: number | null }>("app-update-progress", (e) => (this.progress = e.payload));
+    } catch {
+      return;
+    }
+    if (!this.checkAtStart) return;
+    setTimeout(async () => {
+      await this.check(true);
+      if (this.found && this.flagged) onfound(this.found);
+    }, 5000);
+  }
+
+  /** Ask whether a newer Doryani is published. Quiet: at start, where being offline isn't worth a message. */
+  async check(quiet = false) {
+    if (!inTauri || this.checking || this.installing) return;
+    this.checking = true;
+    if (!quiet) this.error = null;
+    try {
+      this.found = await invoke<AppRelease | null>("app_update_check");
+      this.upToDate = !this.found;
+    } catch (e) {
+      if (!quiet) this.error = message(e);
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  /** Download, check and install the release found, then start again. On Windows the installer
+   *  closes Doryani itself; this only comes back if something went wrong. */
+  async install() {
+    if (!this.found || this.installing) return;
+    this.error = null;
+    this.installing = true;
+    this.progress = { done: 0, total: null };
+    try {
+      await invoke("app_update_install");
+    } catch (e) {
+      this.error = message(e);
+    } finally {
+      this.installing = false;
+      this.progress = null;
+    }
+  }
+
+  /** Stop flagging this version (a newer one is flagged again). */
+  dismiss() {
+    if (!this.found) return;
+    this.dismissed = this.found.version;
+    localStorage.setItem(DISMISS_KEY, this.found.version);
+  }
+
+  setCheckAtStart(on: boolean) {
+    this.checkAtStart = on;
+    localStorage.setItem(CHECK_KEY, on ? "1" : "0");
+  }
+}
+
+export const appUpdate = new AppUpdate();

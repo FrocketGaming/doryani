@@ -13,7 +13,7 @@ If you already plan builds in Path of Building, the numbers here are the same on
 - Windows SmartScreen warns the first time, because the installer isn't code-signed yet. Click **More info → Run anyway**.
 - It installs for your user only. No admin rights needed.
 - You don't need Path of Building installed. Doryani brings its own copy.
-- A newer installer upgrades Doryani in place and keeps your builds.
+- A newer installer upgrades Doryani in place and keeps your builds. From the version after 0.1.5, Doryani tells you when a new release is out and updates itself when you ask (see [Doryani updates](docs/guide/doryani-updates.md)).
 
 This is an early release (0.1.5). The Build, Skills, Items, Config, Calcs and Compare builds tabs work, but expect rough edges. If something looks wrong, please [report it](https://github.com/FrocketGaming/doryani/issues).
 
@@ -118,6 +118,7 @@ Paste another player's code or link into **Compare builds**. Their gear, skills,
 
 - **Your builds stay on your computer.** They are saved per computer; to move one, export it and import it on the other machine.
 - **Undo works everywhere.** Ctrl+Z and Ctrl+Y cover every change to a build: passives, items, skills, configuration, loadouts.
+- **Doryani updates itself.** When a new release is out, the tab bar says so; one click downloads it, checks it and installs it. Nothing downloads until you ask.
 - **Game data keeps up with patches.** When Path of Building has newer game data, the tab bar says so and you can sync it from inside Doryani, without waiting for a new installer.
 - **No account or sign-in.** The trade search travels in the link you open; the trade site itself asks you to sign in to your Path of Exile account in the browser.
 - **Light and dark themes**, and an interface size you can change with Ctrl and + or -. Both are under the gear at the top right, with the switches for the side panels.

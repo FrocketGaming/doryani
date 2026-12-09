@@ -248,12 +248,13 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
   - the "on" state of switches (gold knob, `gold-dim` track), checkbox accents, progress and point-budget fills, the spinner's lit arc;
   - the gain a candidate offers in a ranked list (see The Better and Worse Rule);
   - the filled primary button, and the border or text of the outlined main action in some tool panels (see Buttons);
-  - small confirmations: the tick beside "nothing was lost" in the import summary and "ready after a restart" in Game data, the "Yours:" line in a term tooltip;
+  - small confirmations: the tick beside "nothing was lost" in the import summary and "ready after a restart" in the Doryani and game data panel, the "Yours:" line in a term tooltip;
   - the brand mark in the top bar.
 
 ### Secondary
 - **Eyepiece Amber** (`amber`, with `amber-wash` behind it): "under the eye". The hovered or previewed thing and what it would change: a hovered stat row (wash behind, value turns amber), traced sources (an amber ring on the tree, an amber border on a gear slot, an amber mod line), the path a click would take, the points a preview would spend (`+2` and the ghost segment on a budget meter), lines that are new from a previewed change, a pinned stat row or pinned Calcs value, and the hover state of buttons whose click applies what is being previewed (Take, Add support, a mod tier, a check-up action). The row a check-up link lands on in Add skill's suggestions takes the wash for 2 s, as the place the click led to, then fades out over 500ms: it is never amber at rest. The text caret in inputs is amber.
-- Amber has one resting use: the caution note. All three warning boxes in the app (import warnings, a Game data problem, a guided start warning) are an `amber-wash` box with `ink-2` text, the first two with an amber warning icon.
+- Amber has one resting use: the caution note. All the warning boxes in the app (import warnings, a game data problem or a failed Doryani update or check in the Doryani and game data panel, a guided start warning) are an `amber-wash` box with `ink-2` text, the first two with an amber warning icon.
+- A new Doryani's release notes in the Doryani and game data panel sit in a `panel-2` well (the same fill as the "ready after a restart" row), `ink-2` text at 12.5px, the notes' own line breaks kept, at most 180px tall and scrolling past that (focusable, so a keyboard can scroll it).
 
 ### Tertiary
 - **Loss Rose** (`rose`, with `rose-wash` behind it): something is taken away, too much, wrong or worse.
@@ -365,7 +366,7 @@ The component names are this document's. Sizes are given per place where they di
 Quiet outlines that only fill when they mean something.
 - **Shape:** 5px radius, 1px `rule-strong` border, text at 12.5px (11px for the smallest).
 - **Ghost (the default):** transparent, `ink-2` text. Hover: `panel-2` background, `ink` text. Heights: 32px in the top bar and dialog footers, 30px in tabs (item card actions, the support picker's back button), 26px to 28px in rows and floating bars. On or selected: inside a tab, `panel-3` background, `ink` text, `ink-3` border; in the top bar, `panel-2` background and `ink` text with no border change.
-- **Filled primary:** `gold` fill and border, `ground` text, weight 600, no hover state. It confirms the surface's one action: the footer of the import dialog and of the guided start (32px tall, 0 14px, beside a ghost button), and the guided start's review bar (28px, 0 12px, beside two ghosts). In Game data it sits in the body, beside the line it acts on ("Sync", "Restart now"), and that dialog's footer has ghosts only.
+- **Filled primary:** `gold` fill and border, `ground` text, weight 600, no hover state. It confirms the surface's one action: the footer of the import dialog and of the guided start (32px tall, 0 14px, beside a ghost button), and the guided start's review bar (28px, 0 12px, beside two ghosts). In the Doryani and game data panel it sits in the body, beside the line it acts on ("Update and restart", "Restart now", "Sync"), and that dialog's footer has ghosts only.
 - **Outlined main action:** three tool panels mark their main action with gold on an outline instead of a fill, each differently: the planner ("Plan", "Take all": gold border and text on `panel-3`), the trade search ("Open trade site": `gold-dim` border, gold text) and Compare builds ("Compare": gold border, `ink` text on `panel-2`, 36px). See Known departures.
 - **Icon button:** a borderless square with a Lucide line icon in `ink-2` or `ink-3`. Sizes run from 20px to 32px: 26px is the usual one in panels and on the tree's popovers, 28px for a dialog's close button and a build's delete button, 30px for the tree's zoom buttons, 24px and 22px for the smallest in-row ones, 20px for a clear button inside a field (some of these are a text `×`, not a Lucide icon: see Known departures). The 32px settings gear has a `rule-strong` border like a ghost button. Hover: `ink` icon on `panel-3` in panels and on the tree, on `panel-2` in dialogs, the top bar and the compare views; the 20px ones change color only.
 - **Preview-and-apply:** a ghost button whose click applies what hovering it previews (Take, Add support, a mod tier, a check-up action) turns its border and text `amber` on hover, with `amber-wash` behind where it has a fill.
@@ -490,7 +491,7 @@ The app was built before these rules were written down, and in the places below 
 - `ImportDialog.svelte:156`, `StartGuide.svelte:282`: fields in these two dialogs focus to a `gold-dim` border; every other field focuses to `ink-3`.
 
 **Primary buttons**
-- `GameData.svelte:43,64`: the filled gold button (Restart now, or Sync when no restart is waiting) sits in a body row, never two at once; the footer (`GameData.svelte:120-123`) has ghosts only.
+- `GameData.svelte:45,67,103`: the filled gold button sits in a body row, never two at once: Update and restart when a new Doryani is out, otherwise Restart now when a synced Path of Building is waiting, otherwise Sync; the footer (`GameData.svelte:161-170`) has ghosts only.
 - `tree/Planner.svelte:336-338`, `items/TradeSearch.svelte:395`, `VersusTab.svelte:513`: three classes named `primary` that are gold outlines, each styled differently, outside any dialog.
 - `StartReview.svelte:33`: the review bar's buttons are 28px with 0 12px, against 32px with 0 14px in dialog footers.
 - No filled primary has a hover state.
@@ -515,7 +516,7 @@ The app was built before these rules were written down, and in the places below 
 - Switch track radius is written three ways for the same shape: 999px (`CharacterPanel.svelte:297`), 9px (`SettingsMenu.svelte:107`), 7px (`skills/SkillsTab.svelte:227`).
 
 **Motion**
-- `GameData.svelte:163`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:164` pulses with `1.2s ease-in-out`.
+- `GameData.svelte:209`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:210` pulses with `1.2s ease-in-out`.
 - `app.css:140`: the spinner turns at `0.9s linear`.
 - `items/TradeSearch.svelte:403`: an opacity transition with no easing named.
 - `skills/SkillSuggestions.svelte`: the amber mark on the row a check-up link lands on fades out over 500ms on `ease-in-out` instead of vanishing (a layer of its own under the row, so the row's hover keeps the house 120ms).

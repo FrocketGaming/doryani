@@ -166,13 +166,22 @@ Guide: [Builds](docs/guide/builds.md#compare-builds). The Compare builds tab.
 | Someone else's build beside yours | Paste a code or link (with or without its https://): both equipment frames side by side, PoB's numbers for both with the difference, skills and supports, the configuration settings that differ, and the keystones and notables only one has. Their build is never saved. Needs the engine for the numbers. | `ui/VersusTab.svelte`, `ui/versus.svelte.ts`, `core/session/import_export.rs` (`versus_load`, `versus_get`, `versus_clear`) | `core:import` |
 | Try and copy their item | Hover a slot to see what their item would do in your build, click to pin the two, and copy theirs to yours. Needs the engine. | `ui/VersusTab.svelte`, `ui/items/compare.svelte.ts`, `engine/lua/preview.rs` | `engine:preview` |
 
+## Doryani updates
+
+Guide: [Doryani updates](docs/guide/doryani-updates.md). Desktop only.
+
+| Feature | What it does | Code | Tests |
+|---|---|---|---|
+| Find a newer Doryani | A few seconds after start the app asks GitHub for a newer published release (a draft is never offered), then says **Doryani 0.2.0 is out.** in the message line (with **What's new**), and the tab bar flags it. Can be switched off; **Check now** asks on the spot and **Don't flag Doryani 0.2.0** silences one version. The Doryani section of the **Doryani and game data** panel shows the release's own notes, without its install steps. | `shell/commands/app_update.rs` (`app_update_check`, `whats_new`), `ui/updates.svelte.ts` (`appUpdate`), `ui/GameData.svelte`, `ui/App.svelte` | `shell/commands/app_update.rs` (`the_install_steps_are_left_out_of_what_s_new`) |
+| Update and restart | Only on a click: downloads the installer, checks it against the public key built into the app (a download that doesn't match is not run), installs it and opens Doryani again. Releases are signed by the Release workflow. | `shell/commands/app_update.rs` (`app_update_install`), `src-tauri/tauri.conf.json` (`plugins.updater`), `.github/workflows/release.yml` | None |
+
 ## Game data updates
 
 Guide: [Game data updates](docs/guide/game-data.md). Desktop only.
 
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
-| Check for a newer Path of Building | A few seconds after start the app asks GitHub whether PoB has a newer commit, and the tab bar says **PoB update available**. Can be switched off; **Check now** asks on the spot and **Don't flag this version** silences one PoB version. | `shell/sync.rs`, `shell/commands/updates.rs` (`gamedata_check`, `gamedata_settings`), `ui/updates.svelte.ts`, `ui/GameData.svelte` | None |
+| Check for a newer Path of Building | A few seconds after start the app asks GitHub whether PoB has a newer commit, and the tab bar says **PoB update available**. Can be switched off; **Check now** asks on the spot and **Don't flag this Path of Building** silences one PoB version. | `shell/sync.rs`, `shell/commands/updates.rs` (`gamedata_check`, `gamedata_settings`), `ui/updates.svelte.ts`, `ui/GameData.svelte` | None |
 | Sync | Only on a click: downloads the PoB files that changed and rebuilds the trees, items and gems with the extractor built into the app. | `shell/sync.rs`, `shell/commands/updates.rs` (`gamedata_sync`), `crates/pob-data/`, `ui/GameData.svelte` | `shell/sync_tests.rs` |
 | Proved before use | The new data has to load, PoB has to calculate with it, test builds have to round-trip, and the open build has to calculate; otherwise nothing changes. | `shell/sync.rs` | `shell/sync_tests.rs` |
 | Sets and going back | New data takes effect at the next start (**Restart now**). The panel can return to the previous data or the installed data; a set that fails to load is dropped. "Released versions only" follows PoB's release branch. | `shell/gamedata.rs`, `shell/commands/updates.rs` (`gamedata_use`, `restart_app`), `ui/GameData.svelte` | `shell/gamedata_tests.rs` |
@@ -220,7 +229,7 @@ Not features a player sees, but what keeps the features true. Details in [docs/d
 | `node scripts/drive-app.mjs` | Starts the built desktop app (or, with `start dev`, a development copy that shows `src/` as it is saved, for reviewing a change only to `src/`, whose pictures go in the proof folder only while `src/` has nothing uncommitted) with the player's builds copied aside, sends it real mouse and keyboard input, reads its screen and takes pictures, one step a call or several from a file (`run`), then closes it and puts the builds back. What the `reviewer`, `playtester` and `designer` agents test the app with. | `scripts/drive-app.mjs` |
 | `node scripts/proof.mjs` | Keeps the pictures that prove a change in a folder for each issue outside the repository, each with a note and its details (theme, window size, before or after, who took it), with what the issue's problem was and what the fix is, and the agents' recorded verdicts. Shows them in one page served on this machine, a pull request at a time, with a bar frozen at the top that links to the change's feedback and each of its issues, with each issue's state and labels, CI and the verdicts with their reasons (or which agent is still at work, since when), and one Feedback section per change, gathering every issue's designer suggestions and playtester dislikes above the issues, each with its picture and a box the owner ticks to have it built; the owner accepts a change there, which merges its pull request (or, where only the playtester's "It partly worked" holds it back, accepts it with that limitation), or sends it back with a note. Deletes an issue's pictures, or those of every merged change at once, from that page; an issue's from the command line. | `scripts/proof.mjs`; checked by `node scripts/proof.test.mjs` (run in CI) against `scripts/proof.test-gh.mjs`, a stand-in for `gh` |
 | CI | On every push to `main` and every pull request: the Rust tests, the WebAssembly core, the proof gallery script's check, the frontend's types and build. It leaves out the desktop shell's crate, so `shell/gamedata_tests.rs` and `shell/sync_tests.rs` only run locally (`cargo test --release -p doryani`). | `.github/workflows/ci.yml` |
-| Release | Builds the Windows installer from a `v*` tag and attaches it to a draft release. | `.github/workflows/release.yml` |
+| Release | Builds the Windows installer from a `v*` tag, signs it for the in-app updater (with the key in the repository secrets), and attaches it with `latest.json` to a draft release. | `.github/workflows/release.yml` |
 
 ## Not built yet
 

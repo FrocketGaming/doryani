@@ -18,7 +18,7 @@
   import GemTooltip from "./lib/skills/GemTooltip.svelte";
   import TermTooltip from "./lib/TermTooltip.svelte";
   import GameData from "./lib/GameData.svelte";
-  import { gameData } from "./lib/updates.svelte";
+  import { appUpdate, gameData } from "./lib/updates.svelte";
 
   const tabs = [
     { id: "tree", label: "Build", ready: true },
@@ -34,6 +34,8 @@
   onMount(() => {
     app.load();
     gameData.start();
+    // A newer Doryani: said once in the message line; the tab bar keeps the flag.
+    appUpdate.start((r) => app.tell(`Doryani ${r.version} is out.`, { label: "What's new", run: async () => void (gameData.open = true) }));
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
       // Undo and redo for the build. A text field keeps its own while it holds typing that isn't
@@ -182,10 +184,11 @@
     {#if app.view}
       {#if gameData.status}
         <!-- Desktop app: the label opens the Game data panel, and flags a newer Path of Building. -->
-        <button class="ver data" onclick={() => (gameData.open = true)} title="Game data: which Path of Building this is, and updates">
+        <button class="ver data" onclick={() => (gameData.open = true)} title="Doryani and game data: versions, and updates">
           Passive tree {app.view.treeVersion.replace("_", ".")}
           {#if gameData.status.syncing}<span class="flag">Syncing…</span>
           {:else if gameData.status.next}<span class="flag">Restart to update</span>
+          {:else if appUpdate.flagged}<span class="flag">Doryani {appUpdate.found?.version} is out</span>
           {:else if gameData.flagged}<span class="flag">PoB update available</span>{/if}
         </button>
       {:else}
