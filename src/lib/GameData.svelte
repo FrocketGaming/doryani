@@ -42,7 +42,7 @@
         {#if s.next}
           <div class="row ready">
             <p><Check size={14} /><span>After a restart: Path of Building <b>{s.next.pob.label}</b> ({where(s.next.source)}).</span></p>
-            <button class="primary" onclick={() => gd.restart()}>Restart now</button>
+            <button class={au.found ? "ghost" : "primary"} onclick={() => gd.restart()}>Restart now</button>
           </div>
         {/if}
       </section>
@@ -100,7 +100,7 @@
               Path of Building <b>{s.available.pob.label}</b> is available: {s.available.ahead} {s.available.ahead === 1 ? "change" : "changes"} newer than yours.
               {#if s.available.dismissed}<span class="quiet">Not flagged.</span>{/if}
             </p>
-            <button class={s.next ? "ghost" : "primary"} onclick={() => gd.sync()} disabled={!s.canSync}><Download size={14} />Sync</button>
+            <button class={s.next || au.found ? "ghost" : "primary"} onclick={() => gd.sync()} disabled={!s.canSync}><Download size={14} />Sync</button>
           </div>
         {:else}
           <div class="row">
