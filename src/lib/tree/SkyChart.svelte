@@ -214,9 +214,12 @@
     : n.kind === "keystone" ? { icon: 0.93, frame: 1.36 }
     : { icon: 0.88, frame: 1.29 };
   const STATE = { unalloc: 0, path: 1, alloc: 2 } as const;
+  /** Whose frame an ascendancy passive wears: the chosen ascendancy's where it is one of its
+   *  variants (a Lich passive in an Abyssal Lich build wears the Abyssal Lich's, as in PoB). */
+  const frameAsc = (n: TreeNode) => (app.asc && n.variants?.some((v) => v.ascendancy === app.asc) ? app.asc : n.ascendancy);
   /** The game's name for a passive's frame in a state: not taken, on the path, taken. */
   const frameName = (n: TreeNode, state: 0 | 1 | 2) =>
-    n.ascendancy ? `${n.ascendancy}Frame${n.kind === "notable" ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`
+    n.ascendancy ? `${frameAsc(n)}Frame${n.kind === "notable" ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`
     : n.kind === "notable" ? `NotableFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : n.kind === "keystone" ? `KeystoneFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state];
@@ -566,9 +569,10 @@
         // What the frame can't carry: a passive taken in a weapon set (its set's color), one only
         // the compared build has (theirs). Taken in the main set is the frame's own gold. Traced,
         // the path, plans and compare's own differences have their rings below, so none is drawn
-        // twice (a set passive the other build lacks gets compare's ring, not this one too).
+        // twice (a set passive the other build lacks gets compare's ring, in its set's color, not
+        // this one too; one both builds have keeps this one).
         const set = on ? mineColor(mySet.get(n.id)) : null;
-        const mark = set && set !== C.gold && !theirs ? set : onlyTheirs ? theirColor(theirSet?.get(n.id)) : null;
+        const mark = set && set !== C.gold && !(theirs && !theirs.has(n.id)) ? set : onlyTheirs ? theirColor(theirSet?.get(n.id)) : null;
         if (mark) {
           ctx.strokeStyle = mark;
           ctx.lineWidth = Math.max(2, r * 0.16);
@@ -715,7 +719,7 @@
     // What a class name should not sit on: the allocated stars (not the starts themselves) and
     // the allocated links, as points along each in screen space.
     const lit: [number, number, number][] = [];
-    for (const n of stars) if (n.kind !== "classStart" && alloc.has(n.id)) lit.push([sx(n.x), sy(n.y), starR(n) + 1]);
+    for (const n of stars) if (n.kind !== "classStart" && alloc.has(n.id)) lit.push([sx(n.x), sy(n.y), edgeR(n) + 1]);
     for (const g of segs) {
       if (!alloc.has(g.a) || !alloc.has(g.b)) continue;
       const a = byId.get(g.a), b = byId.get(g.b);
@@ -813,8 +817,8 @@
     // Star names in serif italic. Other stars are obstacles, so a name never covers one.
     const discs: [number, number, number, number, number][] = [];
     for (const n of stars) {
-      const r = starR(n);
-      if (r < 2.5) continue;
+      if (starR(n) < 2.5) continue;
+      const r = edgeR(n);
       const x = sx(n.x), y = sy(n.y);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       discs.push([x - r, y - r, x + r, y + r, n.id]);
