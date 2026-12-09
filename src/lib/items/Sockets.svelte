@@ -102,7 +102,7 @@
     {#if item.jewelSockets}
       <p class="hint">
         {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
-        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink held" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: equip it to socket jewels in {item.jewelSockets === 1 ? "it" : "them"}.{/if}
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}{@const rarity = app.view?.build.gear.items[j.item]?.rarity}<button class="jlink held" style:color={rarity ? rarityColor(rarity) : null} onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: equip it to socket jewels in {item.jewelSockets === 1 ? "it" : "them"}.{/if}
       </p>
       {#if spare.length}
         <p class="hint spare">
