@@ -122,11 +122,16 @@ fn plain_line(line: &str, in_comment: &mut bool) -> Option<String> {
     }
     let indent = line.len() - line.trim_start().len();
     let body = line.trim_start();
-    if matches!(body.trim_end(), "---" | "***" | "___") {
+    // A rule: three or more of one of - * _, spaces allowed between ("---", "- - -").
+    let marks: Vec<char> = body.chars().filter(|c| !c.is_whitespace()).collect();
+    if marks.len() >= 3 && matches!(marks[0], '-' | '*' | '_') && marks.iter().all(|&c| c == marks[0]) {
         return None;
     }
-    let body = if body.starts_with('#') {
-        body.trim_start_matches('#').trim_start().to_owned()
+    // A heading's #s are followed by a space (or end the line); "#123" is not a heading.
+    let hashes = body.len() - body.trim_start_matches('#').len();
+    let heading = hashes > 0 && body[hashes..].chars().next().is_none_or(|c| c == ' ');
+    let body = if heading {
+        body[hashes..].trim_start().to_owned()
     } else if let Some(rest) = body.strip_prefix("- ").or_else(|| body.strip_prefix("* ")).or_else(|| body.strip_prefix("+ ")) {
         format!("{}• {}", " ".repeat(indent), rest)
     } else {
@@ -142,8 +147,24 @@ fn inline(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text.as_str();
     while let Some(open) = rest.find('[') {
-        let Some(close) = rest[open..].find("](").map(|i| open + i) else { break };
-        let Some(end) = rest[close..].find(')').map(|i| close + i) else { break };
+        // A link is [words] straight followed by (address); a bracket that isn't one stays.
+        let link = rest[open..].find(']').map(|i| open + i).filter(|&close| rest[close + 1..].starts_with('(')).and_then(|close| {
+            // The address ends at the ) that closes its (, so an address with brackets of its own stays whole.
+            let mut depth = 0;
+            rest[close + 1..].char_indices().find_map(|(i, c)| {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then_some((close, close + 1 + i))
+            })
+        });
+        let Some((close, end)) = link else {
+            out.push_str(&rest[..=open]);
+            rest = &rest[open + 1..];
+            continue;
+        };
         let before = &rest[..open];
         out.push_str(before.strip_suffix('!').unwrap_or(before));
         out.push_str(&rest[open + 1..close]);
@@ -196,6 +217,17 @@ mod tests {
         assert_eq!(
             whats_new(notes),
             "What's new\n\n• The third ring for the Ritualist.\n  • See the guide.\n\nRing Full Changelog: v0.1.5...v0.1.6"
+        );
+    }
+
+    #[test]
+    fn what_s_new_keeps_what_only_looks_like_markdown() {
+        // A bracket that isn't a link, a link whose address has brackets, an issue number at the
+        // start of a line, and a rule with spaces.
+        let notes = "Fixed [PoE2] import, see [docs](https://x).\nSee [the wiki](https://w/Foo_(bar)) too.\n#123 is fixed.\n#\n- - -\nThe end [";
+        assert_eq!(
+            whats_new(notes),
+            "Fixed [PoE2] import, see docs.\nSee the wiki too.\n#123 is fixed.\n\nThe end ["
         );
     }
 }
