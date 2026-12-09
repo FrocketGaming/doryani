@@ -123,8 +123,9 @@ fn main() {
     // writes anything, brings the first one's window forward and exits. Two copies on the same
     // data could read a synced set again at once and drop it. Registered first, as the plugin
     // asks. A test run's copy (DORYANI_DATA_DIR) has data of its own, so copies on different
-    // runs, and the player's own Doryani beside them, don't stop each other; one can ask for it
-    // (DORYANI_ONE_INSTANCE=1) to test it on its copy.
+    // runs, and the player's own Doryani beside them, don't stop each other. A run can ask for it
+    // (DORYANI_ONE_INSTANCE=1) to test it, with the player's own Doryani closed: the lock is one
+    // per app, not per data folder, so with it open the flagged run is the second copy.
     if std::env::var_os("DORYANI_DATA_DIR").is_none() || std::env::var_os("DORYANI_ONE_INSTANCE").is_some() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
