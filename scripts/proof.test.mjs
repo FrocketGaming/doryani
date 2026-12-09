@@ -87,7 +87,10 @@ const port = 4400 + Math.floor(Math.random() * 400);
 const server = spawn(process.execPath, [script, "open", String(port), "--here"], { env, stdio: ["ignore", "pipe", "pipe"] });
 await new Promise((resolve) => server.stdout.once("data", resolve));
 const base = `http://127.0.0.1:${port}`;
-const get = async () => (await fetch(base)).text();
+// The checks below look at every change, as "Show all" lists them; `mine` is the page as it opens,
+// with only what needs the owner (#486).
+const get = async () => (await fetch(`${base}/?all=1`)).text();
+const mine = async () => (await fetch(base)).text();
 const post = async (url, token, body = "") => {
   const answer = await fetch(base + url, { method: "POST", headers: { "X-Proof-Token": token }, body });
   return [answer.status, await answer.text()];
@@ -99,6 +102,11 @@ try {
   check("page: the problem and the fix come before the issue's pictures", html.indexOf("<dt>The problem</dt>") < html.indexOf('src="/img/7/01-first.png"'));
   check("page: a verdict's note shows line by line under it, escaped", html.includes('<p class="why">The name still lies on gold &lt;b&gt;.</p><p class="why">Only at the far zoom (picture 04).</p>'));
   check("page: not ready, accept disabled", html.includes('<button class="accept" disabled>') && html.includes("Not ready to accept"));
+  {
+    const own = await mine();
+    check("page as it opens: nothing that needs no one is listed", own.includes("Nothing needs you right now.") && !own.includes('id="pr-20"') && !own.includes('id="pr-19"') && !own.includes('id="c-5"') && /\d+ other changes need nothing from you.*href="\/\?all=1">Show all</.test(own), own.slice(own.indexOf("<nav>"), own.indexOf("</nav>")));
+    check("page with all: everything is listed, with the way back", html.includes('id="pr-20"') && html.includes('id="pr-19"') && html.includes('id="c-5"') && html.includes('<a href="/">Show only what needs you</a>'));
+  }
   check("page: note comes before its picture", html.indexOf("The fixed screen: look at the edge") > 0 && html.indexOf("The fixed screen: look at the edge") < html.indexOf('<img loading="lazy" src="/img/7/01-first.png"'));
   check("page: details shown", html.includes("Step 1 · After the change · Dark theme · 1442 x 880 window · taken by the playtester"));
   check("page: a picture taken by whoever made the change says so", html.includes("taken by whoever made the change"));
@@ -116,6 +124,10 @@ try {
   run("verdict", "8", "designer", "Not needed", "--note", "Nothing on screen changes for it", "--commit", HEAD);
   html = await get();
   check("page: ready, accept offered", html.includes(`data-url="/accept/20?head=${HEAD}"`) && html.includes("Ready for you"));
+  {
+    const own = await mine();
+    check("page as it opens: a change ready to accept is listed, the rest are not", own.includes(`data-url="/accept/20?head=${HEAD}"`) && !own.includes('id="pr-19"') && !own.includes('id="c-5"') && !own.includes("Nothing needs you"));
+  }
   // A verdict recorded with a short ID of the head is on the head, not stale (#256).
   run("verdict", "7,8", "reviewer", "Done and working", "--commit", HEAD.slice(0, 7));
   html = await get();
@@ -301,7 +313,7 @@ try {
   fs.writeFileSync(path.join(proof, "9", "about.json"), JSON.stringify({ problem: ["x"], fix: 4 }));
   run("verdict", "77", "reviewer", "Done and working", "--commit", E);
   prs([open(40, [77]), open(41, [5])]);
-  const shaped = await fetch(base);
+  const shaped = await fetch(`${base}/?all=1`);
   html = await shaped.text();
   status = run("status").out;
   check("files of the wrong shape do not take the page down", shaped.status === 200 && html.includes("Not given for this picture: theme, window size, who took it.") && status.includes("No reviewer verdict is recorded for #5."), `${shaped.status} ${status}`);

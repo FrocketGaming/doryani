@@ -1142,9 +1142,18 @@ function jumpBar(change, hub, fbId, issueId) {
   return `<div class="jump"><span class="which">${esc(which)}</span><span class="keys" title="Press [ and ] to step back and forward through these"><kbd>[</kbd><kbd>]</kbd></span>${links.filter(Boolean).join("")}</div>`;
 }
 
-/** The whole gallery as one page. */
-function page(hub, token) {
-  const all = changes(hub);
+/** Whether a change asks something of the owner: an open pull request they can accept now
+ *  (ready, ready but for their own send-back, or short only by the playtester's partial pass). */
+function needsOwner(change) {
+  return change.pr?.state === "OPEN" && (change.status === "ready" || change.backOnly || change.limited);
+}
+
+/** The whole gallery as one page: by default only the changes that need the owner, with the rest
+ *  (merged, still being checked, pictures no pull request closes) a link away. */
+function page(hub, token, showAll = false) {
+  const every = changes(hub);
+  const all = showAll ? every : every.filter(needsOwner);
+  const others = every.length - all.length;
   const folders = issues();
   const total = folders.reduce((sum, issue) => sum + folderSize(path.join(ROOT, issue.key)), 0);
   const anchor = (change) => (change.pr ? `pr-${change.pr.number}` : `c-${change.issues[0].key}`);
@@ -1171,8 +1180,14 @@ function page(hub, token) {
       return `<section id="${esc(anchor(change))}">${top}${jumpBar(change, hub, fbId, issueId)}${state}${decide}${feedbackSection(change, hub, fbId)}${change.issues.map((issue) => issueBlock(issue, hub, fbId, issueId(issue))).join("")}</section>`;
     })
     .join("");
+  const otherLine = showAll
+    ? `<p class="others"><a href="/">Show only what needs you</a></p>`
+    : others
+      ? `<p class="others">${count(others, "other change")} need${others === 1 ? "s" : ""} nothing from you (merged, still being checked, or pictures no pull request closes). <a href="/?all=1">Show all</a></p>`
+      : "";
+  const empty = showAll || !every.length ? '<p class="empty">No pictures yet. Save them in the folder that <code>node scripts/proof.mjs dir &lt;issue&gt;</code> prints.</p>' : '<p class="empty">Nothing needs you right now.</p>';
   const problem = hub.error ? `<p class="problem">GitHub could not be asked (${esc(hub.error)}), so issues show without their state and nothing can be accepted. Reload to try again.</p>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doryani proof pictures</title><style>${STYLE}</style></head><body><nav><h1>Proof pictures</h1><p>${count(all.length, "change")} · ${count(folders.length, "issue")} · ${human(total)}<br>${esc(ROOT)}</p>${nav}</nav><main>${problem}${sections || '<p class="empty">No pictures yet. Save them in the folder that <code>node scripts/proof.mjs dir &lt;issue&gt;</code> prints.</p>'}</main><script>const TOKEN = ${JSON.stringify(token)};${SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doryani proof pictures</title><style>${STYLE}</style></head><body><nav><h1>Proof pictures</h1><p>${count(all.length, "change")} · ${count(folders.length, "issue")} · ${human(total)}<br>${esc(ROOT)}</p>${nav}${otherLine}</nav><main>${problem}${sections || empty}</main><script>const TOKEN = ${JSON.stringify(token)};${SCRIPT}</script></body></html>`;
 }
 
 /** The feedback ticked on an open pull request's latest commit: nothing has been pushed since it
@@ -1272,7 +1287,7 @@ function serve(port) {
     } catch {
       return send(400, "text/plain", "Bad address.");
     }
-    if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(await github(), token));
+    if (request.method === "GET" && parts.length === 0) return send(200, "text/html; charset=utf-8", page(await github(), token, new URL(request.url, "http://x").searchParams.get("all") === "1"));
     if (request.method === "GET" && parts.length === 1 && parts[0] === "favicon.ico") return send(204, "text/plain", "");
     if (request.method === "GET" && (parts[0] === "img" || parts[0] === "fb") && parts.length === 3) {
       const [key, name] = [issueKey(parts[1]), pictureName(parts[2])];
