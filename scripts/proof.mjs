@@ -533,6 +533,9 @@ function changes(hub, unpictured = false) {
     // Shown for its feedback alone, a change with no pictures is still not the owner's to accept.
     if (change.status === "bare") change.waits.push("No proof pictures are saved for it yet: a change to the app needs its pictures first.");
     change.limited = change.status === "waiting" ? onlyPartly(change) : false;
+    // Everything has passed, and only the owner's own send-back holds it: the owner may accept it
+    // over that, once what it was sent back for is dealt with, with no new commit needed.
+    change.backOnly = change.status === "waiting" && change.waits.length > 0 && change.waits.every((w) => w.startsWith("You sent it back: "));
   }
   const rank = { ready: 0, waiting: 1, bare: 2, none: 3, merged: 4 };
   return list.sort((a, b) => rank[a.status] - rank[b.status]);
@@ -1044,6 +1047,10 @@ function decision(change) {
     const said = old ? `CI has passed and every agent has a passing verdict, but not all on this commit. <span class="old">${esc(old)}</span>` : "CI and every agent have passed it.";
     return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}" data-ask="Accept this change? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.${old ? ` ${esc(old)}` : ""}">Accept change</button>${sendBack}<p class="waits">${said} ${unbuilt}Look through the pictures, then accept it or send it back. ${earlier}</p></div>`;
   }
+  if (change.backOnly) {
+    const back = sentBack(pr.number);
+    return `<div class="decide"><button class="accept" data-done="1" data-url="/accept/${pr.number}?head=${esc(pr.head)}&amp;withdraw=1" data-ask="Accept this change over your send-back (&quot;${esc(back?.note ?? "")}&quot;)? Pull request #${pr.number} is merged into main${pr.fork ? "" : " and its branch is deleted on GitHub"}.">Accept change</button>${sendBack}<p class="waits">CI and every agent have passed it. You sent it back: ${esc(back?.note ?? "")} If that is dealt with, accept it; your note is cleared. ${unbuilt}</p></div>`;
+  }
   if (change.limited) {
     const old = staleNote(change);
     const limits = change.waits.join("\n");
@@ -1111,14 +1118,14 @@ function unbuiltTicks(change) {
 }
 
 /** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
-async function accept(number, head, limited = false, anyway = "") {
+async function accept(number, head, limited = false, anyway = "", withdraw = false) {
   const hub = await github();
   if (hub.error) return [502, `GitHub could not be asked: ${hub.error}`];
   const change = changes(hub).find((c) => c.pr?.number === number);
   if (!change) return [404, `Pull request #${number} is not one of the changes shown here.`];
   if (change.pr.state !== "OPEN") return [409, `Pull request #${number} is already ${change.pr.state.toLowerCase()}.`];
   if (change.pr.head !== head) return [409, "The pull request has a new commit since this page was loaded. Reload and look again."];
-  if (change.status === "bare" || (change.waits.length && !(limited && change.limited))) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
+  if (change.status === "bare" || (change.waits.length && !(limited && change.limited) && !(withdraw && change.backOnly))) return [409, `Not ready to accept:\n${change.waits.join("\n")}`];
   // Feedback ticked on this commit with nothing pushed since is likely still being built, and
   // merging now would leave it out: the page asks first, and accepts anyway only when told to.
   // `anyway` is "1" for all of them, or the items the page already named in its question
@@ -1248,7 +1255,7 @@ function serve(port) {
       if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(head)) return send(400, "text/plain", "Not a pull request.");
       if (parts[0] === "accept") {
         const query = new URL(request.url, "http://x").searchParams;
-        const [status, said] = await accept(number, head, query.get("limited") === "1", query.get("anyway") ?? "");
+        const [status, said] = await accept(number, head, query.get("limited") === "1", query.get("anyway") ?? "", query.get("withdraw") === "1");
         return send(status, "text/plain; charset=utf-8", said);
       }
       let note = "";
@@ -1528,6 +1535,7 @@ else if (command === "dir") {
     console.log(`${STATUS[change.status].padEnd(16)} ${change.pr ? `pull request #${change.pr.number}`.padEnd(20) : "".padEnd(20)} ${names}`);
     for (const wait of change.waits) console.log(`${"".padEnd(16)}   ${wait}`);
     if (change.limited) console.log(`${"".padEnd(16)}   Only this holds it back: you can accept it with this limitation in the gallery.`);
+    if (change.backOnly) console.log(`${"".padEnd(16)}   Only your send-back holds it back: once that is dealt with, you can accept it over it in the gallery.`);
     if (change.status === "ready" && change.stale.length) console.log(`${"".padEnd(16)}   Note: ${staleNote(change)}`);
     const back = change.pr ? sentBack(change.pr.number) : null;
     if (back && change.pr.state === "OPEN" && back.head !== change.pr.head) console.log(`${"".padEnd(16)}   Sent back earlier, before the latest commit: ${back.note}`);

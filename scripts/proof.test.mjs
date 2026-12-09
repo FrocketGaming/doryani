@@ -155,9 +155,18 @@ try {
   check("send back needs a note", (await post(`/sendback/20?head=${HEAD}`, token, "  "))[0] === 400);
   check("send back", (await post(`/sendback/20?head=${HEAD}`, token, "Make the edge\nlighter"))[0] === 200);
   html = await get();
-  check("page: sent back blocks accepting", html.includes("You sent it back: Make the edge lighter") && html.includes('<button class="accept" disabled>'));
-  check("status shows the note", run("status").out.includes("You sent it back: Make the edge lighter"));
+  // With everything else passed, only the owner's own send-back holds it: accepting over it is
+  // offered (it clears the note), and a plain accept is still refused.
+  check("page: sent back with all passed offers accepting over it", html.includes("You sent it back: Make the edge lighter") && html.includes(`data-url="/accept/20?head=${HEAD}&amp;withdraw=1"`) && !html.includes('<button class="accept" disabled>'));
+  check("status shows the note", run("status").out.includes("You sent it back: Make the edge lighter") && run("status").out.includes("Only your send-back holds it back"));
   check("accept refused while sent back", (await post(`/accept/20?head=${HEAD}`, token))[0] === 409 && !log().includes("pr merge"));
+  // Anything else holding it back keeps accepting off, send-back or not.
+  const backAndCi = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  backAndCi.prs[0].statusCheckRollup = [{ status: "COMPLETED", conclusion: "FAILURE" }];
+  fs.writeFileSync(stateFile, JSON.stringify(backAndCi));
+  check("sent back and CI failed: accepting over it is refused", (await get()).includes('<button class="accept" disabled>') && (await post(`/accept/20?head=${HEAD}&withdraw=1`, token))[0] === 409 && !log().includes("pr merge"));
+  backAndCi.prs[0].statusCheckRollup = [{ status: "COMPLETED", conclusion: "SUCCESS" }];
+  fs.writeFileSync(stateFile, JSON.stringify(backAndCi));
   // A new commit clears it; the verdicts then read as given before the latest commit.
   const NEW = "d".repeat(40);
   let state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
