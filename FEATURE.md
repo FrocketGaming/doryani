@@ -175,6 +175,7 @@ Guide: [Game data updates](docs/guide/game-data.md). Desktop only.
 | Sync | Only on a click: downloads the PoB files that changed and rebuilds the trees, items and gems with the extractor built into the app. | `shell/sync.rs`, `shell/commands/updates.rs` (`gamedata_sync`), `crates/pob-data/`, `ui/GameData.svelte` | `shell/sync_tests.rs` |
 | Proved before use | The new data has to load, PoB has to calculate with it, test builds have to round-trip, and the open build has to calculate; otherwise nothing changes. | `shell/sync.rs` | `shell/sync_tests.rs` |
 | Sets and going back | New data takes effect at the next start (**Restart now**). The panel can return to the previous data or the installed data; a set that fails to load is dropped. "Released versions only" follows PoB's release branch. | `shell/gamedata.rs`, `shell/commands/updates.rs` (`gamedata_use`, `restart_app`), `ui/GameData.svelte` | `shell/gamedata_tests.rs` |
+| Read again after an update | A set records the Doryani that extracted it. One another version made is read again from its own PoB files at the next start, with this version's extractor, so that it has what this version reads (a minion skill's minion types, for one). Nothing downloads; a set that can't be read again is dropped for the installed data. | `shell/gamedata.rs` (`load`, `MADE_BY`), `shell/sync.rs` (`reread`) | `shell/sync_tests.rs` |
 
 ## The interface
 

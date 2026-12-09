@@ -6,7 +6,8 @@
 //! ```text
 //! gamedata/state.json            which set to use, the one before it, settings
 //! gamedata/sets/<commit>/pob/    PoB's engine files, with VERSION and INDEX
-//!                       /data/   tree-<version>.json, items.json, skills.json
+//!                       /data/   tree-<version>.json, items.json, skills.json, and MADE_BY: the
+//!                                Doryani that extracted them (another's set is read again)
 //!                       /tree/<version>/   tree art, only when it differs from the built-in art
 //! ```
 //!
@@ -62,6 +63,12 @@ pub fn version_key(version: &str) -> Option<(u32, u32)> {
     Some((a.parse().ok()?, b.parse().ok()?))
 }
 
+/// This Doryani, as a set records the one that extracted its data. A set another one made is
+/// read again from its own PoB files before it is used (`sync::reread`): the extractor learns
+/// things between versions, and a set extracted before it did lacks them (a minion skill's
+/// minion types, without which a minion skill is offered only some of its supports: #495).
+pub const MADE_BY: &str = env!("CARGO_PKG_VERSION");
+
 /// A set's JSON, as text.
 #[derive(Clone, Default)]
 pub struct Texts {
@@ -102,6 +109,7 @@ impl Texts {
         Ok(Texts { trees, items: read("items.json")?, skills: read("skills.json")? })
     }
 
+    /// Write a set's `data/` folder, saying which Doryani extracted it (`MADE_BY`).
     pub fn write(&self, set_dir: &Path) -> Result<(), String> {
         let data = set_dir.join("data");
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
@@ -110,7 +118,14 @@ impl Texts {
             write(format!("tree-{v}.json"), json)?;
         }
         write("items.json".into(), &self.items)?;
-        write("skills.json".into(), &self.skills)
+        write("skills.json".into(), &self.skills)?;
+        write("MADE_BY".into(), MADE_BY)
+    }
+
+    /// The Doryani that extracted a set's data, as its `data/MADE_BY` says; none for a set made
+    /// before sets said so.
+    pub fn made_by(set_dir: &Path) -> Option<String> {
+        std::fs::read_to_string(set_dir.join("data").join("MADE_BY")).ok().map(|t| t.trim().to_owned())
     }
 
     pub fn tree(&self, version: &str) -> Option<&str> {
@@ -232,7 +247,7 @@ fn with_set_art(mut texts: Texts, id: &str, set_dir: &Path) -> Texts {
 
 /// The socket sheet of the built-in tree `version`, its file given in full (`/tree/<version>/…`)
 /// so that it loads from the built-in art whatever the borrowing tree's own art base.
-fn built_in_sockets(version: &str) -> Option<serde_json::Value> {
+pub(crate) fn built_in_sockets(version: &str) -> Option<serde_json::Value> {
     let (_, json) = pob_bundle::TREES.iter().find(|(v, _)| *v == version)?;
     let tree = serde_json::from_str::<serde_json::Value>(json).ok()?;
     let art = &tree["art"];
@@ -313,12 +328,20 @@ impl GameDataState {
 }
 
 /// Load the game data to run on: the active set, or the built-in one when there is none or it
-/// doesn't load (it is then marked bad). Returns the data, the set used, and what went wrong.
+/// doesn't load (it is then marked bad). A set an earlier (or later) Doryani extracted is read
+/// again first, and is marked bad if that fails. Returns the data, the set used, and what went
+/// wrong.
 pub fn load(store: Option<&Store>) -> (GameData<'static>, Option<(String, PathBuf)>, Option<String>) {
     let builtin = || leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
     let Some((store, (id, dir))) = store.and_then(|s| Some((s, s.active()?))) else {
         return (builtin(), None, None);
     };
+    if Texts::made_by(&dir).as_deref() != Some(MADE_BY) {
+        if let Err(e) = crate::sync::reread(&dir) {
+            store.mark_bad(&id);
+            return (builtin(), None, Some(format!("The synced game data ({id}) was made by another version of Doryani and couldn't be read again ({e}), so Doryani is using the data it was installed with. Sync again for a newer Path of Building.")));
+        }
+    }
     let loaded = Texts::read(&dir).map(|t| with_set_art(t, &id, &dir)).and_then(|t| OwnedGameData::parse(t.trees, t.items, t.skills)).map(|mut data| {
         if let Ok(bundled) = pob_core::items::Items::from_json(pob_bundle::ITEMS_JSON) {
             data.fill_quest_info(&bundled);
