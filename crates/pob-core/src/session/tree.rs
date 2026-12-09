@@ -96,15 +96,16 @@ impl<'a> Session<'a> {
                 let level = after.level;
                 after.skills.sync_tree_skills(self.gems, t, &after.allocated, level);
                 let calc = if toggled { Some(self.values_of(&after)) } else { None };
-                // For PoB's "what if", which keeps every skill group: where the main skill would be
-                // (1-based, among the groups left), when the click takes a passive's group away.
+                // For PoB's "what if", which keeps every skill group: the skill that would be main
+                // when the click takes a passive's group away, as its place (1-based) in the build's
+                // skill list now, so that it holds for any part of the removal (#500).
                 let gone = self.build.skills.groups.iter().any(|g| !after.skills.groups.iter().any(|a| a.id == g.id));
-                let main_after = (toggled && gone)
+                let main_group = (toggled && gone)
                     .then(|| Self::main_skill(&after, &calculate_all(t, Some(self.items), self.gems, &after)))
                     .flatten()
-                    .and_then(|id| after.skills.groups.iter().position(|g| g.id == id))
+                    .and_then(|id| self.build.skills.groups.iter().position(|g| g.id == id))
                     .map(|i| i + 1);
-                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "mainAfter": main_after }).to_string())
+                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "mainGroup": main_group }).to_string())
             }
             // The power heat map's work list: every passive you could take in `set` with its path,
             // nearest first, and every allocated passive (that counts now) with what removing it

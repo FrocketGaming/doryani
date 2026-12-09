@@ -564,8 +564,8 @@ class AppState {
     const active = (this.view.build.gear.weaponSet ?? 0) + 1;
     const counts = (id: number, set = this.weaponSetOf.get(id)) => !set || set === active;
     const addNodes = p.set && p.set !== active ? [] : p.add;
-    // Where the main skill would be when the click takes a passive's skill away (#500).
-    const main = p.mainAfter ? { mainAfter: p.mainAfter } : {};
+    // The skill that would be main when the click takes a passive's skill away (#500).
+    const main = p.mainGroup ? { mainGroup: p.mainGroup } : {};
     const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)), ...main });
     if (seq !== this.hoverSeq || !calc) return;
     this.preview = { ...p, calc, pob: true };

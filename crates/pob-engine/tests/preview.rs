@@ -236,7 +236,7 @@ fn an_emptied_slot_matches_the_build_without_the_item() {
 
 /// Hovering a passive whose skill is the main skill (#500): PoB's "what if" keeps every skill
 /// group, so the preview takes the removed passive's group out and moves the main skill where
-/// Doryani says it would be (`mainAfter`). The result must equal a full calculation after the
+/// Doryani says it would be (`mainGroup`). The result must equal a full calculation after the
 /// click, and differ from the build as it is.
 #[test]
 fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
@@ -254,20 +254,29 @@ fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
     let kelari = gem(&s, "Kelari, the Tainted Sands");
     s.call("add_skill", &json!({ "gem": nova })).unwrap();
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    // Kelari's Deception hangs from Barya of Kelari alone: taking the barya off takes it too, so
+    // the tooltip also asks about the barya on its own, with a skill list the click doesn't leave.
+    s.call("toggle_node", &json!({ "node": 23265 })).unwrap();
     let k = s.build.skills.groups.iter().find(|g| g.active.gem == kelari).unwrap().id;
     s.call("set_main_group", &json!({ "group": k })).unwrap();
     let xml = s.engine_xml();
     let before = engine.calculate(&xml).unwrap();
 
     let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
-    assert!(p["mainAfter"].is_u64(), "{p}");
-    let pv = engine.preview(&xml, &json!({ "removeNodes": p["remove"], "mainAfter": p["mainAfter"] })).unwrap();
+    assert!(p["mainGroup"].is_u64(), "{p}");
+    assert!(p["remove"].as_array().unwrap().len() > 1, "the barya takes its passive with it: {p}");
+    let pv = engine.preview(&xml, &json!({ "removeNodes": p["remove"], "mainGroup": p["mainGroup"] })).unwrap();
+    let alone = engine.preview(&xml, &json!({ "removeNodes": [13289], "mainGroup": p["mainGroup"] })).unwrap();
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
     let real = engine.calculate(&s.engine_xml()).unwrap();
     eprintln!("damage {} → preview {}, after the click {}", num(&before["damage"], "value"), num(&pv, "DPS"), num(&real["damage"], "value"));
     let (a, b) = (num(&pv, "DPS"), num(&real["damage"], "value"));
     assert!((a - b).abs() <= b.abs() * 1e-9, "damage {a} vs {b}");
     assert_ne!(num(&pv, "DPS"), num(&before["damage"], "value"), "the main skill moved, so the damage moves");
+    // On its own the barya leaves Kelari's Deception's skill in the list, and the main skill is
+    // still the one the click would leave (Ice Nova), not whatever sits at its place there.
+    eprintln!("on its own: hit DPS {}", num(&alone, "HitDPS"));
+    assert_eq!(num(&alone, "HitDPS"), num(&real["output"], "TotalDPS"), "Ice Nova's hit, as after the click");
     for k in ["Life", "EnergyShield", "Mana", "Spirit"] {
         assert_eq!(num(&pv, k), num(&real["output"], k), "{k}");
     }

@@ -29,7 +29,8 @@ return function(req)
   end
   -- PoB's "what if" keeps every skill group (its main calculation alone drops a passive's group
   -- when the passive goes): take out the groups of the passives being removed, as the build will
-  -- once the click is made, with the main skill where Doryani says it would then be (#500).
+  -- once the click is made, with the main skill where Doryani says it would then be (#500):
+  -- req.mainGroup is that skill's place in the list as it is.
   local groups = build.skillsTab.socketGroupList
   local kept, dropped = {}, false
   if override.removeNodes then
@@ -42,8 +43,10 @@ return function(req)
   local out
   if dropped then
     local main = groups[build.mainSocketGroup]
-    local at = type(req.mainAfter) == "number" and req.mainAfter or nil
+    local follows = type(req.mainGroup) == "number" and groups[req.mainGroup] or nil
+    local at
     for i, g in ipairs(kept) do if g == main then at = i end end
+    if not at then for i, g in ipairs(kept) do if g == follows then at = i end end end
     override.mainSocketGroup = math.max(1, math.min(#kept, at or 1))
     build.skillsTab.socketGroupList = kept
     local ok, res = pcall(calcFunc, override, false)
