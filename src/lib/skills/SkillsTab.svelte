@@ -13,9 +13,21 @@
   /** The tab's width from which a skill and its support picker fit side by side. */
   const WIDE = 2000;
   import { showGemTip, hideGemTip } from "./gemtext.svelte";
+  import { onBuildOpen } from "../buildopen.svelte";
 
   let adding = $state(false);
   let list = $state<HTMLUListElement>();
+  let mainEl = $state<HTMLDivElement>();
+  // Another build opens on its main skill, at the top, with Add skill closed. Before the effect
+  // below, so a skill the check-up sends along still opens Add skill.
+  onBuildOpen(() => {
+    adding = false;
+    if (mainEl) mainEl.scrollTop = 0;
+  });
+  // Add skill opens at the top of its list, not where it was last scrolled to.
+  $effect(() => {
+    if (adding && mainEl) mainEl.scrollTop = 0;
+  });
   // The check-up asked to show a skill in Add skill's suggestions: taken at once (so asking again
   // always counts) and handed to the picker as a new request, which it lets go of once applied.
   let show = $state<{ id: string } | null>(null);
@@ -190,7 +202,7 @@
   </aside>
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="main" onkeydown={addingKeys}>
+  <div class="main" bind:this={mainEl} onkeydown={addingKeys}>
     {#if !app.skillData}
       <p class="loading">Loading gems…</p>
     {:else if adding || !selected}
