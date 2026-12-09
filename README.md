@@ -15,7 +15,7 @@ If you already plan builds in Path of Building, the numbers here are the same on
 - You don't need Path of Building installed. Doryani brings its own copy.
 - A newer installer upgrades Doryani in place and keeps your builds. From the version after 0.1.5, Doryani tells you when a new release is out and updates itself when you ask (see [Doryani updates](docs/guide/doryani-updates.md)).
 
-This is an early release (0.1.5). The Build, Skills, Items, Config, Calcs and Compare builds tabs work, but expect rough edges. If something looks wrong, please [report it](https://github.com/FrocketGaming/doryani/issues).
+This is an early release (0.1.6). The Build, Skills, Items, Config, Calcs and Compare builds tabs work, but expect rough edges. If something looks wrong, please [report it](https://github.com/FrocketGaming/doryani/issues).
 
 ## Getting your character in
 
