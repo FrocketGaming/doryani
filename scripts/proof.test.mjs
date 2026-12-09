@@ -139,6 +139,14 @@ try {
     fs.writeFileSync(stateFile, JSON.stringify(state));
     check(`accept refused when CI is ${name}`, (await post(`/accept/20?head=${HEAD}`, token))[0] === 409);
   }
+  // A check that failed and then passed on a rerun of the same commit is green: only its latest run counts.
+  const rerun = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  rerun.prs[0].statusCheckRollup = [
+    { name: "check", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-12-09T00:53:05Z" },
+    { name: "check", status: "COMPLETED", conclusion: "SUCCESS", startedAt: "2026-12-09T01:04:32Z" },
+  ];
+  fs.writeFileSync(stateFile, JSON.stringify(rerun));
+  check("a check that passed on a rerun is green", (await get()).includes('<span class="chip green">Passed</span>'));
   setState({});
   check("accept refused for another commit", (await post(`/accept/20?head=${"c".repeat(40)}`, token))[0] === 409);
   check("accept refused for a merged pull request", (await post(`/accept/19?head=${"b".repeat(40)}`, token))[0] === 409);

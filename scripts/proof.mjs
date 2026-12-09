@@ -445,7 +445,16 @@ function gh(args) {
 
 /** How a pull request's checks stand: "green", "running", "failed" or "none". */
 function ciOf(rollup) {
-  const checks = Array.isArray(rollup) ? rollup : [];
+  // A check run again on the same commit (the pull request closed and reopened, or a rerun) is
+  // listed once for each run: only its latest run counts.
+  const latest = new Map();
+  for (const c of Array.isArray(rollup) ? rollup : []) {
+    const key = c.name ?? c.context ?? "";
+    const at = String(c.startedAt ?? c.createdAt ?? "");
+    const seen = latest.get(key);
+    if (!seen || at >= String(seen.startedAt ?? seen.createdAt ?? "")) latest.set(key, c);
+  }
+  const checks = [...latest.values()];
   if (!checks.length) return "none";
   const good = (c) => ["SUCCESS", "SKIPPED", "NEUTRAL"].includes(c.conclusion) || c.state === "SUCCESS";
   const running = (c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING" || c.state === "EXPECTED";
