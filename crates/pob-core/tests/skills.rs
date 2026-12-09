@@ -264,6 +264,17 @@ fn a_passive_s_skill_keeps_its_supports() {
     assert_eq!((back[0]["id"].as_u64(), back[0]["supports"].as_array().unwrap().len()), (Some(id), 1), "the same group, its support kept");
     assert_eq!(view(&mut s)["build"]["mainGroup"].as_u64(), Some(id), "still the main skill");
 
+    // In a loadout with its own skills, the skill set aside stays with that loadout's skills.
+    s.call("new_loadout", &json!({ "name": "Two" })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    s.call("switch_loadout", &json!({ "index": 0 })).unwrap();
+    s.call("switch_loadout", &json!({ "index": 1 })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let two = groups(&mut s);
+    assert_eq!((two.len(), two[0]["supports"].as_array().unwrap().len()), (1, 1), "{two:?}");
+    assert_eq!(view(&mut s)["build"]["mainGroup"].as_u64(), two[0]["id"].as_u64(), "still the main skill");
+    let back = two;
+
     let mut copy = back[0].clone();
     copy["id"] = json!(id + 100);
     copy["supports"] = json!([]);

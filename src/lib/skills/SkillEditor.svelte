@@ -104,8 +104,12 @@
       </div>
       <h2>{gem?.name}</h2>
       <div class="chips">
-        <label class="chip"><span>Level</span><input type="number" min="1" max={gem?.levels.length ?? 40} value={group.active.level} readonly={!!grantedBy} title={grantedBy ? "Set by the character's level" : undefined} onchange={(e) => app.skillOp(api.setGem(group.id, null, num(e, 1, gem?.levels.length ?? 40), group.active.quality))} /></label>
-        <label class="chip"><span>Quality</span><input type="number" min="0" max="23" value={group.active.quality} readonly={!!grantedBy} title={grantedBy ? "A passive's skill has no quality" : undefined} onchange={(e) => app.skillOp(api.setGem(group.id, null, group.active.level, num(e, 0, 23)))} /><span>%</span></label>
+        {#if grantedBy}
+          <span class="chip fixed" title="Set by the character's level"><span>Level</span><b>{group.active.level}</b></span>
+        {:else}
+          <label class="chip"><span>Level</span><input type="number" min="1" max={gem?.levels.length ?? 40} value={group.active.level} onchange={(e) => app.skillOp(api.setGem(group.id, null, num(e, 1, gem?.levels.length ?? 40), group.active.quality))} /></label>
+          <label class="chip"><span>Quality</span><input type="number" min="0" max="23" value={group.active.quality} onchange={(e) => app.skillOp(api.setGem(group.id, null, group.active.level, num(e, 0, 23)))} /><span>%</span></label>
+        {/if}
         {#if isMainGroup && mainActive === 0}
           <span class="chip main-on" title="The Character panel shows this skill's damage">Main skill</span>
         {:else}
@@ -252,6 +256,9 @@
   }
   .chip input[type="number"] { width: 44px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
   .chip:focus-within { border-color: var(--ink-3); }
+  /* A passive's skill: its level follows the character's, so it reads as a value, not a field. */
+  .chip.fixed { border-color: transparent; padding-left: 0; }
+  .chip.fixed b { color: var(--ink); font-weight: 600; }
   .chip.toggle { cursor: pointer; }
   .chip.toggle:focus-within { border-color: var(--rule-strong); }
   .chip.toggle:has(input:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
