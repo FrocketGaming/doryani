@@ -44,11 +44,12 @@ function holdEngine(v: BuildView, old: BuildView | null): BuildView {
   };
 }
 
-/** How long a message stays, in milliseconds: 3.5 s (7 s with an Undo), or longer for a message
- *  with more to read, at about a third of a second a word, up to 12 s. */
+/** How long a message stays, in milliseconds: the time to notice it and read it (1.5 s, then 0.4 s
+ *  a word), at least 3.5 s (7 s with an Undo) and at most 12 s. A 13-word jewel warning stays
+ *  6.7 s; a three-word message 3.5 s. */
 export function noticeTime(msg: string, undo: boolean): number {
   const words = msg.trim().split(/\s+/).filter(Boolean).length;
-  return Math.min(12000, Math.max(undo ? 7000 : 3500, words * 350));
+  return Math.min(12000, Math.max(undo ? 7000 : 3500, 1500 + words * 400));
 }
 
 /** One reactive store for the shell. Rust owns build truth; this mirrors it plus UI-only state. */
