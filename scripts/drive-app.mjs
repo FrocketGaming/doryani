@@ -377,8 +377,10 @@ async function start(mode) {
     server.on("exit", () => (exited = true));
     server.unref();
     vite = server.pid ?? null;
+    // A first start after a branch change can spend minutes optimizing dependencies before Vite
+    // answers; give it that, since a second try would only start the same work again.
     for (let waited = 0; !(await serving()); waited += 500) {
-      if (waited > 60_000 || !vite || exited) fail(`The Vite server ${exited || !vite ? "stopped as soon as it started" : `never answered on ${DEV_URL}`}. The app was not started. Try it by hand: npm run dev:ui`);
+      if (waited > 240_000 || !vite || exited) fail(`The Vite server ${exited || !vite ? "stopped as soon as it started" : `never answered on ${DEV_URL}`}. The app was not started. Try it by hand: npm run dev:ui`);
       await sleep(500);
     }
   }
@@ -426,7 +428,7 @@ async function start(mode) {
     }
     page.close();
     if (up) break;
-    if (waited > 60_000) fail(`The development copy started (pid ${child.pid}) but never showed its page from ${DEV_URL}. Run stop to clean up.`);
+    if (waited > 240_000) fail(`The development copy started (pid ${child.pid}) but never showed its page from ${DEV_URL}. Run stop to clean up.`);
     await sleep(500);
   }
   // Start keeping console errors now, not at the first command. The run's copy keeps the player's
