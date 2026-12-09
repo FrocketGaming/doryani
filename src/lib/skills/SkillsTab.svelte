@@ -125,8 +125,8 @@
     pickingFor = id;
   });
   $effect(() => {
-    // Open the first skill when nothing is selected (and we're not adding one).
-    if (!adding && app.selectedSkill === null && groups.length) app.selectedSkill = groups[0].id;
+    // Open the main skill (else the first) when nothing is selected (and we're not adding one).
+    if (!adding && app.selectedSkill === null && groups.length) app.selectedSkill = (groups.find((g) => g.id === app.view?.mainSkill) ?? groups[0]).id;
   });
 </script>
 
