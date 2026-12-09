@@ -32,14 +32,22 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
-/// Ask whether a newer Doryani is published: its version, release notes and date, or null.
-/// Downloads nothing.
+/// Ask whether a newer Doryani is published: its version, release notes and date; null when this
+/// is the newest; or `{ "published": false }` when GitHub answers that no release carries the
+/// updater's file (none is published yet). Downloads nothing.
 #[tauri::command]
 pub async fn app_update_check(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<Value, String> {
-    let found = updater(&app)?.check().await.map_err(|e| match e {
-        tauri_plugin_updater::Error::ReleaseNotFound => "No release is published yet.".to_string(),
-        _ => "Couldn't reach GitHub to check for a new Doryani. Check the internet connection, then try again.".to_string(),
-    })?;
+    let found = match updater(&app)?.check().await {
+        Ok(found) => found,
+        // GitHub answered: there is no release to give. Not a failure of the check.
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
+            *pending.0.lock().map_err(|e| e.to_string())? = None;
+            return Ok(json!({ "published": false }));
+        }
+        Err(_) => {
+            return Err("Couldn't reach GitHub to check for a new Doryani. Check the internet connection, then try again.".to_string());
+        }
+    };
     let info = match &found {
         Some(u) => {
             // What the owner wrote on the release when publishing it; `latest.json` only has the text
