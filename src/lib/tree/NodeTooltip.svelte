@@ -459,7 +459,8 @@
   .hint { margin: 8px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
   .choices { margin-top: 8px; display: grid; gap: 8px; }
   .choices .label { display: block; }
-  .option b { color: var(--ink); font-weight: 600; }
+  .option b { font: italic 600 15px/1.25 var(--serif); color: var(--ink); }
+  .option.taken b { color: var(--gold); }
   .option ul { margin-top: 3px; color: var(--ink-2); }
   .option.taken ul { color: var(--ink); }
   .chosen { color: var(--ink-2); font-size: var(--t-sm); }
