@@ -69,20 +69,21 @@ fn sprite_rect(v: &serde_json::Value) -> Option<(u32, u32, u32, u32)> {
     Some((n(0)?, n(1)?, n(2)?, n(3)?))
 }
 
-/// The game's jewel socket frames, as the tree names them.
-const SOCKET_FRAMES: [&str; 3] = ["JewelFrameUnallocated", "JewelFrameCanAllocate", "JewelFrameAllocated"];
-
-/// Where each jewel socket sprite is: (sprite name, sheet file). The frames sit in a
-/// `group-background` sheet; every jewel drawn in a socket, by base or unique name, in the
-/// `jewel-sockets` sheet.
+/// Where each frame and jewel sprite is: (sprite name, sheet file). The game's frames around the
+/// passives sit in the `group-background` sheets: small passives' (`PSSkillFrame`, `…Active`,
+/// `…Highlighted`), notables', keystones' and jewel sockets' (`NotableFrameUnallocated`,
+/// `…CanAllocate`, `…Allocated`), and each ascendancy's (`DeadeyeFrameSmallNormal`, `…Large…`).
+/// Every jewel drawn in a socket, by base or unique name, is in the `jewel-sockets` sheet.
 fn socket_sprites(coords: &DdsCoords) -> Vec<(String, &str)> {
     let mut out = Vec::new();
-    for name in SOCKET_FRAMES {
-        let file = coords.iter().filter(|(k, _)| k.starts_with("group-background")).find(|(_, m)| m.contains_key(name)).map(|(k, _)| k.as_str());
-        if let Some(file) = file {
-            out.push((name.to_owned(), file));
-        }
-    }
+    let mut frames: Vec<(String, &str)> = coords
+        .iter()
+        .filter(|(k, _)| k.starts_with("group-background"))
+        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame")).map(move |n| (n.clone(), k.as_str())))
+        .collect();
+    frames.sort();
+    frames.dedup_by(|a, b| a.0 == b.0);
+    out.extend(frames);
     if let Some((file, sprites)) = coords.iter().find(|(k, _)| k.starts_with("jewel-sockets")) {
         let mut names: Vec<&String> = sprites.keys().collect();
         names.sort();
