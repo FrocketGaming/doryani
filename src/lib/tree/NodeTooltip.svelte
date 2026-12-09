@@ -65,6 +65,17 @@
 
   const n = $derived(app.byId.get(id)!);
   const choice = $derived(app.view?.build.attributeChoices[id]);
+  /** A choose-one ascendancy passive has no stats of its own: its options are the passives linked
+   *  to it (edges are stored on one end only, so both ways), each with what it grants (#503). */
+  const choiceOptions = $derived.by(() => {
+    if (!n.choice) return [];
+    const ids = new Set(n.edges.map((e) => e.to));
+    for (const m of app.byId.values()) if (m.edges.some((e) => e.to === id)) ids.add(m.id);
+    return [...ids].flatMap((i) => {
+      const o = app.byId.get(i);
+      return o?.choiceOption ? [{ id: i, view: nodeView(o, app.asc) }] : [];
+    });
+  });
   const v = $derived(nodeView(n, app.asc, choice));
   const on = $derived(app.allocated.has(id));
   // The kind under the name, unless the name already says it (every plain socket is "Jewel Socket").
@@ -279,6 +290,22 @@
     {/if}
   {/if}
 
+  {#if choiceOptions.length}
+    <section class="choices">
+      <span class="label">Offers one of these, beside it on the tree</span>
+      {#each choiceOptions as o (o.id)}
+        <div class="option" class:taken={app.allocated.has(o.id)}>
+          <b>{o.view.name}</b>{#if app.allocated.has(o.id)}<span class="chosen">&ensp;·&ensp;chosen</span>{/if}
+          <ul>
+            {#each o.view.stats as s}
+              {#each s.split("\n") as line}<li>{line}</li>{/each}
+            {/each}
+          </ul>
+        </div>
+      {/each}
+    </section>
+  {/if}
+
   {#if n.kind === "jewelSocket"}
     {#if jewel}
       <section class="jewel">
@@ -433,6 +460,13 @@
   h3.on { color: var(--gold); }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; color: var(--ink); }
   .hint { margin: 8px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
+  .choices { margin-top: 8px; display: grid; gap: 8px; }
+  .choices .label { display: block; }
+  .option b { font: italic 600 15px/1.25 var(--serif); color: var(--ink); }
+  .option.taken b { color: var(--gold); }
+  .option ul { margin-top: 3px; color: var(--ink-2); }
+  .option.taken ul { color: var(--ink); }
+  .chosen { color: var(--ink-2); font-size: var(--t-sm); }
   .path { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); }
   .path .label { display: block; margin-bottom: 5px; color: var(--amber); }
   .path.loss .label { color: var(--rose); }
