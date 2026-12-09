@@ -2,6 +2,8 @@
 
 Getting a character into Doryani is covered in the [README](../../README.md#getting-your-character-in). This page is about what you can do with a build once it's there.
 
+Switching to another build (from the menu under the build name, by importing one or by starting one) opens it fresh, whatever you were doing in the last: no item is open and no slot or socket is picked on the Items tab, the Skills tab shows its main skill with Add skill closed and its search empty, and the stat index starts at the top.
+
 ## Starting from a skill
 
 **Start** (top bar, or **Start from a skill** in the build list) makes a new build around one skill. Pick a class, the skill, and how many passive points to plan; the build you have open stays in the build list. It needs Path of Building's engine, because every choice is a full calculation:

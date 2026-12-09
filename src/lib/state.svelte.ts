@@ -1092,11 +1092,13 @@ class AppState {
     this.hideMore();
     await this.load();
     // A stat line pinned, or a tree compared, in one build says nothing about another; nor does an
-    // open item, whose id names another item (or none) in the build just opened.
+    // open item or skill, whose id names another one (or none) in the build just opened. What each
+    // screen keeps for itself (a pick, a search, where it is scrolled) it lets go of with onBuildOpen.
     if (this.view?.buildId !== before) {
       this.unpin();
       this.treeCompare = null;
       this.selectedItem = null;
+      this.selectedSkill = null;
     }
   }
 

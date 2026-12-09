@@ -4,16 +4,16 @@
   import { app } from "./state.svelte";
   import { api, type MoreCandidate, type StatLine, type StatSource } from "./api";
   import KeystoneMark from "./tree/KeystoneMark.svelte";
+  import { onBuildOpen } from "./buildopen.svelte";
   import CharacterPanel from "./CharacterPanel.svelte";
 
   let open = $state(new Set<string>());
-  // Lines are keyed by their stat, which every build has: another build opens with none open.
-  let openFor: string | undefined;
-  $effect(() => {
-    const id = app.view?.buildId;
-    if (id === openFor) return;
-    if (openFor !== undefined) open = new Set();
-    openFor = id;
+  // Lines are keyed by their stat, which every build has: another build opens with none open, and
+  // at the top, on the character's own numbers.
+  let scrollEl = $state<HTMLDivElement>();
+  onBuildOpen(() => {
+    open = new Set();
+    if (scrollEl) scrollEl.scrollTop = 0;
   });
 
   // Categories folded to their heading, to cut a long index down to the parts in use. Remembered.
@@ -156,7 +156,7 @@
     {/if}
   </header>
 
-  <div class="scroll">
+  <div class="scroll" bind:this={scrollEl}>
     <CharacterPanel />
     {#if !total}
       <div class="empty">

@@ -32,7 +32,7 @@ Guide: [Builds](docs/guide/builds.md).
 
 | Feature | What it does | Code | Tests |
 |---|---|---|---|
-| Build list | Several saved builds, one open at a time. The menu under the build name switches, creates (**New build**), copies (**Duplicate this build**) and deletes them; a delete can be undone from its message. | `core/library.rs`, `core/session/library.rs`, `ui/TopBar.svelte` | `core:library` |
+| Build list | Several saved builds, one open at a time. The menu under the build name switches, creates (**New build**), copies (**Duplicate this build**) and deletes them; a delete can be undone from its message. Another build opens fresh: no item open and no slot or socket picked on the Items tab, the Skills tab on its main skill with Add skill closed and its search empty, and the Stat index at the top. | `core/library.rs`, `core/session/library.rs`, `ui/TopBar.svelte`, `ui/buildopen.svelte.ts` | `core:library` |
 | Autosave | Every change is saved as it is made. Desktop: the app's data folder. Browser: the page's local storage. | `shell/commands/builds.rs`, `ui/wasm.ts` | `core:library` |
 | Name, class, ascendancy, level | Fields in the top bar. Changing class starts every loadout's tree over; changing ascendancy keeps the main tree and drops the old ascendancy's passives. | `core/build.rs`, `core/session/tree.rs` (`set_class`), `core/session/mod.rs` (`set_meta`), `ui/TopBar.svelte` | `core:tree_rules`, `core:loadouts` |
 | Automatic level | **Auto** makes the level the lowest one with enough passive points for the tree; typing a level holds it and limits the tree to its points. Each loadout's tree keeps its own level. | `core/build.rs`, `core/session/tree.rs` (`set_level_auto`), `ui/TopBar.svelte` | `core:level` |
