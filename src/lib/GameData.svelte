@@ -76,6 +76,8 @@
             <p class="quiet">
               {#if au.checking}Asking GitHub for a newer Doryani…
               {:else if au.upToDate}You have the newest Doryani.
+              {:else if au.failed && au.error}Couldn't check.
+              {:else if au.failed}Couldn't reach GitHub when Doryani started.
               {:else}Not checked since Doryani started.{/if}
             </p>
             <button class="ghost" onclick={() => au.check()} disabled={au.checking}><RefreshCw size={14} />Check now</button>
