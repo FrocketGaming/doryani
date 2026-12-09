@@ -79,6 +79,9 @@ pub struct SkillPart {
     /// The set's groups Doryani can't show, as PoB wrote them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_groups: Vec<String>,
+    /// The set's skills of passives not allocated, kept with their supports (`Skills::set_aside`).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub set_aside: std::collections::BTreeMap<String, SkillGroup>,
 }
 
 /// A configuration (PoB ConfigSet).
@@ -287,12 +290,14 @@ impl Build {
             groups: self.skills.groups.clone(),
             main_group: self.main_group,
             kept_groups: self.skills.kept_groups.clone(),
+            set_aside: self.skills.set_aside.clone(),
         }
     }
     fn put_skill_part(&mut self, p: &SkillPart) {
         self.skills.groups = p.groups.clone();
         self.skills.kept_groups = p.kept_groups.clone();
-        self.skills.next_id = self.skills.next_id.max(p.groups.iter().map(|g| g.id).max().unwrap_or(0));
+        self.skills.set_aside = p.set_aside.clone();
+        self.skills.next_id = self.skills.next_id.max(p.groups.iter().chain(p.set_aside.values()).map(|g| g.id).max().unwrap_or(0));
         self.main_group = p.main_group;
     }
     pub fn config_part(&self) -> ConfigPart {

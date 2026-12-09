@@ -24,6 +24,12 @@
    *  works out a newly opened build, when it is about to take over. */
   const pobMainOnly = $derived(!!(app.view?.engine ?? app.view?.held ?? app.awaitingEngine) && !isMainGroup);
   let armRemove = $state(false);
+  /** The passive that grants this skill, if one does ("Tree:<node>"): the skill comes and goes
+   *  with it, at the level the character's level allows, as in Path of Building. */
+  const grantedBy = $derived.by(() => {
+    const m = /^Tree:(\d+)$/.exec(group.pob?.source ?? "");
+    return m ? (app.tree?.nodes.find((n) => n.id === Number(m[1]))?.name ?? "a passive") : null;
+  });
 
   // Weapon sets: a skill is used with set I, set II or both.
   const sets = $derived(view.sets ?? { set1: true, set2: true, locked: false, forcedBoth: false });
@@ -90,12 +96,20 @@
       <div class="meta-row">
         <span class="chip type">{gem?.gemType}</span>
         {#each gem?.tags ?? [] as t}<span class="tag">{t}</span>{/each}
+        {#if grantedBy}
+          <span class="from" title="Take the passive off on the tree to remove this skill. Its level follows the character's level.">From {grantedBy}</span>
+        {:else}
         <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} /><span class="say"><span class:gone={armRemove}>Remove</span><span class:gone={!armRemove}>Click again to remove</span></span></button>
+        {/if}
       </div>
       <h2>{gem?.name}</h2>
       <div class="chips">
-        <label class="chip"><span>Level</span><input type="number" min="1" max={gem?.levels.length ?? 40} value={group.active.level} onchange={(e) => app.skillOp(api.setGem(group.id, null, num(e, 1, gem?.levels.length ?? 40), group.active.quality))} /></label>
-        <label class="chip"><span>Quality</span><input type="number" min="0" max="23" value={group.active.quality} onchange={(e) => app.skillOp(api.setGem(group.id, null, group.active.level, num(e, 0, 23)))} /><span>%</span></label>
+        {#if grantedBy}
+          <span class="chip fixed" title="Set by the character's level"><span>Level</span><b>{group.active.level}</b></span>
+        {:else}
+          <label class="chip"><span>Level</span><input type="number" min="1" max={gem?.levels.length ?? 40} value={group.active.level} onchange={(e) => app.skillOp(api.setGem(group.id, null, num(e, 1, gem?.levels.length ?? 40), group.active.quality))} /></label>
+          <label class="chip"><span>Quality</span><input type="number" min="0" max="23" value={group.active.quality} onchange={(e) => app.skillOp(api.setGem(group.id, null, group.active.level, num(e, 0, 23)))} /><span>%</span></label>
+        {/if}
         {#if isMainGroup && mainActive === 0}
           <span class="chip main-on" title="The Character panel shows this skill's damage">Main skill</span>
         {:else}
@@ -242,6 +256,9 @@
   }
   .chip input[type="number"] { width: 44px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
   .chip:focus-within { border-color: var(--ink-3); }
+  /* A passive's skill: its level follows the character's, so it reads as a value, not a field. */
+  .chip.fixed { border-color: transparent; background: none; padding-left: 0; }
+  .chip.fixed b { color: var(--ink); font-weight: 600; }
   .chip.toggle { cursor: pointer; }
   .chip.toggle:focus-within { border-color: var(--rule-strong); }
   .chip.toggle:has(input:focus-visible) { outline: 2px solid var(--ink-2); outline-offset: 2px; }
@@ -262,6 +279,7 @@
   .say { display: inline-grid; }
   .say > span { grid-area: 1 / 1; }
   .say > .gone { visibility: hidden; }
+  .from { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); white-space: nowrap; }
   .danger:hover, .danger.armed { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
 
   /* One row of columns, so a long note wraps in its own column instead of pushing a figure down. */

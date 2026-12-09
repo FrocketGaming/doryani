@@ -199,3 +199,86 @@ fn a_skill_can_be_added_at_a_level() {
     s.call("undo", &json!({})).unwrap();
     assert_eq!(s.build.skills.groups.len(), 2, "adding at a level is one step");
 }
+
+/// A passive that grants a skill puts the skill in the list, as Path of Building does each time
+/// it calculates (#491): marked as that passive's ("Tree:<node>"), at the level the character's
+/// level allows. Taking the passive off takes the skill away. A group the build already had for
+/// the skill (an exported character lists it as a gem) is taken over, supports and all.
+#[test]
+fn a_passive_that_grants_a_skill_adds_it() {
+    let d = data();
+    let mut s = session(&d);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    let kelari = id_of(&d, "Kelari, the Tainted Sands");
+    let groups = |s: &mut Session| -> Vec<Value> { view(s)["build"]["skills"]["groups"].as_array().unwrap().iter().filter(|g| g["active"]["gem"] == kelari.as_str()).cloned().collect() };
+    assert!(groups(&mut s).is_empty());
+
+    // The ascendancy passive "Kelari, the Tainted Sands" grants him.
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let got = groups(&mut s);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert_eq!(got[0]["pob"]["source"], "Tree:13289");
+    let level = view(&mut s)["build"]["level"].as_u64().unwrap() as u32;
+    let want = pob_core::skills::granted_level(d.gems.gem(&kelari).unwrap(), level);
+    assert_eq!(got[0]["active"]["level"], want);
+
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    assert!(groups(&mut s).is_empty(), "the passive taken off takes him away");
+
+    // An exported character's Kelari, with a support, before the passive is taken.
+    let r = s.call("add_skill", &json!({ "gem": kelari })).unwrap();
+    let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
+    s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Muster") })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let got = groups(&mut s);
+    assert_eq!(got.len(), 1, "taken over, not added again: {got:?}");
+    assert_eq!((got[0]["id"].as_u64(), got[0]["pob"]["source"].as_str()), (Some(group), Some("Tree:13289")));
+    assert_eq!(got[0]["supports"].as_array().unwrap().len(), 1);
+}
+
+/// A passive's skill keeps the player's work on it (#491): it can't be removed on its own (it
+/// would only come straight back, as Path of Building refuses too), and while its passive is off
+/// it is set aside, supports and all, to come back as it was. A second group for the same
+/// passive (the Undo of a removed one) doesn't stay.
+#[test]
+fn a_passive_s_skill_keeps_its_supports() {
+    let d = data();
+    let mut s = session(&d);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    let kelari = id_of(&d, "Kelari, the Tainted Sands");
+    let groups = |s: &mut Session| -> Vec<Value> { view(s)["build"]["skills"]["groups"].as_array().unwrap().iter().filter(|g| g["active"]["gem"] == kelari.as_str()).cloned().collect() };
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let g = groups(&mut s)[0].clone();
+    let id = g["id"].as_u64().unwrap();
+    s.call("add_support", &json!({ "group": id, "gem": id_of(&d, "Muster") })).unwrap();
+    s.call("set_main_group", &json!({ "group": id })).unwrap();
+
+    let e = s.call("remove_skill", &json!({ "group": id })).err().unwrap();
+    assert!(e.contains("Barya of Kelari"), "{e}");
+
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    assert!(groups(&mut s).is_empty());
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let back = groups(&mut s);
+    assert_eq!(back.len(), 1);
+    assert_eq!((back[0]["id"].as_u64(), back[0]["supports"].as_array().unwrap().len()), (Some(id), 1), "the same group, its support kept");
+    assert_eq!(view(&mut s)["build"]["mainGroup"].as_u64(), Some(id), "still the main skill");
+
+    // In a loadout with its own skills, the skill set aside stays with that loadout's skills.
+    s.call("new_loadout", &json!({ "name": "Two" })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    s.call("switch_loadout", &json!({ "index": 0 })).unwrap();
+    s.call("switch_loadout", &json!({ "index": 1 })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let two = groups(&mut s);
+    assert_eq!((two.len(), two[0]["supports"].as_array().unwrap().len()), (1, 1), "{two:?}");
+    assert_eq!(view(&mut s)["build"]["mainGroup"].as_u64(), two[0]["id"].as_u64(), "still the main skill");
+    let back = two;
+
+    let mut copy = back[0].clone();
+    copy["id"] = json!(id + 100);
+    copy["supports"] = json!([]);
+    s.call("restore_skill", &json!({ "skill": copy })).unwrap();
+    let after = groups(&mut s);
+    assert_eq!((after.len(), after[0]["id"].as_u64()), (1, Some(id)), "{after:?}");
+}
