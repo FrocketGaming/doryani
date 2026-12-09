@@ -65,6 +65,9 @@ class AppState {
     return this._view;
   }
   set view(v: BuildView | null) {
+    // Another build opens with the tree's clicks going to the main tree: a weapon set picked in
+    // the last one would put the new build's passives into a set unnoticed (#525).
+    if (v && this._view && v.buildId !== this._view.buildId) this.allocMode = 0;
     this.latest = v;
     if (v?.engine) this.lastEngine = v;
     this._view = v && !v.engine && this.engineState !== "off" ? holdEngine(v, this.lastEngine) : v;
