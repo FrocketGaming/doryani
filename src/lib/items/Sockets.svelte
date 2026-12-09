@@ -27,7 +27,7 @@
   // Jewels the build has that sit nowhere, offered for that empty socket straight from the card.
   const spare = $derived.by(() => {
     const gear = app.view?.build.gear;
-    return firstEmpty && gear ? spareJewels(gear, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
+    return firstEmpty && gear ? spareJewels(gear, (id) => app.view?.items[id]?.itemType === "Jewel", true) : [];
   });
   async function socketSpare(jewel: number) {
     if (!firstEmpty) return;
@@ -171,6 +171,7 @@
   .spare { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   /* An action inside an explanatory note: an underlined ink link at weight 600 (DESIGN.md). */
   .jlink { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .jlink:hover { text-decoration-thickness: 2px; }
   /* A jewel on offer is named as the right pane's same offer names it (Names in Italic, DESIGN.md). */
   .spare .jlink { font: italic 600 13px var(--serif); }
 

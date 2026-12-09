@@ -36,11 +36,14 @@
     const id = slot ? app.view?.build.gear.slots[slot] : undefined;
     return id !== undefined ? app.view?.items[id]?.name : undefined;
   });
-  const socketName =$derived(jewel ? (app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel))?.label ?? "Jewel socket") : "");
+  const socket = $derived(jewel ? app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel)) : undefined);
+  const socketName = $derived(jewel ? (socket?.label ?? "Jewel socket") : "");
+  /** The jewel in the picked socket (Back from a socketed jewel lands here with the socket full). */
+  const held = $derived(socket?.item != null ? app.view?.items[socket.item]?.name : undefined);
   /** Spare jewels that could go in the selected socket. */
   const spareJewels = $derived.by(() => {
     const g = app.view?.build.gear;
-    return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
+    return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel", jewel.kind === "item") : [];
   });
   /** Socket a spare jewel in the picked socket and open it, saying so as the item card's offer does. */
   async function socketSpare(id: number) {
@@ -213,7 +216,7 @@
 <section class="create">
   <header>
     <div class="where">
-      <p class="label" tabindex="-1">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
+      <p class="label" tabindex="-1">{jewel ? `${socketName} · ${held ? `holding ${held}` : "empty"}` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
       {#if (slot || jewel) && onclear}<button class="link back" onclick={onclear}>Show bases for every slot</button>{/if}
     </div>
     {#if spareJewels.length}
@@ -337,6 +340,7 @@
   .where .back { font-size: var(--t-sm); font-weight: 400; color: var(--ink-2); }
   .where .back:hover { color: var(--ink); }
   .link { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px; }
   .seg { display: flex; padding: 3px; gap: 2px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); }
   .seg button {

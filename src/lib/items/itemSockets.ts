@@ -1,10 +1,11 @@
 import type { Gear, Item, Slot } from "../api";
 
 /** The jewels the build has that sit nowhere (not worn, not in a tree or item socket), which could
- *  go in an empty socket. `isJewel` says whether an item is a jewel. */
-export function spareJewels(gear: Gear, isJewel: (id: number) => boolean): Item[] {
+ *  go in an empty socket. `isJewel` says whether an item is a jewel. For a socket on an item
+ *  (`itemSocket`), unique jewels are left out: one does nothing there (see `idleReason`). */
+export function spareJewels(gear: Gear, isJewel: (id: number) => boolean, itemSocket: boolean): Item[] {
   const used = new Set([...Object.values(gear.slots ?? {}), ...Object.values(gear.treeSockets ?? {}), ...Object.values(gear.otherSlots ?? {})]);
-  return Object.values(gear.items ?? {}).filter((i) => !used.has(i.id) && isJewel(i.id));
+  return Object.values(gear.items ?? {}).filter((i) => !used.has(i.id) && isJewel(i.id) && !(itemSocket && i.rarity === "Unique"));
 }
 
 /** Path of Building's name for each gear slot that can hold an item with jewel sockets: the item's
