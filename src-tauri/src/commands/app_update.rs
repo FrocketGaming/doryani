@@ -182,6 +182,16 @@ fn inline(text: &str) -> String {
     out
 }
 
+/// Open the release the last check found on GitHub, in the browser: its notes with their links,
+/// which the panel shows as plain text. Only that release's own page can be opened.
+#[tauri::command]
+pub fn app_update_open_release(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let version = pending.0.lock().map_err(|e| e.to_string())?.as_ref().map(|u| u.version.clone()).ok_or("Check for updates first.")?;
+    let url = format!("https://github.com/FrocketGaming/doryani/releases/tag/v{version}");
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("Couldn't open the browser: {e}"))
+}
+
 /// Download the release the last check found, check its signature and install it, then start
 /// Doryani again. Progress goes out as `app-update-progress` events ({ done, total } in bytes).
 /// On Windows the installer closes the app itself, so this does not return there.

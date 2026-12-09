@@ -226,6 +226,16 @@ class AppUpdate {
     }
   }
 
+  /** Open the release found on GitHub, in the browser, for its notes with their links. */
+  async openRelease() {
+    if (!inTauri || !this.found) return;
+    try {
+      await invoke("app_update_open_release");
+    } catch (e) {
+      this.error = message(e);
+    }
+  }
+
   /** Download, check and install the release found, then start again. On Windows the installer
    *  closes Doryani itself; this only comes back if something went wrong. */
   async install() {
