@@ -71,7 +71,11 @@
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div class="notes" tabindex="0" role="region" aria-label="What's new in Doryani {au.found.version}">{au.found.notes}</div>
           {/if}
-          <p class="more">The notes' links and pictures are on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
+          {#if au.found.notes}
+            <p class="more">Links and pictures in these notes are on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
+          {:else}
+            <p class="more">What's new is on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
+          {/if}
         {:else}
           <div class="row">
             <p class="quiet" role="status">
@@ -223,10 +227,11 @@
     background: var(--ground); color: var(--ink); font: inherit;
   }
   .back { display: flex; gap: 8px; flex-wrap: wrap; }
-  /* The release notes, as written on GitHub (plain text: its own line breaks kept). */
-  .more { margin: 8px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
+  /* Under the release notes: where their links and pictures are (an explanatory note's link). */
+  .more { margin: 0; font-size: var(--t-sm); color: var(--ink-2); }
   .link { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .link:hover { text-decoration-thickness: 2px; }
+  /* The release notes, as written on GitHub (plain text: its own line breaks kept). */
   .notes {
     max-height: 180px; overflow-y: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--panel-2);
     font-size: var(--t-sm); line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere;

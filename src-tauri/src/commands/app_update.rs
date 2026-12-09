@@ -189,7 +189,8 @@ pub fn app_update_open_release(app: AppHandle, pending: State<'_, PendingUpdate>
     use tauri_plugin_opener::OpenerExt;
     let version = pending.0.lock().map_err(|e| e.to_string())?.as_ref().map(|u| u.version.clone()).ok_or("Check for updates first.")?;
     let url = format!("https://github.com/FrocketGaming/doryani/releases/tag/v{version}");
-    app.opener().open_url(url, None::<&str>).map_err(|e| format!("Couldn't open the browser: {e}"))
+    // Where the browser can't be opened, the address is given, so it can still be reached.
+    app.opener().open_url(&url, None::<&str>).map_err(|_| format!("Couldn't open the browser. The release page is {url}"))
 }
 
 /// Download the release the last check found, check its signature and install it, then start

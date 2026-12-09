@@ -232,6 +232,7 @@ class AppUpdate {
   /** Open the release found on GitHub, in the browser, for its notes with their links. */
   async openRelease() {
     if (!inTauri || !this.found) return;
+    this.error = null;
     try {
       await invoke("app_update_open_release");
     } catch (e) {
