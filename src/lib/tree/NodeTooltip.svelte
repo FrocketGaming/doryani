@@ -366,7 +366,7 @@
   {#if n.ascendancy && !availableTo(n, app.asc)}
     {@const cls = app.tree?.classes.find((c) => c.ascendancies.some((a) => a.id === n.ascendancy))?.name}
     <footer>
-      <span class="meta">A{"AEIOU".includes(n.ascendancy[0]) ? "n" : ""} {n.ascendancy} passive{cls ? ` (${cls})` : ""}. To take it, choose {n.ascendancy} as your ascendancy{cls && cls !== app.view?.build.class ? `, after ${cls} as your class` : ""}.</span>
+      <span class="meta">A{"AEIOU".includes(n.ascendancy[0]) ? "n" : ""} {n.ascendancy} passive{cls ? ` (${cls})` : ""}. To take it, choose {cls && cls !== app.view?.build.class ? `${cls} as your class, then ${n.ascendancy}` : n.ascendancy} as your ascendancy.</span>
     </footer>
   {:else if !isRoot && p}
     <footer>

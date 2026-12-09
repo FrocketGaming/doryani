@@ -142,11 +142,13 @@
       const k = `${Math.floor(n.x / CELL)},${Math.floor(n.y / CELL)}`;
       (grid.get(k) ?? grid.set(k, []).get(k)!).push(n);
     }
-    // The whole sky: the main tree and, where they are drawn, the ascendancies around it.
+    // "Show whole tree" frames the main tree, as large as it can be: the ring of other
+    // ascendancies around it is one zoom step out.
     const main = stars.filter((n) => !n.ascendancy);
-    const xs = [...main.map((n) => n.x), ...outerFields.flatMap((f) => [f.x - f.r, f.x + f.r])];
-    const ys = [...main.map((n) => n.y), ...outerFields.flatMap((f) => [f.y - f.r, f.y + f.r])];
-    mainBounds = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    mainBounds = {
+      x0: Math.min(...main.map((n) => n.x)), y0: Math.min(...main.map((n) => n.y)),
+      x1: Math.max(...main.map((n) => n.x)), y1: Math.max(...main.map((n) => n.y)),
+    };
     if (artFor !== t) {
       artFor = t;
       art = new TreeArt(t, () => redraw());
@@ -791,7 +793,7 @@
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
       placed.push(box);
       const fill = isCur ? C.amber : alloc.has(n.id) ? C.gold : big ? C.ink : C.ink2;
-      halo(name, x, y, fill, dim && !trace.has(n.id) ? 0.45 : outer.has(n.id) && !isCur ? 0.6 : 1);
+      halo(name, x, y, fill, dim && !trace.has(n.id) ? 0.45 : outer.has(n.id) && !isCur ? 0.7 : 1);
     }
 
     // Tell the tooltip which side is clear: away from the preview path and nearby constellation.
