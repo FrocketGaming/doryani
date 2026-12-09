@@ -6,7 +6,7 @@
 
   // Preview adds a ghost segment to the budget, so the cost is visible before the click: each
   // meter moves by what the click would do to it (a weapon-set passive moves its set's meter).
-  const pending = $derived(pointsDelta(app.preview?.add ?? [], app.preview?.remove ?? [], app.preview?.set ?? 0));
+  const pending = $derived(pointsDelta(app.preview?.add ?? [], app.preview?.remove ?? [], app.preview?.set ?? 0, app.preview?.promote ?? []));
 </script>
 
 {#snippet meter(label: string, used: number, max: number, delta: number, cls = "")}
