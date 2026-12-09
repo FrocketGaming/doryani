@@ -27,7 +27,7 @@
   // Jewels the build has that sit nowhere, offered for that empty socket straight from the card.
   const spare = $derived.by(() => {
     const gear = app.view?.build.gear;
-    return firstEmpty && gear ? spareJewels(gear, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
+    return firstEmpty && gear ? spareJewels(gear, (id) => app.view?.items[id]?.itemType === "Jewel", true) : [];
   });
   async function socketSpare(jewel: number) {
     if (!firstEmpty) return;

@@ -43,7 +43,7 @@
   /** Spare jewels that could go in the selected socket. */
   const spareJewels = $derived.by(() => {
     const g = app.view?.build.gear;
-    return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
+    return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel", jewel.kind === "item") : [];
   });
   /** Socket a spare jewel in the picked socket and open it, saying so as the item card's offer does. */
   async function socketSpare(id: number) {
