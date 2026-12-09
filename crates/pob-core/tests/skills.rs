@@ -304,6 +304,7 @@ fn previewing_a_passive_s_skill_away_moves_the_main_skill() {
     let main_group = p["mainGroup"].as_u64().expect("the main skill moves") as usize;
     let next = groups[main_group - 1]["active"]["gem"].clone();
     assert_eq!(next, id_of(&d, "Ice Nova").as_str(), "Ice Nova would be the main skill");
+    assert_eq!(p["mainSkill"], "Ice Nova", "named, for the tooltip and the panel");
 
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
     let after = view(&mut s);

@@ -33,9 +33,11 @@
     !main || !head ? "" : head.kind === "full" ? "Skills in Full DPS · full DPS" : `${main.skill} · ${head.kind === "dot" ? "DoT" : head.label.replace(/ DPS$/, "").toLowerCase()} DPS${mainSet}`,
   );
   const hitWord = $derived(head && head.kind !== "hit" ? "hit DPS" : "DPS");
+  /** A hovered passive takes the main skill with it: the preview's DPS is another skill's (#500). */
+  const becomes = $derived(app.preview?.mainSkill && app.calcPreview?.DPS !== undefined ? app.preview.mainSkill : null);
   const dpsDelta = $derived.by(() => {
     const p = app.calcPreview?.DPS;
-    return p === undefined || !head ? 0 : p - head.value;
+    return p === undefined || !head || becomes ? 0 : p - head.value;
   });
   const DMG_LABEL: Record<string, string> = {
     Damage: "Damage", Speed: "Speed", CritChance: "Crit chance", CritMultiplier: "Crit bonus", Weapon: "Weapon",
@@ -165,6 +167,8 @@
           {#if app.awaitingEngine}
             <!-- The line above the cards already says Path of Building is calculating; the empty line keeps the card's height. -->
             <span class="cap" aria-hidden="true">&#8203;</span>
+          {:else if becomes}
+            <span class="cap becomes">If removed, {becomes} becomes main: {fmt1(app.calcPreview?.DPS ?? 0)} DPS</span>
           {:else if main.dps > 0}
             <span class="cap">{fmt1(main.effectiveHit)} per hit · {fmt1(main.critChance)}% crit (+{fmt1(main.critBonus)}%) · {main.speed.toFixed(2)}/s</span>
           {:else if head?.kind === "minion"}
@@ -357,6 +361,7 @@
   .cap { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
   .fig.capped .cap { color: var(--ink-2); }
   .cap.over { color: var(--rose); }
+  .cap.becomes { color: var(--amber); white-space: normal; }
   .d { font-size: var(--t-sm); font-weight: 600; }
   .d.up { color: var(--good); }
   .d.down { color: var(--rose); }

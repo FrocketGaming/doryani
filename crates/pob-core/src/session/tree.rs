@@ -100,12 +100,14 @@ impl<'a> Session<'a> {
                 // when the click takes a passive's group away, as its place (1-based) in the build's
                 // skill list now, so that it holds for any part of the removal (#500).
                 let gone = self.build.skills.groups.iter().any(|g| !after.skills.groups.iter().any(|a| a.id == g.id));
-                let main_group = (toggled && gone)
+                let next = (toggled && gone)
                     .then(|| Self::main_skill(&after, &calculate_all(t, Some(self.items), self.gems, &after)))
                     .flatten()
-                    .and_then(|id| self.build.skills.groups.iter().position(|g| g.id == id))
-                    .map(|i| i + 1);
-                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "mainGroup": main_group }).to_string())
+                    .and_then(|id| self.build.skills.groups.iter().position(|g| g.id == id));
+                let main_group = next.map(|i| i + 1);
+                // Its name, for the tooltip and the Character panel to say which skill takes over.
+                let main_skill = next.and_then(|i| self.gems.gem(&self.build.skills.groups[i].active.gem)).map(|g| g.name.clone());
+                read(json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "mainGroup": main_group, "mainSkill": main_skill }).to_string())
             }
             // The power heat map's work list: every passive you could take in `set` with its path,
             // nearest first, and every allocated passive (that counts now) with what removing it
