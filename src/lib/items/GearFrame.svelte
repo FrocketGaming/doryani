@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
+  import { FRAME_RATIO, RING1_ABOVE, SLOTS, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
 
   let {
     gear,
@@ -44,8 +44,12 @@
     onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
   } = $props();
 
+  const ring3Shown = $derived(ring3 || gear?.slots.Ring3 !== undefined);
+  // With the third ring shown, the left ring moves up and Ring 3 takes its place under it.
   const shown = $derived(
-    SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3 || gear?.slots.Ring3 !== undefined)),
+    SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown)).map((s) =>
+      s.slot === "Ring1" && ring3Shown ? { ...s, rect: RING1_ABOVE } : s,
+    ),
   );
   const itemIn = (s: Slot) => {
     const id = gear?.slots[s];

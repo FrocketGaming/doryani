@@ -18,8 +18,10 @@ const RECTS: Record<string, [number, number, number, number]> = {
   body: [276, 166, 150, 214],
   ring1: [172, 236, 82, 82],
   ring2: [446, 238, 82, 82],
-  // The third ring a passive opens: above the left ring, across the helmet from the amulet.
-  ring3: [172, 146, 82, 82],
+  // The third ring a passive opens goes in the left ring's place, and the left ring moves up
+  // above it, across the helmet from the amulet: as in game, the left column has Ring 1, then Ring 3.
+  ring3: [172, 236, 82, 82],
+  ring1Above: [172, 146, 82, 82],
   gloves: [104, 330, 150, 148],
   belt: [276, 392, 150, 86],
   boots: [446, 330, 150, 148],
@@ -42,6 +44,9 @@ const pct = (r: [number, number, number, number]) =>
   `left:${(r[0] / FRAME.w) * 100}%;top:${(r[1] / FRAME.h) * 100}%;width:${(r[2] / FRAME.w) * 100}%;height:${(r[3] / FRAME.h) * 100}%`;
 
 export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
+
+/** Where the left ring sits while the third ring slot is shown under it. */
+export const RING1_ABOVE = pct(RECTS.ring1Above);
 
 export const SLOTS: SlotSpec[] = [
   { slot: "Weapon", label: "Weapon", glyph: "weapon", rect: pct(RECTS.weapon), set: 0 },
