@@ -204,7 +204,7 @@
 <section class="create">
   <header>
     <div class="where">
-      <p class="label">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
+      <p class="label" tabindex="-1">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
       {#if (slot || jewel) && onclear}<button class="link back" onclick={onclear}>Show bases for every slot</button>{/if}
     </div>
     {#if spareJewels.length}
