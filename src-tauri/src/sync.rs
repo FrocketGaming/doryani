@@ -533,7 +533,8 @@ pub fn reread(set_dir: &Path) -> Result<(), String> {
             art_of(Some(json)).is_some_and(|art| {
                 let lent = crate::gamedata::built_in_sockets(version).and_then(|s| serde_json::from_value(s).ok());
                 let checked = pob_core::tree::ArtIndex { sockets: art.sockets.clone().or(lent), ..art.clone() };
-                let ok = read.reuse_art(&checked);
+                // Art from before the passives' frames is still drawn (in rims): kept, not dropped.
+                let ok = read.reuse_drawable_art(&checked);
                 read.tree.art = Some(art);
                 ok
             })

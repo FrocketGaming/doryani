@@ -174,6 +174,20 @@ fn a_set_another_doryani_made_is_read_again_at_start() {
     let reread: Value = serde_json::from_str(Texts::read(&dir).unwrap().tree(&version).unwrap()).unwrap();
     assert!(reread["art"].is_object() && reread["art"]["sockets"].is_null(), "the record as the sync wrote it");
 
+    // A set drawing the tree from art of its own from before the passives' frames (#518): its
+    // socket sheet has the jewel sockets' frames and jewels only. The chart draws it without the
+    // frames, so it is kept, not dropped.
+    let mut tree: Value = serde_json::from_str(&std::fs::read_to_string(&tree_path).unwrap()).unwrap();
+    let mut sockets = art(&Texts::builtin())["sockets"].clone();
+    sockets["cells"].as_object_mut().unwrap().retain(|name, _| !name.contains("Frame") || name.starts_with("JewelFrame"));
+    tree["art"]["sockets"] = sockets;
+    std::fs::write(&tree_path, tree.to_string()).unwrap();
+    std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
+    let (_, used, problem) = crate::gamedata::load(Some(&store));
+    assert_eq!((used.is_some(), problem), (true, None), "a set from before the passives' frames is kept");
+    let reread: Value = serde_json::from_str(Texts::read(&dir).unwrap().tree(&version).unwrap()).unwrap();
+    assert!(reread["art"]["sockets"]["cells"].get("PSSkillFrame").is_none(), "its own record, without the frames");
+
     // But a set drawing the tree from art of its own with no record of it can't borrow the
     // installed record, and isn't read again without downloading: the built-in data is used.
     unrecorded();

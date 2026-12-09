@@ -235,7 +235,7 @@ Dark is the default. The light theme lights the panels (a lit desk) while the pa
 - Compact controls on a 5px radius; 8px for things that float and for large cards.
 - One floating shadow. Panels are separated by 1px rules and tone.
 - Two themes with the same token names; the tree is night in both.
-- Zoomed in, the tree wears the game's own art: passives show their icons in a rim of the app's colors, and a jewel socket is the game's socket frame (plain, a step dimmer with a faint `ink` rim like the passives'; lit on the previewed path; gold once allocated) holding the socketed jewel's picture. Zoomed out, passives are stars again, and a socket stays the one star with a shape of its own: a heavy ring over a dark center.
+- Zoomed in, the tree wears the game's own art: passives show their icons in the game's frames (small passive, notable, keystone and each ascendancy's own), dark when not taken, lit on the previewed path and gold once allocated, drawn at Path of Building's sizes (a frame about 1.3 times the passive's star, 1.7 to 1.9 for an ascendancy's). The app's own colors that a frame can't carry are a thin ring outside it: a weapon set's color, the compared build's, on the previewed path `amber`, traced `amber`, `rose` for one a plan takes off. A tree converted before the frames keeps the rims of the app's colors. A jewel socket is the game's socket frame (plain, a step dimmer with a faint `ink` rim like the passives'; lit on the previewed path; gold once allocated) holding the socketed jewel's picture. Zoomed out, passives are stars again, and a socket stays the one star with a shape of its own: a heavy ring over a dark center.
 
 ## Colors
 
@@ -340,7 +340,7 @@ Flat by default. Depth on the desk is tonal: `ground` is recessed, `panel` is th
 
 ### Shadow Vocabulary
 - **Float** (`--shadow-float`: `0 10px 30px -8px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.55)`; in light, `0 10px 30px -8px rgba(19, 26, 41, 0.22), 0 2px 6px rgba(19, 26, 41, 0.1)`): menus, tooltips, dialogs, toasts, the guided start's review bar and the search box over the tree. Always with the 8px radius and a 1px border: `rule-strong`, except an error toast (`rose`) and the review bar (`gold-dim`). The mode switch and zoom on the tree float without a shadow.
-- **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a gold ring on an allocated passive's icon (not on a filled jewel socket's, whose game frame carries its own), a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
+- **Rings** (zero-blur spread shadows, 1px to 5px): state, not depth: a ring outside a passive's game frame for a state the frame can't show (a weapon set's color, the compared build's, on the previewed path, traced, taken off by a plan; a gold ring on an allocated passive's icon only in a tree converted before the frames), a rose ring on a support that does nothing, a `ground` ring separating a dot from the art under it, the 4px and 5px double ring round the gem dot in the skill editor.
 - **Art shadow** (a `drop-shadow` filter in literal black): under item, gem and rune pictures only, to sit them in their slot. Its strength varies: `0 2px 3px` at 0.5 for gems and socketed runes, `0 3px 6px` at 0.55 in a gear slot, `0 4px 8px` at 0.6 in the item card's picture well.
 
 Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in both themes. Nothing is blurred.

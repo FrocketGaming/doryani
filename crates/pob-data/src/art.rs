@@ -69,20 +69,26 @@ fn sprite_rect(v: &serde_json::Value) -> Option<(u32, u32, u32, u32)> {
     Some((n(0)?, n(1)?, n(2)?, n(3)?))
 }
 
-/// The game's jewel socket frames, as the tree names them.
-const SOCKET_FRAMES: [&str; 3] = ["JewelFrameUnallocated", "JewelFrameCanAllocate", "JewelFrameAllocated"];
+/// A frame drawn round a passive (not a jewel socket's): the chart draws without these if it must.
+fn is_passive_frame(name: &str) -> bool {
+    name.contains("Frame") && !name.starts_with("JewelFrame")
+}
 
-/// Where each jewel socket sprite is: (sprite name, sheet file). The frames sit in a
-/// `group-background` sheet; every jewel drawn in a socket, by base or unique name, in the
-/// `jewel-sockets` sheet.
+/// Where each frame and jewel sprite is: (sprite name, sheet file). The game's frames around the
+/// passives sit in the `group-background` sheets: small passives' (`PSSkillFrame`, `…Active`,
+/// `…Highlighted`), notables', keystones' and jewel sockets' (`NotableFrameUnallocated`,
+/// `…CanAllocate`, `…Allocated`), and each ascendancy's (`DeadeyeFrameSmallNormal`, `…Large…`).
+/// Every jewel drawn in a socket, by base or unique name, is in the `jewel-sockets` sheet.
 fn socket_sprites(coords: &DdsCoords) -> Vec<(String, &str)> {
     let mut out = Vec::new();
-    for name in SOCKET_FRAMES {
-        let file = coords.iter().filter(|(k, _)| k.starts_with("group-background")).find(|(_, m)| m.contains_key(name)).map(|(k, _)| k.as_str());
-        if let Some(file) = file {
-            out.push((name.to_owned(), file));
-        }
-    }
+    let mut frames: Vec<(String, &str)> = coords
+        .iter()
+        .filter(|(k, _)| k.starts_with("group-background"))
+        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame")).map(move |n| (n.clone(), k.as_str())))
+        .collect();
+    frames.sort();
+    frames.dedup_by(|a, b| a.0 == b.0);
+    out.extend(frames);
     if let Some((file, sprites)) = coords.iter().find(|(k, _)| k.starts_with("jewel-sockets")) {
         let mut names: Vec<&String> = sprites.keys().collect();
         names.sort();
@@ -170,7 +176,9 @@ pub fn texture_files(coords: &DdsCoords) -> Vec<String> {
 
 /// Does `have` (art converted earlier for this tree version) hold every icon and background
 /// `tree` draws? Then, if the textures are unchanged, converting again would add nothing.
-pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex) -> bool {
+/// `frames`: the passives' frames too. Art converted before them has none, and the chart draws
+/// it without them (in rims), so it can still be drawn; only converting again would add them.
+pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex, frames: bool) -> bool {
     let (want, _) = wanted_icons(tree, coords);
     // An icon wanted at both sizes is indexed at the larger (`convert` writes the sheets smallest first).
     let mut size: BTreeMap<&String, u32> = BTreeMap::new();
@@ -185,7 +193,10 @@ pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex) -> bool {
         None => true,
     };
     // Art converted before the sockets were drawn from the game's art has none: convert again.
-    let sockets = socket_sprites(coords).iter().all(|(name, _)| have.sockets.as_ref().is_some_and(|s| s.cells.contains_key(name)));
+    let sockets = socket_sprites(coords)
+        .iter()
+        .filter(|(name, _)| frames || !is_passive_frame(name))
+        .all(|(name, _)| have.sockets.as_ref().is_some_and(|s| s.cells.contains_key(name)));
     icons && backgrounds && sockets
 }
 
