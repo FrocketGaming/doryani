@@ -402,7 +402,18 @@ impl ReadTree {
     /// Use art converted earlier for this tree version, if it has everything this tree draws.
     /// Only right when the textures it was converted from are unchanged (the caller's to check).
     pub fn reuse_art(&mut self, have: &pob_core::tree::ArtIndex) -> bool {
-        let covered = art::covers(&self.tree, &self.coords, have);
+        self.reuse(have, true)
+    }
+
+    /// Use art converted earlier, if the tree can be drawn from it, if without the passives'
+    /// frames (art converted before them): for a set's art read again, which is not converted
+    /// again, so that a set synced before the frames is kept and drawn in rims, not dropped.
+    pub fn reuse_drawable_art(&mut self, have: &pob_core::tree::ArtIndex) -> bool {
+        self.reuse(have, false)
+    }
+
+    fn reuse(&mut self, have: &pob_core::tree::ArtIndex, frames: bool) -> bool {
+        let covered = art::covers(&self.tree, &self.coords, have, frames);
         if covered {
             self.tree.art = Some(have.clone());
         }
