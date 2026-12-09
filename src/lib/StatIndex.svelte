@@ -132,7 +132,7 @@
 
   const SLOT_LABEL: Record<string, string> = {
     Weapon: "Weapon", Offhand: "Offhand", Helmet: "Helmet", BodyArmour: "Body Armour", Gloves: "Gloves",
-    Boots: "Boots", Amulet: "Amulet", Ring1: "Ring 1", Ring2: "Ring 2", Belt: "Belt",
+    Boots: "Boots", Amulet: "Amulet", Ring1: "Ring 1", Ring2: "Ring 2", Ring3: "Ring 3", Belt: "Belt",
   };
 </script>
 

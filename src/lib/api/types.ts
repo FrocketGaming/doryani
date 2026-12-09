@@ -68,7 +68,7 @@ export interface TreeData {
 
 export type Slot =
   | "Weapon" | "Offhand" | "Weapon2" | "Offhand2" | "Helmet" | "BodyArmour" | "Gloves"
-  | "Boots" | "Amulet" | "Ring1" | "Ring2" | "Belt"
+  | "Boots" | "Amulet" | "Ring1" | "Ring2" | "Ring3" | "Belt"
   | "LifeFlask" | "ManaFlask" | "Charm1" | "Charm2" | "Charm3";
 export type Rarity = "Normal" | "Magic" | "Rare" | "Unique";
 export type LineKind = "implicit" | "enchant" | "rune" | "prefix" | "suffix" | "explicit";
@@ -251,6 +251,8 @@ export interface VersusView {
   skills: GroupView[];
   mainSkill: number | null;
   points: { main: number; ascendancy: number };
+  /** Whether a passive opens their third ring slot (Ring 3). */
+  ring3Open: boolean;
   /** The build as PoB XML, for PoB's engine. */
   xml: string;
 }
@@ -324,6 +326,8 @@ export interface BuildView {
   build: Build;
   /** Whether the off hand of weapon set I and II can hold anything (not beside a two-handed weapon, unless a passive lets it). */
   offhandOpen: [boolean, boolean];
+  /** Whether a passive opens the third ring slot (Ring 3). */
+  ring3Open: boolean;
   loadouts: LoadoutsView;
   points: {
     main: number;

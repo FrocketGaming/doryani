@@ -21,6 +21,9 @@ pub enum Slot {
     Amulet,
     Ring1,
     Ring2,
+    /// The third ring a passive opens (the Ritualist's Unfurled Finger, "+1 Ring Slot"); worn
+    /// only while that passive counts (`Build::worn`), as Path of Building's "Ring 3".
+    Ring3,
     Belt,
     LifeFlask,
     ManaFlask,
@@ -30,9 +33,9 @@ pub enum Slot {
 }
 
 impl Slot {
-    pub const ALL: [Slot; 17] = [
+    pub const ALL: [Slot; 18] = [
         Slot::Weapon, Slot::Offhand, Slot::Helmet, Slot::BodyArmour, Slot::Gloves,
-        Slot::Boots, Slot::Amulet, Slot::Ring1, Slot::Ring2, Slot::Belt,
+        Slot::Boots, Slot::Amulet, Slot::Ring1, Slot::Ring2, Slot::Ring3, Slot::Belt,
         Slot::LifeFlask, Slot::ManaFlask, Slot::Charm1, Slot::Charm2, Slot::Charm3,
         Slot::Weapon2, Slot::Offhand2,
     ];
@@ -64,6 +67,7 @@ impl Slot {
             Slot::Amulet => "Amulet",
             Slot::Ring1 => "Ring 1",
             Slot::Ring2 => "Ring 2",
+            Slot::Ring3 => "Ring 3",
             Slot::Belt => "Belt",
         }
     }
@@ -82,7 +86,7 @@ impl Slot {
             Slot::Gloves => item_type == "Gloves",
             Slot::Boots => item_type == "Boots",
             Slot::Amulet => item_type == "Amulet",
-            Slot::Ring1 | Slot::Ring2 => item_type == "Ring",
+            Slot::Ring1 | Slot::Ring2 | Slot::Ring3 => item_type == "Ring",
             Slot::Belt => item_type == "Belt",
             // A sceptre is a weapon that is also held in the off hand, beside a one-handed
             // weapon (upstream ItemsTab.lua IsItemValidForSlot); `hands_ok` rules out the rest.
@@ -170,7 +174,8 @@ impl Gear {
     /// The first slot that accepts the item, preferring an empty one.
     pub fn default_slot(&self, items: &Items, item: &Item) -> Option<Slot> {
         let base = items.base(&item.base)?;
-        let mut ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| s.accepts(base)).collect();
+        // Ring 3 is only there with the passive that opens it: an item is put there by choice.
+        let mut ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| *s != Slot::Ring3 && s.accepts(base)).collect();
         // A sceptre fits either hand. Unasked, it goes where weapons go (upstream's primary slot
         // for it is Weapon 1), not into an off hand a two-handed weapon may be blocking.
         if ok.contains(&Slot::Weapon) {

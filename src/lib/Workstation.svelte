@@ -8,7 +8,7 @@
   import { api, type GroupView, type Item, type Slot } from "./api";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
-  import { itemArt } from "./items/util";
+  import { RING3_IDLE, itemArt } from "./items/util";
   import GemIcon from "./skills/GemIcon.svelte";
   import { gemTip, showGemTip, hideGemTip } from "./skills/gemtext.svelte";
   import type { GemDef } from "./api";
@@ -95,7 +95,7 @@
 
   const gear = $derived(app.view?.build.gear);
   const names = $derived(Object.fromEntries(Object.entries(app.view?.items ?? {}).map(([id, v]) => [id, v.name])));
-  let hover = $state<{ item: Item; rect: DOMRect } | null>(null);
+  let hover = $state<{ item: Item; rect: DOMRect; idle?: string } | null>(null);
 
   /** Open a slot on the Items tab: its item, or the bases for an empty one. */
   function openSlot(slot: Slot) {
@@ -168,12 +168,13 @@
         {gear}
         {names}
         set={gear?.weaponSet ?? 0}
+        ring3={app.view?.ring3Open}
         traced={app.traceSlots}
         unmet={app.view?.calc.unmet ?? {}}
         sockets={app.showSockets}
         onset={(s) => app.itemOp(api.setWeaponSet(s))}
         onpick={openSlot}
-        onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height) } : h)}
+        onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: h.spec.slot === "Ring3" && !app.view?.ring3Open ? RING3_IDLE : undefined } : h)}
       />
 
       {#if jewels.length}
@@ -268,7 +269,7 @@
       onkeydown={onHandleKey}
     ></div>
     {#if hover && app.view?.items[hover.item.id]}
-      <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} />
+      <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} idle={hover.idle} />
     {/if}
   {/if}
 </aside>

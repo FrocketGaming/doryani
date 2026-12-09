@@ -25,6 +25,7 @@ impl<'a> Session<'a> {
             "skills": group_views(self.gems, &b.skills),
             "mainSkill": main,
             "points": { "main": points, "ascendancy": ascendancy },
+            "ring3Open": b.ring3_open(tree),
             "xml": crate::export::export_xml(b, tree, main),
         }))
     }

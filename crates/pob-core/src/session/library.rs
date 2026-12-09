@@ -109,6 +109,18 @@ impl<'a> Session<'a> {
         self.engine = None;
         // Bring older saves in line with current rules (e.g. a shield saved beside a staff).
         self.settle_hands();
+        // A ring in Path of Building's Ring 3, saved before Doryani had that slot, was kept by
+        // name with the slots it doesn't show: it goes in Ring 3 now, in every gear set.
+        let ring3 = crate::export::pob_slot(Slot::Ring3);
+        let gear = &mut self.build.gear;
+        if let Some(id) = gear.other_slots.remove(ring3) {
+            gear.slots.entry(Slot::Ring3).or_insert(id);
+        }
+        for part in &mut self.build.loadouts.items {
+            if let Some(id) = part.other_slots.remove(ring3) {
+                part.slots.entry(Slot::Ring3).or_insert(id);
+            }
+        }
         // A quest reward of two lines, imported before an import kept its line break, has two
         // spaces where the break was, and Path of Building doesn't know the reward by that.
         let parts = self.build.loadouts.configs.iter_mut().flat_map(|part| part.config.iter_mut());

@@ -115,6 +115,7 @@ fn slot_of(name: &str) -> Option<Slot> {
         "Amulet" => Slot::Amulet,
         "Ring 1" => Slot::Ring1,
         "Ring 2" => Slot::Ring2,
+        "Ring 3" => Slot::Ring3,
         "Belt" => Slot::Belt,
         "Flask 1" => Slot::LifeFlask,
         "Flask 2" => Slot::ManaFlask,

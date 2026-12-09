@@ -62,6 +62,8 @@ pub struct BuildView {
     /// Whether the off hand of weapon set I and II can hold anything: not beside a two-handed
     /// weapon, unless a passive lets it (Giant's Blood).
     pub offhand_open: [bool; 2],
+    /// Whether a passive opens the third ring slot (Ring 3), so the Items tab shows it.
+    pub ring3_open: bool,
     pub points: Points,
     pub stats: Vec<StatGroup>,
     pub items: BTreeMap<u32, ItemView>,
@@ -245,6 +247,7 @@ impl<'a> Session<'a> {
         BuildView {
             build,
             offhand_open,
+            ring3_open: self.build.ring3_open(self.tree),
             loadouts,
             points: Points {
                 main,

@@ -331,7 +331,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     }
     let mut weapon = None;
     if let Some(items) = items {
-        for (slot, item) in build.gear.equipped() {
+        for (slot, item) in build.worn(tree) {
             let ls = local_stats(items, item);
             if slot == if build.gear.weapon_set == 1 { Slot::Weapon2 } else { Slot::Weapon } {
                 weapon = Some((item.display_name(items), ls.clone()));

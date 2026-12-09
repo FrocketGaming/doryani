@@ -1015,7 +1015,7 @@ class AppState {
     for (const { name, item } of itemSocketList(g)) {
       // "Gloves Jewel Socket 1" → "Gloves jewel socket 1". An empty socket is on a worn item that has it,
       // so the only reason it can be idle is a weapon set not in use.
-      const idle = idleReason(g, name, item ?? -1);
+      const idle = idleReason(g, name, item ?? -1, this.view?.ring3Open);
       out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, idle, radius: null });
     }
     return out;
@@ -1060,8 +1060,8 @@ class AppState {
       // A jewel left in an item's socket stops counting when the item is swapped for one without that
       // socket (or taken off); say so, since the only other sign is a figure dropping.
       for (const [name, jewel] of Object.entries(after.build.gear.otherSlots ?? {})) {
-        if (!gearBefore || gearBefore.otherSlots?.[name] !== jewel || idleReason(gearBefore, name, jewel) !== null) continue;
-        const why = idleReason(after.build.gear, name, jewel);
+        if (!gearBefore || gearBefore.otherSlots?.[name] !== jewel || idleReason(gearBefore, name, jewel, this.view?.ring3Open) !== null) continue;
+        const why = idleReason(after.build.gear, name, jewel, after.ring3Open);
         if (why) notes.push(`${after.items[jewel]?.name ?? "A jewel"} now does nothing: ${why.replace(/, so it does nothing$/, "")}.`);
       }
       if (say) notes.unshift(say.msg);

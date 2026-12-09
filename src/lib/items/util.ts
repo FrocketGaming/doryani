@@ -18,6 +18,8 @@ const RECTS: Record<string, [number, number, number, number]> = {
   body: [276, 166, 150, 214],
   ring1: [172, 236, 82, 82],
   ring2: [446, 238, 82, 82],
+  // The third ring a passive opens: above the left ring, across the helmet from the amulet.
+  ring3: [172, 146, 82, 82],
   gloves: [104, 330, 150, 148],
   belt: [276, 392, 150, 86],
   boots: [446, 330, 150, 148],
@@ -41,6 +43,10 @@ const pct = (r: [number, number, number, number]) =>
 
 export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
 
+/** What a ring in the third ring slot says while no passive opens that slot. */
+export const RING3_IDLE = "Does nothing: no passive opens the third ring slot (the Ritualist's Unfurled Finger).";
+
+
 export const SLOTS: SlotSpec[] = [
   { slot: "Weapon", label: "Weapon", glyph: "weapon", rect: pct(RECTS.weapon), set: 0 },
   { slot: "Offhand", label: "Offhand", glyph: "offhand", rect: pct(RECTS.offhand), set: 0 },
@@ -51,6 +57,7 @@ export const SLOTS: SlotSpec[] = [
   { slot: "BodyArmour", label: "Body Armour", glyph: "body", rect: pct(RECTS.body) },
   { slot: "Ring1", label: "Left Ring", glyph: "ring", rect: pct(RECTS.ring1) },
   { slot: "Ring2", label: "Right Ring", glyph: "ring", rect: pct(RECTS.ring2) },
+  { slot: "Ring3", label: "Third Ring", glyph: "ring", rect: pct(RECTS.ring3) },
   { slot: "Gloves", label: "Gloves", glyph: "gloves", rect: pct(RECTS.gloves) },
   { slot: "Belt", label: "Belt", glyph: "belt", rect: pct(RECTS.belt) },
   { slot: "Boots", label: "Boots", glyph: "boots", rect: pct(RECTS.boots) },
@@ -78,7 +85,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Gloves": return t === "Gloves";
     case "Boots": return t === "Boots";
     case "Amulet": return t === "Amulet";
-    case "Ring1": case "Ring2": return t === "Ring";
+    case "Ring1": case "Ring2": case "Ring3": return t === "Ring";
     case "Belt": return t === "Belt";
     case "Offhand": case "Offhand2": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
     case "Weapon": case "Weapon2": return WEAPONS.has(t);

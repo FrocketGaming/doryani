@@ -9,7 +9,7 @@
   import { api, type ConfigOption, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
-  import { itemArt, itemColor, slotLabel } from "./items/util";
+  import { RING3_IDLE, itemArt, itemColor, slotLabel } from "./items/util";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
 
@@ -106,6 +106,9 @@
   $effect(() => {
     if (pinned) rightEl?.scrollTo({ top: 0, behavior: "smooth" });
   });
+  /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens. */
+  const idleIn = (side: "mine" | "theirs", slot: Slot) =>
+    slot === "Ring3" && !(side === "mine" ? me : them)?.ring3Open ? RING3_IDLE : undefined;
   /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   const hoverPair = $derived.by(() => {
     const h = hover;
@@ -296,13 +299,14 @@
         </button>
       </header>
       <div class="frames">
-        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0 }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0 }] as f (f.side)}
+        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0, ring3: me.ring3Open }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0, ring3: them.ring3Open }] as f (f.side)}
           <div class="frame-col" data-side={f.side}>
             <h4 class="label">{f.label}</h4>
             <GearFrame
               gear={f.gear}
               names={f.names}
               set={f.set}
+              ring3={f.ring3}
               selected={pinned}
               sockets={app.showSockets}
               traced={hover ? [hover.slot] : []}
@@ -318,11 +322,11 @@
            comparison goes under theirs (or under yours when they have nothing there). -->
       {#each hoverPair as t (t.side)}
         {#if t.side === "theirs" || !hoverPair.some((x) => x.side === "theirs")}
-          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} unmet={t.side === "theirs" ? [] : undefined}>
+          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} unmet={t.side === "theirs" ? [] : undefined} idle={idleIn(t.side, t.slot)}>
             {@render slotCompare(t.slot, t.side)}
           </ItemTooltip>
         {:else}
-          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} />
+          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} idle={idleIn(t.side, t.slot)} />
         {/if}
       {/each}
 
