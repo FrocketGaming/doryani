@@ -317,4 +317,13 @@ fn previewing_a_passive_s_skill_away_moves_the_main_skill() {
     // Taking the passive adds a group and takes none away: no `mainGroup`.
     let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
     assert!(p["mainGroup"].is_null(), "taking it adds a group, takes none away: {p}");
+
+    // With Ice Nova main, taking the passive off takes Kelari away but leaves the main skill:
+    // nothing names a skill that "becomes" main.
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let nova = view(&mut s)["build"]["skills"]["groups"].as_array().unwrap().iter().find(|g| g["active"]["gem"] == id_of(&d, "Ice Nova").as_str()).unwrap()["id"].as_u64().unwrap();
+    s.call("set_main_group", &json!({ "group": nova })).unwrap();
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert!(p["remove"].as_array().unwrap().contains(&json!(13289)), "{p}");
+    assert!(p["mainGroup"].is_null() && p["mainSkill"].is_null(), "the main skill stays: {p}");
 }

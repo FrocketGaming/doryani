@@ -99,10 +99,13 @@ impl<'a> Session<'a> {
                 // For PoB's "what if", which keeps every skill group: the skill that would be main
                 // when the click takes a passive's group away, as its place (1-based) in the build's
                 // skill list now, so that it holds for any part of the removal (#500).
+                // Only when the main skill itself changes: a click that takes away another skill's
+                // group leaves the main skill where it is.
                 let gone = self.build.skills.groups.iter().any(|g| !after.skills.groups.iter().any(|a| a.id == g.id));
+                let main_of = |b: &Build| Self::main_skill(b, &calculate_all(t, Some(self.items), self.gems, b));
                 let next = (toggled && gone)
-                    .then(|| Self::main_skill(&after, &calculate_all(t, Some(self.items), self.gems, &after)))
-                    .flatten()
+                    .then(|| (main_of(&self.build), main_of(&after)))
+                    .and_then(|(now, then)| then.filter(|id| Some(*id) != now))
                     .and_then(|id| self.build.skills.groups.iter().position(|g| g.id == id));
                 let main_group = next.map(|i| i + 1);
                 // Its name, for the tooltip and the Character panel to say which skill takes over.
