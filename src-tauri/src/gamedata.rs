@@ -331,6 +331,34 @@ impl GameDataState {
 /// doesn't load (it is then marked bad). A set an earlier (or later) Doryani extracted is read
 /// again first, and is marked bad if that fails. Returns the data, the set used, and what went
 /// wrong.
+/// After a Doryani update, the data installed with it can be newer than the synced set in use
+/// (#496): then the installed data is used, and the synced set is kept to go back to. A player
+/// following released versions only may have chosen an older Path of Building on purpose, so
+/// their choice stands. Newer is by commit date (a day); the same day keeps the synced set.
+/// Returns what to tell the player, when it switched.
+pub fn prefer_newer_installed(store: &Store, installed: &PobVersion) -> Option<String> {
+    let state = store.state();
+    if state.branch() == "master" || installed.date.is_empty() {
+        return None;
+    }
+    let (id, _) = store.active()?;
+    let synced = store.version(&id)?;
+    if synced.date.is_empty() || installed.date <= synced.date {
+        return None;
+    }
+    store
+        .update(|s| {
+            s.previous = Some(id.clone());
+            s.active = None;
+        })
+        .ok()?;
+    Some(format!(
+        "This Doryani came with Path of Building {}, newer than the {} you synced, so it is using that. Go back returns to the one you synced.",
+        installed.label(),
+        synced.label()
+    ))
+}
+
 pub fn load(store: Option<&Store>) -> (GameData<'static>, Option<(String, PathBuf)>, Option<String>) {
     let builtin = || leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
     let Some((store, (id, dir))) = store.and_then(|s| Some((s, s.active()?))) else {

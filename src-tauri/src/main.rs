@@ -141,7 +141,13 @@ fn main() {
             let stored = data_dir.as_deref().map(commands::builds::load_stored).unwrap_or_default();
             // The game data: a synced set if there is one, else what the app was built with.
             let sets = data_dir.as_deref().map(Store::new);
+            // Installed: the PoB shipped with the app (scripts/bundle-pob.mjs). From source: the
+            // upstream checkout next to the repo.
+            let builtin_pob = app.path().resource_dir().ok().map(|d| d.join("pob")).filter(|p| p.join("src/HeadlessWrapper.lua").exists()).unwrap_or_else(pob_engine::default_upstream);
+            // An update that installed newer data than the synced set in use switches to it (#496).
+            let switched = sets.as_ref().and_then(|s| gamedata::prefer_newer_installed(s, &pob_engine::PobVersion::read(&builtin_pob)));
             let (data, set, problem) = gamedata::load(sets.as_ref());
+            let problem = problem.or(switched);
             if let Some(sets) = &sets {
                 sets.prune(set.as_ref().map(|(id, _)| id.as_str()));
             }
@@ -149,9 +155,6 @@ fn main() {
             if let Some(dir) = &data_dir {
                 commands::builds::store(dir, session.take_writes());
             }
-            // Installed: the PoB shipped with the app (scripts/bundle-pob.mjs). From source: the
-            // upstream checkout next to the repo.
-            let builtin_pob = app.path().resource_dir().ok().map(|d| d.join("pob")).filter(|p| p.join("src/HeadlessWrapper.lua").exists()).unwrap_or_else(pob_engine::default_upstream);
             let running = Running { set: set.as_ref().map(|(id, _)| id.clone()), problem, ..Default::default() };
             let gd = Arc::new(GameDataState { store: sets, builtin_pob, running: Mutex::new(running) });
             // Doryani's version shows at once; Path of Building's joins it when the engine is up.
