@@ -45,7 +45,8 @@ export function socketName(slot: Slot, n: number): string {
 
 /** Every item jewel socket to list, with the jewel in it or null: each worn item's sockets in slot
  *  order, empty ones included (so a jewel can be put in them), then any other socket still holding a
- *  jewel (one its item no longer has, or one on a slot Doryani has no place for). */
+ *  jewel (one its item no longer has, or one on a slot Doryani has no place for). Other slots kept by
+ *  name that aren't jewel sockets are left out. */
 export function itemSocketList(gear: Gear): { name: string; item: number | null }[] {
   const held = gear.otherSlots ?? {};
   const out: { name: string; item: number | null }[] = [];
@@ -59,7 +60,8 @@ export function itemSocketList(gear: Gear): { name: string; item: number | null 
       seen.add(name);
     }
   }
-  for (const [name, item] of Object.entries(held)) if (!seen.has(name)) out.push({ name, item });
+  // Only jewel sockets: other slots kept from Path of Building by name hold gear, not jewels.
+  for (const [name, item] of Object.entries(held)) if (!seen.has(name) && / Jewel Socket \d+$/.test(name)) out.push({ name, item });
   return out;
 }
 
