@@ -516,7 +516,7 @@ The app was built before these rules were written down, and in the places below 
 - Switch track radius is written three ways for the same shape: 999px (`CharacterPanel.svelte:297`), 9px (`SettingsMenu.svelte:107`), 7px (`skills/SkillsTab.svelte:227`).
 
 **Motion**
-- `GameData.svelte:163`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:164` pulses with `1.2s ease-in-out`.
+- `GameData.svelte:209`: the progress bar's width eases with `0.2s ease`; `GameData.svelte:210` pulses with `1.2s ease-in-out`.
 - `app.css:140`: the spinner turns at `0.9s linear`.
 - `items/TradeSearch.svelte:403`: an opacity transition with no easing named.
 - `skills/SkillSuggestions.svelte`: the amber mark on the row a check-up link lands on fades out over 500ms on `ease-in-out` instead of vanishing (a layer of its own under the row, so the row's hover keeps the house 120ms).
