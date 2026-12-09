@@ -111,8 +111,9 @@ the desktop-only features, and is slower.
    (another checkout's run can be open meanwhile): if it refuses, stop and report, do not close
    the other one. In your report, say which copy you used.
 3. Import a character from `examples/` (click **Import**, click the box,
-   `paste @examples/<file>.txt`, import) so the screens are full, not empty. Leave the owner's own
-   builds alone.
+   `paste @examples/<file>.txt`, import) so the screens are full, not empty; for a case those don't
+   reach (jewels in item sockets, a third ring), use one from `test-builds/`, whose README says what
+   each has. Leave the owner's own builds alone.
 4. Go to the change the way a player would and take pictures (`shot <file.png>`), then look at
    them with the Read tool. Save the pictures your report rests on in the issue's proof folder:
    `node scripts/proof.mjs dir <issue>` prints it (for a pass with no issue, give a short name in

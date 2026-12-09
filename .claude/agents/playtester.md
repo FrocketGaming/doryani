@@ -99,7 +99,10 @@ feature that only works when called from a script does not work.
 
 Start from a real character. `examples/` has five as Path of Building codes (`.txt`): click
 **Import**, click the box, `paste @examples/<file>.txt`, and import it. Pick the one whose class
-and skill suit the change. The owner's own builds are in the list too: work only in builds you
+and skill suit the change. `test-builds/` holds builds for cases those five don't reach (jewels in
+item sockets, a third ring, a slot Doryani has no place for); its README says what each has. Look
+there before answering "Could not test" for want of a build, and say in your report what build was
+missing if none fits. The owner's own builds are in the list too: work only in builds you
 imported or made, and leave theirs alone, even though the run works on a copy.
 
 Then, in this order:
