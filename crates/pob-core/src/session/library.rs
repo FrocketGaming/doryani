@@ -130,7 +130,7 @@ impl<'a> Session<'a> {
         }
         // The box shows the opened loadout's Config from the first reply on (switch_build replies
         // without a change).
-        self.sync_quest_spirit();
+        self.settle();
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
         let old = serde_json::from_str::<serde_json::Value>(saved).is_ok_and(|v| v.get("levelAuto").is_none());
@@ -219,7 +219,7 @@ impl<'a> Session<'a> {
         let read = |json: String| Ok(Reply { json, changed: false });
         // The open build was edited: it's stored and moves to the top of the list, then the view.
         let changed = |s: &mut Self| {
-            s.sync_quest_spirit();
+            s.settle();
             s.touch();
             s.record(cmd);
             s.view_json().map(|json| Reply { json, changed: true })

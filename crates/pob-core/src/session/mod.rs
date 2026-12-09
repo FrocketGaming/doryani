@@ -128,9 +128,17 @@ impl<'a> Session<'a> {
         self.items.data.quests.iter().filter(|q| q.gives_spirit()).map(|q| q.config_key()).collect()
     }
 
+    /// What follows from the build after any change to it: the Spirit quests' box, and the
+    /// skills the allocated passives grant (as Path of Building has them each time it calculates).
+    pub(super) fn settle(&mut self) {
+        self.sync_quest_spirit();
+        let level = self.build.level;
+        self.build.skills.sync_tree_skills(self.gems, self.tree, &self.build.allocated, level);
+    }
+
     /// The Skills tab's quest Spirit box shows whether every Spirit quest is on in the active
     /// loadout's Config (changed there, or another loadout or build opened).
-    pub(super) fn sync_quest_spirit(&mut self) {
+    fn sync_quest_spirit(&mut self) {
         if self.items.data.quests.iter().any(|q| q.gives_spirit()) {
             self.build.quest_spirit = !self.items.data.quests.iter().any(|q| q.gives_spirit() && self.build.config_off(&q.config_key()));
         }
@@ -144,7 +152,7 @@ impl<'a> Session<'a> {
             "redo" => self.step(false),
             _ => self.dispatch(cmd, args),
         };
-        self.sync_quest_spirit();
+        self.settle();
         // Another build is open now (switched, deleted): changes are measured against it.
         if self.base.id != self.index.active {
             self.base = Base::of(&self.index.active, &self.build);
@@ -159,7 +167,7 @@ impl<'a> Session<'a> {
         let read = |json: String| Ok(Reply { json, changed: false });
         // The open build was edited: it's stored and moves to the top of the list, then the view.
         let changed = |s: &mut Self| {
-            s.sync_quest_spirit();
+            s.settle();
             s.touch();
             s.record(cmd);
             s.view_json().map(|json| Reply { json, changed: true })

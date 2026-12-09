@@ -431,9 +431,52 @@ impl std::fmt::Display for SkillError {
 }
 impl std::error::Error for SkillError {}
 
+/// How Path of Building names a skill group a passive grants: its `source`, "Tree:<node id>".
+const TREE_SOURCE: &str = "Tree:";
+
+/// The level of a skill a passive grants: the highest the character's level allows (upstream
+/// CalcSetup getGrantedSkillLevel, without attributes, as for a tree node).
+pub fn granted_level(gem: &GemDef, character_level: u32) -> u32 {
+    (1..=gem.max_level.max(1)).rev().find(|l| gem.levels.get(*l as usize - 1).is_some_and(|d| d.req <= character_level)).unwrap_or(1)
+}
+
 impl Skills {
     fn group_mut(&mut self, id: u32) -> Result<&mut SkillGroup, SkillError> {
         self.groups.iter_mut().find(|g| g.id == id).ok_or(SkillError::NoGroup(id))
+    }
+
+    /// Keep the skills the allocated passives grant in the list, as Path of Building does each
+    /// time it calculates (upstream CalcSetup: a node's "Grants Skill" becomes a skill group with
+    /// the source "Tree:<node>"). Each gets a group at the level the character's level allows. A
+    /// group the build already has for the skill is taken over, supports and all: one marked as
+    /// that passive's, else one with no source (an exported character lists such a skill as a gem
+    /// like any other). A group marked as a passive's goes when the passive is no longer
+    /// allocated. A passive naming a skill there is no gem for (a Djinn's commands) grants nothing
+    /// here, as upstream.
+    pub fn sync_tree_skills(&mut self, gems: &Gems, tree: &crate::tree::Tree, allocated: &BTreeSet<crate::tree::NodeId>, character_level: u32) {
+        let granted: Vec<(String, &GemDef)> = allocated
+            .iter()
+            .filter_map(|id| tree.node(*id).map(|n| (*id, n)))
+            .flat_map(|(id, n)| n.stats.iter().filter_map(move |s| s.strip_prefix("Grants Skill: ").map(move |name| (id, name))))
+            .filter_map(|(id, name)| gems.data.gems.iter().find(|g| g.granted && !g.support && g.name == name).map(|g| (format!("{TREE_SOURCE}{id}"), g)))
+            .collect();
+        let source = |g: &SkillGroup| g.pob.get("source").cloned();
+        self.groups.retain(|g| source(g).is_none_or(|s| !s.starts_with(TREE_SOURCE) || granted.iter().any(|(from, d)| *from == s && d.id == g.active.gem)));
+        for (from, gem) in granted {
+            let held = self.groups.iter().position(|g| g.active.gem == gem.id && source(g).as_deref() == Some(from.as_str()));
+            let at = match held.or_else(|| self.groups.iter().position(|g| g.active.gem == gem.id && source(g).is_none())) {
+                Some(at) => at,
+                None => {
+                    let Ok(id) = self.add_group(gems, &gem.id) else { continue };
+                    let Some(at) = self.groups.iter().position(|g| g.id == id) else { continue };
+                    at
+                }
+            };
+            let g = &mut self.groups[at];
+            g.pob.insert("source".into(), from);
+            g.active.level = granted_level(gem, character_level);
+            g.active.quality = 0;
+        }
     }
 
     pub fn add_group(&mut self, gems: &Gems, gem: &str) -> Result<u32, SkillError> {
