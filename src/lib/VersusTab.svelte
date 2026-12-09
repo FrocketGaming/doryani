@@ -106,10 +106,10 @@
   $effect(() => {
     if (pinned) rightEl?.scrollTo({ top: 0, behavior: "smooth" });
   });
-  /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens. */
   const idleIn = (side: "mine" | "theirs", slot: Slot) =>
     slot === "Ring3" && !(side === "mine" ? me : them)?.ring3Open ? RING3_IDLE : undefined;
+  /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   const hoverPair = $derived.by(() => {
     const h = hover;
     if (!h) return [];
