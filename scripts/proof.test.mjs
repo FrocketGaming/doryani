@@ -159,9 +159,13 @@ try {
   // Commits git doesn't know: nothing tells which issues they changed, so every verdict is old.
   check("page: a new commit lifts the send back and marks old verdicts", html.includes("Sent back earlier, before the latest commit") && html.includes("given on commit aaaaaaa; a later commit changed this issue") && html.includes("The reviewer, the playtester and the designer gave verdicts on an issue that a later commit changed (the latest is ddddddd)") && /Ready for you\s+pull request #20[^\n]*\n\s+Note: The reviewer, the playtester and the designer gave verdicts on an issue that a later commit changed/.test(run("status").out) && html.includes(`data-url="/accept/20?head=${NEW}"`));
 
-  // Real commits: e285805 ("Fixes #468") follows aea901c. A verdict on aea901c is out of date for
-  // #468, which that commit names, and stands for #7, which it doesn't.
-  const [BEFORE, AFTER] = ["aea901c0f3e08db0a6ddc182948f3adb5af7a3a9", "e285805e2e7641245961db11e1e6ba7fd792bd59"];
+  // Two commits made for the test (objects only: no branch or file changes, and a shallow CI
+  // checkout has them too), the second naming #468. A verdict on the first is out of date for
+  // #468, which the second names, and stands for #7, which it doesn't.
+  const gitIn = (input, ...argv) => execFileSync("git", argv, { cwd: path.join(here, ".."), input, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.invalid" } }).trim();
+  const tree = gitIn("", "mktree");
+  const BEFORE = gitIn("Start\n", "commit-tree", tree);
+  const AFTER = gitIn("Change four sixty-eight\n\nFixes #468\n", "commit-tree", tree, "-p", BEFORE);
   const named = JSON.parse(fs.readFileSync(stateFile, "utf8"));
   named.issues.push({ number: 468, title: "Four sixty-eight", state: "OPEN", labels: [] });
   named.prs[0].closingIssuesReferences = [{ number: 7 }, { number: 468 }];
@@ -171,7 +175,7 @@ try {
   html = await get();
   const reviewerRow = /<th>Reviewer<\/th><td>(.*?)<\/td><\/tr>/s.exec(html)?.[1] ?? "";
   const lineFor = (key) => reviewerRow.split('<div class="line">').find((line) => line.includes(`on #${key}</small>`)) ?? "";
-  check("page: a later commit marks only the issues it names", lineFor(7) !== "" && !lineFor(7).includes("a later commit changed") && lineFor(468).includes("given on commit aea901c; a later commit changed this issue"), reviewerRow);
+  check("page: a later commit marks only the issues it names", lineFor(7) !== "" && !lineFor(7).includes("a later commit changed") && lineFor(468).includes(`given on commit ${BEFORE.slice(0, 7)}; a later commit changed this issue`), reviewerRow);
   const back = JSON.parse(fs.readFileSync(stateFile, "utf8"));
   back.issues = back.issues.filter((i) => i.number !== 468);
   back.prs[0].closingIssuesReferences = [{ number: 7 }, { number: 8 }];
