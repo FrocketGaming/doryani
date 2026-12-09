@@ -67,16 +67,21 @@ each the issue number, the branch, what was changed and how the change shows in 
 - A defect the designer lists (contrast below standard, clipped text, a control with no visible
   focus) makes its verdict "Needs work". What it names is fixed, and the reviewer, the playtester
   and the designer run again on the fix, side by side.
-- The designer's suggestions and ideas are passed on to the owner as written, like the
-  playtester's dislikes. They are the owner's to choose from: they are not built in the same
-  change unless the owner asks.
+- The designer's suggestions and ideas, and the playtester's dislikes and questions, come to
+  whoever made the change, in the agents' reports. Only the ones worth building are passed on to
+  the owner: wording that is wrong or misleading, friction a player would really hit, an
+  accessibility gap. Polish on what the change itself just built, matters of taste, and ideas with
+  no player problem behind them are left out, and the report to the owner says in a line each what
+  was left out and why. What is passed on goes in the gallery's Feedback list, recorded by whoever
+  made the change (`node scripts/proof.mjs feedback`, with the agent's picture and a `--why`). It is
+  the owner's to choose from: it is not built in the same change unless the owner asks.
 - Work is reported as done only on "Done and working" (or "Done and working, with corrections"
   once the corrections are made) and "It worked" (the reviewer's verdict alone
   where there was nothing to walk through), and, for a change to what is on screen, when the
   designer has run and answered "Good as it is" or "Good, with things to improve". Anything else is reported as exactly what the agents
   said, with what could not be checked.
-- What the playtester liked and disliked is passed on to the owner as written. A dislike is the
-  owner's to act on: it is not fixed in the same change unless the owner asks.
+- What the playtester liked is passed on to the owner as written; its dislikes go through the same
+  choice as the suggestions above.
 - None of the agents fixes, commits, pushes or comments. Whoever made the change does those.
 - Each agent records its verdict for the proof gallery as it reports
   (`node scripts/proof.mjs verdict <issues> <agent> <verdict>`), so that the owner sees it beside

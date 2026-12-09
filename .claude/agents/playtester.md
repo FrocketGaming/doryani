@@ -224,14 +224,13 @@ Then:
 7. **Not tried:** everything in the change you did not exercise, and why. Stated plainly.
 8. **Left as found:** that `stop` ran and what its last line said.
 
-Put each dislike and each question in the gallery's Feedback list too, where the owner reads it
-beside a picture and ticks what to act on:
-`node scripts/proof.mjs feedback <issue> playtester <dislike|question> "<it in a sentence or two>"
---picture <file>`. The picture is the spot as it is: one of the issue's pictures (give its name,
-and it is copied) or one taken during this run (give its path, and it is moved in); take it while
-you are at the spot, never in a run of its own. Where the dislike is about a tool (the app driver,
-the gallery, a command's output), give `--output "<what it printed>"` instead; where nothing can
-be pictured, `--why "<why>"`.
+Do not put dislikes or questions in the gallery yourself: whoever made the change passes on only
+the ones worth acting on (CLAUDE.md, "Review"), and records those in the gallery's Feedback list.
+So give each one in your report with its picture: the spot as it is, one of the issue's pictures
+(give its name) or one taken during this run (give its path, in your scratch folder); take it
+while you are at the spot, never in a run of its own. Where the dislike is about a tool (the app
+driver, the gallery, a command's output), give what it printed instead; where nothing can be
+pictured, say why.
 
 Liked and Disliked are honest or they are worthless. If nothing stood out, write "Nothing stood
 out". Do not invent praise to soften a failure, and do not invent complaints to look thorough.
