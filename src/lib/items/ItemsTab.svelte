@@ -11,6 +11,7 @@
   import TradeSearch from "./TradeSearch.svelte";
   import { compare } from "./compare.svelte";
   import { slotLabel } from "./util";
+  import { onBuildOpen } from "../buildopen.svelte";
 
   /** The tab's width from which the list and an open item fit side by side. */
   const WIDE = 2000;
@@ -55,14 +56,9 @@
   $effect(() => {
     if (showingCard && item && main && !wide) main.scrollTop = 0;
   });
-  // A slot or socket picked in one build means nothing in another: opening another build (a
-  // switch, an import, a new build) starts with nothing picked. Before the effect below, so a
+  // A slot or socket picked in one build means nothing in another. Before the effect below, so a
   // target sent with the switch still lands.
-  let pickedIn = app.view?.buildId;
-  $effect(() => {
-    const id = app.view?.buildId;
-    if (id === pickedIn) return;
-    pickedIn = id;
+  onBuildOpen(() => {
     targetSlot = null;
     targetJewel = null;
   });

@@ -15,6 +15,7 @@
   import { ROLES, roleOf, type Role } from "./suggest";
   import { gemLevelAt } from "./tiers";
   import { gemShort } from "./requirements";
+  import { onBuildOpen } from "../buildopen.svelte";
 
   /** `suggest`: offer "Suggested for this build" (skills measured against the main skill) beside
    *  the full list. `onpick` gets the gem level to add the skill at: the one a character of the
@@ -106,13 +107,10 @@
   let usableChip = $state<HTMLButtonElement>();
   // It hides skills by what one character's level and attributes allow, so turning it off is for the
   // character it was turned off for: another build has it on.
-  let usableFor = app.view?.buildId;
-  $effect(() => {
-    const id = app.view?.buildId;
-    if (id === usableFor) return;
-    usableFor = id;
-    usable = character && usableOffFor !== id;
-    // The kind, color and role were chosen for the other build's character: the new one starts clear.
+  onBuildOpen(() => {
+    usable = character && usableOffFor !== app.view?.buildId;
+    // The kind, color and role were chosen for the other build's character: the new one
+    // starts clear.
     kind = "All";
     color = null;
     role = null;
@@ -123,7 +121,6 @@
   $effect(() => {
     if (!show || !suggest) return;
     view = "suggested";
-    q = "";
     kind = "All";
     color = null;
     role = null;
