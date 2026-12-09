@@ -260,7 +260,7 @@
           {/if}
         </select>
         <span class="where">
-          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}{socketedWhere}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
+          <span class="part">{typeLabel(view.itemType)}</span>{#if item.radius}&ensp;·&ensp;<span class="part">{item.radius} radius</span>{/if}&ensp;·&ensp;<span class="part">{#if jewelSocket}{socketedWhere}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}</span>{#if jewelSocket?.radius?.nodes.length}, <span class="part">affecting {jewelSocket.radius.nodes.length} passives</span>{/if}
         </span>
       </div>
       {#if item.rarity === "Rare"}
@@ -479,6 +479,8 @@
   .ident { min-width: 0; }
   .meta-row { display: flex; align-items: center; gap: 10px; }
   .where { color: var(--ink-3); font-size: var(--t-sm); }
+  /* The place wraps only between its parts, never inside one ("Socketed in / Gloves"). */
+  .where .part { white-space: nowrap; }
   .name {
     display: block; width: 100%; margin: 4px 0 0 -6px; padding: 1px 6px; border: 1px solid transparent; border-radius: var(--r-sm);
     background: transparent; font: italic 600 26px/1.2 var(--serif); color: var(--rc);
@@ -499,7 +501,8 @@
   .chip.toggle { cursor: pointer; }
   .chip.toggle input { position: absolute; opacity: 0; pointer-events: none; }
   .chip.toggle.on { border-color: var(--rose); color: var(--rose); background: var(--rose-wash); }
-  .rarity { width: auto; color: var(--ink); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-xs); cursor: pointer; }
+  /* A set width: sized to its longest option ("Normal (remove mods first)") it squeezed the place beside it. */
+  .rarity { width: 130px; flex: none; color: var(--ink); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-xs); cursor: pointer; }
   .rarity option { background: var(--panel-2); text-transform: none; }
 
   .actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
