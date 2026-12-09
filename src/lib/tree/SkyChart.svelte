@@ -153,7 +153,7 @@
     }
     // Upstream draws ascendancy art centered on background (x, y) at twice its listed width.
     const bg = app.classInfo?.ascendancies.find((a) => a.id === asc)?.background;
-    const an = stars.filter((n) => n.ascendancy);
+    const an = stars.filter((n) => n.ascendancy && !outer.has(n.id));
     if (bg && center) {
       ascField = { x: center.x, y: center.y, r: bg.width, image: bg.image, centered: true };
     } else if (bg) {
@@ -788,7 +788,7 @@
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
       placed.push(box);
       const fill = isCur ? C.amber : alloc.has(n.id) ? C.gold : big ? C.ink : C.ink2;
-      halo(name, x, y, fill, (dim && !trace.has(n.id)) || (outer.has(n.id) && !isCur) ? 0.45 : 1);
+      halo(name, x, y, fill, dim && !trace.has(n.id) ? 0.45 : outer.has(n.id) && !isCur ? 0.6 : 1);
     }
 
     // Tell the tooltip which side is clear: away from the preview path and nearby constellation.
