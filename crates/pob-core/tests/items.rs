@@ -35,6 +35,20 @@ fn data_looks_complete() {
     assert!(it.base("Golden Hoop").is_some_and(|b| !b.implicits.is_empty()));
 }
 
+/// Bases that share a name upstream are each named apart, as upstream's base picker labels them, and
+/// a variant name no base has any more falls back to the plain name (#487).
+#[test]
+fn same_name_bases_are_named_apart() {
+    let it = items();
+    let grants = |name: &str| it.base(name).map(|b| b.implicits.join("|")).unwrap_or_default();
+    assert!(grants("Shrine Sceptre").ends_with("Purity of Fire"));
+    assert!(grants("Shrine Sceptre (Purity of Ice)").ends_with("Purity of Ice"));
+    assert!(grants("Shrine Sceptre (Purity of Lightning)").ends_with("Purity of Lightning"));
+    assert!(grants("Shrine Sceptre (Purity of Cold)").ends_with("Purity of Fire"), "an old variant name loads as the plain base");
+    let names: std::collections::HashSet<&str> = it.data.bases.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(names.len(), it.data.bases.len(), "no two bases share a name");
+}
+
 #[test]
 fn ring_pool_respects_spawn_weights() {
     let it = items();

@@ -219,8 +219,11 @@ impl Items {
         Ok(Self::new(serde_json::from_str(json)?))
     }
 
+    /// A base by name. A name with a bracketed variant that no base has ("Shrine Sceptre (Purity
+    /// of Cold)", saved before upstream renamed it) falls back to the plain name, as upstream does.
     pub fn base(&self, name: &str) -> Option<&ItemBase> {
-        self.base_index.get(name).map(|&i| &self.data.bases[i])
+        let plain = || name.split_once(" (").filter(|(_, rest)| rest.ends_with(')')).map(|(plain, _)| plain);
+        self.base_index.get(name).or_else(|| plain().and_then(|p| self.base_index.get(p))).map(|&i| &self.data.bases[i])
     }
 
     pub fn mod_def(&self, id: &str) -> Option<&ModDef> {
