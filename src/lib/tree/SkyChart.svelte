@@ -198,6 +198,35 @@
     const m = MAG[n.kind], r = m.r * cam.s, hold = HOLD[n.kind];
     return Math.max(r, m.min, hold ? Math.min(hold, r * HOLD_UNTIL) : 0);
   };
+  // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
+  // Icons take over from ~3px, so small passives are recognizable at mid zoom too.
+  const ICON_FROM = 2.6, ICON_SPAN = 2;
+  const iconable = (n: TreeNode) => n.kind === "normal" || n.kind === "attribute" || n.kind === "notable" || n.kind === "keystone";
+  /** How far a star at screen radius `r` has turned into its picture (0 a dot, 1 the picture). */
+  const iconT = (n: TreeNode, r: number) => (iconable(n) ? Math.min(1, Math.max(0, (r - ICON_FROM) / ICON_SPAN)) : 0);
+  /** A passive's picture and the game's frame around it, as multiples of the star's radius: PoB's
+   *  sizes (GetNodeTargetSize: a small passive's picture 37 across in a 54 frame, a notable's 54 in
+   *  80, a keystone's 82 in 120, an ascendancy's small passive 37 in 80 and notable 54 in 100) over
+   *  the star's own (MAG), so a frame sits among its neighbors as PoB draws it. */
+  const frameScale = (n: TreeNode) =>
+    n.ascendancy ? (n.kind === "notable" ? { icon: 0.9, frame: 1.67 } : { icon: 0.88, frame: 1.9 })
+    : n.kind === "notable" ? { icon: 0.9, frame: 1.33 }
+    : n.kind === "keystone" ? { icon: 0.93, frame: 1.36 }
+    : { icon: 0.88, frame: 1.29 };
+  const STATE = { unalloc: 0, path: 1, alloc: 2 } as const;
+  /** The game's name for a passive's frame in a state: not taken, on the path, taken. */
+  const frameName = (n: TreeNode, state: 0 | 1 | 2) =>
+    n.ascendancy ? `${n.ascendancy}Frame${n.kind === "notable" ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`
+    : n.kind === "notable" ? `NotableFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
+    : n.kind === "keystone" ? `KeystoneFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
+    : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state];
+  /** Whether this tree's art has the passives' frames (art converted before them has none). */
+  const hasFrames = () => !!art?.socket("PSSkillFrame");
+  /** A star's outer edge on screen: its frame's, once it has one, so marks ring the frame. */
+  const edgeR = (n: TreeNode) => {
+    const r = starR(n), t = hasFrames() ? iconT(n, r) : 0;
+    return r * (1 + (frameScale(n).frame - 1) * t);
+  };
 
   function fit(animate = true) {
     const b = mainBounds;
@@ -412,9 +441,7 @@
     }
     const socketed = app.view?.build.gear.treeSockets ?? {};
 
-    // Stars: magnitude dots far out, crossfading into game icons as they grow on screen.
-    // Icons take over from ~3px, so small passives are recognizable at mid zoom too.
-    const ICON_FROM = 2.6, ICON_SPAN = 2;
+    const framesOn = hasFrames();
     for (const n of stars) {
       const x = sx(n.x), y = sy(n.y);
       const r = starR(n);
@@ -422,8 +449,7 @@
       const on = alloc.has(n.id) || app.grantedNodes.has(n.id);
       const m = MAG[n.kind];
       const dimF = (dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1) * (outer.has(n.id) && n.id !== app.hover && !theirs?.has(n.id) ? 0.5 : 1);
-      const iconable = n.kind === "normal" || n.kind === "attribute" || n.kind === "notable" || n.kind === "keystone";
-      const t = iconable ? Math.min(1, Math.max(0, (r - ICON_FROM) / ICON_SPAN)) : 0;
+      const t = iconT(n, r);
       const onlyTheirs = !on && !!theirs?.has(n.id);
       const lit = on || onlyTheirs || add.has(n.id) || trace.has(n.id) || n.id === app.hover;
       const sprite = t > 0 && art ? art.icon(nodeView(n, app.asc).icon, lit) : null;
@@ -527,7 +553,28 @@
         }
       }
 
-      if (sprite) {
+      // The game's frame: taken, on the path a click would take (or under the pointer), or not.
+      const fs = framesOn ? frameScale(n) : null;
+      const frame = sprite && fs ? art?.socket(frameName(n, on ? STATE.alloc : add.has(n.id) || n.id === app.hover ? STATE.path : STATE.unalloc)) : null;
+      if (sprite && fs && frame) {
+        // The picture shrinks into its frame as the frame fades in, so the two land as PoB's.
+        const ir = r * (1 + (fs.icon - 1) * t), fr = r * fs.frame;
+        ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
+        ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - ir, y - ir, ir * 2, ir * 2);
+        ctx.globalAlpha = dimF * t;
+        ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - fr, y - fr, fr * 2, fr * 2);
+        // What the frame can't carry: a passive taken in a weapon set (its set's color), one only
+        // the compared build has (theirs), traced (amber), taken off by a traced plan (rose). Taken
+        // in the main set is the frame's own gold; the path and plans have their rings below.
+        const mark = traceOut.has(n.id) ? C.rose : traced ? C.amber : (on && fill !== C.gold) || onlyTheirs ? fill : null;
+        if (mark) {
+          ctx.strokeStyle = mark;
+          ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : Math.max(1.6, r * 0.12);
+          ctx.beginPath();
+          ctx.arc(x, y, fr + ctx.lineWidth / 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (sprite) {
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
         ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - r, y - r, r * 2, r * 2);
         // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
@@ -551,14 +598,14 @@
       ctx.lineWidth = width;
       ctx.setLineDash(dash);
       ctx.beginPath();
-      ctx.arc(sx(n.x), sy(n.y), starR(n) + pad, 0, Math.PI * 2);
+      ctx.arc(sx(n.x), sy(n.y), edgeR(n) + pad, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     };
     const reticle = (id: number, color: string) => {
       const n = byId.get(id);
       if (!n) return;
-      const x = sx(n.x), y = sy(n.y), r = starR(n) + 6, t = 7;
+      const x = sx(n.x), y = sy(n.y), r = edgeR(n) + 6, t = 7;
       ctx.globalAlpha = fade;
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.8;
@@ -579,7 +626,7 @@
       const n = byId.get(id);
       if (!n) continue;
       ring(id, C.rose, 2.5, 2, [4, 3]);
-      const x = sx(n.x), y = sy(n.y), d = (starR(n) + 2.5) * 0.7;
+      const x = sx(n.x), y = sy(n.y), d = (edgeR(n) + 2.5) * 0.7;
       ctx.strokeStyle = C.rose;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -615,7 +662,7 @@
     if (flashing && app.focusTarget !== null) {
       const n = byId.get(app.focusTarget);
       if (n) {
-        const x = sx(n.x), y = sy(n.y), r = starR(n);
+        const x = sx(n.x), y = sy(n.y), r = edgeR(n);
         const age = (performance.now() - focusAt) / FLASH_MS;
         reticle(n.id, C.amber);
         for (const phase of [0, 0.5]) {
@@ -788,7 +835,7 @@
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
       const isCur = n.id === current;
-      const x = sx(n.x), y = sy(n.y) + starR(n) + (isCur ? 14 : 5);
+      const x = sx(n.x), y = sy(n.y) + edgeR(n) + (isCur ? 14 : 5);
       const box = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + (big ? 17 : 15)];
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
       placed.push(box);
