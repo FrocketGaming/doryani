@@ -9,7 +9,7 @@
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
   import { itemSocket } from "./itemSockets";
-  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
+  import { RING3_IDLE, SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -61,7 +61,10 @@
 
   // Stat index totals, to show each line's share of what the build has.
   const totals = $derived(new Map((app.view?.stats ?? []).flatMap((g) => g.lines).map((l) => [l.template, l])));
+  // A ring in a third ring slot no passive opens counts for nothing, so it has no share of any total.
+  const idle = $derived(slot === "Ring3" && !app.view?.ring3Open);
   function share(text: string): { pct: number; total: string } | null {
+    if (idle) return null;
     const row = totals.get(statTemplate(text));
     if (!row || row.sources.length < 2) return null;
     const mine = parseFloat(text.match(/\d+(?:\.\d+)?/)?.[0] ?? "");
@@ -73,6 +76,7 @@
   /** The build's total for a stat this line alone gives, to say so in place of a share: only
    *  where the one source is this item, in the slot it is worn in. */
   function soleTotal(text: string): string | null {
+    if (idle) return null;
     const row = totals.get(statTemplate(text));
     if (!row || row.sources.length !== 1 || !slot || row.sources[0].slot !== slot) return null;
     return row.text.match(/^[+-]?\d+(?:\.\d+)?%?/)?.[0] ?? null;
@@ -81,6 +85,7 @@
   /** Why a line has no share, for the mark that stands in its place. */
   function noShare(text: string, local: boolean): string {
     if (local) return "Changes this item's own stats above, so it has no part of a build total";
+    if (idle) return RING3_IDLE;
     const row = totals.get(statTemplate(text));
     return row && row.sources.length < 2 ? "Nothing else in your build gives this stat" : "Your build has no total for this stat";
   }
@@ -273,6 +278,7 @@
       {#if app.view?.calc.unmet[item.id]}
         <p class="unmet">Requirements not met: {app.view.calc.unmet[item.id].join("; ")}</p>
       {/if}
+      {#if idle}<p class="idle-note">{RING3_IDLE}</p>{/if}
       <div class="chips">
         <label class="chip"><span>Item level</span><input type="number" min="1" max="100" value={item.itemLevel} onchange={(e) => save({ ...item, itemLevel: num(e, 1, 100) })} /></label>
         <label class="chip"><span>Quality</span><input type="number" min="0" max="30" value={item.quality} onchange={(e) => save({ ...item, quality: num(e, 0, 30) })} /><span>%</span></label>
@@ -491,6 +497,7 @@
   input.name:focus { outline: 0; border-color: var(--ink-3); background: var(--ground); }
   .base { margin: 1px 0 0; color: var(--ink-2); }
   .unmet { margin: 6px 0 0; font-size: var(--t-sm); color: var(--rose); }
+  .idle-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .chip {

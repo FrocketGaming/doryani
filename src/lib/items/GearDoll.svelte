@@ -6,7 +6,7 @@
   import JewelSockets from "./JewelSockets.svelte";
   import ItemTooltip from "./ItemTooltip.svelte";
   import { compare } from "./compare.svelte";
-  import { itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
+  import { RING3_IDLE, itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
 
   let {
     targetSlot = $bindable(null),
@@ -78,7 +78,7 @@
     onhover={(h) => (hover = h)}
   />
   {#if hover && app.view?.items[hover.item.id]}
-    <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} />
+    <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} idle={hover.spec.slot === "Ring3" && !app.view.ring3Open ? RING3_IDLE : undefined} />
   {/if}
 
   <div class="under">

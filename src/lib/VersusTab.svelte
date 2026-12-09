@@ -9,7 +9,7 @@
   import { api, type ConfigOption, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
-  import { itemArt, itemColor, slotLabel } from "./items/util";
+  import { RING3_IDLE, itemArt, itemColor, slotLabel } from "./items/util";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
 
@@ -107,6 +107,9 @@
     if (pinned) rightEl?.scrollTo({ top: 0, behavior: "smooth" });
   });
   /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
+  /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens. */
+  const idleIn = (side: "mine" | "theirs", slot: Slot) =>
+    slot === "Ring3" && !(side === "mine" ? me : them)?.ring3Open ? RING3_IDLE : undefined;
   const hoverPair = $derived.by(() => {
     const h = hover;
     if (!h) return [];
@@ -319,11 +322,11 @@
            comparison goes under theirs (or under yours when they have nothing there). -->
       {#each hoverPair as t (t.side)}
         {#if t.side === "theirs" || !hoverPair.some((x) => x.side === "theirs")}
-          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} unmet={t.side === "theirs" ? [] : undefined}>
+          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} unmet={t.side === "theirs" ? [] : undefined} idle={idleIn(t.side, t.slot)}>
             {@render slotCompare(t.slot, t.side)}
           </ItemTooltip>
         {:else}
-          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} />
+          <ItemTooltip item={t.item} view={t.view} anchor={t.rect} idle={idleIn(t.side, t.slot)} />
         {/if}
       {/each}
 

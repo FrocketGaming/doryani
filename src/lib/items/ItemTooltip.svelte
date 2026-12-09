@@ -9,6 +9,7 @@
     view,
     anchor,
     unmet: unmetGiven,
+    idle,
     children,
   }: {
     item: Item;
@@ -16,6 +17,8 @@
     anchor: DOMRect;
     /** Requirements not met; defaults to your build's (pass [] for an item that isn't yours). */
     unmet?: string[];
+    /** Why the item counts for nothing where it is (a ring in a third ring slot no passive opens). */
+    idle?: string;
     /** Shown under the item (e.g. a comparison). */
     children?: Snippet;
   } = $props();
@@ -48,6 +51,7 @@
     {#if item.name}<span class="base">{item.base}</span>{/if}
     <span class="type">{item.rarity} {typeLabel(view.itemType)} · item level {item.itemLevel}{item.quality ? ` · ${item.quality}% quality` : ""}</span>
   </header>
+  {#if idle}<p class="idle">{idle}</p>{/if}
 
   {#if view.local.properties.length}
     <section class="props">
@@ -106,6 +110,7 @@
   .props b.aug { color: var(--ink); }
   .req { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--rule-mid); font-size: var(--t-sm); color: var(--ink-2); }
   .req.bad { color: var(--rose); }
+  .idle { margin: 8px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
   .miss { display: block; font-size: var(--t-xs); }
   ul { list-style: none; margin: 0; padding: 8px 0; display: grid; gap: 3px; font-size: var(--t-sm); }
   ul + ul { border-top: 1px solid var(--rule-mid); }

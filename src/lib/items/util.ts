@@ -45,6 +45,9 @@ const pct = (r: [number, number, number, number]) =>
 
 export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
 
+/** What a ring in the third ring slot says while no passive opens that slot. */
+export const RING3_IDLE = "Does nothing: no passive opens the third ring slot (the Ritualist's Unfurled Finger).";
+
 /** Where the left ring sits while the third ring slot is shown under it. */
 export const RING1_ABOVE = pct(RECTS.ring1Above);
 
