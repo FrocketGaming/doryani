@@ -480,7 +480,7 @@
   .meta-row { display: flex; align-items: center; gap: 10px; }
   .where { color: var(--ink-3); font-size: var(--t-sm); }
   /* The place wraps only between its parts, never inside one ("Socketed in / Gloves"). */
-  .where .part { white-space: nowrap; }
+  .where .part { display: inline-block; }
   .name {
     display: block; width: 100%; margin: 4px 0 0 -6px; padding: 1px 6px; border: 1px solid transparent; border-radius: var(--r-sm);
     background: transparent; font: italic 600 26px/1.2 var(--serif); color: var(--rc);
