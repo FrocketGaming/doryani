@@ -25,6 +25,10 @@ app, and a checkout runs one copy of it at a time (`scripts/drive-app.mjs`), so 
 checkouts, the second checked out at the commit under review; each one's brief says which. Give
 each the issue number, the branch, what was changed and how the change shows in the app.
 
+A change only to these working rules (this file and the agent definitions in `.claude/agents/`)
+goes to none of the agents. It still has its issue, branch and pull request, and is merged once CI
+is green, ahead of other work.
+
 1. The `reviewer` agent (`.claude/agents/reviewer.md`) reviews the code (with the code-review skill
    for a large change), runs the tests the change can affect and checks the work against its issue. It answers "Done and working", "Done and working, with
    corrections", "Not done" or "Not verified". On "Not done", fix what it lists and run it again.
@@ -32,8 +36,8 @@ each the issue number, the branch, what was changed and how the change shows in 
    worked", "It partly worked", "It did not work" or "Could not test", with what it found and what
    it liked and disliked. For a change no player can see (a
    refactor, a test, a script) it walks through the part of the app the change touches, to show
-   that nothing broke. Only a change that touches no part of the app (documentation, an agent
-   definition) has nothing to walk through; say that plainly.
+   that nothing broke. Only a change that touches no part of the app (documentation) has nothing
+   to walk through; say that plainly.
 3. The `designer` agent (`.claude/agents/designer.md`) runs alongside the reviewer and the
    playtester, on any change that alters what is on screen. It looks at the changed screens in the desktop app and
    gives UX and UI feedback: how clear, easy and good-looking they are, and whether they keep the
@@ -67,16 +71,21 @@ each the issue number, the branch, what was changed and how the change shows in 
 - A defect the designer lists (contrast below standard, clipped text, a control with no visible
   focus) makes its verdict "Needs work". What it names is fixed, and the reviewer, the playtester
   and the designer run again on the fix, side by side.
-- The designer's suggestions and ideas are passed on to the owner as written, like the
-  playtester's dislikes. They are the owner's to choose from: they are not built in the same
-  change unless the owner asks.
+- The designer's suggestions and ideas, and the playtester's dislikes and questions, come to
+  whoever made the change, in the agents' reports. Only the ones worth building are passed on to
+  the owner: wording that is wrong or misleading, friction a player would really hit, an
+  accessibility gap. Polish on what the change itself just built, matters of taste, and ideas with
+  no player problem behind them are left out, and the report to the owner says in a line each what
+  was left out and why. What is passed on goes in the gallery's Feedback list, recorded by whoever
+  made the change (`node scripts/proof.mjs feedback`, with the agent's picture and a `--why`). It is
+  the owner's to choose from: it is not built in the same change unless the owner asks.
 - Work is reported as done only on "Done and working" (or "Done and working, with corrections"
   once the corrections are made) and "It worked" (the reviewer's verdict alone
   where there was nothing to walk through), and, for a change to what is on screen, when the
   designer has run and answered "Good as it is" or "Good, with things to improve". Anything else is reported as exactly what the agents
   said, with what could not be checked.
-- What the playtester liked and disliked is passed on to the owner as written. A dislike is the
-  owner's to act on: it is not fixed in the same change unless the owner asks.
+- What the playtester liked is passed on to the owner as written; its dislikes go through the same
+  choice as the suggestions above.
 - None of the agents fixes, commits, pushes or comments. Whoever made the change does those.
 - Each agent records its verdict for the proof gallery as it reports
   (`node scripts/proof.mjs verdict <issues> <agent> <verdict>`), so that the owner sees it beside
@@ -111,9 +120,9 @@ alone. The report to the owner, and the pull request, carry all three of these:
 A change to what is on screen carries a fourth: the designer's verdict and its lists.
 
 If any of these is missing, the work is reported as unproven, with what is missing and why.
-The one exception is a change that touches no part of the app (documentation, an agent
-definition): it has nothing to walk through, so its proof is the reviewer's verdict alone, and the
-report says that there are no pictures and why.
+The one exception is a change that touches no part of the app (documentation): it has nothing to
+walk through, so its proof is the reviewer's verdict alone, and the report says that there are no
+pictures and why. A change only to the working rules needs no proof at all (see Review).
 
 ## Design system
 
@@ -144,7 +153,8 @@ report says that there are no pictures and why.
 - A pull request is ready once everything required of it has signed off: CI is green, the
   reviewer has answered "Done and working" (or "Done and working, with corrections" and the
   corrections are made), and the playtester and the designer have passed it where the change
-  needs them (see Review). Anything short of that is not merged: it is reported to the owner as
+  needs them (see Review); for a change only to the working rules, CI alone. Anything short of
+  that is not merged: it is reported to the owner as
   it stands. The owner can hold any pull request back by saying so. Where all that is short is
   the playtester's "It partly worked", the owner may accept the change with that limitation
   ("Accept with this limitation" in the proof gallery, or by saying so).
