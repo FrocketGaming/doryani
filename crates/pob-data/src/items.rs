@@ -34,14 +34,50 @@ fn num_map(t: Option<Table>) -> BTreeMap<String, f64> {
     m
 }
 
+/// Upstream keys each base by its game path and gives its display name in `name`, which several
+/// bases can share (#2652 upstream; before that the key was the name). Doryani names each base
+/// apart, as upstream's base picker labels them: of the bases sharing a name, the one upstream's
+/// `data.getItemBase` picks (not hidden, then lowest level, then path) keeps the plain name, and
+/// each other shown one gets upstream's `data.getItemBaseDistinction` in brackets ("Shrine Sceptre
+/// (Purity of Ice)"); hidden ones that share a shown one's name are left out. Upstream reads such a
+/// name back by dropping the brackets and matching the implicits.
+fn name_apart(group: Vec<(bool, u32, String, ItemBase)>) -> Vec<ItemBase> {
+    let shown: Vec<&(bool, u32, String, ItemBase)> = group.iter().filter(|b| !b.0).collect();
+    if shown.len() <= 1 {
+        return group.into_iter().take(1).map(|b| b.3).collect();
+    }
+    let distinction = |me: usize| -> String {
+        let base = &shown[me].3;
+        for (i, line) in base.implicits.iter().enumerate() {
+            if shown.iter().enumerate().all(|(j, other)| j == me || other.3.implicits.get(i) != Some(line)) {
+                // As upstream: "Grants Skill: Level (1-20) Purity of Ice" is told apart as "Purity of Ice".
+                let skill = line.strip_prefix("Grants Skill: Level (").and_then(|rest| {
+                    let (range, name) = rest.split_once(") ")?;
+                    let (lo, hi) = range.split_once('-')?;
+                    (!lo.is_empty() && !hi.is_empty() && lo.chars().chain(hi.chars()).all(|c| c.is_ascii_digit())).then_some(name)
+                });
+                return skill.unwrap_or(line).to_owned();
+            }
+        }
+        if shown.iter().enumerate().all(|(j, other)| j == me || other.3.req.level != base.req.level) {
+            return format!("Level {}", base.req.level.max(1));
+        }
+        format!("#{}", group.iter().position(|b| b.2 == shown[me].2).unwrap_or(me) + 1)
+    };
+    let names: Vec<String> = (0..shown.len()).map(|i| if i == 0 { shown[0].3.name.clone() } else { format!("{} ({})", shown[i].3.name, distinction(i)) }).collect();
+    shown.into_iter().zip(names).map(|(b, name)| ItemBase { name, ..b.3.clone() }).collect()
+}
+
 fn bases(lua: &Lua, dir: &Path) -> Result<Vec<ItemBase>> {
-    let mut out = vec![];
+    let mut found: Vec<(bool, u32, String, ItemBase)> = vec![];
     for file in lua_files(dir)? {
         let Value::Function(f) = eval(lua, &file)? else { continue };
         let f: Function = f;
         let tbl = lua.create_table()?;
         f.call::<()>(tbl.clone()).with_context(|| format!("running {}", file.display()))?;
-        for (name, b) in tbl.pairs::<String, Table>().flatten() {
+        for (id, b) in tbl.pairs::<String, Table>().flatten() {
+            let name = b.get::<Option<String>>("name")?.unwrap_or_else(|| id.clone());
+            let hidden = b.get::<Option<bool>>("hidden")?.unwrap_or(false);
             let tags: Vec<String> = b
                 .get::<Option<Table>>("tags")?
                 .map(|t| t.pairs::<String, bool>().flatten().filter(|(_, v)| *v).map(|(k, _)| k).collect())
@@ -50,7 +86,8 @@ fn bases(lua: &Lua, dir: &Path) -> Result<Vec<ItemBase>> {
             let tag_set: std::collections::HashSet<String> = tags.iter().cloned().collect();
             let req = b.get::<Option<Table>>("req")?;
             let get = |k: &str| req.as_ref().and_then(|r| r.get::<Option<u32>>(k).ok().flatten()).unwrap_or(0);
-            out.push(ItemBase {
+            let level = req.as_ref().and_then(|r| r.get::<Option<u32>>("level").ok().flatten()).unwrap_or(1);
+            let base = ItemBase {
                 name,
                 item_type: b.get("type")?,
                 sub_type: b.get("subType")?,
@@ -76,9 +113,20 @@ fn bases(lua: &Lua, dir: &Path) -> Result<Vec<ItemBase>> {
                 } else {
                     None
                 },
-            });
+            };
+            found.push((hidden, level, id, base));
         }
     }
+    found.sort_by(|a, b| a.3.name.cmp(&b.3.name).then(a.0.cmp(&b.0)).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut out: Vec<ItemBase> = vec![];
+    let mut group: Vec<(bool, u32, String, ItemBase)> = vec![];
+    for b in found {
+        if group.first().is_some_and(|g| g.3.name != b.3.name) {
+            out.extend(name_apart(std::mem::take(&mut group)));
+        }
+        group.push(b);
+    }
+    out.extend(name_apart(group));
     out.sort_by(|a, b| a.item_type.cmp(&b.item_type).then(a.req.level.cmp(&b.req.level)).then(a.name.cmp(&b.name)));
     Ok(out)
 }
