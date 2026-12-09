@@ -257,7 +257,7 @@
   .chip input[type="number"] { width: 44px; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 600; }
   .chip:focus-within { border-color: var(--ink-3); }
   /* A passive's skill: its level follows the character's, so it reads as a value, not a field. */
-  .chip.fixed { border-color: transparent; padding-left: 0; }
+  .chip.fixed { border-color: transparent; background: none; padding-left: 0; }
   .chip.fixed b { color: var(--ink); font-weight: 600; }
   .chip.toggle { cursor: pointer; }
   .chip.toggle:focus-within { border-color: var(--rule-strong); }
