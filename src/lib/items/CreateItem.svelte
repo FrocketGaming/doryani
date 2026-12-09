@@ -36,7 +36,10 @@
     const id = slot ? app.view?.build.gear.slots[slot] : undefined;
     return id !== undefined ? app.view?.items[id]?.name : undefined;
   });
-  const socketName =$derived(jewel ? (app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel))?.label ?? "Jewel socket") : "");
+  const socket = $derived(jewel ? app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel)) : undefined);
+  const socketName = $derived(jewel ? (socket?.label ?? "Jewel socket") : "");
+  /** The jewel in the picked socket (Back from a socketed jewel lands here with the socket full). */
+  const held = $derived(socket?.item != null ? app.view?.items[socket.item]?.name : undefined);
   /** Spare jewels that could go in the selected socket. */
   const spareJewels = $derived.by(() => {
     const g = app.view?.build.gear;
@@ -213,7 +216,7 @@
 <section class="create">
   <header>
     <div class="where">
-      <p class="label" tabindex="-1">{jewel ? `${socketName} · empty` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
+      <p class="label" tabindex="-1">{jewel ? `${socketName} · ${held ? `holding ${held}` : "empty"}` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
       {#if (slot || jewel) && onclear}<button class="link back" onclick={onclear}>Show bases for every slot</button>{/if}
     </div>
     {#if spareJewels.length}
