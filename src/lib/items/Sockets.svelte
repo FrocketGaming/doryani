@@ -168,9 +168,11 @@
   .name { font-size: var(--t-xs); color: var(--ink-2); text-align: center; line-height: 1.25; }
   .socket:not(.filled) .name { color: var(--ink-3); }
   .hint { margin: 0 0 10px; font-size: var(--t-sm); color: var(--ink-3); }
-  /* An action inside an explanatory note: an underlined ink link at weight 600 (DESIGN.md). */
   .spare { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  /* An action inside an explanatory note: an underlined ink link at weight 600 (DESIGN.md). */
   .jlink { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  /* A jewel on offer is named as the right pane's same offer names it (Names in Italic, DESIGN.md). */
+  .spare .jlink { font: italic 600 13px var(--serif); }
 
   .picker { margin: 4px 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--ground); }
   .search { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--rule); color: var(--ink-3); }
