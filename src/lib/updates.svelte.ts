@@ -173,8 +173,8 @@ class AppUpdate {
   checking = $state(false);
   /** The last check ran and found nothing newer. */
   upToDate = $state(false);
-  /** The last check couldn't be made (offline, or GitHub didn't answer). */
-  failed = $state(false);
+  /** Why the last check didn't get an answer (offline, or no release published), or null. */
+  failed = $state<string | null>(null);
   installing = $state(false);
   progress = $state.raw<{ done: number; total: number | null } | null>(null);
   error = $state<string | null>(null);
@@ -211,11 +211,11 @@ class AppUpdate {
     try {
       this.found = await invoke<AppRelease | null>("app_update_check");
       this.upToDate = !this.found;
-      this.failed = false;
+      this.failed = null;
     } catch (e) {
-      this.failed = true;
+      this.failed = message(e);
       this.upToDate = false;
-      if (!quiet) this.error = message(e);
+      if (!quiet) this.error = this.failed;
     } finally {
       this.checking = false;
     }
