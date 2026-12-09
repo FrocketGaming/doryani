@@ -94,6 +94,9 @@
   let art: TreeArt | null = null;
   /** Nodes as drawn: the chosen ascendancy is moved into the center circle, as in game. */
   let shown = new Map<number, TreeNode>();
+  /** The other ascendancies' passives, drawn in the ring outside the tree for reading only. */
+  let outer = new Set<number>();
+  let outerFields: { name: string; x: number; y: number; r: number; image?: string }[] = [];
   let artFor: unknown = null;
   let mainBounds = { x0: -1, y0: -1, x1: 1, y1: 1 };
 
@@ -107,11 +110,18 @@
     const center = app.classInfo?.background;
     const dx = ascBg && center ? center.x - ascBg.x : 0;
     const dy = ascBg && center ? center.y - ascBg.y : 0;
+    // Every other ascendancy stays where the tree data puts it, in a ring outside the tree, as
+    // Path of Building draws them: to read, not to take (a click on one does nothing).
+    outer = new Set(t.nodes.filter((n) => n.ascendancy && !availableTo(n, asc) && app.reachableIds.has(n.id)).map((n) => n.id));
     stars = t.nodes
       // Sockets an item allocates (Voices' Sinister sockets, Zarokh's Gift) connect to nothing and
       // show only while granted, as in game. An anointed notable is lit like an allocated one.
-      .filter((n) => availableTo(n, asc) && (app.reachableIds.has(n.id) || app.grantedNodes.has(n.id)))
-      .map((n) => (n.ascendancy && (dx || dy) ? { ...n, x: n.x + dx, y: n.y + dy } : n));
+      .filter((n) => outer.has(n.id) || (availableTo(n, asc) && (app.reachableIds.has(n.id) || app.grantedNodes.has(n.id))))
+      .map((n) => (n.ascendancy && !outer.has(n.id) && (dx || dy) ? { ...n, x: n.x + dx, y: n.y + dy } : n));
+    const outerNames = new Set(t.nodes.filter((n) => outer.has(n.id)).map((n) => n.ascendancy!));
+    outerFields = t.classes.flatMap((c) =>
+      c.ascendancies.filter((a) => a.background && outerNames.has(a.id)).map((a) => ({ name: a.id, x: a.background!.x, y: a.background!.y, r: a.background!.width, image: a.background!.image })),
+    );
     shown = new Map(stars.map((n) => [n.id, n]));
     const vis = new Map(stars.map((n) => [n.id, n]));
     segs = [];
@@ -132,11 +142,11 @@
       const k = `${Math.floor(n.x / CELL)},${Math.floor(n.y / CELL)}`;
       (grid.get(k) ?? grid.set(k, []).get(k)!).push(n);
     }
+    // The whole sky: the main tree and, where they are drawn, the ascendancies around it.
     const main = stars.filter((n) => !n.ascendancy);
-    mainBounds = {
-      x0: Math.min(...main.map((n) => n.x)), y0: Math.min(...main.map((n) => n.y)),
-      x1: Math.max(...main.map((n) => n.x)), y1: Math.max(...main.map((n) => n.y)),
-    };
+    const xs = [...main.map((n) => n.x), ...outerFields.flatMap((f) => [f.x - f.r, f.x + f.r])];
+    const ys = [...main.map((n) => n.y), ...outerFields.flatMap((f) => [f.y - f.r, f.y + f.r])];
+    mainBounds = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
     if (artFor !== t) {
       artFor = t;
       art = new TreeArt(t, () => redraw());
@@ -303,6 +313,8 @@
     const cbg = app.classInfo?.background;
     // Center circle: the ascendancy's portrait under its own nodes, else the class portrait.
     if (cbg) drawArt(ascField?.image ?? cbg.image, cbg.x, cbg.y, cbg.width, ascField?.image ? 0.42 : 0.3);
+    // The other ascendancies' portraits, fainter than the chosen one's: they are there to read.
+    for (const f of outerFields) drawArt(f.image, f.x, f.y, f.r, 0.2);
 
     // Graticule: right ascension spokes and declination circles around the tree's pole.
     if (app.showGraticule) {
@@ -335,8 +347,13 @@
     // Yours by set (main, I, II) and theirs by set, so each weapon set reads as its own path.
     const mine = [new Path2D(), new Path2D(), new Path2D()];
     const other = [new Path2D(), new Path2D(), new Path2D()];
+    const faint = new Path2D();
     for (const s of segs) {
       const aIn = alloc.has(s.a), bIn = alloc.has(s.b);
+      if (outer.has(s.a) && !(theirs?.has(s.a) && theirs.has(s.b))) {
+        pathSeg(faint, s, byId);
+        continue;
+      }
       if ((remove.has(s.a) || remove.has(s.b)) && aIn && bIn) pathSeg(rose, s, byId);
       else if (aIn && bIn) pathSeg(mine[segSet(mySet, s)], s, byId);
       else if ((add.has(s.a) || aIn) && (add.has(s.b) || bIn)) pathSeg(amber, s, byId);
@@ -349,6 +366,8 @@
     ctx.strokeStyle = "rgba(147,147,156,0.30)";
     ctx.lineWidth = lw * 1.2;
     ctx.stroke(base);
+    ctx.strokeStyle = "rgba(147,147,156,0.15)";
+    ctx.stroke(faint);
     ctx.lineWidth = lw * 2.2;
     other.forEach((p, i) => { ctx.strokeStyle = theirColor(i); ctx.stroke(p); });
     ctx.lineWidth = lw * 2.6;
@@ -400,7 +419,7 @@
       if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
       const on = alloc.has(n.id) || app.grantedNodes.has(n.id);
       const m = MAG[n.kind];
-      const dimF = dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1;
+      const dimF = (dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1) * (outer.has(n.id) && n.id !== app.hover && !theirs?.has(n.id) ? 0.5 : 1);
       const iconable = n.kind === "normal" || n.kind === "attribute" || n.kind === "notable" || n.kind === "keystone";
       const t = iconable ? Math.min(1, Math.max(0, (r - ICON_FROM) / ICON_SPAN)) : 0;
       const onlyTheirs = !on && !!theirs?.has(n.id);
@@ -723,6 +742,18 @@
       placed.push([x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15]);
       halo(label, x, y, C.gold, dim ? 0.45 : 0.9);
     }
+    // Each ascendancy in the outer ring is named the same way, in plain ink: not the one chosen.
+    for (const f of outerFields) {
+      const label = f.name.toUpperCase();
+      const x = sx(f.x), y = sy(f.y + f.r * 0.86);
+      if (x < -200 || y < -40 || x > W + 200 || y > H + 40) continue;
+      const w = ctx.measureText(label).width;
+      const b = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + 15];
+      // Zoomed out, neighbors' names would run together: one is left for zooming in to read.
+      if (placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) continue;
+      placed.push(b);
+      halo(label, x, y, C.ink3, dim ? 0.45 : 0.9);
+    }
     ctx.letterSpacing = "0px";
 
     // Star names in serif italic. Other stars are obstacles, so a name never covers one.
@@ -757,7 +788,7 @@
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
       placed.push(box);
       const fill = isCur ? C.amber : alloc.has(n.id) ? C.gold : big ? C.ink : C.ink2;
-      halo(name, x, y, fill, dim && !trace.has(n.id) ? 0.45 : 1);
+      halo(name, x, y, fill, (dim && !trace.has(n.id)) || (outer.has(n.id) && !isCur) ? 0.45 : 1);
     }
 
     // Tell the tooltip which side is clear: away from the preview path and nearby constellation.
@@ -876,8 +907,8 @@
   async function onUp() {
     const id = drag && !drag.moved ? app.hover : null;
     drag = null;
-    // An unreachable star: the tooltip already says why, so a click does nothing.
-    if (id === null || app.preview?.reachable === false) return;
+    // An unreachable star, or another ascendancy's: the tooltip already says why, so a click does nothing.
+    if (id === null || outer.has(id) || app.preview?.reachable === false) return;
     const { x, y } = mouse;
     if (!app.allocated.has(id) && isAttribute(id)) {
       askThenTake(id, x, y);
@@ -921,7 +952,7 @@
       app.goItemTarget({ jewel: { kind: "tree", node: n.id }, item });
       return;
     }
-    if (!n || !n.options?.length) menu = null;
+    if (!n || !n.options?.length || outer.has(n.id)) menu = null;
     else if (app.allocated.has(n.id)) menu = { id: n.id, x, y, nodes: [n.id], take: false };
     else if (n.id === app.hover && app.preview?.reachable !== false) askThenTake(n.id, x, y);
     else menu = null;

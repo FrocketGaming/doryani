@@ -428,6 +428,9 @@ Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set
 ### Tree controls
 Controls that sit on the sky use `float-bg` and the 8px radius, 14px in from the stage's corners. The search box at the top left (340px by 38px) has a `rule-strong` border and the float shadow. The allocation mode switch at the bottom left and the zoom buttons at the bottom right have a `rule` border and no shadow.
 
+### The other ascendancies
+The ascendancies not chosen sit in a ring outside the tree, where the tree data places them. They are there to read, so they are drawn at half strength: their portraits at 0.2 opacity (the chosen one's is 0.42), their stars at half their usual opacity, their links at half the usual line's, and their passives' names at 0.45. Each is named under its portrait in the region lettering (11px, 600, 0.22em) in `ink-3`, where the chosen ascendancy off center is named in `gold`. A name that would overlap another is left out until the chart is zoomed in. A star under the pointer, or one the compared build has, is drawn at full strength.
+
 ## Do's and Don'ts
 
 These are for new work. Existing screens that do otherwise are listed under Known departures.

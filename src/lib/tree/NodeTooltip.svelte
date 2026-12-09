@@ -2,7 +2,7 @@
   import { pointsDelta } from "./points";
   import { app } from "../state.svelte";
   import { glossary, termsIn } from "../glossary.svelte";
-  import { nodeView, type NodeKind } from "../api";
+  import { availableTo, nodeView, type NodeKind } from "../api";
   import { compare, pobChanges } from "../items/compare.svelte";
 
   let {
@@ -264,7 +264,7 @@
     {/if}
     <div class="titles">
       <h3 class:on={on && !jewelName} style:color={jewel && jewelName ? RARITY[jewel.rarity] : undefined}>{jewelName ?? v.name}</h3>
-      {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{app.asc ?? n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
+      {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{availableTo(n, app.asc) ? (app.asc ?? n.ascendancy) : n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
     </div>
   </header>
 
@@ -363,7 +363,12 @@
     <p class="granted">Allocated by an item's anoint: it counts without a passive point.</p>
   {/if}
 
-  {#if !isRoot && p}
+  {#if n.ascendancy && !availableTo(n, app.asc)}
+    {@const cls = app.tree?.classes.find((c) => c.ascendancies.some((a) => a.id === n.ascendancy))?.name}
+    <footer>
+      <span class="meta">{n.ascendancy} passive{cls ? ` (${cls})` : ""}: shown to read. Choose that ascendancy to take it.</span>
+    </footer>
+  {:else if !isRoot && p}
     <footer>
       {#if on}
         <span class="rose">Click to remove</span>
