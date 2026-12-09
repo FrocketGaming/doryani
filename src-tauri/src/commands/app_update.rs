@@ -38,7 +38,7 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
 pub async fn app_update_check(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<Value, String> {
     let found = updater(&app)?.check().await.map_err(|e| match e {
         tauri_plugin_updater::Error::ReleaseNotFound => "No release is published yet.".to_string(),
-        e => format!("Couldn't reach GitHub to check for a new Doryani: {e}"),
+        _ => "Couldn't reach GitHub to check for a new Doryani. Check the internet connection, then try again.".to_string(),
     })?;
     let info = match &found {
         Some(u) => {
