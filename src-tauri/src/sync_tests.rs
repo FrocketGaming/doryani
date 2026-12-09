@@ -161,8 +161,21 @@ fn a_set_another_doryani_made_is_read_again_at_start() {
     assert!(!art(&Texts::builtin()).is_null());
     assert_eq!(art(&Texts::read(&dir).unwrap()), art(&Texts::builtin()), "the installed art");
 
-    // But a set drawing the tree from art of its own can't borrow the installed art's record,
-    // and isn't read again without downloading: the built-in data is used.
+    // A set drawing the tree from art of its own, whose record of it is from before the socket
+    // sheet (0.1.5), borrows the installed sheet for the check, as it does when it loads, and
+    // keeps its record as it was.
+    let mut tree: Value = serde_json::from_str(&std::fs::read_to_string(&tree_path).unwrap()).unwrap();
+    tree["art"].as_object_mut().unwrap().remove("sockets");
+    std::fs::write(&tree_path, tree.to_string()).unwrap();
+    std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
+    std::fs::create_dir_all(dir.join("tree").join(&version)).unwrap();
+    let (_, used, problem) = crate::gamedata::load(Some(&store));
+    assert_eq!((used.is_some(), problem), (true, None));
+    let reread: Value = serde_json::from_str(Texts::read(&dir).unwrap().tree(&version).unwrap()).unwrap();
+    assert!(reread["art"].is_object() && reread["art"]["sockets"].is_null(), "the record as the sync wrote it");
+
+    // But a set drawing the tree from art of its own with no record of it can't borrow the
+    // installed record, and isn't read again without downloading: the built-in data is used.
     unrecorded();
     std::fs::create_dir_all(dir.join("tree").join(&version)).unwrap();
     let (_, used, problem) = crate::gamedata::load(Some(&store));

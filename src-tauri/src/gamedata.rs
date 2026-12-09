@@ -6,7 +6,8 @@
 //! ```text
 //! gamedata/state.json            which set to use, the one before it, settings
 //! gamedata/sets/<commit>/pob/    PoB's engine files, with VERSION and INDEX
-//!                       /data/   tree-<version>.json, items.json, skills.json
+//!                       /data/   tree-<version>.json, items.json, skills.json, and MADE_BY: the
+//!                                Doryani that extracted them (another's set is read again)
 //!                       /tree/<version>/   tree art, only when it differs from the built-in art
 //! ```
 //!
@@ -246,7 +247,7 @@ fn with_set_art(mut texts: Texts, id: &str, set_dir: &Path) -> Texts {
 
 /// The socket sheet of the built-in tree `version`, its file given in full (`/tree/<version>/…`)
 /// so that it loads from the built-in art whatever the borrowing tree's own art base.
-fn built_in_sockets(version: &str) -> Option<serde_json::Value> {
+pub(crate) fn built_in_sockets(version: &str) -> Option<serde_json::Value> {
     let (_, json) = pob_bundle::TREES.iter().find(|(v, _)| *v == version)?;
     let tree = serde_json::from_str::<serde_json::Value>(json).ok()?;
     let art = &tree["art"];

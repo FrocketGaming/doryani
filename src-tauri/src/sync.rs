@@ -511,10 +511,9 @@ fn build_and_check(job: &Job, work: &Path, say: &dyn Fn(&'static str, usize, usi
 /// Read a set's data again from its own PoB files, with the extractor compiled into this
 /// Doryani, and put it in place of what another version extracted (#495: a set synced before
 /// the extractor kept a minion skill's minion types had none, for as long as it was in use).
-/// Nothing downloads: each tree takes the art it had, or else the art the app was installed
-/// with for that tree (an older extractor's record of the art may not cover what this one
-/// reads), whichever covers what the tree draws; and the items keep their pictures. The new
-/// data has to load before it replaces the old; anything failing leaves the set as it was.
+/// Nothing downloads: each tree keeps the art it is drawn from, which has to cover what this
+/// extractor reads, and the items keep their pictures. The new data has to load before it
+/// replaces the old; anything failing leaves the set as it was.
 pub fn reread(set_dir: &Path) -> Result<(), String> {
     let old = Texts::read(set_dir)?;
     let builtin = Texts::builtin();
@@ -524,11 +523,23 @@ pub fn reread(set_dir: &Path) -> Result<(), String> {
     let mut texts = Texts::default();
     for (version, json) in &old.trees {
         let mut read = pob_data::read_tree(&lua, &src, version).map_err(|e| format!("passive tree {version}: {}", text(e)))?;
-        // A set with its own art for the tree has it drawn from its own files (gamedata.rs,
-        // with_set_art): only that art's record goes with them.
-        let own_art = set_dir.join("tree").join(version).is_dir();
-        let installed = if own_art { None } else { art_of(builtin.tree(version)) };
-        let covered = [art_of(Some(json)), installed].into_iter().flatten().any(|art| read.reuse_art(&art));
+        // Which art the tree is drawn from, and so which record goes with it (gamedata.rs,
+        // with_set_art): a set's own art for the tree, with the set's record of it; else the
+        // art installed with the app, with the installed record (the set's own may describe an
+        // earlier installer's). A set's record from before the socket sheet (0.1.5) has none,
+        // and borrows the installed sheet as it loads: borrowed here for the check too, and left
+        // out of what is written, as the sync wrote it.
+        let covered = if set_dir.join("tree").join(version).is_dir() {
+            art_of(Some(json)).is_some_and(|art| {
+                let lent = crate::gamedata::built_in_sockets(version).and_then(|s| serde_json::from_value(s).ok());
+                let checked = pob_core::tree::ArtIndex { sockets: art.sockets.clone().or(lent), ..art.clone() };
+                let ok = read.reuse_art(&checked);
+                read.tree.art = Some(art);
+                ok
+            })
+        } else {
+            art_of(builtin.tree(version)).is_some_and(|art| read.reuse_art(&art))
+        };
         if !covered {
             return Err(format!("passive tree {version}: its art would have to be downloaded again"));
         }
