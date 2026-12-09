@@ -282,3 +282,48 @@ fn a_passive_s_skill_keeps_its_supports() {
     let after = groups(&mut s);
     assert_eq!((after.len(), after[0]["id"].as_u64()), (1, Some(id)), "{after:?}");
 }
+
+/// Hovering a passive whose skill is the main skill shows what taking it off does (#500): the
+/// skill goes with the passive, so the main skill moves to another and the numbers move with it.
+/// The estimate is the build as the click leaves it, and `mainGroup` names the skill that would
+/// be main (its place in the list as it is), for Path of Building's "what if" (which keeps every group).
+#[test]
+fn previewing_a_passive_s_skill_away_moves_the_main_skill() {
+    let d = data();
+    let mut s = session(&d);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    s.call("add_skill", &json!({ "gem": id_of(&d, "Ice Nova") })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let kelari = id_of(&d, "Kelari, the Tainted Sands");
+    let groups = view(&mut s)["build"]["skills"]["groups"].as_array().unwrap().clone();
+    let k = groups.iter().find(|g| g["active"]["gem"] == kelari.as_str()).unwrap()["id"].as_u64().unwrap();
+    s.call("set_main_group", &json!({ "group": k })).unwrap();
+
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert!(p["remove"].as_array().unwrap().contains(&json!(13289)), "{p}");
+    let main_group = p["mainGroup"].as_u64().expect("the main skill moves") as usize;
+    let next = groups[main_group - 1]["active"]["gem"].clone();
+    assert_eq!(next, id_of(&d, "Ice Nova").as_str(), "Ice Nova would be the main skill");
+    assert_eq!(p["mainSkill"], "Ice Nova", "named, for the tooltip and the panel");
+
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let after = view(&mut s);
+    let left = after["build"]["skills"]["groups"].as_array().unwrap();
+    assert!(left.iter().all(|g| g["active"]["gem"] != kelari.as_str()), "Kelari goes with the passive");
+    let dps = |v: &Value| v["DPS"].as_f64().unwrap_or(0.0);
+    let values: Value = serde_json::from_str(&s.call("values", &json!({})).unwrap().json).unwrap();
+    assert_eq!(dps(&p["calc"]), dps(&values), "the hover's estimate is the build as the click leaves it");
+
+    // Taking the passive adds a group and takes none away: no `mainGroup`.
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert!(p["mainGroup"].is_null(), "taking it adds a group, takes none away: {p}");
+
+    // With Ice Nova main, taking the passive off takes Kelari away but leaves the main skill:
+    // nothing names a skill that "becomes" main.
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let nova = view(&mut s)["build"]["skills"]["groups"].as_array().unwrap().iter().find(|g| g["active"]["gem"] == id_of(&d, "Ice Nova").as_str()).unwrap()["id"].as_u64().unwrap();
+    s.call("set_main_group", &json!({ "group": nova })).unwrap();
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert!(p["remove"].as_array().unwrap().contains(&json!(13289)), "{p}");
+    assert!(p["mainGroup"].is_null() && p["mainSkill"].is_null(), "the main skill stays: {p}");
+}

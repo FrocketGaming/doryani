@@ -328,6 +328,7 @@
       <span class="label">{on ? "Removing this passive alone changes" : "This passive alone changes"}</span>
       {#if alone.length}
         <ul>
+          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each alone.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
@@ -346,6 +347,8 @@
       </span>
       {#if changes.length}
         <ul>
+          <!-- The skill goes with the passive: the numbers below are another skill's (#500). -->
+          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each changes.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
@@ -456,6 +459,8 @@
   .granted { margin: 8px 0 0; font-size: var(--t-sm); color: var(--gold); }
   .power span { font-weight: 400; color: var(--ink-3); }
   .amber { color: var(--amber); font-weight: 600; }
+  .becomes { color: var(--amber); }
+  .becomes b { font-weight: 600; }
   .rose { color: var(--rose); font-weight: 600; }
   .jewel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
   .ws.s1 { color: var(--set1); }

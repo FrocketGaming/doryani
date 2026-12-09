@@ -418,6 +418,11 @@ export interface Preview {
   /** PoB's "what if" for the hovered passive on its own, when the click takes more than it
    *  (a path to it, or the passives that depend on it). */
   calcAlone?: Record<string, number> | null;
+  /** When the click takes away a passive's skill: the skill that would then be main, as its place
+   *  (1-based) in the build's skill list now, for PoB's "what if". */
+  mainGroup?: number | null;
+  /** That skill's name. */
+  mainSkill?: string | null;
 }
 
 /** Where clicks allocate passives: 0 = main tree, 1 or 2 = weapon set I or II. */

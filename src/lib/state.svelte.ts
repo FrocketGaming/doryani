@@ -569,14 +569,16 @@ class AppState {
     const active = (this.view.build.gear.weaponSet ?? 0) + 1;
     const counts = (id: number, set = this.weaponSetOf.get(id)) => !set || set === active;
     const addNodes = p.set && p.set !== active ? [] : p.add;
-    const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)) });
+    // The skill that would be main when the click takes a passive's skill away (#500).
+    const main = p.mainGroup ? { mainGroup: p.mainGroup } : {};
+    const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)), ...main });
     if (seq !== this.hoverSeq || !calc) return;
     this.preview = { ...p, calc, pob: true };
     // As PoB's tooltip: the passive on its own as well, when the click takes more than it.
     const more = p.add.length > 1 || p.remove.length > 1;
     const adding = p.add.length > 0;
     if (!more || (adding ? !addNodes.length : !counts(id))) return;
-    const alone = await this.pobPreview(adding ? { addNodes: [id] } : { removeNodes: [id] });
+    const alone = await this.pobPreview(adding ? { addNodes: [id] } : { removeNodes: [id], ...main });
     if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone };
   }
 
