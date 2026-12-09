@@ -564,12 +564,14 @@
         ctx.globalAlpha = dimF * t;
         ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - fr, y - fr, fr * 2, fr * 2);
         // What the frame can't carry: a passive taken in a weapon set (its set's color), one only
-        // the compared build has (theirs), traced (amber), taken off by a traced plan (rose). Taken
-        // in the main set is the frame's own gold; the path and plans have their rings below.
-        const mark = traceOut.has(n.id) ? C.rose : traced ? C.amber : (on && fill !== C.gold) || onlyTheirs ? fill : null;
+        // the compared build has (theirs). Taken in the main set is the frame's own gold. Traced,
+        // the path, plans and compare's own differences have their rings below, so none is drawn
+        // twice (a set passive the other build lacks gets compare's ring, not this one too).
+        const set = on ? mineColor(mySet.get(n.id)) : null;
+        const mark = set && set !== C.gold && !theirs ? set : onlyTheirs ? theirColor(theirSet?.get(n.id)) : null;
         if (mark) {
           ctx.strokeStyle = mark;
-          ctx.lineWidth = traced ? Math.max(2.2, r * 0.18) : Math.max(1.6, r * 0.12);
+          ctx.lineWidth = Math.max(2, r * 0.16);
           ctx.beginPath();
           ctx.arc(x, y, fr + ctx.lineWidth / 2, 0, Math.PI * 2);
           ctx.stroke();
@@ -835,7 +837,7 @@
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
       const isCur = n.id === current;
-      const x = sx(n.x), y = sy(n.y) + edgeR(n) + (isCur ? 14 : 5);
+      const x = sx(n.x), y = sy(n.y) + edgeR(n) + (isCur ? 19 : 5);
       const box = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + (big ? 17 : 15)];
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
       placed.push(box);
