@@ -56,6 +56,14 @@
   $effect(() => {
     if (showingCard && item && main && !wide) main.scrollTop = 0;
   });
+  // An item opened by a control that went away as it opened (a jewel socketed from the offer)
+  // would leave keyboard focus at the top of the page: it lands on the item's Back (or Close).
+  $effect(() => {
+    if (!showingCard || app.selectedItem === null) return;
+    void tick().then(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".items .back-bar .back")?.focus();
+    });
+  });
   // A slot or socket picked in one build means nothing in another. Before the effect below, so a
   // target sent with the switch still lands.
   onBuildOpen(() => {

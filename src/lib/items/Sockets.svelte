@@ -1,6 +1,7 @@
 <script lang="ts">
   // An item's rune sockets: what's in each, how many, and a picker of socketables that do
   // something on this item (with what they grant here).
+  import { tick } from "svelte";
   import { Minus, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, type Item, type RuneOption, type Slot } from "../api";
@@ -34,8 +35,15 @@
     if (await app.placeJewel({ kind: "item", name: firstEmpty }, jewel)) {
       app.selectedItem = item.id;
       app.tell(`${name} socketed.`);
+      // The button went with the offer, and keyboard focus with it: it lands on the jewel, now named
+      // in the line above ("holding Dragon Scar").
+      await tick();
+      if (document.activeElement !== document.body) return;
+      const links = [...(section?.querySelectorAll<HTMLElement>(".jlink.held") ?? [])];
+      (links.find((l) => l.textContent === name) ?? links[0])?.focus();
     }
   }
+  let section = $state<HTMLElement>();
   const limit = $derived(Math.max(base?.socketLimit ?? 0, sockets.length));
   const runeArt = (name: string) => {
     const a = app.itemData?.art;
@@ -66,7 +74,7 @@
 </script>
 
 {#if limit > 0 || sockets.length || item.jewelSockets}
-  <section class="sockets">
+  <section class="sockets" bind:this={section}>
     <div class="head">
       <h3 class="label">Sockets{#if sockets.length}<span>{sockets.filter(Boolean).length} of {sockets.length} filled</span>{/if}</h3>
       {#if limit > 0}
@@ -94,7 +102,7 @@
     {#if item.jewelSockets}
       <p class="hint">
         {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
-        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: equip it to socket jewels in {item.jewelSockets === 1 ? "it" : "them"}.{/if}
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink held" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: equip it to socket jewels in {item.jewelSockets === 1 ? "it" : "them"}.{/if}
       </p>
       {#if spare.length}
         <p class="hint spare">
