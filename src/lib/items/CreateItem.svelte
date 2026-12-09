@@ -42,6 +42,15 @@
     const g = app.view?.build.gear;
     return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
   });
+  /** Socket a spare jewel in the picked socket and open it, saying so as the item card's offer does. */
+  async function socketSpare(id: number) {
+    if (!jewel) return;
+    const name = app.view?.items[id]?.name ?? "The jewel";
+    if (await app.placeJewel(jewel, id)) {
+      app.selectedItem = id;
+      app.tell(`${name} socketed.`);
+    }
+  }
 
   let rarity = $state<Rarity>("Rare");
   let q = $state("");
@@ -211,7 +220,7 @@
       <div class="spare-jewels">
         <span>Socket a jewel you have:</span>
         {#each spareJewels as j (j.id)}
-          <button class="link" style:color={rarityColor(j.rarity)} onclick={() => jewel && app.placeJewel(jewel, j.id).then(() => (app.selectedItem = j.id))}>{app.view?.items[j.id]?.name}</button>
+          <button class="link" style:color={rarityColor(j.rarity)} onclick={() => socketSpare(j.id)}>{app.view?.items[j.id]?.name}</button>
         {/each}
       </div>
     {/if}
