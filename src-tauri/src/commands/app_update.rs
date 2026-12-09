@@ -32,14 +32,22 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
-/// Ask whether a newer Doryani is published: its version, release notes and date, or null.
-/// Downloads nothing.
+/// Ask whether a newer Doryani is published: its version, release notes and date; null when this
+/// is the newest; or `{ "published": false }` when GitHub answers that no release carries the
+/// updater's file (none is published yet). Downloads nothing.
 #[tauri::command]
 pub async fn app_update_check(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<Value, String> {
-    let found = updater(&app)?.check().await.map_err(|e| match e {
-        tauri_plugin_updater::Error::ReleaseNotFound => "No release is published yet.".to_string(),
-        _ => "Couldn't reach GitHub to check for a new Doryani. Check the internet connection, then try again.".to_string(),
-    })?;
+    let found = match updater(&app)?.check().await {
+        Ok(found) => found,
+        // GitHub answered: there is no release to give. Not a failure of the check.
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
+            *pending.0.lock().map_err(|e| e.to_string())? = None;
+            return Ok(json!({ "published": false }));
+        }
+        Err(_) => {
+            return Err("Couldn't reach GitHub to check for a new Doryani. Check the internet connection, then try again.".to_string());
+        }
+    };
     let info = match &found {
         Some(u) => {
             // What the owner wrote on the release when publishing it; `latest.json` only has the text
@@ -83,7 +91,95 @@ async fn published_notes(version: &str) -> Option<String> {
 /// "## Install" heading on): a player updating from inside Doryani doesn't need them.
 pub fn whats_new(notes: &str) -> String {
     let end = notes.lines().position(|l| l.trim().eq_ignore_ascii_case("## install")).unwrap_or(usize::MAX);
-    notes.lines().take(end).collect::<Vec<_>>().join("\n").trim().to_owned()
+    let mut out = Vec::new();
+    let mut in_comment = false;
+    for line in notes.lines().take(end) {
+        // One blank line at most between paragraphs, where a comment or a rule left more.
+        match plain_line(line, &mut in_comment) {
+            Some(line) if line.trim().is_empty() && out.last().is_some_and(|l: &String| l.is_empty()) => {}
+            Some(line) if line.trim().is_empty() => out.push(String::new()),
+            Some(line) => out.push(line),
+            None => {}
+        }
+    }
+    out.join("\n").trim().to_owned()
+}
+
+/// One line of the notes without its Markdown: headings lose their #s, list markers become "•",
+/// bold and code marks go, a link keeps its words, and comments and rules are dropped (None).
+fn plain_line(line: &str, in_comment: &mut bool) -> Option<String> {
+    let mut line = line.to_owned();
+    // <!-- comments -->, which GitHub doesn't show either, on one line or across several.
+    loop {
+        if *in_comment {
+            let end = line.find("-->")?;
+            line.replace_range(..end + 3, "");
+            *in_comment = false;
+        }
+        match line.find("<!--") {
+            Some(start) => match line[start..].find("-->") {
+                Some(len) => line.replace_range(start..start + len + 3, ""),
+                None => {
+                    line.truncate(start);
+                    *in_comment = true;
+                    return if line.trim().is_empty() { None } else { Some(inline(&line)) };
+                }
+            },
+            None => break,
+        }
+    }
+    let indent = line.len() - line.trim_start().len();
+    let body = line.trim_start();
+    // A rule: three or more of one of - * _, spaces allowed between ("---", "- - -").
+    let marks: Vec<char> = body.chars().filter(|c| !c.is_whitespace()).collect();
+    if marks.len() >= 3 && matches!(marks[0], '-' | '*' | '_') && marks.iter().all(|&c| c == marks[0]) {
+        return None;
+    }
+    // A heading's #s are followed by a space (or end the line); "#123" is not a heading.
+    let hashes = body.len() - body.trim_start_matches('#').len();
+    let heading = hashes > 0 && body[hashes..].chars().next().is_none_or(|c| c == ' ');
+    let body = if heading {
+        body[hashes..].trim_start().to_owned()
+    } else if let Some(rest) = body.strip_prefix("- ").or_else(|| body.strip_prefix("* ")).or_else(|| body.strip_prefix("+ ")) {
+        format!("{}• {}", " ".repeat(indent), rest)
+    } else {
+        format!("{}{}", " ".repeat(indent), body)
+    };
+    Some(inline(&body))
+}
+
+/// Bold, code and link marks out of one line: `**a**` and `__a__` to a, `` `a` `` to a,
+/// `[a](url)` and `![a](url)` to a.
+fn inline(text: &str) -> String {
+    let text = text.replace("**", "").replace("__", "").replace('`', "");
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(open) = rest.find('[') {
+        // A link is [words] straight followed by (address); a bracket that isn't one stays.
+        let link = rest[open..].find(']').map(|i| open + i).filter(|&close| rest[close + 1..].starts_with('(')).and_then(|close| {
+            // The address ends at the ) that closes its (, so an address with brackets of its own stays whole.
+            let mut depth = 0;
+            rest[close + 1..].char_indices().find_map(|(i, c)| {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then_some((close, close + 1 + i))
+            })
+        });
+        let Some((close, end)) = link else {
+            out.push_str(&rest[..=open]);
+            rest = &rest[open + 1..];
+            continue;
+        };
+        let before = &rest[..open];
+        out.push_str(before.strip_suffix('!').unwrap_or(before));
+        out.push_str(&rest[open + 1..close]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Download the release the last check found, check its signature and install it, then start
@@ -121,5 +217,25 @@ mod tests {
         let notes = "Third ring slot for the Ritualist.\n\n## Install\n\nDownload the installer.";
         assert_eq!(whats_new(notes), "Third ring slot for the Ritualist.");
         assert_eq!(whats_new("Only notes.\n"), "Only notes.");
+    }
+
+    #[test]
+    fn what_s_new_is_shown_without_its_markdown() {
+        let notes = "## What's new\r\n\r\n<!-- write the notes here -->\r\n- The **third ring** for the `Ritualist`.\r\n  * See [the guide](https://example.com/guide).\r\n\r\n---\r\n<!-- a note\r\nacross lines -->\r\n![Ring](ring.png) **Full Changelog**: v0.1.5...v0.1.6\r\n\r\n## Install\r\nRun it.";
+        assert_eq!(
+            whats_new(notes),
+            "What's new\n\n• The third ring for the Ritualist.\n  • See the guide.\n\nRing Full Changelog: v0.1.5...v0.1.6"
+        );
+    }
+
+    #[test]
+    fn what_s_new_keeps_what_only_looks_like_markdown() {
+        // A bracket that isn't a link, a link whose address has brackets, an issue number at the
+        // start of a line, and a rule with spaces.
+        let notes = "Fixed [PoE2] import, see [docs](https://x).\nSee [the wiki](https://w/Foo_(bar)) too.\n#123 is fixed.\n#\n- - -\nThe end [";
+        assert_eq!(
+            whats_new(notes),
+            "Fixed [PoE2] import, see docs.\nSee the wiki too.\n#123 is fixed.\n\nThe end ["
+        );
     }
 }
