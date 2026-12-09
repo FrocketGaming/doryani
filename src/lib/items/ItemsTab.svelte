@@ -93,8 +93,8 @@
    * One rule for the whole tab: when the control that had keyboard focus goes away (removed, or
    * hidden under an opening card) and focus falls to the page, it lands on the natural place in
    * what is shown now, in the part of the tab the player was using: the gear panel, the list, or
-   * the open card. Where that part is still shown, on the control now at the same place in it (the
-   * row after one taken out, say). Where the list went under an opening card, on the card's Back
+   * the open card. Where that part is still shown, on what is left of the lost control's row (the
+   * "Empty socket" row of a jewel taken out), else the nearest control still there. Where the list went under an opening card, on the card's Back
    * (or Close). Where the card closed, on the slot or unequipped row of the item that was open, else
    * the open view's heading or tab. The landings above for a particular case (a socket's offer, the
    * item opened) go first: this one waits a task, and steps in only if focus is still on the page.
@@ -114,11 +114,14 @@
   function keepFocus(): () => void {
     let had: HTMLElement | null = null;
     let hadPart: Part = "list";
-    // The controls after and before the focused one in its part, nearest first: where one goes
-    // away from a part still shown, focus goes to the next that is still there, as when a row of
-    // a list is deleted (the controls around it moved, so its old position may be another row's).
-    let hadAfter: HTMLElement[] = [];
-    let hadBefore: HTMLElement[] = [];
+    // The row the focused control was in, the controls of its part when focus came in, and its
+    // place among them. Where it goes away from a part still shown, focus goes to what is left of
+    // its row (a jewel's take-out leaves the row, now "Empty socket"), else the nearest control
+    // after it that is still there, else before it (the controls around it moved, so its old place
+    // may be another's; the nearest new one may be a section that just came, as "Delete all").
+    let hadRow: HTMLElement | null = null;
+    let hadAll: HTMLElement[] = [];
+    let hadAt = 0;
     // The item open when focus came in, and the slot it was worn in then (an item deleted from its
     // card is in no slot by the time focus lands, but its slot is where to go back to).
     let hadItem: number | null = null;
@@ -127,25 +130,29 @@
       had = e.target instanceof HTMLElement ? e.target : null;
       if (had) {
         hadPart = partOf(had);
-        const all = controlsIn(hadPart);
-        const i = all.indexOf(had);
-        hadAfter = i < 0 ? [] : all.slice(i + 1);
-        hadBefore = i < 0 ? [] : all.slice(0, i).reverse();
+        hadRow = had.closest("li");
+        hadAll = controlsIn(hadPart);
+        hadAt = Math.max(0, hadAll.indexOf(had));
       }
       hadItem = app.selectedItem;
       hadSlot = hadItem !== null ? Object.entries(app.view?.build.gear.slots ?? {}).find(([, id]) => id === hadItem)?.[0] : undefined;
     };
     const gone = (el: HTMLElement) => !el.isConnected || !el.checkVisibility();
-    const land = (part: Part, after: HTMLElement[], before: HTMLElement[], wasOpen: number | null, wasIn: string | undefined) => {
+    const land = (part: Part, row: HTMLElement | null, all: HTMLElement[], index: number, wasOpen: number | null, wasIn: string | undefined) => {
       const root = tabEl;
       if (!root || app.tab !== "items") return;
       const at = (sel: string) => root.querySelector<HTMLElement>(sel);
       let to: HTMLElement | null = null;
       const cardClosed = part === "card" && !showingCard;
       const listCovered = part === "list" && showingCard && !wide;
-      const still = (el: HTMLElement) => !gone(el) && partOf(el) === part;
-      // In the part still shown, the nearest control still there; else the card's Back.
-      if (!cardClosed && !listCovered) to = after.find(still) ?? before.find(still) ?? controlsIn(part)[0] ?? null;
+      // In the part still shown, what is left of the lost control's row, else the nearest control
+      // still there; else the card's Back.
+      if (!cardClosed && !listCovered) {
+        const now = controlsIn(part);
+        const kept = new Set(now);
+        const inRow = row?.isConnected ? now.find((el) => row.contains(el)) : undefined;
+        to = inRow ?? all.slice(index + 1).find((el) => kept.has(el)) ?? all.slice(0, index).reverse().find((el) => kept.has(el)) ?? now[0] ?? null;
+      }
       if (!to && showingCard) to = at(".back-bar .back");
       // The card closed: where the item came from.
       else if (!to) {
@@ -157,7 +164,7 @@
     };
     const watch = new MutationObserver(() => {
       if (!had || !gone(had)) return;
-      const args = [hadPart, hadAfter, hadBefore, hadItem, hadSlot] as const;
+      const args = [hadPart, hadRow, hadAll, hadAt, hadItem, hadSlot] as const;
       had = null;
       setTimeout(() => {
         if (!document.activeElement || document.activeElement === document.body) land(...args);
