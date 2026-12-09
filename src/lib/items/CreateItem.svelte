@@ -340,6 +340,7 @@
   .where .back { font-size: var(--t-sm); font-weight: 400; color: var(--ink-2); }
   .where .back:hover { color: var(--ink); }
   .link { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px; }
   .seg { display: flex; padding: 3px; gap: 2px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); }
   .seg button {
