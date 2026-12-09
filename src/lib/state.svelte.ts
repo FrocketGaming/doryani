@@ -1091,10 +1091,12 @@ class AppState {
     this.hover = null;
     this.hideMore();
     await this.load();
-    // A stat line pinned, or a tree compared, in one build says nothing about another.
+    // A stat line pinned, or a tree compared, in one build says nothing about another; nor does an
+    // open item, whose id names another item (or none) in the build just opened.
     if (this.view?.buildId !== before) {
       this.unpin();
       this.treeCompare = null;
+      this.selectedItem = null;
     }
   }
 
