@@ -268,6 +268,30 @@ try {
   check("a commit pushed after the tick lets accept go ahead", built[0] === 200 && log().includes(`pr merge 34 --merge --match-head-commit ${F}`), built.join(" "));
   const untick = await post("/pick/5/1", token, "0");
   check("unticking forgets the commit", untick[0] === 200 && !("pickedOn" in JSON.parse(fs.readFileSync(path.join(proof, "5", "feedback.json"), "utf8"))[0]));
+
+  // A ticked item filed as an issue of its own says how far that issue has come: filed, being
+  // built in a pull request, built (folded away). It is not one Accept asks about.
+  const G = "1".repeat(40);
+  const gh = (n) => `https://github.com/o/r/pull/${n}`;
+  const withIssue = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  withIssue.issues.push({ number: 50, title: "Fifty", state: "OPEN", labels: [] });
+  fs.writeFileSync(stateFile, JSON.stringify(withIssue));
+  prs([open(35, [5], { headRefOid: G, url: gh(35) })]);
+  await post(`/pick/5/1?head=${G}`, token, "1");
+  check("filed refuses an item the issue does not have, or no issue", !run("filed", "5", "9", "50").ok && !run("filed", "5", "1", "x").ok);
+  check("filed records the issue", run("filed", "5", "1", "#50").out.includes("#5: feedback 1 filed as #50") && JSON.parse(fs.readFileSync(path.join(proof, "5", "feedback.json"), "utf8"))[0].filed === "50");
+  check("picked and feedback name it", run("picked").out.includes("filed as #50") && run("feedback", "5").out.includes("(filed as #50)"));
+  html = await get();
+  check("page: a filed item says so, with a link", html.includes('<p class="filed filed">Filed as <a href="https://github.com/o/r/issues/50" target="_blank" rel="noopener">#50</a>: not built yet.</p>'), html.slice(html.indexOf('class="fball"'), html.indexOf('class="fball"') + 900));
+  check("page: a filed tick is not one Accept asks about", html.includes('data-item="5:1"') && !html.includes('data-unbuilt="1"') && !html.includes('<span class="old unbuilt">'));
+  prs([open(35, [5], { headRefOid: G, url: gh(35) }), open(36, [50], { url: gh(36) })]);
+  html = await get();
+  check("page: being built in an open pull request", html.includes('<p class="filed building">Being built: <a href="https://github.com/o/r/issues/50" target="_blank" rel="noopener">#50</a>, in pull request <a href="https://github.com/o/r/pull/36" target="_blank" rel="noopener">#36</a>.</p>'));
+  prs([open(35, [5], { headRefOid: G, url: gh(35) }), open(36, [50], { url: gh(36), state: "MERGED" })]);
+  html = await get();
+  check("page: built once merged, and folded away", html.includes('<details class="builtlist"><summary>1 item built</summary>') && html.includes('<p class="filed built">Built: <a href="https://github.com/o/r/issues/50"'));
+  check("filed - clears it", run("filed", "5", "1", "-").ok && !("filed" in JSON.parse(fs.readFileSync(path.join(proof, "5", "feedback.json"), "utf8"))[0]));
+  await post("/pick/5/1", token, "0");
   fs.rmSync(path.join(proof, "5", "feedback.json"));
   check("send back is refused for a pull request that is not open", (await post(`/sendback/999?head=${E}`, token, "x"))[0] === 404 && (await post(`/sendback/30?head=${E}`, token, "x"))[0] === 404);
 

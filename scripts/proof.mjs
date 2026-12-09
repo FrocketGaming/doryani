@@ -103,7 +103,12 @@ feedback <issue> <designer|playtester> <kind> <text> [--picture <file>] [--mocku
                                  nothing can be pictured. One of --picture, --output or --why is
                                  needed
 feedback <issue>                 the issue's feedback, ticked ones marked [x]
-picked                           every feedback item the owner has ticked, in every issue
+filed <issue> <id> <issue2>      records that feedback item <id> of <issue> was filed as issue
+                                 <issue2>, to be built there: the gallery then says how far it has
+                                 come (filed, being built in a pull request, built) and folds it
+                                 away once built. "-" for <issue2> clears it
+picked                           every feedback item the owner has ticked, in every issue, with
+                                 the issue each was filed as
 status                           every change with pictures: its pull request, CI, the verdicts
                                  and what it still waits on; a ready change with a verdict on an
                                  issue a later commit names says so, and an open pull request with verdicts
@@ -236,7 +241,51 @@ function feedbackOf(key) {
   const text = (value) => (typeof value === "string" ? value : "");
   return raw
     .filter((f) => f && typeof f === "object" && Number.isInteger(f.id) && FEEDBACK[f.agent]?.[f.kind] && typeof f.text === "string")
-    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true, pickedOn: f.picked === true && /^[0-9a-f]{40}$/.test(f.pickedOn) ? f.pickedOn : "" }));
+    .map((f) => ({ id: f.id, agent: f.agent, kind: f.kind, text: f.text, picture: pictureName(f.picture) ?? "", mockup: pictureName(f.mockup) ?? "", output: text(f.output), why: text(f.why), picked: f.picked === true, pickedOn: f.picked === true && /^[0-9a-f]{40}$/.test(f.pickedOn) ? f.pickedOn : "", filed: /^[1-9][0-9]*$/.test(String(f.filed ?? "")) ? String(f.filed) : "" }));
+}
+
+/** Records the issue a feedback item was filed as, to be built under (`to` empty clears it). False
+ *  if the issue has no such item. */
+function file(key, id, to) {
+  if (!ownFolder(key)) return false;
+  const raw = readJson(feedbackFile(key), []);
+  const item = Array.isArray(raw) ? raw.find((f) => f && f.id === id) : null;
+  if (!item) return false;
+  if (to) item.filed = to;
+  else delete item.filed;
+  fs.writeFileSync(feedbackFile(key), `${JSON.stringify(raw, null, 2)}\n`);
+  return true;
+}
+
+/** How far the issue a feedback item was filed as has come, from GitHub: "filed" (no pull request
+ *  yet), "building" (an open pull request closes it), "built" (a merged one did) or "closed" (shut
+ *  with none), with that pull request; null for an item not filed. */
+function filedState(f, hub) {
+  if (!f.filed) return null;
+  const prs = hub.prs.filter((p) => p.issues.includes(f.filed));
+  const merged = prs.find((p) => p.state === "MERGED");
+  if (merged) return { state: "built", pr: merged };
+  const open = prs.find((p) => p.state === "OPEN");
+  if (open) return { state: "building", pr: open };
+  if (hub.issues.get(f.filed)?.state === "closed") return { state: "closed", pr: null };
+  return { state: "filed", pr: null };
+}
+
+/** The line under a filed feedback item saying where its work stands, with links. */
+function filedLine(f, hub) {
+  const s = filedState(f, hub);
+  if (!s) return "";
+  const repo = hub.prs.find((p) => /\/pull\/\d+$/.test(p.url))?.url.replace(/\/pull\/\d+$/, "") ?? "";
+  const link = (kind, n) => (repo ? `<a href="${esc(`${repo}/${kind}/${n}`)}" target="_blank" rel="noopener">#${esc(n)}</a>` : `#${esc(n)}`);
+  const issue = link("issues", f.filed);
+  const pr = s.pr ? link("pull", String(s.pr.number)) : "";
+  const say = {
+    filed: `Filed as ${issue}: not built yet.`,
+    building: `Being built: ${issue}, in pull request ${pr}.`,
+    built: `Built: ${issue}, pull request ${pr} merged.`,
+    closed: `Filed as ${issue}, which was closed without a pull request.`,
+  }[s.state];
+  return `<p class="filed ${s.state}">${say}</p>`;
 }
 
 /** Ticks or unticks one feedback item. A tick records `head`, the latest commit of the open pull
@@ -753,6 +802,13 @@ ul.feedback input:focus-visible { outline: 2px solid var(--gold); outline-offset
 ul.feedback li.picked .text { color: var(--gold); }
 ul.feedback pre { margin: 8px 0 0 28px; padding: 10px 12px; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--ink-2); }
 ul.feedback p.nopic { margin: 6px 0 0 28px; color: var(--ink-3); font-size: 12px; }
+ul.feedback p.filed { margin: 6px 0 0 28px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+ul.feedback p.filed.building { color: var(--warn); }
+ul.feedback p.filed.built { color: var(--good); }
+ul.feedback p.filed a { color: inherit; }
+.builtlist { margin: 0 0 12px; }
+.builtlist summary { padding: 8px 0; border-top: 1px solid var(--rule); color: var(--good); font-size: 13px; font-weight: 600; cursor: pointer; }
+.builtlist summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 10px 0 0 28px; max-width: 760px; }
 .shots:has(figure + figure) { max-width: none; }
 .shots figure { margin: 0; }
@@ -956,18 +1012,27 @@ function unbuiltSay(n) {
 
 /** An issue's Feedback list, headed by the issue: each item on a line of its own, with a box to
  *  tick it and its pictures. */
-function feedbackBlock(key, items, heading, head = "") {
+function feedbackBlock(key, items, heading, head = "", hub = { prs: [], issues: new Map() }) {
   const k = encodeURIComponent(key);
   const on = head ? `?head=${head}` : "";
   const src = (name) => `/fb/${k}/${encodeURIComponent(name)}`;
   const shot = (name, caption, alt, mock) => `<figure${mock ? ' class="mock"' : ""}><figcaption>${caption}</figcaption><a href="${src(name)}" target="_blank" rel="noopener"><img loading="lazy" src="${src(name)}"${sizeAttrs(path.join(feedbackDir(key), name))} alt="${esc(alt)}"></a></figure>`;
   const item = (f) => {
     const shots = (f.picture ? shot(f.picture, "As it is today", `As it is today: ${f.text}`, false) : "") + (f.mockup ? shot(f.mockup, "Mock-up: not built, not proof", `Mock-up, not built: ${f.text}`, true) : "");
-    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}${on}" data-item="${esc(`${key}:${f.id}`)}" data-line="${esc(unbuiltLine(key, f))}"${f.picked && head && f.pickedOn === head ? ' data-unbuilt="1"' : ""}${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
+    // A ticked item filed as an issue of its own is built there, not in this pull request: it is
+    // not one the Accept question asks about.
+    const unbuilt = f.picked && !f.filed && head && f.pickedOn === head;
+    return `<li${f.picked ? ' class="picked"' : ""}><label><input type="checkbox" data-pick="/pick/${k}/${f.id}${on}" data-item="${esc(`${key}:${f.id}`)}" data-line="${esc(unbuiltLine(key, f))}"${unbuilt ? ' data-unbuilt="1"' : ""}${f.picked ? " checked" : ""}><span class="chip">${esc(FEEDBACK[f.agent][f.kind])}</span><span class="text">${esc(f.text)}</span></label>${filedLine(f, hub)}${f.output ? `<pre>${esc(f.output)}</pre>` : ""}${f.why ? `<p class="nopic">No picture: ${esc(f.why)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}</li>`;
   };
+  // What is built folds away under the list, so that what is still to decide or still being built
+  // stays in view.
+  const done = (f) => ["built", "closed"].includes(filedState(f, hub)?.state);
   const part = (agent, title) => {
     const mine = items.filter((f) => f.agent === agent);
-    return mine.length ? `<h6>${title}</h6><ul class="feedback">${mine.map(item).join("")}</ul>` : "";
+    const live = mine.filter((f) => !done(f));
+    const built = mine.filter(done);
+    const fold = built.length ? `<details class="builtlist"><summary>${count(built.length, "item")} built</summary><ul class="feedback">${built.map(item).join("")}</ul></details>` : "";
+    return mine.length ? `<h6>${title}</h6>${live.length ? `<ul class="feedback">${live.map(item).join("")}</ul>` : ""}${fold}` : "";
   };
   const ticked = items.filter((f) => f.picked).length;
   return `<div class="fb" data-key="${esc(key)}"><h5>${heading}<small><span class="count">${ticked} ticked</span> of ${items.length}</small></h5>${part("designer", "Suggestions and ideas from the designer")}${part("playtester", "Dislikes and questions from the playtester")}</div>`;
@@ -982,7 +1047,7 @@ function feedbackSection(change, hub, id) {
   const ticked = lists.reduce((n, l) => n + l.items.filter((f) => f.picked).length, 0);
   const blocks = lists.map(({ issue, items }) => {
     const title = hub.issues.get(issue.key)?.title;
-    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`, change.pr?.state === "OPEN" ? change.pr.head : "");
+    return feedbackBlock(issue.key, items, `${esc(label(issue.key))}${title ? ` ${esc(title)}` : ""}`, change.pr?.state === "OPEN" ? change.pr.head : "", hub);
   });
   return `<div class="fball" id="${esc(id)}"><h3>Feedback<small>${count(all, "item")} on ${count(lists.length, "issue")} · <span class="count">${ticked} ticked</span> · tick what you want built</small></h3>${blocks.join("")}</div>`;
 }
@@ -1114,7 +1179,7 @@ function page(hub, token) {
  *  was ticked, so it is likely still being built. */
 function unbuiltTicks(change) {
   if (change.pr?.state !== "OPEN") return [];
-  return change.issues.flatMap((issue) => feedbackOf(issue.key).filter((f) => f.picked && f.pickedOn === change.pr.head).map((f) => ({ key: issue.key, f })));
+  return change.issues.flatMap((issue) => feedbackOf(issue.key).filter((f) => f.picked && !f.filed && f.pickedOn === change.pr.head).map((f) => ({ key: issue.key, f })));
 }
 
 /** Merges a pull request the owner accepted, if it is still ready and still at the commit the page showed. */
@@ -1458,7 +1523,7 @@ else if (command === "dir") {
   if (rest.length === 1 && !Object.keys(found).length) {
     const items = feedbackOf(key);
     if (!items.length) console.log(`No feedback for ${label(key)}.`);
-    for (const f of items) console.log(`[${f.picked ? "x" : " "}] ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+    for (const f of items) console.log(`[${f.picked ? "x" : " "}] ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}${f.filed ? ` (filed as #${f.filed})` : ""}`);
     process.exit(0);
   }
   const [, agent, kind] = rest;
@@ -1514,12 +1579,21 @@ else if (command === "dir") {
   list.push(entry);
   fs.writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
   console.log(`${label(key)}: feedback ${id} (${agent}, ${kind})`);
+} else if (command === "filed") {
+  const [given, idText, to] = args;
+  const key = path.basename(folderOf(given ?? ""));
+  const id = Number(idText);
+  const target = String(to ?? "").replace(/^#/, "");
+  if (!Number.isInteger(id) || !(target === "-" || /^[1-9][0-9]*$/.test(target))) fail("filed needs the issue, the feedback item's number and the issue it was filed as (or - to clear it).");
+  if (!file(key, id, target === "-" ? "" : target)) fail(`${label(key)} has no feedback item ${id}.`);
+  console.log(target === "-" ? `${label(key)}: feedback ${id} is no longer filed.` : `${label(key)}: feedback ${id} filed as #${target}`);
 } else if (command === "picked") {
   let any = false;
   for (const issue of issues()) {
     for (const f of issue.feedback.filter((item) => item.picked)) {
       any = true;
       console.log(`${label(issue.key).padEnd(6)} ${String(f.id).padStart(2)}  ${f.agent} ${f.kind}: ${f.text}`);
+      if (f.filed) console.log(`${"".padEnd(10)}filed as #${f.filed}`);
       if (f.picture) console.log(`${"".padEnd(10)}today: ${path.join(feedbackDir(issue.key), f.picture)}`);
       if (f.mockup) console.log(`${"".padEnd(10)}mock-up: ${path.join(feedbackDir(issue.key), f.mockup)}`);
     }
