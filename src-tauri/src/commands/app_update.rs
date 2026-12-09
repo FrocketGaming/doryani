@@ -102,7 +102,13 @@ pub async fn app_update_install(app: AppHandle, pending: State<'_, PendingUpdate
             || {},
         )
         .await
-        .map_err(|e| format!("The update didn't install: {e}"))?;
+        .map_err(|e| match e {
+            // The download isn't what the release was signed as (damaged, or not Doryani's own).
+            tauri_plugin_updater::Error::Minisign(_) | tauri_plugin_updater::Error::Base64(_) | tauri_plugin_updater::Error::SignatureUtf8(_) => {
+                "The update didn't install: the download didn't match Doryani's signature, so it wasn't run. Nothing changed; try again later.".to_string()
+            }
+            e => format!("The update didn't install: {e}. Nothing changed."),
+        })?;
     app.restart();
 }
 
