@@ -37,6 +37,8 @@ pub fn gamedata_view(app: &AppHandle, gd: &GameDataState) -> Value {
         "next": next,
         "previous": previous,
         "canUseBuiltin": next_set.is_some(),
+        // Which Path of Building that is, so Go back can name it (it may be newer than the synced set).
+        "builtin": describe(&PobVersion::read(&gd.builtin_pob)),
         "canSync": gd.store.is_some(),
         "problem": running.problem,
         "branch": state.branch(),

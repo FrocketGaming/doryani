@@ -24,6 +24,8 @@ export interface GameDataStatus {
   /** The set to go back to. */
   previous: PobInfo | null;
   canUseBuiltin: boolean;
+  /** The PoB installed with Doryani, for Go back to name. */
+  builtin: PobInfo | null;
   canSync: boolean;
   problem: string | null;
   branch: "dev" | "master";
