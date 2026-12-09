@@ -1,4 +1,11 @@
-import type { Gear, Slot } from "../api";
+import type { Gear, Item, Slot } from "../api";
+
+/** The jewels the build has that sit nowhere (not worn, not in a tree or item socket), which could
+ *  go in an empty socket. `isJewel` says whether an item is a jewel. */
+export function spareJewels(gear: Gear, isJewel: (id: number) => boolean): Item[] {
+  const used = new Set([...Object.values(gear.slots ?? {}), ...Object.values(gear.treeSockets ?? {}), ...Object.values(gear.otherSlots ?? {})]);
+  return Object.values(gear.items ?? {}).filter((i) => !used.has(i.id) && isJewel(i.id));
+}
 
 /** Path of Building's name for each gear slot that can hold an item with jewel sockets: the item's
  *  sockets are named after it ("Gloves Jewel Socket 1"). The same names as pob-core's `pob_slot`. */

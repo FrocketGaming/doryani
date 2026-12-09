@@ -71,6 +71,13 @@
     targetJewel = t.jewel ?? null;
     show(t.trade ? "trade" : "new");
     app.selectedItem = t.item ?? null;
+    // The button that sent it here (on an item's card, or another tab) is gone with what held it,
+    // which drops keyboard focus to the top of the page: it lands instead on what was sent to, the
+    // first jewel offered for the socket or else the pane's heading.
+    if (t.jewel || t.slot) void tick().then(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost) (main?.querySelector<HTMLElement>(".spare-jewels button") ?? main?.querySelector<HTMLElement>(".create .where .label"))?.focus();
+    });
   });
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
 

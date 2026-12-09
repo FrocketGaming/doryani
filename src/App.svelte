@@ -256,7 +256,7 @@
       onfocusin={intoMessage}
       onfocusout={outOfMessage}
     >
-      {app.error ?? app.notice}
+      <span class="msg">{app.error ?? app.notice}</span>
       {#if !app.error && app.undo}
         <button onclick={undoFromMessage}>{app.undo.label}</button>
       {/if}
@@ -345,4 +345,7 @@
     padding: 10px 8px 10px 16px; background: var(--panel-2); border: 1px solid var(--rose); border-radius: var(--r-md);
     color: var(--ink); box-shadow: var(--shadow-float);
   }
+  /* A long message never leaves one word on a line of its own (#464). The width stays inside the
+     left-hand lists, so the lines are evened out rather than the box widened. */
+  .toast .msg { text-wrap: pretty; }
 </style>

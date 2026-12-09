@@ -4,7 +4,8 @@
   import { Minus, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, type Item, type RuneOption, type Slot } from "../api";
-  import { jewelsIn, socketName } from "./itemSockets";
+  import { jewelsIn, socketName, spareJewels } from "./itemSockets";
+  import { rarityColor } from "./util";
 
   let { item }: { item: Item } = $props();
 
@@ -22,6 +23,19 @@
     for (let n = 1; n <= (item.jewelSockets ?? 0); n++) if (!held.some((j) => j.n === n)) return socketName(wornIn, n);
     return null;
   });
+  // Jewels the build has that sit nowhere, offered for that empty socket straight from the card.
+  const spare = $derived.by(() => {
+    const gear = app.view?.build.gear;
+    return firstEmpty && gear ? spareJewels(gear, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
+  });
+  async function socketSpare(jewel: number) {
+    if (!firstEmpty) return;
+    const name = app.view?.items[jewel]?.name ?? "The jewel";
+    if (await app.placeJewel({ kind: "item", name: firstEmpty }, jewel)) {
+      app.selectedItem = item.id;
+      app.tell(`${name} socketed.`);
+    }
+  }
   const limit = $derived(Math.max(base?.socketLimit ?? 0, sockets.length));
   const runeArt = (name: string) => {
     const a = app.itemData?.art;
@@ -74,14 +88,20 @@
         {/each}
       </div>
     {:else if limit > 0}
-      <p class="hint">No sockets. Add one with +.</p>
+      <p class="hint">No {item.jewelSockets ? "rune " : ""}sockets. Add one with +.</p>
     {/if}
 
     {#if item.jewelSockets}
       <p class="hint">
         {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
-        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: socket jewels from the Jewels list.{/if}
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: equip it to socket jewels in {item.jewelSockets === 1 ? "it" : "them"}.{/if}
       </p>
+      {#if spare.length}
+        <p class="hint spare">
+          Socket a jewel you have:
+          {#each spare as j (j.id)}<button class="jlink" style:color={rarityColor(j.rarity)} onclick={() => socketSpare(j.id)} title="Put this jewel in the empty socket">{app.view?.items[j.id]?.name}</button>{/each}
+        </p>
+      {/if}
     {/if}
 
     {#if picking !== null}
@@ -141,6 +161,7 @@
   .socket:not(.filled) .name { color: var(--ink-3); }
   .hint { margin: 0 0 10px; font-size: var(--t-sm); color: var(--ink-3); }
   /* An action inside an explanatory note: an underlined ink link at weight 600 (DESIGN.md). */
+  .spare { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .jlink { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
   .picker { margin: 4px 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--ground); }

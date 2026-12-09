@@ -44,6 +44,13 @@ function holdEngine(v: BuildView, old: BuildView | null): BuildView {
   };
 }
 
+/** How long a message stays, in milliseconds: 3.5 s (7 s with an Undo), or longer for a message
+ *  with more to read, at about a third of a second a word, up to 12 s. */
+export function noticeTime(msg: string, undo: boolean): number {
+  const words = msg.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(12000, Math.max(undo ? 7000 : 3500, words * 350));
+}
+
 /** One reactive store for the shell. Rust owns build truth; this mirrors it plus UI-only state. */
 /** The usual width of the Build tab's gear and skills panel, in pixels. */
 export const BENCH_WIDTH = 380;
@@ -839,7 +846,7 @@ class AppState {
       this.noticeTimer = setTimeout(() => {
         this.notice = null;
         this.undo = null;
-      }, this.undo ? 7000 : 3500);
+      }, noticeTime(this.notice ?? "", !!this.undo));
     }
   }
 
