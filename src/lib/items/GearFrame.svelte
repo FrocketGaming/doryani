@@ -13,6 +13,7 @@
     set = 0,
     selected = null,
     open,
+    ring3 = false,
     traced = [],
     unmet = {},
     sockets = false,
@@ -28,6 +29,9 @@
     selected?: Slot | null;
     /** Whether the off hand of set I and II can hold anything, when the build's passives decide it. */
     open?: boolean[];
+    /** Whether a passive opens the third ring slot. Without it the slot is shown only while it
+     *  holds a ring (one that does nothing, as in Path of Building). */
+    ring3?: boolean;
     traced?: Slot[];
     /** Unmet requirements by item id: marks the item. */
     unmet?: Record<string, string[]>;
@@ -40,7 +44,9 @@
     onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
   } = $props();
 
-  const shown = $derived(SLOTS.filter((s) => s.set === undefined || s.set === set));
+  const shown = $derived(
+    SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3 || gear?.slots.Ring3 !== undefined)),
+  );
   const itemIn = (s: Slot) => {
     const id = gear?.slots[s];
     return id !== undefined ? gear?.items[id] : undefined;
@@ -86,12 +92,15 @@
         class:selected={selected === spec.slot}
         class:traced={traced.includes(spec.slot)}
         class:suggested={!!item && isSuggested(item)}
-        title={item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined}
+        class:idle={spec.slot === "Ring3" && !ring3}
+        title={spec.slot === "Ring3" && !ring3
+          ? "No passive opens the third ring slot, so this ring does nothing"
+          : item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined}
         style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
-        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}"
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{spec.slot === 'Ring3' && !ring3 ? ', does nothing: no passive opens this slot' : ''}"
         aria-pressed={selected === spec.slot}
       >
         {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
@@ -148,6 +157,9 @@
   .slot.selected { border-color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ink-3); }
   .slot.blocked { cursor: not-allowed; border-style: dashed; }
   .slot.blocked img { opacity: 0.22; filter: grayscale(1); }
+  /* A ring left in the third ring slot with no passive to open it: there, but counting for nothing. */
+  .slot.idle { border-style: dashed; }
+  .slot.idle img, .slot.idle .glyph, .slot.idle .noart { opacity: 0.45; filter: grayscale(1); }
   .slot.traced { border-color: var(--amber); background: radial-gradient(ellipse at 50% 40%, var(--amber-wash), var(--ground) 80%); }
   .slot img {
     position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain;

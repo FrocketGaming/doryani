@@ -29,6 +29,7 @@ pub fn pob_slot(slot: Slot) -> &'static str {
         Slot::Amulet => "Amulet",
         Slot::Ring1 => "Ring 1",
         Slot::Ring2 => "Ring 2",
+        Slot::Ring3 => "Ring 3",
         Slot::Belt => "Belt",
         Slot::LifeFlask => "Flask 1",
         Slot::ManaFlask => "Flask 2",

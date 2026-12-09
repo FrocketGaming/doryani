@@ -18,6 +18,8 @@ const RECTS: Record<string, [number, number, number, number]> = {
   body: [276, 166, 150, 214],
   ring1: [172, 236, 82, 82],
   ring2: [446, 238, 82, 82],
+  // The third ring a passive opens: above the left ring, across the helmet from the amulet.
+  ring3: [172, 146, 82, 82],
   gloves: [104, 330, 150, 148],
   belt: [276, 392, 150, 86],
   boots: [446, 330, 150, 148],
@@ -51,6 +53,7 @@ export const SLOTS: SlotSpec[] = [
   { slot: "BodyArmour", label: "Body Armour", glyph: "body", rect: pct(RECTS.body) },
   { slot: "Ring1", label: "Left Ring", glyph: "ring", rect: pct(RECTS.ring1) },
   { slot: "Ring2", label: "Right Ring", glyph: "ring", rect: pct(RECTS.ring2) },
+  { slot: "Ring3", label: "Third Ring", glyph: "ring", rect: pct(RECTS.ring3) },
   { slot: "Gloves", label: "Gloves", glyph: "gloves", rect: pct(RECTS.gloves) },
   { slot: "Belt", label: "Belt", glyph: "belt", rect: pct(RECTS.belt) },
   { slot: "Boots", label: "Boots", glyph: "boots", rect: pct(RECTS.boots) },
@@ -78,7 +81,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Gloves": return t === "Gloves";
     case "Boots": return t === "Boots";
     case "Amulet": return t === "Amulet";
-    case "Ring1": case "Ring2": return t === "Ring";
+    case "Ring1": case "Ring2": case "Ring3": return t === "Ring";
     case "Belt": return t === "Belt";
     case "Offhand": case "Offhand2": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
     case "Weapon": case "Weapon2": return WEAPONS.has(t);

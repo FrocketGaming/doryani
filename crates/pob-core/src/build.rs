@@ -317,6 +317,19 @@ impl Build {
         crate::items::Hands::of(passives.chain(worn))
     }
 
+    /// Whether an allocated passive opens a third ring slot ("+1 Ring Slot", the Ritualist's
+    /// Unfurled Finger), as Path of Building's AdditionalRingSlot from the tree.
+    pub fn ring3_open(&self, tree: &Tree) -> bool {
+        self.active_nodes().any(|id| self.node_stats(tree, *id).iter().any(|s| s == "+1 Ring Slot"))
+    }
+
+    /// The items that affect the character: those `Gear::equipped` gives, less a ring in Ring 3
+    /// while no passive opens that slot (Path of Building leaves it out then too).
+    pub fn worn<'a>(&'a self, tree: &Tree) -> impl Iterator<Item = (crate::items::Slot, &'a crate::items::Item)> {
+        let ring3 = self.ring3_open(tree);
+        self.gear.equipped().filter(move |(s, _)| ring3 || *s != crate::items::Slot::Ring3)
+    }
+
     /// Allocated passives that count right now: the main tree and the weapon set in use.
     pub fn active_nodes(&self) -> impl Iterator<Item = &NodeId> {
         let off = &self.weapon_set_nodes[if self.gear.weapon_set == 1 { 0 } else { 1 }];

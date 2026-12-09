@@ -136,3 +136,35 @@ fn campaign_rewards_match_path_of_building() {
     }
     assert!(c.stats["Life"].parts.iter().any(|p| p.source.name.contains("Ogham Manor")), "sources name the quest");
 }
+
+/// A ring in Ring 3 counts only while a passive opens that slot (the Ritualist's Unfurled Finger,
+/// "+1 Ring Slot"), as Path of Building's AdditionalRingSlot; it is written back out as "Ring 3"
+/// and read back into that slot (#470).
+#[test]
+fn the_third_ring_counts_only_with_its_passive() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Huntress").unwrap();
+    no_quest_rewards(&mut b, &it);
+    b.ascendancy = Some("Ritualist".into());
+    let ring = it.base("Golden Hoop").unwrap();
+    let mut item = Item::new(b.gear.alloc_id(), ring, Rarity::Rare);
+    item.lines = vec![ModLine { text: "+50% to Fire Resistance".into(), kind: LineKind::Explicit, mod_id: None }];
+    b.gear.slots.insert(Slot::Ring3, item.id);
+    b.gear.items.insert(item.id, item);
+    let fire = |b: &Build| calculate(&t, Some(&it), b).stats["FireResist"].value;
+
+    let without = fire(&b);
+    assert!(!b.ring3_open(&t));
+    let finger = t.data.nodes.iter().find(|n| n.stats.iter().any(|s| s == "+1 Ring Slot")).expect("a passive opens a ring slot");
+    b.allocated.insert(finger.id);
+    assert!(b.ring3_open(&t));
+    assert_eq!(fire(&b), without + 50.0, "the ring counts once the passive opens its slot");
+
+    let xml = pob_core::export::export_xml(&b, &t, None);
+    assert!(xml.contains(r#"<Slot name="Ring 3""#), "written out as Path of Building's Ring 3");
+    let g = pob_core::skills::Gems::from_json(pob_bundle::SKILLS_JSON).unwrap();
+    let (back, _) = pob_core::import::import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(back.gear.slots.contains_key(&Slot::Ring3), "read back into Ring 3, not set aside");
+    assert!(back.gear.other_slots.is_empty());
+}

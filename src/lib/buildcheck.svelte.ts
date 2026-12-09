@@ -83,7 +83,9 @@ export function findings(): Finding[] {
       if (why) out.push({ id: `sup:${g.id}:${j}`, group: "problem", title: `${gemName(s.gem)} ${why}`, go: () => goSkill(g.id) });
     });
   });
-  for (const slot of [weapon, gear.weaponSet === 1 ? "Offhand2" : "Offhand", ...WORN] as Slot[]) {
+  // The third ring slot is expected filled only while a passive opens it.
+  const worn: Slot[] = v.ring3Open ? [...WORN, "Ring3"] : WORN;
+  for (const slot of [weapon, gear.weaponSet === 1 ? "Offhand2" : "Offhand", ...worn] as Slot[]) {
     const id = gear.slots[slot];
     const unmet = id === undefined ? undefined : v.calc.unmet[id];
     if (id === undefined || !unmet?.length) continue;
@@ -130,9 +132,9 @@ export function findings(): Finding[] {
         if (held) app.showSkill = held.id;
       },
     });
-  const empty = [weapon, ...WORN].filter((s) => gear.slots[s] === undefined);
+  const empty = [weapon, ...worn].filter((s) => gear.slots[s] === undefined);
   if (empty.length) out.push({ id: "slots", group: "unused", title: `Empty gear slot${empty.length > 1 ? "s" : ""}`, detail: empty.map(slotLabel).join(", "), go: () => app.goItemTarget({ slot: empty[0] }) });
-  const runes = [weapon, ...WORN].flatMap((s) => {
+  const runes = [weapon, ...worn].flatMap((s) => {
     const id = gear.slots[s];
     const n = id === undefined ? 0 : (gear.items[id]?.sockets ?? []).filter((r) => r === "").length;
     return n ? [{ id: id!, text: `${slotLabel(s)} (${n})` }] : [];

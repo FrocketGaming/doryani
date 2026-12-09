@@ -168,6 +168,7 @@
         {gear}
         {names}
         set={gear?.weaponSet ?? 0}
+        ring3={app.view?.ring3Open}
         traced={app.traceSlots}
         unmet={app.view?.calc.unmet ?? {}}
         sockets={app.showSockets}

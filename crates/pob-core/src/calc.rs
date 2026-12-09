@@ -338,7 +338,7 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
         }
     }
     if let Some(items) = items {
-        for (slot, item) in build.gear.equipped() {
+        for (slot, item) in build.worn(tree) {
             let ls = local_stats(items, item);
             let name = item.display_name(items);
             for (k, v) in &ls.defences {

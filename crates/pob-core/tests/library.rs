@@ -166,3 +166,22 @@ fn peeking_at_another_build() {
     assert_eq!(s.save(), before);
     assert!(s.call("peek_build", &json!({ "id": s.index.active.clone() })).is_err(), "the open build isn't peeked; it's already on the tree");
 }
+
+/// A ring saved in Path of Building's Ring 3 before Doryani had that slot was kept by name with the
+/// slots it didn't show; opening the save puts it in Ring 3 (#470).
+#[test]
+fn an_old_save_s_third_ring_moves_into_its_slot() {
+    let mut s = Session::new(data(), None);
+    s.call("import_build", &json!({ "code": code("warrior-titan-boneshatter") })).unwrap();
+    let mut old: Value = serde_json::from_str(&s.save()).unwrap();
+    let gear = &mut old["gear"];
+    let ring = gear["slots"]["Ring1"].clone();
+    assert!(ring.is_u64(), "the example wears a ring");
+    gear["slots"].as_object_mut().unwrap().remove("Ring1");
+    gear["otherSlots"] = json!({ "Ring 3": ring });
+
+    let s = Session::open(data(), Stored { legacy: Some(old.to_string()), ..Default::default() });
+    let g = &s.view().build.gear;
+    assert_eq!(g.slots.get(&pob_core::items::Slot::Ring3).copied(), ring.as_u64().map(|r| r as u32));
+    assert!(!g.other_slots.contains_key("Ring 3"));
+}

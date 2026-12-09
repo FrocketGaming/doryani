@@ -69,6 +69,7 @@
     {set}
     selected={targetSlot}
     open={app.view?.offhandOpen}
+    ring3={app.view?.ring3Open}
     traced={app.traceSlots}
     unmet={app.view?.calc.unmet ?? {}}
     sockets={app.showSockets}

@@ -117,7 +117,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
         }
     }
     if let Some(items) = items {
-        for (slot, item) in build.gear.equipped() {
+        for (slot, item) in build.worn(tree) {
             let local = local_stats(items, item).local_lines;
             for (i, l) in item.lines.iter().enumerate() {
                 if local.contains(&i) {
@@ -137,7 +137,7 @@ fn lines<'a>(tree: &'a Tree, items: Option<&Items>, build: &'a Build) -> Vec<(St
         for (name, id) in &build.gear.other_slots {
             let Some((parent, n)) = name.rsplit_once(" Jewel Socket ") else { continue };
             let Ok(n) = n.parse::<u32>() else { continue };
-            let Some((slot, _)) = build.gear.equipped().find(|(s, i)| crate::export::pob_slot(*s) == parent && i.jewel_sockets >= n) else { continue };
+            let Some((slot, _)) = build.worn(tree).find(|(s, i)| crate::export::pob_slot(*s) == parent && i.jewel_sockets >= n) else { continue };
             let Some(jewel) = build.gear.items.get(id).filter(|j| j.rarity != Rarity::Unique) else { continue };
             for l in &jewel.lines {
                 out.push((StatSource { jewel: Some(*id), node: None, slot: Some(slot), name: jewel.display_name(items), text: l.text.clone() }, NodeKind::Normal));
