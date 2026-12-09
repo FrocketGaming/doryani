@@ -4,17 +4,23 @@
   import { Minus, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, type Item, type RuneOption, type Slot } from "../api";
-  import { jewelsIn } from "./itemSockets";
+  import { jewelsIn, socketName } from "./itemSockets";
 
   let { item }: { item: Item } = $props();
 
   const base = $derived(app.itemData?.bases.find((b) => b.name === item.base));
   const sockets = $derived(item.sockets ?? []);
   // The jewels in this item's jewel sockets, while it is worn (a socket belongs to the slot, as in Path of Building).
+  const wornIn = $derived(Object.entries(app.view?.build.gear.slots ?? {}).find(([, id]) => id === item.id)?.[0] as Slot | undefined);
   const held = $derived.by(() => {
     const gear = app.view?.build.gear;
-    const slot = Object.entries(gear?.slots ?? {}).find(([, id]) => id === item.id)?.[0] as Slot | undefined;
-    return gear && slot ? jewelsIn(gear, slot) : [];
+    return gear && wornIn ? jewelsIn(gear, wornIn) : [];
+  });
+  // The first empty jewel socket while the item is worn, which the Jewels list has a row for.
+  const firstEmpty = $derived.by(() => {
+    if (!wornIn) return null;
+    for (let n = 1; n <= (item.jewelSockets ?? 0); n++) if (!held.some((j) => j.n === n)) return socketName(wornIn, n);
+    return null;
   });
   const limit = $derived(Math.max(base?.socketLimit ?? 0, sockets.length));
   const runeArt = (name: string) => {
@@ -74,7 +80,7 @@
     {#if item.jewelSockets}
       <p class="hint">
         {item.jewelSockets} jewel socket{item.jewelSockets === 1 ? "" : "s"} on this item{#if held.length}, holding
-        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}: socket jewels from the Jewels list.
+        {#each held as j, i}{i > 0 ? (i === held.length - 1 ? " and " : ", ") : " "}<button class="jlink" onclick={() => (app.selectedItem = j.item)} title="Open this jewel">{app.view?.items[j.item]?.name ?? "a jewel"}</button>{/each}{/if}{#if held.length >= item.jewelSockets}.{:else if firstEmpty}: socket jewels from the <button class="jlink" onclick={() => firstEmpty && app.goItemTarget({ jewel: { kind: "item", name: firstEmpty } })} title="Pick a jewel for this socket">Jewels list</button>.{:else}: socket jewels from the Jewels list.{/if}
       </p>
     {/if}
 

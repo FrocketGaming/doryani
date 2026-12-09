@@ -1,6 +1,6 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
-import { idleReason } from "./items/itemSockets";
+import { idleReason, itemSocketList } from "./items/itemSockets";
 import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
@@ -887,13 +887,11 @@ class AppState {
 
   /** Delete an item, keeping it recoverable for a few seconds. */
   async deleteItem(item: Item, slot: Slot | null) {
-    if (await this.itemOp(api.deleteItem(item.id))) {
-      this.selectedItem = null;
-      this.tell(`Deleted ${item.name || item.base}.`, {
-        label: "Undo",
-        run: () => this.itemOp(api.restoreItem(item, slot ?? undefined)).then(() => (this.selectedItem = item.id)),
-      });
-    }
+    const undo = {
+      label: "Undo",
+      run: () => this.itemOp(api.restoreItem(item, slot ?? undefined)).then(() => (this.selectedItem = item.id)),
+    };
+    if (await this.itemOp(api.deleteItem(item.id), { msg: `Deleted ${item.name || item.base}.`, undo })) this.selectedItem = null;
   }
 
   /** Remove a mod line, keeping the previous item for Undo. */
@@ -1004,9 +1002,10 @@ class AppState {
         radius: this.view?.jewels.find((j) => j.socket === n.id) ?? null,
       });
     }
-    for (const [name, item] of Object.entries(g.otherSlots ?? {})) {
-      // "Gloves Jewel Socket 1" → "Gloves jewel socket 1"
-      const idle = idleReason(g, name, item, (id) => this.view?.items[id]?.name ?? "The item");
+    for (const { name, item } of itemSocketList(g)) {
+      // "Gloves Jewel Socket 1" → "Gloves jewel socket 1". An empty socket is on a worn item that has it,
+      // so the only reason it can be idle is a weapon set not in use.
+      const idle = idleReason(g, name, item ?? -1);
       out.push({ target: { kind: "item", name }, key: `item:${name}`, label: name.replace(/ Jewel Socket/, " jewel socket"), item, allocated: true, idle, radius: null });
     }
     return out;
@@ -1030,20 +1029,33 @@ class AppState {
     return name !== undefined ? { kind: "item", name } : null;
   }
 
-  /** Run an item command; on success select the created/changed item. */
-  async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>) {
-    const offBefore = { ...(this.view?.build.gear.slots ?? {}) };
+  /** Run an item command; on success select the created/changed item. `say` is the caller's own message
+   *  (with its Undo), shown with what the command did besides (an offhand pushed out, a jewel stopped
+   *  counting): one message line holds one message, so a caller that spoke after this would hide them. */
+  async itemOp(p: Promise<BuildView | { view: BuildView; item: number }>, say?: { msg: string; undo?: { label: string; run: () => Promise<unknown> } }) {
+    const gearBefore = this.view?.build.gear;
+    const offBefore = { ...(gearBefore?.slots ?? {}) };
     try {
       const r = await p;
       const after = "item" in r ? r.view : r;
+      const notes: string[] = [];
       // A two-handed weapon can push the offhand out; say so rather than let it vanish.
       for (const [off, weap] of [["Offhand", "Weapon"], ["Offhand2", "Weapon2"]] as const) {
         const was = offBefore[off];
         if (was !== undefined && after.build.gear.slots[off] === undefined && after.build.gear.slots[weap] !== offBefore[weap]) {
           const name = after.items[was]?.name ?? "Your offhand";
-          queueMicrotask(() => this.tell(`${name} moved to Not equipped: it can't be held with your new weapon.`));
+          notes.push(`${name} moved to Not equipped: it can't be held with your new weapon.`);
         }
       }
+      // A jewel left in an item's socket stops counting when the item is swapped for one without that
+      // socket (or taken off); say so, since the only other sign is a figure dropping.
+      for (const [name, jewel] of Object.entries(after.build.gear.otherSlots ?? {})) {
+        if (!gearBefore || gearBefore.otherSlots?.[name] !== jewel || idleReason(gearBefore, name, jewel) !== null) continue;
+        const why = idleReason(after.build.gear, name, jewel);
+        if (why) notes.push(`${after.items[jewel]?.name ?? "A jewel"} now does nothing: ${why.replace(/, so it does nothing$/, "")}.`);
+      }
+      if (say) notes.unshift(say.msg);
+      if (notes.length) queueMicrotask(() => this.tell(notes.join(" "), say?.undo));
       if ("item" in r) {
         this.view = r.view;
         this.selectedItem = r.item;
@@ -1079,10 +1091,12 @@ class AppState {
     this.hover = null;
     this.hideMore();
     await this.load();
-    // A stat line pinned, or a tree compared, in one build says nothing about another.
+    // A stat line pinned, or a tree compared, in one build says nothing about another; nor does an
+    // open item, whose id names another item (or none) in the build just opened.
     if (this.view?.buildId !== before) {
       this.unpin();
       this.treeCompare = null;
+      this.selectedItem = null;
     }
   }
 

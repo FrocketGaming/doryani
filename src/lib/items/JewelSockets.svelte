@@ -14,6 +14,12 @@
 
   let hover = $state<{ item: Item; rect: DOMRect } | null>(null);
 
+  // A socket picked from elsewhere (an item card's "Jewels list" link, the check-up) is scrolled into view.
+  let list = $state<HTMLUListElement>();
+  $effect(() => {
+    if (target && list) list.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
+  });
+
   function pick(s: (typeof sockets)[number]) {
     target = s.target;
     app.selectedItem = s.item;
@@ -30,7 +36,7 @@
 
 {#if sockets.length}
   <h2 class="label">Jewels<span>{sockets.filter((s) => s.item !== null).length} of {sockets.length}</span></h2>
-  <ul class="jewels">
+  <ul class="jewels" bind:this={list}>
     {#each sockets as s (s.key)}
       {@const item = s.item !== null ? gear?.items[s.item] : undefined}
       {@const art = item ? itemArt(app.itemData, item) : null}

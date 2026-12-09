@@ -55,6 +55,17 @@
   $effect(() => {
     if (showingCard && item && main && !wide) main.scrollTop = 0;
   });
+  // A slot or socket picked in one build means nothing in another: opening another build (a
+  // switch, an import, a new build) starts with nothing picked. Before the effect below, so a
+  // target sent with the switch still lands.
+  let pickedIn = app.view?.buildId;
+  $effect(() => {
+    const id = app.view?.buildId;
+    if (id === pickedIn) return;
+    pickedIn = id;
+    targetSlot = null;
+    targetJewel = null;
+  });
   // Sent here from elsewhere (the check-up) to a slot or socket, which may be empty.
   $effect(() => {
     const t = app.itemTarget;

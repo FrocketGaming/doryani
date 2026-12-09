@@ -30,19 +30,56 @@ export function jewelsIn(gear: Gear, slot: Slot): { n: number; item: number }[] 
     .sort((a, b) => a.n - b.n);
 }
 
+/** Path of Building's name for socket `n` of the item worn in `slot` ("Gloves Jewel Socket 1"). */
+export function socketName(slot: Slot, n: number): string {
+  return `${POB_SLOT[slot]} Jewel Socket ${n}`;
+}
+
+/** Every item jewel socket to list, with the jewel in it or null: each worn item's sockets in slot
+ *  order, empty ones included (so a jewel can be put in them), then any other socket still holding a
+ *  jewel (one its item no longer has, or one on a slot Doryani has no place for). */
+export function itemSocketList(gear: Gear): { name: string; item: number | null }[] {
+  const held = gear.otherSlots ?? {};
+  const out: { name: string; item: number | null }[] = [];
+  const seen = new Set<string>();
+  for (const slot of Object.keys(POB_SLOT) as Slot[]) {
+    const worn = gear.slots[slot];
+    const has = worn === undefined ? 0 : (gear.items[worn]?.jewelSockets ?? 0);
+    for (let n = 1; n <= has; n++) {
+      const name = socketName(slot, n);
+      out.push({ name, item: held[name] ?? null });
+      seen.add(name);
+    }
+  }
+  for (const [name, item] of Object.entries(held)) if (!seen.has(name)) out.push({ name, item });
+  return out;
+}
+
+/** What a player calls the item in each slot, and whether the word is plural ("the gloves you wear have"). */
+const SLOT_NOUN: Partial<Record<Slot, [string, boolean]>> = {
+  Weapon: ["weapon", false], Offhand: ["offhand", false], Weapon2: ["weapon", false], Offhand2: ["offhand", false],
+  Helmet: ["helmet", false], BodyArmour: ["body armour", false], Gloves: ["gloves", true], Boots: ["boots", true],
+  Amulet: ["amulet", false], Ring1: ["ring", false], Ring2: ["ring", false], Belt: ["belt", false],
+};
+
 /** Why the jewel in an item socket adds nothing to the build, or null while it counts. The same rule
  *  as the Stat index (pob-core `stats.rs`), which is Path of Building's: the item holding the socket is
  *  worn, in the weapon set in use for a weapon, and has that many jewel sockets, and the jewel is not
- *  a unique. `nameOf` gives an item's shown name. */
-export function idleReason(gear: Gear, name: string, jewel: number, nameOf: (id: number) => string): string | null {
+ *  a unique. The reason names the slot's item, not the item's own name (which may be a placeholder). */
+export function idleReason(gear: Gear, name: string, jewel: number): string | null {
   const at = itemSocket(name);
   // A socket on a slot Doryani has no place for (Path of Building's Ring 3) is never counted.
-  if (!at) return `Doryani has no ${name.replace(/ Jewel Socket \d+$/, "").toLowerCase()} slot, so it does nothing`;
+  if (!at) return `Doryani has no ${name.replace(/ Jewel Socket \d+$/, "")} slot, so it does nothing`;
   const worn = gear.slots[at.slot];
   const set = at.slot === "Weapon" || at.slot === "Offhand" ? 0 : at.slot === "Weapon2" || at.slot === "Offhand2" ? 1 : null;
-  if (worn === undefined) return "nothing is worn there, so it does nothing";
+  const [noun, plural] = SLOT_NOUN[at.slot] ?? ["item", false];
+  if (worn === undefined) return `no ${noun} ${plural ? "are" : "is"} worn, so it does nothing`;
   if (set !== null && set !== gear.weaponSet) return `weapon set ${set === 0 ? "I" : "II"} isn't in use, so it does nothing`;
-  if ((gear.items[worn]?.jewelSockets ?? 0) < at.n) return `${nameOf(worn)} has no jewel socket ${at.n}, so it does nothing`;
+  const has = gear.items[worn]?.jewelSockets ?? 0;
+  if (has < at.n) {
+    const sockets = has === 0 ? "no jewel socket" : `only ${has} jewel socket${has === 1 ? "" : "s"}`;
+    return `the ${noun} you wear ${plural ? "have" : "has"} ${sockets}, so it does nothing`;
+  }
   if (gear.items[jewel]?.rarity === "Unique") return "a unique jewel does nothing in an item's socket";
   return null;
 }
