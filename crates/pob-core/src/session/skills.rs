@@ -32,6 +32,15 @@ impl<'a> Session<'a> {
             }
             "remove_skill" => {
                 let id: u32 = arg(args, "group")?;
+                // A passive's skill goes with the passive, as in Path of Building ("This socket
+                // group cannot be deleted"): it would only come straight back.
+                if let Some(g) = self.build.skills.groups.iter().find(|g| g.id == id) {
+                    if let Some(node) = g.granting_passive() {
+                        let skill = self.gems.gem(&g.active.gem).map_or("This skill", |d| d.name.as_str());
+                        let passive = self.tree.node(node).map_or("that grants it", |n| n.name.as_str());
+                        return Err(format!("{skill} comes from the passive {passive}: take the passive off on the tree to remove it."));
+                    }
+                }
                 self.build.skills.groups.retain(|g| g.id != id);
                 changed(self)
             }

@@ -128,9 +128,6 @@ impl<'a> Session<'a> {
                 super::set_quests(&mut part.config, &keys, false);
             }
         }
-        // The box shows the opened loadout's Config from the first reply on (switch_build replies
-        // without a change).
-        self.settle();
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
         let old = serde_json::from_str::<serde_json::Value>(saved).is_ok_and(|v| v.get("levelAuto").is_none());
@@ -138,6 +135,9 @@ impl<'a> Session<'a> {
             self.build.level_auto = true;
             self.build.fit_level(self.tree);
         }
+        // The box shows the opened loadout's Config from the first reply on (switch_build replies
+        // without a change), and a passive's skill has the level the corrected level allows.
+        self.settle();
         Ok(())
     }
 

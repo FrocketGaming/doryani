@@ -353,6 +353,18 @@ pub struct Skills {
     /// Attributes of PoB's <Skills> element that Doryani doesn't model (Skills tab preferences).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pob: BTreeMap<String, String>,
+    /// The skills of passives no longer allocated, by their source ("Tree:<node>"), set aside
+    /// with their supports and settings to come back as they were when the passive is taken
+    /// again (upstream's removedSocketGroupList). Not part of what Path of Building is given.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub set_aside: BTreeMap<String, SkillGroup>,
+}
+
+impl SkillGroup {
+    /// The passive that grants this skill ("Tree:<node>", as Path of Building marks it), if one does.
+    pub fn granting_passive(&self) -> Option<crate::tree::NodeId> {
+        self.pob.get("source")?.strip_prefix(TREE_SOURCE)?.parse().ok()
+    }
 }
 
 /// What the Skills tab shows for one group, computed from the data.
@@ -450,9 +462,11 @@ impl Skills {
     /// the source "Tree:<node>"). Each gets a group at the level the character's level allows. A
     /// group the build already has for the skill is taken over, supports and all: one marked as
     /// that passive's, else one with no source (an exported character lists such a skill as a gem
-    /// like any other). A group marked as a passive's goes when the passive is no longer
-    /// allocated. A passive naming a skill there is no gem for (a Djinn's commands) grants nothing
-    /// here, as upstream.
+    /// like any other), else the passive's own group set aside when it was last taken off. A group
+    /// marked as a passive's is set aside, supports and all, while the passive isn't allocated
+    /// (upstream's removedSocketGroupList), and a second group for the same passive is dropped. A
+    /// passive naming a skill there is no gem for (a Djinn's commands) grants nothing here, as
+    /// upstream.
     pub fn sync_tree_skills(&mut self, gems: &Gems, tree: &crate::tree::Tree, allocated: &BTreeSet<crate::tree::NodeId>, character_level: u32) {
         let granted: Vec<(String, &GemDef)> = allocated
             .iter()
@@ -461,16 +475,37 @@ impl Skills {
             .filter_map(|(id, name)| gems.data.gems.iter().find(|g| g.granted && !g.support && g.name == name).map(|g| (format!("{TREE_SOURCE}{id}"), g)))
             .collect();
         let source = |g: &SkillGroup| g.pob.get("source").cloned();
-        self.groups.retain(|g| source(g).is_none_or(|s| !s.starts_with(TREE_SOURCE) || granted.iter().any(|(from, d)| *from == s && d.id == g.active.gem)));
+        let mut seen = BTreeSet::new();
+        for g in std::mem::take(&mut self.groups) {
+            match source(&g).filter(|s| s.starts_with(TREE_SOURCE)) {
+                Some(s) if !granted.iter().any(|(from, d)| *from == s && d.id == g.active.gem) => {
+                    self.set_aside.insert(s, g);
+                }
+                Some(s) if !seen.insert(s.clone()) => {}
+                _ => self.groups.push(g),
+            }
+        }
         for (from, gem) in granted {
             let held = self.groups.iter().position(|g| g.active.gem == gem.id && source(g).as_deref() == Some(from.as_str()));
+            let aside = self.set_aside.remove(&from).filter(|g| g.active.gem == gem.id);
             let at = match held.or_else(|| self.groups.iter().position(|g| g.active.gem == gem.id && source(g).is_none())) {
                 Some(at) => at,
-                None => {
-                    let Ok(id) = self.add_group(gems, &gem.id) else { continue };
-                    let Some(at) = self.groups.iter().position(|g| g.id == id) else { continue };
-                    at
-                }
+                None => match aside {
+                    Some(mut g) => {
+                        if self.groups.iter().any(|o| o.id == g.id) {
+                            self.next_id += 1;
+                            g.id = self.next_id;
+                        }
+                        self.next_id = self.next_id.max(g.id);
+                        self.groups.push(g);
+                        self.groups.len() - 1
+                    }
+                    None => {
+                        let Ok(id) = self.add_group(gems, &gem.id) else { continue };
+                        let Some(at) = self.groups.iter().position(|g| g.id == id) else { continue };
+                        at
+                    }
+                },
             };
             let g = &mut self.groups[at];
             g.pob.insert("source".into(), from);

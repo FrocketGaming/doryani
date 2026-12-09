@@ -235,3 +235,39 @@ fn a_passive_that_grants_a_skill_adds_it() {
     assert_eq!((got[0]["id"].as_u64(), got[0]["pob"]["source"].as_str()), (Some(group), Some("Tree:13289")));
     assert_eq!(got[0]["supports"].as_array().unwrap().len(), 1);
 }
+
+/// A passive's skill keeps the player's work on it (#491): it can't be removed on its own (it
+/// would only come straight back, as Path of Building refuses too), and while its passive is off
+/// it is set aside, supports and all, to come back as it was. A second group for the same
+/// passive (the Undo of a removed one) doesn't stay.
+#[test]
+fn a_passive_s_skill_keeps_its_supports() {
+    let d = data();
+    let mut s = session(&d);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    let kelari = id_of(&d, "Kelari, the Tainted Sands");
+    let groups = |s: &mut Session| -> Vec<Value> { view(s)["build"]["skills"]["groups"].as_array().unwrap().iter().filter(|g| g["active"]["gem"] == kelari.as_str()).cloned().collect() };
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let g = groups(&mut s)[0].clone();
+    let id = g["id"].as_u64().unwrap();
+    s.call("add_support", &json!({ "group": id, "gem": id_of(&d, "Muster") })).unwrap();
+    s.call("set_main_group", &json!({ "group": id })).unwrap();
+
+    let e = s.call("remove_skill", &json!({ "group": id })).err().unwrap();
+    assert!(e.contains("Barya of Kelari"), "{e}");
+
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    assert!(groups(&mut s).is_empty());
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let back = groups(&mut s);
+    assert_eq!(back.len(), 1);
+    assert_eq!((back[0]["id"].as_u64(), back[0]["supports"].as_array().unwrap().len()), (Some(id), 1), "the same group, its support kept");
+    assert_eq!(view(&mut s)["build"]["mainGroup"].as_u64(), Some(id), "still the main skill");
+
+    let mut copy = back[0].clone();
+    copy["id"] = json!(id + 100);
+    copy["supports"] = json!([]);
+    s.call("restore_skill", &json!({ "skill": copy })).unwrap();
+    let after = groups(&mut s);
+    assert_eq!((after.len(), after[0]["id"].as_u64()), (1, Some(id)), "{after:?}");
+}
