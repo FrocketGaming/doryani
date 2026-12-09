@@ -8,6 +8,7 @@
   import ModPicker from "./ModPicker.svelte";
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
+  import { itemSocket } from "./itemSockets";
   import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
@@ -27,6 +28,21 @@
   const isJewel = $derived(base?.itemType === "Jewel");
   const jewelAt = $derived(isJewel ? app.jewelPlace(item.id) : null);
   const jewelSocket = $derived(jewelAt ? app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewelAt)) : undefined);
+  /** Where a socketed jewel is, put as a worn item's place is ("Equipped in Gloves"): "Socketed in
+   *  Gloves" (", socket 2" where the item has more than one), "Socketed near <notable>". */
+  const socketedWhere = $derived.by(() => {
+    if (!jewelAt || !jewelSocket) return "";
+    if (jewelAt.kind === "tree") {
+      const label = jewelSocket.label;
+      return label.startsWith("Socket near ") ? `Socketed ${label.slice(7)}` : label === "Tree socket" ? "Socketed in the tree" : `Socketed in ${label}`;
+    }
+    const at = itemSocket(jewelAt.name);
+    if (!at) return `Socketed in ${jewelSocket.label}`;
+    const g = app.view?.build.gear;
+    const host = g?.slots[at.slot];
+    const sockets = host !== undefined ? (g?.items[host]?.jewelSockets ?? 0) : 0;
+    return `Socketed in ${slotLabel(at.slot)}${sockets > 1 ? `, socket ${at.n}` : ""}`;
+  });
   const openSockets = $derived(isJewel && !jewelAt ? app.jewelSockets.filter((s) => s.item === null && s.allocated) : []);
   const fits = $derived(base ? SLOTS.filter((s) => slotAccepts(s.slot, base)) : []);
   const art = $derived(itemArt(app.itemData, item));
@@ -244,7 +260,7 @@
           {/if}
         </select>
         <span class="where">
-          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}In {jewelSocket.label.replace(/^Socket/, "the socket")}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
+          {typeLabel(view.itemType)}{#if item.radius}&ensp;·&ensp;{item.radius} radius{/if}&ensp;·&ensp;{#if jewelSocket}{socketedWhere}{#if jewelSocket.radius?.nodes.length}, affecting {jewelSocket.radius.nodes.length} passives{/if}{:else if slot}Equipped{slotLabel(slot) === view.itemType ? "" : ` in ${slotLabel(slot)}`}{:else}Not equipped{/if}
         </span>
       </div>
       {#if item.rarity === "Rare"}
