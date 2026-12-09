@@ -74,10 +74,10 @@
           <p class="more">The notes' links and pictures are on the <button class="link" onclick={() => au.openRelease()}>release page</button> on GitHub.</p>
         {:else}
           <div class="row">
-            <p class="quiet">
+            <p class="quiet" role="status">
               {#if au.checking}Asking GitHub for a newer Doryani…
-              {:else if au.upToDate}You have the newest Doryani.
-              {:else if au.noRelease}No release is published yet.
+              {:else if au.upToDate}You have the newest Doryani.{#if au.checkedAt}{" "}Checked at {au.checkedAt}.{/if}
+              {:else if au.noRelease}No release is published yet.{#if au.checkedAt}{" "}Checked at {au.checkedAt}.{/if}
               {:else if au.failed && au.error}Couldn't check.
               {:else if au.failed}{au.failed}
               {:else}Not checked since Doryani started.{/if}

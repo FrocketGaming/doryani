@@ -173,6 +173,8 @@ class AppUpdate {
   checking = $state(false);
   /** The last check ran and found nothing newer. */
   upToDate = $state(false);
+  /** When the player last asked (Check now) and got an answer, as "15:32"; null for the check at start. */
+  checkedAt = $state<string | null>(null);
   /** The last check ran and GitHub has no release published yet. */
   noRelease = $state(false);
   /** Why the last check couldn't be made (offline, or GitHub didn't answer), or null. */
@@ -216,6 +218,7 @@ class AppUpdate {
       this.found = answer && !("published" in answer) ? answer : null;
       this.upToDate = answer === null;
       this.failed = null;
+      this.checkedAt = quiet ? null : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
       this.failed = message(e);
       this.upToDate = false;
