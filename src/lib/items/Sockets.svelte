@@ -74,7 +74,7 @@
         {/each}
       </div>
     {:else if limit > 0}
-      <p class="hint">No sockets. Add one with +.</p>
+      <p class="hint">No {item.jewelSockets ? "rune " : ""}sockets. Add one with +.</p>
     {/if}
 
     {#if item.jewelSockets}
