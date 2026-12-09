@@ -39,6 +39,9 @@ pub struct State {
     pub skip_startup_check: bool,
     /// A PoB commit the user doesn't want flagged (or that failed its checks here).
     pub dismissed: Option<String>,
+    /// The installed PoB (its commit) already switched to over an older synced set: switched to
+    /// once, so that going back to the synced set holds until an update installs another.
+    pub switched_to_installed: Option<String>,
 }
 
 impl State {
@@ -335,10 +338,11 @@ impl GameDataState {
 /// (#496): then the installed data is used, and the synced set is kept to go back to. A player
 /// following released versions only may have chosen an older Path of Building on purpose, so
 /// their choice stands. Newer is by commit date (a day); the same day keeps the synced set.
+/// It switches once for an installed PoB: a player who goes back to the synced set keeps it.
 /// Returns what to tell the player, when it switched.
 pub fn prefer_newer_installed(store: &Store, installed: &PobVersion) -> Option<String> {
     let state = store.state();
-    if state.branch() == "master" || installed.date.is_empty() {
+    if state.branch() == "master" || installed.date.is_empty() || state.switched_to_installed.as_deref() == Some(installed.commit.as_str()) {
         return None;
     }
     let (id, _) = store.active()?;
@@ -350,6 +354,7 @@ pub fn prefer_newer_installed(store: &Store, installed: &PobVersion) -> Option<S
         .update(|s| {
             s.previous = Some(id.clone());
             s.active = None;
+            s.switched_to_installed = Some(installed.commit.clone());
         })
         .ok()?;
     Some(format!(

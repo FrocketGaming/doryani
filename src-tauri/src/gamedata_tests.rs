@@ -161,6 +161,13 @@ fn newer_installed_data_takes_over_from_an_older_synced_set() {
     assert_eq!((set, problem), (None, None));
     store.prune(None);
     assert!(store.set_dir("abcdef012345").unwrap().exists(), "kept to go back to");
+    // Going back to the synced set holds: the same installed data doesn't switch again.
+    store.update(|s| s.active = Some("abcdef012345".into())).unwrap();
+    assert!(prefer_newer_installed(&store, &installed("2027-02-01")).is_none());
+    assert_eq!(store.state().active.as_deref(), Some("abcdef012345"));
+    // An update installing yet newer data does.
+    let newer = PobVersion { commit: "1234567ab".into(), ..installed("2027-03-01") };
+    assert!(prefer_newer_installed(&store, &newer).is_some());
 
     for (name, date, branch) in [("same-day", "2027-01-02", "dev"), ("older", "2026-12-09", "dev"), ("released-only", "2027-02-01", "master")] {
         let store = Store::new(&temp_dir(name));
