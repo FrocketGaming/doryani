@@ -109,8 +109,9 @@
   // character it was turned off for: another build has it on.
   onBuildOpen(() => {
     usable = character && usableOffFor !== app.view?.buildId;
-    // The kind, color and role were chosen for the other build's character: the new one
+    // The search, kind, color and role were chosen for the other build's character: the new one
     // starts clear.
+    q = "";
     kind = "All";
     color = null;
     role = null;
@@ -121,6 +122,7 @@
   $effect(() => {
     if (!show || !suggest) return;
     view = "suggested";
+    q = "";
     kind = "All";
     color = null;
     role = null;
