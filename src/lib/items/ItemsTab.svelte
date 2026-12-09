@@ -89,6 +89,57 @@
       if (document.activeElement === document.body) document.querySelector<HTMLElement>(".items .back-bar .back")?.focus();
     });
   });
+  /**
+   * One rule for the whole tab: when the control that had keyboard focus goes away (removed, or
+   * hidden under an opening card) and focus falls to the page, it lands on the natural place in
+   * what is shown now. With a card open, its Back (or Close); with the list back, the slot or
+   * unequipped row of the item that was open, else the open view's heading or tab. The landings
+   * above for a particular case (a socket's offer, the item opened) go first: this one waits a
+   * task, and steps in only if focus is still on the page.
+   */
+  let tabEl = $state<HTMLDivElement>();
+  function keepFocus(): () => void {
+    let had: HTMLElement | null = null;
+    // The item open when focus came in, and the slot it was worn in then (an item deleted from its
+    // card is in no slot by the time focus lands, but its slot is where to go back to).
+    let hadItem: number | null = null;
+    let hadSlot: string | undefined;
+    const onFocus = (e: FocusEvent) => {
+      had = e.target instanceof HTMLElement ? e.target : null;
+      hadItem = app.selectedItem;
+      hadSlot = hadItem !== null ? Object.entries(app.view?.build.gear.slots ?? {}).find(([, id]) => id === hadItem)?.[0] : undefined;
+    };
+    const gone = (el: HTMLElement) => !el.isConnected || !el.checkVisibility();
+    const land = (wasOpen: number | null, wasIn: string | undefined) => {
+      const root = tabEl;
+      if (!root || app.tab !== "items") return;
+      const at = (sel: string) => root.querySelector<HTMLElement>(sel);
+      let to: HTMLElement | null = null;
+      if (showingCard) to = at(".back-bar .back");
+      else {
+        if (wasIn) to = at(`button[data-slot="${wasIn}"]`);
+        else if (wasOpen !== null) to = at(`button.spare[data-item="${wasOpen}"]`);
+        to ??= mode === "new" ? at(".create .where .label") : at('.modes [aria-selected="true"]');
+      }
+      to?.focus();
+    };
+    const watch = new MutationObserver(() => {
+      if (!had || !gone(had)) return;
+      const [wasOpen, wasIn] = [hadItem, hadSlot];
+      had = null;
+      setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) land(wasOpen, wasIn);
+      });
+    });
+    const root = tabEl;
+    if (!root) return () => {};
+    root.addEventListener("focusin", onFocus);
+    watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    return () => {
+      root.removeEventListener("focusin", onFocus);
+      watch.disconnect();
+    };
+  }
   const backLabel = $derived(compare.showing ? "comparison" : trading ? "trade search" : targetJewel ? "jewels" : targetSlot ? `${slotLabel(targetSlot)} bases` : "bases");
 
   // One paste = one item: ignore the same text arriving again within a moment
@@ -151,14 +202,16 @@
     };
     window.addEventListener("paste", onPaste);
     window.addEventListener("keydown", onKey);
+    const stopKeepingFocus = keepFocus();
     return () => {
       window.removeEventListener("paste", onPaste);
       window.removeEventListener("keydown", onKey);
+      stopKeepingFocus();
     };
   });
 </script>
 
-<div class="items" class:wide bind:clientWidth={width}>
+<div class="items" class:wide bind:clientWidth={width} bind:this={tabEl}>
   <GearDoll bind:targetSlot bind:targetJewel onpaste={pasteButton} />
   <div class="main" bind:this={main} onscroll={() => { if ((!showingCard || wide) && main) listScroll = main.scrollTop; }}>
     {#if item && view && !wide}
