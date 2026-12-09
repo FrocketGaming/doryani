@@ -3,6 +3,7 @@
   import { app } from "../state.svelte";
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
   import { compare } from "./compare.svelte";
+  import { spareJewels as spares } from "./itemSockets";
   import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, typeLabel } from "./util";
 
   let { slot, jewel = null, onpaste, onclear }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void; onclear?: () => void } = $props();
@@ -38,10 +39,8 @@
   const socketName =$derived(jewel ? (app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel))?.label ?? "Jewel socket") : "");
   /** Spare jewels that could go in the selected socket. */
   const spareJewels = $derived.by(() => {
-    if (!jewel) return [];
     const g = app.view?.build.gear;
-    const used = new Set([...Object.values(g?.slots ?? {}), ...Object.values(g?.treeSockets ?? {}), ...Object.values(g?.otherSlots ?? {})]);
-    return Object.values(g?.items ?? {}).filter((i) => !used.has(i.id) && app.view?.items[i.id]?.itemType === "Jewel");
+    return jewel && g ? spares(g, (id) => app.view?.items[id]?.itemType === "Jewel") : [];
   });
 
   let rarity = $state<Rarity>("Rare");
