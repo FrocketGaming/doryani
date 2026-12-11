@@ -1185,13 +1185,7 @@
      "rule": "game rows worded alike, the same ranges"
     },
     {
-     "text": "Minions explode on death, dealing 11% of their maximum",
-     "implicit": false,
-     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1",
-     "rule": "the only game row that words it"
-    },
-    {
-     "text": "life as Physical Damage to enemies within 2 metres",
+     "text": "Minions explode on death, dealing 11% of their maximum life as Physical Damage to enemies within 2 metres",
      "implicit": false,
      "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1",
      "rule": "the only game row that words it"

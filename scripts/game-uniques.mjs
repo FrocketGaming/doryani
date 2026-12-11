@@ -361,6 +361,15 @@ for (const name of [...gameUniques.keys()].sort()) {
   if (note) entry.baseNote = note;
   else delete entry.baseNote;
   const baseImplicits = appBases.get(base)?.implicits ?? [];
+  // poe2db wraps a long line as the game does ("...dealing 11% of their maximum" / "life as
+  // Physical Damage..."), and game-stats.mjs joins the game's: a part that goes on in lower case
+  // is joined to the line before here too.
+  entry.lines = entry.lines.reduce((out, l) => {
+    const prev = out.at(-1);
+    if (prev && /^[a-z]/.test(l.text) && !ART_NOTE.test(l.text) && prev.implicit === l.implicit) prev.text = `${prev.text.trimEnd()} ${l.text.trimStart()}`;
+    else out.push(l);
+    return out;
+  }, []);
   const lines = entry.lines;
   for (const l of lines) delete l.mod, delete l.flag, delete l.baseImplicit, delete l.rule, delete l.notMod;
   const open = lines.map(() => true);
