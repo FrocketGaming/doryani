@@ -1,7 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { hiddenByChoice, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
+import { hiddenByChoice, textHit, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
@@ -476,22 +476,29 @@ class AppState {
     return ids;
   });
 
-  matches = $derived.by(() => {
+  /** The search's hits, and for a "choose one" passive found by one of its variants, that
+   *  variant's name (the chart labels the current hit with it). */
+  private searchHits = $derived.by(() => {
     const q = this.search.trim().toLowerCase();
-    if (q.length < 2 || !this.tree) return [] as number[];
+    const variants = new Map<number, string>();
+    if (q.length < 2 || !this.tree) return { ids: [] as number[], variants };
     const asc = this.asc;
+    const picks = this.view?.build.attributeChoices ?? {};
     // Every passive on the chart, the other ascendancies' in the ring around the tree too (#541):
     // your own tree's first, then those, so stepping through reaches yours before the ring.
     // The warband passives the chart keeps out of sight aren't found either.
-    const hidden = hiddenByChoice(this.tree.nodes, this.allocated, this.view?.build.attributeChoices ?? {});
+    const hidden = hiddenByChoice(this.tree.nodes, this.allocated, picks);
     const found = this.tree.nodes
       .filter((n) => this.reachableIds.has(n.id) && !hidden.has(n.id))
       .filter((n) => {
-        const v = nodeView(n, this.who);
-        return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
+        const hit = textHit(n, this.who, q, picks[n.id]);
+        if (hit?.variant) variants.set(n.id, hit.variant);
+        return hit !== null;
       });
-    return [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id);
+    return { ids: [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id), variants };
   });
+  matches = $derived(this.searchHits.ids);
+  matchVariants = $derived(this.searchHits.variants);
 
   /** What the hovered click (tree) or considered edit (items) would change, per stat template. */
   previewDelta = $derived.by(() => {
@@ -705,8 +712,10 @@ class AppState {
       if (hit === undefined) {
         const n = this.byId.get(id);
         const v = n ? nodeView(n, who) : null;
-        // An attribute passive matches on the attribute it could be (Strength, Dexterity…).
-        const text = n && v ? [v.name, ...v.stats, ...(n.options ?? []).flatMap((o) => [o.name, ...o.stats])].join("\n").toLowerCase() : "";
+        // An attribute passive matches on the attribute it could be (Strength, Dexterity…), and a
+        // "choose one" passive on any variant it could become (#573).
+        const could = [...(n?.options ?? []), ...(n?.choices ?? [])].flatMap((o) => [o.name, ...o.stats]);
+        const text = n && v ? [v.name, ...v.stats, ...could].join("\n").toLowerCase() : "";
         hit = terms.some((t) => text.includes(t));
         cache.set(id, hit);
       }

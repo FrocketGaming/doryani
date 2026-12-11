@@ -161,6 +161,20 @@ export function nodeView(n: TreeNode, who: Who, choice?: number) {
   };
 }
 
+/** Does passive `n` mention `q` (lowercase) as `who` sees it? A class-switched passive is found
+ *  by the build's own version only, but a "choose one" passive by every variant the player could
+ *  pick (#573), the picked one (`choice`) first. Null for no match, else the variant whose name or
+ *  lines matched (no variant when the passive's own name or text did). */
+export function textHit(n: TreeNode, who: Who, q: string, choice?: number): { variant?: string } | null {
+  const v = nodeView(n, who);
+  const has = (name: string, stats: string[]) => name.toLowerCase().includes(q) || stats.some((s) => s.toLowerCase().includes(q));
+  if (!n.choices || n.choices.length < 2) return has(v.name, v.stats) ? {} : null;
+  if (v.name.toLowerCase().includes(q)) return {};
+  const picked = n.choices[choice ?? 0] ?? n.choices[0];
+  for (const c of [picked, ...n.choices.filter((c) => c !== picked)]) if (has(c.name, c.stats)) return { variant: c.name };
+  return null;
+}
+
 /** Passives a 1.0 choose-one passive keeps out of sight (#566). The Master at Arms's warbands put
  *  each warband's passives (named in their icons: MasterAtArmsRedblade1…) and a "Select a Warband"
  *  placeholder in the same spots, linked to Lessons in War: as in the game, the placeholders show

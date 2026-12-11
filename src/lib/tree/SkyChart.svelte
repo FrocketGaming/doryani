@@ -881,10 +881,12 @@
     const overlaps = (b: number[], p: number[]) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1];
     for (const n of cands) {
       const big = n.kind === "keystone";
-      const name = nodeView(n, app.who).name;
+      const isCur = n.id === current;
+      // The current search hit, found by one of a "choose one" passive's variants, names it (#573).
+      const variant = isCur ? app.matchVariants.get(n.id) : undefined;
+      const name = variant ? `${nodeView(n, app.who).name} · ${variant}` : nodeView(n, app.who).name;
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
-      const isCur = n.id === current;
       const x = sx(n.x), y = sy(n.y) + edgeR(n) + (isCur ? 19 : 5);
       const box = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + (big ? 17 : 15)];
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
