@@ -6,12 +6,14 @@
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
   import { FRAME_RATIO, butItDoesNothing, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotIdleNote, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
+  import { SET3_KEPT } from "../weaponSets";
 
   let {
     gear,
     names = {},
     set = 0,
     sets = 2,
+    kept = false,
     selected = null,
     open,
     room,
@@ -31,6 +33,9 @@
     set?: number;
     /** How many weapon sets the build has: 2, or 3 with a passive that gives one. */
     sets?: number;
+    /** Set III holds passives or items while no passive gives it: its tab stays, its slots show
+     *  what they hold as counting for nothing, and a note says so. */
+    kept?: boolean;
     selected?: Slot | null;
     /** Whether the off hand of each weapon set can hold anything, when the build's passives decide it. */
     open?: boolean[];
@@ -58,6 +63,9 @@
   // The charm strip's second row comes as a whole, as the game's 3 by 2 strip.
   const row2 = ["Charm4", "Charm5", "Charm6"] as const;
   const charmRow2Shown = $derived(row2.some((s) => slotOpen(s, room) || gear?.slots[s] !== undefined));
+  /** Set III shown while no passive gives it: what it holds counts for nothing. */
+  const keptShown = $derived(kept && sets < 3 && set === 2);
+  const keptSlot = (s: Slot) => keptShown && (s === "Weapon3" || s === "Offhand3");
   const shown = $derived(
     SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown) && (charmNumber(s.slot) < 4 || charmRow2Shown)),
   );
@@ -82,8 +90,9 @@
     <!-- Weapon set tabs sit over both weapon columns, as in game. -->
     {#each ["left", "right"] as side}
       <div class="sets {side}" role="tablist" aria-label="Weapon set">
-        {#each [0, 1, 2].slice(0, Math.max(sets, set + 1)) as s}
-          <button role="tab" aria-selected={set === s} class:on={set === s} onclick={() => onset(s)}>{["I", "II", "III"][s]}</button>
+        {#each [0, 1, 2].slice(0, Math.max(kept ? 3 : sets, set + 1)) as s}
+          {@const idle = s === 2 && sets < 3}
+          <button role="tab" aria-selected={set === s} class:on={set === s} class:idle title={idle ? SET3_KEPT : undefined} onclick={() => onset(s)}>{["I", "II", "III"][s]}</button>
         {/each}
       </div>
     {/each}
@@ -99,8 +108,8 @@
         {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
       </div>
     {:else}
-      {@const idle = item ? slotIdle(spec.slot, room, whose) : undefined}
-      {@const note = item ? slotIdleNote(spec.slot, room, whose) : undefined}
+      {@const idle = keptSlot(spec.slot) ? SET3_KEPT : item ? slotIdle(spec.slot, room, whose) : undefined}
+      {@const note = keptSlot(spec.slot) ? SET3_KEPT : item ? slotIdleNote(spec.slot, room, whose) : undefined}
       {@const locked = item ? undefined : slotLocked(spec.slot, room, whose)}
       {@const picture = locked ? LOCKED_CHARM_PICTURE : SLOT_PICTURE[spec.glyph]}
       <button
@@ -164,6 +173,9 @@
     {/if}
   {/each}
 </div>
+{#if kept && onset}
+  <p class="kept-note">{SET3_KEPT}</p>
+{/if}
 
 <style>
   .frame { position: relative; width: 100%; margin-top: 16px; }
@@ -177,6 +189,9 @@
   }
   .sets button:hover { color: var(--ink); }
   .sets button.on { color: var(--ink); background: var(--panel-3); border-color: var(--ink-3); }
+  /* Set III with no passive giving it: there to look at, dashed as an idle slot is. */
+  .sets button.idle { border-style: dashed; }
+  .kept-note { margin: 10px 0 0; color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; text-wrap: pretty; }
 
   .slot {
     position: absolute; display: grid; place-items: center; padding: 0;

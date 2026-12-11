@@ -180,6 +180,8 @@ impl<'a> Session<'a> {
     }
 
     pub(super) fn touch(&mut self) {
+        // A loadout or import can leave set III in use with no passive giving it.
+        self.build.fit_weapon_set(self.tree);
         self.settle_hands();
         self.build.gear.prune_active();
         let t = self.index.tick();

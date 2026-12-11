@@ -22,10 +22,12 @@ pub struct Points {
     pub max_ascendancy: u32,
     /// The passive points at level 100, the most raising the level can give.
     pub cap_main: u32,
-    /// Weapon-set passives in sets I, II and III, how many sets the build has (two, or three
-    /// once a passive gives one), and how many passives a set can have.
+    /// Weapon-set passives in sets I, II and III, how many sets the build can use (two, or three
+    /// while a passive gives one), whether set III holds passives or items no passive gives it
+    /// (kept, not used), and how many passives a set can have.
     pub weapon_set: [u32; crate::build::WEAPON_SETS],
     pub weapon_sets: usize,
+    pub set3_kept: bool,
     pub max_weapon_set: u32,
 }
 
@@ -309,6 +311,7 @@ impl<'a> Session<'a> {
                 cap_main: self.build.cap_main(),
                 weapon_set: self.build.weapon_set_used(),
                 weapon_sets: self.build.weapon_set_count(self.tree),
+                set3_kept: self.build.set3_kept(self.tree),
                 max_weapon_set: self.build.weapon_set_limit(),
             },
             stats: summarize(self.tree, Some(self.items), &self.build),

@@ -108,3 +108,64 @@ fn builds_saved_with_two_sets_still_load() {
     let old: Build = serde_json::from_value(v).expect("a save from before set III loads");
     assert_eq!(old.weapon_set_nodes, b.weapon_set_nodes);
 }
+
+#[test]
+fn taking_the_passive_off_keeps_set_three_but_stops_using_it() {
+    let t = tree();
+    let it = Items::from_json(pob_bundle::ITEMS_JSON).unwrap();
+    let mut b = manifold_master(&t);
+    let manifold = t.data.nodes.iter().find(|n| n.name == "Manifold Master").unwrap().id;
+    let (c, _) = notable_in(&t, &b, 3, &[]);
+    b.toggle_in(&t, c, 3).unwrap();
+    let base = it.data.bases.iter().find(|x| x.item_type == "Spear").expect("a spear");
+    let id = b.gear.alloc_id();
+    b.gear.items.insert(id, Item::new(id, base, Rarity::Normal));
+    b.gear.slots.insert(Slot::Weapon3, id);
+    b.gear.weapon_set = 2;
+    let nodes = b.weapon_set_nodes.clone();
+    let points = b.points_used(&t).0;
+    assert!(!b.set3_kept(&t));
+
+    // Off: set I is in use again, set III's passives and weapon stay but don't count.
+    b.toggle(&t, manifold).unwrap();
+    assert!(!b.set3_open(&t));
+    assert_eq!(b.weapon_set_count(&t), 2);
+    assert_eq!(b.gear.weapon_set, 0, "the set in use falls back to set I");
+    assert!(b.set3_kept(&t));
+    assert_eq!(b.weapon_set_nodes, nodes, "set III's passives are kept");
+    assert_eq!(b.gear.slots.get(&Slot::Weapon3), Some(&id), "set III's weapon is kept");
+    assert!(!b.active_nodes().any(|n| *n == c), "set III's passives don't count");
+    // As Path of Building counts points, set III's passives still cost theirs while it holds
+    // them (Build.lua: the sets' shared points include set III whenever it has passives); the
+    // ascendancy point Manifold Master took is not a passive point.
+    assert_eq!(b.points_used(&t).0, points);
+    // A click into set III now goes to set II.
+    let (d, _) = notable_in(&t, &b, 2, &[c]);
+    let mut probe = b.clone();
+    probe.toggle_in(&t, d, 3).unwrap();
+    assert_eq!(probe.set_of(d), 2);
+
+    // On again: set III is there with what it held; the set in use stays set I until switched.
+    b.toggle(&t, manifold).unwrap();
+    assert_eq!(b.weapon_set_count(&t), 3);
+    assert!(!b.set3_kept(&t));
+    assert_eq!(b.weapon_set_nodes, nodes);
+    assert_eq!(b.gear.slots.get(&Slot::Weapon3), Some(&id));
+    assert_eq!(b.gear.weapon_set, 0);
+}
+
+#[test]
+fn a_two_set_build_is_untouched() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100;
+    let (a, _) = notable_in(&t, &b, 2, &[]);
+    b.toggle_in(&t, a, 2).unwrap();
+    b.gear.weapon_set = 1;
+    b.toggle(&t, a).unwrap();
+    assert_eq!(b.gear.weapon_set, 1, "set II stays in use");
+    b.toggle_in(&t, a, 2).unwrap();
+    assert_eq!((b.gear.weapon_set, b.set_of(a)), (1, 2));
+    assert_eq!(b.weapon_set_count(&t), 2);
+    assert!(!b.set3_kept(&t));
+}

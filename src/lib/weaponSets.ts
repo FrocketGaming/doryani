@@ -3,6 +3,9 @@ import type { SkillSets } from "./api/types";
 /** The roman numerals the app names weapon sets by (index 0 = set I). */
 export const SET_NAMES = ["I", "II", "III"] as const;
 
+/** What the screens say while weapon set III holds passives or items no passive gives it. */
+export const SET3_KEPT = "Set III isn't given by any passive now: its passives and items are kept but not used. Take the passive again, or clear them.";
+
 /** Whether a skill is used with each of the build's `count` weapon sets (2, or 3 with a passive
  *  that gives one). */
 export function setsOn(s: SkillSets, count: number): boolean[] {

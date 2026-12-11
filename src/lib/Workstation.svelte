@@ -168,14 +168,15 @@
       <GearFrame
         {gear}
         {names}
-        set={gear?.weaponSet ?? 0}
+        set={app.gearSet}
         room={app.view}
         sets={app.weaponSets}
+        kept={app.set3Kept}
         open={app.view?.offhandOpen}
         traced={app.traceSlots}
         unmet={app.view?.calc.unmet ?? {}}
         sockets={app.showSockets}
-        onset={(s) => app.itemOp(api.setWeaponSet(s))}
+        onset={(s) => app.pickWeaponSet(s)}
         onpick={openSlot}
         onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
         onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: slotIdleNote(h.spec.slot, app.view) } : h)}

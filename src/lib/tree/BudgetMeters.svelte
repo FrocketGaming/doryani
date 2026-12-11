@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { pointsDelta } from "./points";
+  import { SET3_KEPT } from "../weaponSets";
 
   const pts = $derived(app.view?.points);
 
@@ -9,10 +10,10 @@
   const pending = $derived(pointsDelta(app.preview?.add ?? [], app.preview?.remove ?? [], app.preview?.set ?? 0, app.preview?.promote ?? []));
 </script>
 
-{#snippet meter(label: string, used: number, max: number, delta: number, cls = "")}
+{#snippet meter(label: string, used: number, max: number, delta: number, cls = "", note = "")}
   {@const after = used + delta}
   {@const of = Math.max(max, 1)}
-  <div class="meter {cls}" class:over={after > max}>
+  <div class="meter {cls}" class:over={after > max} title={note || undefined}>
     <div class="nums">
       <span class="label">{label}</span>
       <span class="val">
@@ -35,8 +36,10 @@
         {#if pts.weaponSet.some(Boolean) || app.allocMode}
           {@render meter("Set I", pts.weaponSet[0], pts.maxWeaponSet, pending.set1, "ws s1")}
           {@render meter("Set II", pts.weaponSet[1], pts.maxWeaponSet, pending.set2, "ws s2")}
+          <!-- Set III: while a passive gives it, or while it holds passives no passive gives it
+               (kept, not used: the note by the tree's switch says so). -->
           {#if app.weaponSets > 2 || pts.weaponSet[2]}
-            {@render meter("Set III", pts.weaponSet[2] ?? 0, pts.maxWeaponSet, pending.set3, "ws s3")}
+            {@render meter("Set III", pts.weaponSet[2] ?? 0, pts.maxWeaponSet, pending.set3, app.weaponSets > 2 ? "ws s3" : "ws s3 idle", app.weaponSets > 2 ? "" : SET3_KEPT)}
           {/if}
         {/if}
       {/if}
@@ -64,4 +67,7 @@
   .meter.s1 .label { color: var(--set1); }
   .meter.s2 .label { color: var(--set2); }
   .meter.s3 .label { color: var(--set3); }
+  /* Set III kept with no passive giving it: its passives still cost points, but don't count. */
+  .meter.idle .fill { opacity: 0.45; }
+  .meter.s3.idle .label { color: var(--ink-3); }
 </style>

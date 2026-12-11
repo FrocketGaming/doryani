@@ -323,10 +323,25 @@ impl Build {
         self.allocated.iter().any(|id| self.node_stats(tree, *id).iter().any(|s| s.eq_ignore_ascii_case("Gain an additional Weapon Set")))
     }
 
-    /// How many weapon sets the build has: three once a passive gives one, or while set III is
-    /// in use or holds passives (an imported build), else two.
+    /// How many weapon sets the build can use: three while a passive gives one, else two.
     pub fn weapon_set_count(&self, tree: &Tree) -> usize {
-        if self.set3_open(tree) || self.gear.weapon_set == 2 || !self.weapon_set_nodes[2].is_empty() { 3 } else { 2 }
+        if self.set3_open(tree) { 3 } else { 2 }
+    }
+
+    /// Whether weapon set III holds passives or items while no passive gives it (the passive was
+    /// taken off, or an imported build): they are kept, so taking the passive again brings them
+    /// back, but not used.
+    pub fn set3_kept(&self, tree: &Tree) -> bool {
+        let holds = self.weapon_set_used()[2] > 0 || self.gear.slots.contains_key(&crate::items::Slot::Weapon3) || self.gear.slots.contains_key(&crate::items::Slot::Offhand3);
+        holds && !self.set3_open(tree)
+    }
+
+    /// With no passive giving weapon set III, the set in use falls back from III to I, so set
+    /// III's passives and items stop counting (they stay where they are).
+    pub fn fit_weapon_set(&mut self, tree: &Tree) {
+        if usize::from(self.gear.weapon_set) >= self.weapon_set_count(tree) {
+            self.gear.weapon_set = 0;
+        }
     }
 
     /// What the passives and worn items that count for weapon set `set` (0 = I, 1 = II, 2 = III)
@@ -428,13 +443,15 @@ impl Build {
         })
     }
 
-    /// Weapon-set membership only for allocated, eligible passives, each in one set.
+    /// Weapon-set membership only for allocated, eligible passives, each in one set; the set in
+    /// use one the build can use.
     pub(crate) fn tidy_sets(&mut self, tree: &Tree) {
         let mut seen = BTreeSet::new();
         for s in &mut self.weapon_set_nodes {
             s.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id) && !seen.contains(id));
             seen.extend(s.iter().copied());
         }
+        self.fit_weapon_set(tree);
     }
 
     /// Nodes that are always allocated: class start and ascendancy start.

@@ -8,6 +8,7 @@
   import NodeTooltip from "./NodeTooltip.svelte";
   import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
+  import { SET3_KEPT } from "../weaponSets";
   import { TreeArt } from "../art";
 
   let host: HTMLDivElement;
@@ -1316,10 +1317,13 @@
   {/if}
 
   <!-- The chart's controls: where clicks allocate, and the graticule. -->
-  <div class="ctl" bind:this={ctl}>
+  <div class="ctl" class:kept={app.set3Kept} bind:this={ctl}>
+    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a note. -->
+    {#if app.set3Kept}<p class="kept-note">{SET3_KEPT}</p>{/if}
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
-      {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }, { m: 3, label: "Set III" }].slice(0, app.weaponSets + 1) as o}
-        <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as AllocMode)}>{o.label}</button>
+      {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }, { m: 3, label: "Set III" }].slice(0, app.set3Kept ? 4 : app.weaponSets + 1) as o}
+        {@const idle = o.m > app.weaponSets}
+        <button role="radio" aria-checked={app.allocMode === o.m} aria-disabled={idle || undefined} class="mode m{o.m}" class:idle class:on={app.allocMode === o.m} title={idle ? SET3_KEPT : undefined} onclick={() => { if (!idle) app.setAllocMode(o.m as AllocMode); }}>{o.label}</button>
       {/each}
     </div>
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
@@ -1356,6 +1360,11 @@
     transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
   }
   .mode:hover { color: var(--ink); }
+  /* Set III with no passive giving it: shown, not usable. */
+  .mode.idle, .mode.idle:hover { color: var(--ink-3); cursor: not-allowed; }
+  .mode.idle:not(:focus-visible) { outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
+  .ctl.kept { flex-wrap: wrap; max-width: 330px; }
+  .kept-note { flex-basis: 100%; margin: 2px 4px 4px; color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; text-wrap: pretty; }
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
   .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
   .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }

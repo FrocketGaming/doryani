@@ -15,7 +15,7 @@
   }: { targetSlot: Slot | null; targetJewel: JewelTarget | null; onpaste: () => void } = $props();
 
   const gear = $derived(app.view?.build.gear);
-  const set = $derived(gear?.weaponSet ?? 0);
+  const set = $derived(app.gearSet);
   // Socketed jewels count as equipped too.
   const equippedIds = $derived(
     new Set([...Object.values(gear?.slots ?? {}), ...Object.values(gear?.treeSockets ?? {}), ...Object.values(gear?.otherSlots ?? {})]),
@@ -68,13 +68,14 @@
     {names}
     {set}
     sets={app.weaponSets}
+    kept={app.set3Kept}
     selected={targetSlot}
     open={app.view?.offhandOpen}
     room={app.view}
     traced={app.traceSlots}
     unmet={app.view?.calc.unmet ?? {}}
     sockets={app.showSockets}
-    onset={(s) => app.itemOp(api.setWeaponSet(s))}
+    onset={(s) => app.pickWeaponSet(s)}
     onpick={pick}
     onhover={(h) => (hover = h)}
     onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}

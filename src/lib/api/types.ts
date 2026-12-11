@@ -365,8 +365,10 @@ export interface BuildView {
     capMain: number;
     /** Weapon-set passives in sets I, II and III, and how many a set can have. */
     weaponSet: [number, number, number];
-    /** How many weapon sets the build has: 2, or 3 once a passive gives one (Manifold Master). */
+    /** How many weapon sets the build can use: 2, or 3 while a passive gives one (Manifold Master). */
     weaponSets: number;
+    /** Set III holds passives or items while no passive gives it: kept, but not used. */
+    set3Kept: boolean;
     maxWeaponSet: number;
   };
   stats: StatGroup[];
