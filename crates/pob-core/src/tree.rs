@@ -56,11 +56,14 @@ pub struct Unlock {
     pub nodes: Vec<NodeId>,
 }
 
-/// Alternate form of a node under another ascendancy (e.g. Lich nodes reused by Abyssal Lich,
-/// sometimes with a different name and stats).
+/// Alternate form of a node under a class or an ascendancy: a 1.0 passive near a shared class
+/// start is the Duelist's or the Mercenary's version (upstream's `isSwitchable` options keyed by
+/// class name, the game's classpassiveskilloverrides); a Lich passive can be the Abyssal Lich's
+/// (keyed by ascendancy name), sometimes with a different name and stats.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Variant {
+    /// The class or ascendancy name this version is for.
     pub ascendancy: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -117,27 +120,30 @@ pub struct Node {
 }
 
 impl Node {
-    pub fn variant(&self, asc: Option<&str>) -> Option<&Variant> {
-        let asc = asc?;
-        self.variants.iter().find(|v| v.ascendancy == asc)
+    /// The version of this node a build of `class` and `asc` gets: the class's, else the
+    /// ascendancy's (upstream's PassiveSpec:BuildAllDependsAndPaths tries curClassName, then
+    /// curAscendClassName); none where it has neither.
+    pub fn variant(&self, class: Option<&str>, asc: Option<&str>) -> Option<&Variant> {
+        let keyed = |key: Option<&str>| key.and_then(|k| self.variants.iter().find(|v| v.ascendancy == k));
+        keyed(class).or_else(|| keyed(asc))
     }
 
     /// Whether this node can be taken by `asc`. Main-tree nodes return true for any input.
     pub fn available_to(&self, asc: Option<&str>) -> bool {
         match &self.ascendancy {
             None => true,
-            Some(own) => asc == Some(own.as_str()) || self.variant(asc).is_some(),
+            Some(own) => asc == Some(own.as_str()) || self.variant(None, asc).is_some(),
         }
     }
 
-    /// Name as shown for the given ascendancy.
-    pub fn name_for(&self, asc: Option<&str>) -> &str {
-        self.variant(asc).and_then(|v| v.name.as_deref()).unwrap_or(&self.name)
+    /// Name as shown for the given class and ascendancy.
+    pub fn name_for(&self, class: Option<&str>, asc: Option<&str>) -> &str {
+        self.variant(class, asc).and_then(|v| v.name.as_deref()).unwrap_or(&self.name)
     }
 
-    /// Stats as granted for the given ascendancy.
-    pub fn stats_for(&self, asc: Option<&str>) -> &[String] {
-        self.variant(asc).and_then(|v| v.stats.as_deref()).unwrap_or(&self.stats)
+    /// Stats as granted for the given class and ascendancy.
+    pub fn stats_for(&self, class: Option<&str>, asc: Option<&str>) -> &[String] {
+        self.variant(class, asc).and_then(|v| v.stats.as_deref()).unwrap_or(&self.stats)
     }
 }
 

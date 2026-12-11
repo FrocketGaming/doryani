@@ -240,7 +240,7 @@
   /** A passive's icon on the chart. A 1.0 choose-one passive shows its own until taken, then the
    *  variant it became (the build's pick, else the first), as Path of Building draws it. */
   const iconOf = (n: TreeNode) =>
-    n.choices?.length && !app.allocated.has(n.id) ? n.icon : nodeView(n, app.asc, app.view?.build.attributeChoices[n.id]).icon;
+    n.choices?.length && !app.allocated.has(n.id) ? n.icon : nodeView(n, app.who, app.view?.build.attributeChoices[n.id]).icon;
   /** An ascendancy passive's frame: its ascendancy's own (0.5: WitchFrameLargeNormal; 1.0 keeps
    *  one only for the Oracle, OracleFrameNotableUnallocated), else 1.0's shared one, a "choose
    *  one" passive wearing the multi-choice frame. */
@@ -881,7 +881,7 @@
     const overlaps = (b: number[], p: number[]) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1];
     for (const n of cands) {
       const big = n.kind === "keystone";
-      const name = nodeView(n, app.asc).name;
+      const name = nodeView(n, app.who).name;
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
       const isCur = n.id === current;

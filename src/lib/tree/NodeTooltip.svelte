@@ -82,10 +82,10 @@
     for (const m of app.byId.values()) if (m.edges.some((e) => e.to === id)) ids.add(m.id);
     return [...ids].flatMap((i) => {
       const o = app.byId.get(i);
-      return o?.choiceOption ? [{ id: i, view: nodeView(o, app.asc) }] : [];
+      return o?.choiceOption ? [{ id: i, view: nodeView(o, app.who) }] : [];
     });
   });
-  const v = $derived(nodeView(n, app.asc, choice));
+  const v = $derived(nodeView(n, app.who, choice));
   // Whether any stat line has a term to read: the game's keywords (loaded with the first tooltip)
   // or "increased" and "more".
   $effect(() => {

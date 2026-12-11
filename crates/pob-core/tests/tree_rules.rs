@@ -1,3 +1,7 @@
+use pob_core::export::export_xml;
+use pob_core::import::import_xml;
+use pob_core::items::Items;
+use pob_core::skills::Gems;
 use pob_core::{Build, NodeKind, Tree, summarize};
 
 fn tree() -> Tree {
@@ -134,8 +138,8 @@ fn abyssal_lich_uses_switchable_lich_nodes_with_overrides() {
     let mut b = Build::new(&t, "Witch").unwrap();
     b.set_class(&t, "Witch", Some("Abyssal Lich")).unwrap();
     let price = t.data.nodes.iter().find(|n| n.name == "Price of Power").unwrap();
-    assert_eq!(price.name_for(Some("Abyssal Lich")), "Steward of Kulemak");
-    assert_eq!(price.name_for(Some("Lich")), "Price of Power");
+    assert_eq!(price.name_for(Some("Witch"), Some("Abyssal Lich")), "Steward of Kulemak");
+    assert_eq!(price.name_for(Some("Witch"), Some("Lich")), "Price of Power");
     b.toggle(&t, price.id).unwrap();
     assert_eq!(b.node_name(&t, price.id), "Steward of Kulemak");
 
@@ -145,10 +149,78 @@ fn abyssal_lich_uses_switchable_lich_nodes_with_overrides() {
         .data
         .nodes
         .iter()
-        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.kind == NodeKind::Notable && n.variant(Some("Abyssal Lich")).is_some_and(|v| v.name.is_none()))
+        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.kind == NodeKind::Notable && n.variant(Some("Witch"), Some("Abyssal Lich")).is_some_and(|v| v.name.is_none()))
         .expect("a Lich notable with no Abyssal Lich version");
     assert!(b.path_to(&t, plain.id).is_some(), "{} is open to the Abyssal Lich", plain.name);
     assert_eq!(b.node_name(&t, plain.id), plain.name);
+}
+
+/// 1.0 swaps passives near a shared class start by class (upstream's `isSwitchable` options
+/// keyed by class name): the first passive above the Duelist/Mercenary start is Attack Damage
+/// for a Duelist and Projectile Damage for a Mercenary, whatever the ascendancy (#590).
+#[test]
+fn passives_near_a_shared_start_follow_the_class() {
+    let t = tree();
+    let id = 59915;
+    for (class, asc, name, stat) in [
+        ("Duelist", None, "Attack Damage", "10% increased Attack Damage"),
+        ("Mercenary", None, "Projectile Damage", "10% increased Projectile Damage"),
+        ("Mercenary", Some("Witchhunter"), "Projectile Damage", "10% increased Projectile Damage"),
+    ] {
+        let mut b = Build::new(&t, class).unwrap();
+        if asc.is_some() {
+            b.set_class(&t, class, asc).unwrap();
+        }
+        assert_eq!(b.node_name(&t, id), name, "{class}");
+        assert_eq!(b.node_stats(&t, id), [stat.to_owned()], "{class}");
+        let path = b.path_to(&t, id).expect("the passive is reachable from the start");
+        for step in path {
+            b.toggle(&t, step).unwrap();
+        }
+        assert!(b.allocated.contains(&id));
+        let from_it: Vec<_> = summarize(&t, None, &b)
+            .into_iter()
+            .flat_map(|g| g.lines)
+            .flat_map(|l| l.sources)
+            .filter(|s| s.node == Some(id))
+            .map(|s| (s.name, s.text))
+            .collect();
+        assert_eq!(from_it, [(name.to_owned(), stat.to_owned())], "{class}: the stats read it as taken");
+
+        // Exported and imported again, it is still taken and still the class's version.
+        let (items, gems) = (Items::from_json(pob_bundle::ITEMS_JSON).unwrap(), Gems::from_json(pob_bundle::SKILLS_JSON).unwrap());
+        let xml = export_xml(&b, &t, b.main_group);
+        let (back, _) = import_xml(&xml, &[(t.data.version.as_str(), &t)], &t.data.version, &items, &gems).unwrap();
+        assert_eq!((&back.class, &back.ascendancy), (&b.class, &b.ascendancy));
+        assert_eq!(back.allocated, b.allocated, "{class}");
+        assert_eq!(back.node_name(&t, id), name, "{class} after a round trip");
+    }
+    let n = t.node(id).unwrap();
+    assert_eq!(n.name_for(Some("Duelist"), Some("Abyssal Lich")), "Attack Damage", "the class's version wins, as in PoB");
+}
+
+/// Every passive 1.0 swaps by class reads as that class's version for that class and as its own
+/// for every other class (the other one sharing the start included), name and stats alike.
+#[test]
+fn every_class_switched_passive_reads_per_class() {
+    let t = tree();
+    let classes: Vec<&str> = t.data.classes.iter().map(|c| c.name.as_str()).collect();
+    let builds: Vec<Build> = classes.iter().map(|c| Build::new(&t, c).unwrap()).collect();
+    let mut checked = 0;
+    for n in t.data.nodes.iter().filter(|n| n.ascendancy.is_none() && !n.variants.is_empty()) {
+        for v in &n.variants {
+            assert!(classes.contains(&v.ascendancy.as_str()), "{} ({}) has a version for {}, no class", n.name, n.id, v.ascendancy);
+        }
+        for (class, b) in classes.iter().zip(&builds) {
+            let own = n.variants.iter().find(|v| v.ascendancy == *class);
+            let name = own.and_then(|v| v.name.as_deref()).unwrap_or(&n.name);
+            let stats = own.and_then(|v| v.stats.as_deref()).unwrap_or(&n.stats);
+            assert_eq!(b.node_name(&t, n.id), name, "{} ({}) for a {class}", n.name, n.id);
+            assert_eq!(b.node_stats(&t, n.id), stats, "{} ({}) for a {class}", n.name, n.id);
+            checked += 1;
+        }
+    }
+    assert!(checked > 1000, "only {checked} checks: the tree lost its class-switched passives");
 }
 
 #[test]
