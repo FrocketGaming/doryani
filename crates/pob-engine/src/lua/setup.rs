@@ -276,7 +276,7 @@ end
 -- list as the change leaves it (#500, #534, #535): the groups of `override.removeNodes` taken out,
 -- `req.bring` (groups as PoB <Skill> XML) put at the end, and as main skill `req.mainBring` (its
 -- place in `bring`), else the main skill now if it stays, else `req.mainGroup` (its place in the
--- list as it is). The list is put back after, whatever `f` does.
+-- list as it is), else the first group that is on. The list is put back after, whatever `f` does.
 function doryaniRegrouped(req, override, f)
   local tab = build.skillsTab
   local groups = tab.socketGroupList
@@ -310,6 +310,9 @@ function doryaniRegrouped(req, override, f)
   if not at then for i, g in ipairs(list) do if g == main then at = i end end end
   local follows = type(req.mainGroup) == "number" and groups[req.mainGroup] or nil
   if not at then for i, g in ipairs(list) do if g == follows then at = i end end end
+  -- Nothing says which skill follows (the tree planner's scores don't carry it): the first group
+  -- that is on, as Doryani picks one when the main skill's group is gone.
+  if not at then for i, g in ipairs(list) do if not at and g.enabled ~= false then at = i end end end
   local mainBefore = override.mainSocketGroup
   override.mainSocketGroup = math.max(1, math.min(#list, at or 1))
   tab.socketGroupList = list
