@@ -1,6 +1,6 @@
 //! The engine itself: Path of Building started in LuaJIT, and what can be asked of it.
 
-use crate::lua::{ADD_GAME_BASES, BUILD_PLANNER, GAME_BASES, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_COST_WARNINGS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SKILL_POWER, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
+use crate::lua::{ADD_GAME_BASES, ADD_GAME_UNIQUES, BUILD_PLANNER, GAME_BASES, GAME_UNIQUES, CALCS, COLLECT, COPY, GEM_TEXT, HELPERS, LOAD, LOADERS, NO_COST_WARNINGS, NO_DRAW, ONE_PASS, POWER, PREVIEW, SKILL_POWER, SUPPORT_POWER, TRADE_QUERY, TUNING, UTF8_SHIM};
 use crate::version::PobVersion;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
 use serde_json::Value;
@@ -44,6 +44,8 @@ impl Engine {
         lua.load(r#"dofile("HeadlessWrapper.lua")"#).exec().map_err(e)?;
         let game_bases = lua.load(GAME_BASES).set_name("data/game-bases.lua").eval::<Function>().map_err(e)?;
         lua.load(ADD_GAME_BASES).set_name("add game bases").call::<u32>(game_bases).map_err(e)?;
+        let game_uniques = lua.load(GAME_UNIQUES).set_name("data/game-uniques.lua").eval::<Table>().map_err(e)?;
+        lua.load(ADD_GAME_UNIQUES).set_name("add game uniques").call::<(u32, String)>(game_uniques).map_err(e)?;
         lua.load(TUNING).exec().map_err(e)?;
         lua.load(COPY).exec().map_err(e)?;
         lua.load(ONE_PASS).exec().map_err(e)?;

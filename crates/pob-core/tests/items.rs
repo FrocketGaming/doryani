@@ -680,3 +680,49 @@ fn every_base_has_a_picture() {
     let missing: Vec<&str> = it.data.bases.iter().filter(|b| !art.bases.contains_key(&b.name)).map(|b| b.name.as_str()).collect();
     assert!(missing.is_empty(), "{} bases have no picture: {missing:?}", missing.len());
 }
+
+/// The uniques data/game-uniques.lua holds (scripts/game-uniques.mjs): the line after each `[[`.
+fn game_unique_names() -> Vec<String> {
+    let lua = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/game-uniques.lua")).unwrap().replace('\r', "");
+    lua.split("[[\n").skip(1).filter_map(|b| b.lines().next().map(str::to_owned)).collect()
+}
+
+/// Uniques new in the game (1.0) that upstream's data lacks come from the game files, their mod list
+/// from poe2db and every number from the game's own mod rows, on bases the app has (#582).
+#[test]
+fn uniques_new_in_the_game_are_there_with_the_games_values() {
+    let it = items();
+    let names = game_unique_names();
+    assert!(names.len() >= 7, "{names:?}");
+    for name in &names {
+        let u = it.data.uniques.iter().find(|u| &u.name == name).unwrap_or_else(|| panic!("{name} missing"));
+        assert!(it.find_base_in(&u.base).is_some(), "{name}: base {} unknown", u.base);
+        assert!(!u.lines.is_empty() || !u.implicits.is_empty(), "{name} has no lines");
+    }
+    let unique = |n: &str| it.data.uniques.iter().find(|u| u.name == n).unwrap();
+    let kaom = unique("Kaom's Roots");
+    assert_eq!(kaom.base, "Monument Greaves");
+    assert!(kaom.lines.iter().any(|l| l == "+(200-350) to maximum Life"), "{:?}", kaom.lines);
+    assert!(kaom.implicits.iter().any(|l| l == "Grants Skill: Level (1-20) Mountain's Wake"), "{:?}", kaom.implicits);
+    // The game's range, where poe2db's page shows one roll ("+84"): of the rows of different ranges
+    // that word it, the one at the drop level Siegebreaker's other rows share.
+    let siege = unique("Siegebreaker");
+    assert!(siege.lines.iter().any(|l| l == "+(60-100) to maximum Life"), "{:?}", siege.lines);
+    // The game's wording, where poe2db's differs by a word ("lose Stealth").
+    let fidelio = unique("Fidelio");
+    assert!(fidelio.lines.iter().any(|l| l == "Surprise enemies in your Presence when you break Stealth"), "{:?}", fidelio.lines);
+    // A unique with a line no single game row gives stays out rather than show wrong numbers.
+    assert!(!names.iter().any(|n| n == "Oro's Sacrifice"), "{names:?}");
+    assert!(it.data.uniques.iter().all(|u| u.name != "Oro's Sacrifice"));
+    // Upstream's own uniques stay as they are, each once.
+    assert_eq!(it.data.uniques.iter().filter(|u| u.name == "Bramblejack").count(), 1);
+}
+
+/// Every unique new in the game has its picture, from the game's unique stash.
+#[test]
+fn every_new_unique_has_a_picture() {
+    let it = items();
+    let art = it.data.art.as_ref().expect("an art index");
+    let missing: Vec<String> = game_unique_names().into_iter().filter(|n| !art.uniques.contains_key(n)).collect();
+    assert!(missing.is_empty(), "{} new uniques have no picture: {missing:?}", missing.len());
+}

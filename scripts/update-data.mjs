@@ -3,10 +3,11 @@
 //   npm run update-data              pull upstream, re-extract, test, report
 //   npm run update-data -- --no-pull use the upstream checkout as it is
 //   npm run update-data -- --art     also re-dump item art from your game install (POE2_DIR)
-//   With POE2_DIR set, it also adds the item bases the game has and Path of Building lacks yet
-//   (scripts/game-bases.mjs, data/game-bases.lua), and reads again from the game the gems Path
-//   of Building doesn't have yet (scripts/game-gems.mjs); without it, the ones in
-//   data/game-gems.json are added as they are.
+//   With POE2_DIR set, it also adds the item bases and uniques the game has and Path of Building
+//   lacks yet (scripts/game-bases.mjs, data/game-bases.lua; scripts/game-uniques.mjs,
+//   data/game-uniques.lua, from the mod lists kept in data/game-uniques.json, with no network),
+//   and reads again from the game the gems Path of Building doesn't have yet
+//   (scripts/game-gems.mjs); without it, the ones in data/game-gems.json are added as they are.
 //
 // Writes data/UPDATE-REPORT.md: what upstream changed and what that means for Doryani
 // (new tree versions, passives added/removed/reworded, gems, bases, uniques, mods).
@@ -54,11 +55,14 @@ writeFileSync("data/pob-upstream.txt", `${newRev}\n`);
 const commits = oldRev === newRev ? [] : git("log", "--oneline", `${oldRev}..${newRev}`, "--", "src/Data", "src/TreeData").split("\n").filter(Boolean);
 
 // ---- Extract --------------------------------------------------------------------------
-// Item bases the game has that this Path of Building lacks yet (scripts/game-bases.mjs), read
-// from your own install; without POE2_DIR, data/game-bases.lua stays as committed.
+// Item bases and uniques the game has that this Path of Building lacks yet (scripts/game-bases.mjs,
+// scripts/game-uniques.mjs), read from your own install; without POE2_DIR, data/game-bases.lua and
+// data/game-uniques.lua stay as committed.
 if (process.env.POE2_DIR) {
   console.log("\n▸ Reading item bases Path of Building lacks from the game…");
   execFileSync("node", ["scripts/game-bases.mjs", process.env.POE2_DIR], { stdio: "inherit", env: { ...process.env, DORYANI_POB: upstream } });
+  console.log("\n▸ Reading uniques Path of Building lacks from the game…");
+  execFileSync("node", ["scripts/game-uniques.mjs", process.env.POE2_DIR], { stdio: "inherit", env: { ...process.env, DORYANI_POB: upstream } });
 }
 console.log("\n▸ Extracting tree, items and gems…");
 // Gems the game has and Path of Building doesn't yet: read again from the game when POE2_DIR is set
