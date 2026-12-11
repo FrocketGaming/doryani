@@ -188,6 +188,9 @@
     mix-blend-mode: screen; opacity: 0.5;
   }
   :global(:root[data-theme="light"]) .slot img.empty-pic { mix-blend-mode: multiply; opacity: 0.4; }
+  /* The charm cell is a texture all over, not a shape: at 0.4 it darkens the whole light recess
+     into a gray block, so it is kept faint there. */
+  :global(:root[data-theme="light"]) .slot img.empty-pic[src$="/charm.webp"] { opacity: 0.15; }
   /* Strong enough to tell which slot is which when it is empty (3:1 against the slot). */
   .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.8; }
   .filled-glyph { opacity: 0.9; color: var(--rc); }
