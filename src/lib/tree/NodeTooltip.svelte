@@ -171,8 +171,10 @@
 
   const cost = $derived.by(() => {
     if (!p || !pts) return null;
-    const asc = p.add.filter((i) => app.byId.get(i)?.ascendancy).length;
-    const main = p.add.length - asc;
+    // A choose-one passive's options cost nothing: the passive they hang from is the point (#540).
+    const paid = p.add.filter((i) => !app.byId.get(i)?.choiceOption);
+    const asc = paid.filter((i) => app.byId.get(i)?.ascendancy).length;
+    const main = paid.length - asc;
     // A kind is short only where the path adds points of it: Path of Building refuses a change only
     // when it takes a kind past its limit, so an ascendancy passive can be taken on a build already
     // over on passive points, and the other way round.
@@ -415,6 +417,11 @@
         <span class="amber">Click to allocate</span>
         <span class="meta">
           {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy point{cost.asc === 1 ? "" : "s"}{/if}
+          {#if !cost.main && !cost.asc}
+            <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
+            {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
+            No points{#if was}, in place of {was}{/if}
+          {/if}
         </span>
       {:else if n.ascendancy && !app.asc}
         <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
