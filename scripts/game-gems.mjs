@@ -366,14 +366,21 @@ class Descriptions {
   describe(file, stats) {
     const out = [];
     const used = new Set();
+    // A description can name the stat the game works out in play (skill_effect_duration) where
+    // the data holds its base (base_skill_effect_duration): with nothing to change it, the base
+    // is the value.
+    const key = (s) => [s, `base_${s}`, s.replace(/^(active_skill_|skill_)/, "$1base_")].find((k) => stats.has(k));
     for (const d of this.load(file)) {
-      if (!d.stats.some((s) => stats.has(s) && !used.has(s))) continue;
-      const values = d.stats.map((s) => stats.get(s) ?? 0);
+      if (!d.stats.some((s) => key(s) && !used.has(key(s)))) continue;
+      const values = d.stats.map((s) => stats.get(key(s)) ?? 0);
       if (values.every((v) => v === 0)) continue;
-      for (const s of d.stats) used.add(s);
+      for (const s of d.stats) used.add(key(s) ?? s);
       // The first wording whose conditions the values meet (the quality wordings are for the
-      // gem's quality bonus, which isn't shown here).
-      const v = d.variants.find((x) => !x.quality && x.conditions.every((c, i) => c(values[i])));
+      // gem's quality bonus, which isn't shown here) and that shows only stats the data has: a
+      // count kept in play (Time-Infused Sand held) or a figure only quality brings has no value
+      // here, and reading it as 0 would show a number the game doesn't.
+      const shows = (x) => [...x.text.matchAll(/\{(\d*)(?::[^}]*)?\}/g)].every((m) => key(d.stats[m[1] === "" ? 0 : Number(m[1])] ?? ""));
+      const v = d.variants.find((x) => !x.quality && x.conditions.every((c, i) => c(values[i])) && shows(x));
       if (!v) continue;
       const line = render(v, values);
       if (line && !out.includes(line)) out.push(line);
@@ -449,7 +456,8 @@ function render(variant, values) {
     return spec && spec.includes("+") && Number(v) >= 0 ? `+${s}` : s;
   });
   text = clean(text.replace(/\\n/g, "\n"));
-  if (variant.table) {
+  // "Label@value" is the gem panel's table form, table_only or not.
+  if (variant.table || text.includes("@")) {
     const [label, value] = text.split("@");
     return value === undefined ? label : `${label}: ${value}`;
   }
