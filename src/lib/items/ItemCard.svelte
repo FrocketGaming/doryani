@@ -313,7 +313,8 @@
             <Scale size={14} strokeWidth={1.8} />Compare
           </button>
         {/if}
-        {#each fits.slice(0, 3) as s}
+        <!-- A charm can go in any charm slot the gear gives (up to six); other items offer their first three places. -->
+        {#each glyph === "charm" ? fits : fits.slice(0, 3) as s}
           <button onclick={() => app.itemOp(api.equip(item.id, s.slot))}>Equip {fits.length > 1 ? s.label : ""}</button>
         {/each}
       {/if}

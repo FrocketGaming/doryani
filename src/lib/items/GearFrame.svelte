@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotOpen, type SlotRoom, type SlotSpec } from "./util";
+  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, type SlotRoom, type SlotSpec } from "./util";
 
   let {
     gear,
@@ -90,7 +90,9 @@
         {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
       </div>
     {:else}
-      {@const idle = slotIdle(spec.slot, room)}
+      {@const idle = item ? slotIdle(spec.slot, room) : undefined}
+      {@const locked = item ? undefined : slotLocked(spec.slot, room)}
+      {@const picture = locked ? LOCKED_CHARM_PICTURE : SLOT_PICTURE[spec.glyph]}
       <button
         class="slot"
         data-slot={spec.slot}
@@ -99,12 +101,13 @@
         class:traced={traced.includes(spec.slot)}
         class:suggested={!!item && isSuggested(item)}
         class:idle={!!idle}
-        title={idle ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
+        class:locked={!!locked}
+        title={idle ?? locked ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
         style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
-        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{idle ? `. ${idle}` : ''}"
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{idle || locked ? `. ${idle ?? locked}` : ''}"
         aria-pressed={selected === spec.slot}
       >
         {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
@@ -113,8 +116,8 @@
         {:else if item}
           <span class="glyph filled-glyph"><SlotGlyph glyph={spec.glyph} /></span>
           <span class="noart">{names[item.id]}</span>
-        {:else if SLOT_PICTURE[spec.glyph]}
-          <img class="empty-pic" src="/items/slots/{SLOT_PICTURE[spec.glyph]}.webp" alt="" draggable="false" />
+        {:else if picture}
+          <img class="empty-pic" src="/items/slots/{picture}.webp" alt="" draggable="false" />
         {:else}
           <span class="glyph"><SlotGlyph glyph={spec.glyph} /></span>
         {/if}
@@ -165,8 +168,8 @@
   .slot.selected { border-color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ink-3); }
   .slot.blocked { cursor: not-allowed; border-style: dashed; }
   .slot.blocked img { opacity: 0.22; filter: grayscale(1); }
-  /* A slot that counts for nothing: the third ring with no passive to open it, a charm slot past
-     the ones the gear gives (the game locks it) or one Path of Building doesn't count. */
+  /* An item that counts for nothing: a ring in the third ring slot with no passive to open it, or a
+     charm Path of Building leaves out. */
   .slot.idle { border-style: dashed; }
   .slot.idle img, .slot.idle .glyph, .slot.idle .noart { opacity: 0.45; filter: grayscale(1); }
   .slot.traced { border-color: var(--amber); background: radial-gradient(ellipse at 50% 40%, var(--amber-wash), var(--ground) 80%); }

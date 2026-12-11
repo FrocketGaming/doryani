@@ -1,17 +1,19 @@
 // Helpers for the Items tab: the in-game inventory layout, art lookup, rarity colors,
 // and roll-range editing.
 
-import type { Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
+import type { Gear, Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
 
 export type Glyph = "weapon" | "offhand" | "helmet" | "body" | "gloves" | "boots" | "ring" | "amulet" | "belt" | "flask" | "manaflask" | "charm";
 
 /** The game's own picture for an empty slot, cut from its inventory panel (public/items/slots, by
- *  scripts/extract-item-art.mjs): the sword and shield is the game's for both hands. The game has
- *  none for a charm slot, which keeps its drawn outline. */
+ *  scripts/extract-item-art.mjs): the sword and shield is the game's for both hands, and a charm
+ *  slot is a cell of the game's charm strip. */
 export const SLOT_PICTURE: Partial<Record<Glyph, string>> = {
   weapon: "weapon", offhand: "weapon", helmet: "helmet", body: "body", gloves: "gloves", boots: "boots",
-  ring: "ring", amulet: "amulet", belt: "belt", flask: "lifeflask", manaflask: "manaflask",
+  ring: "ring", amulet: "amulet", belt: "belt", flask: "lifeflask", manaflask: "manaflask", charm: "charm",
 };
+/** A charm slot the gear doesn't unlock: the charm cell under the game's blocker. */
+export const LOCKED_CHARM_PICTURE = "charmlocked";
 
 /**
  * Slot rectangles in the in-game inventory, measured from the PoE2 character panel
@@ -61,12 +63,16 @@ export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
 export const RING3_IDLE = "Does nothing: no passive opens the third ring slot (the Ritualist's Unfurled Finger).";
 
 /** What decides which of a build's slots count: whether a passive opens the third ring slot, the
- *  charm slots its gear and passives give (as the game counts them, up to six) and how many charms
- *  Path of Building counts (up to three). A build's view and a compared build's both carry these. */
+ *  charm slots its gear and passives give (as the game counts them, up to six), how many charms
+ *  Path of Building counts (up to three) and which charm slots those are, and the gear itself
+ *  (which charms are switched on, what the belt says). A build's view and a compared build's both
+ *  carry these. */
 export interface SlotRoom {
   ring3Open: boolean;
   charmSlots: number;
   charmLimit: number;
+  charmsCounted: Slot[];
+  build: { gear: Gear };
 }
 
 /** A charm slot's place in the strip (1 to 6), or 0 for any other slot. */
@@ -74,17 +80,33 @@ export const charmNumber = (slot: Slot) => (slot.startsWith("Charm") ? Number(sl
 
 const charmCount = (n: number) => (n === 0 ? "no charm slots" : n === 1 ? "only one charm slot" : `only ${n} charm slots`);
 
-/** Why an item in `slot` counts for nothing, or undefined while it counts: the third ring with no
- *  passive to open it, a charm past the charm slots the gear gives (the game locks those), or a
- *  charm in Charm 4 to 6, which Path of Building doesn't count (it counts at most three). */
+/** Why the item in `slot` counts for nothing, or undefined while it counts: the third ring with no
+ *  passive to open it, or a charm Path of Building leaves out. Path of Building counts the first
+ *  charms that are switched on, in slot order, as many as the charm slots (at most three, and none
+ *  in Charm 4 to 6): which ones is `charmsCounted`, so a charm past the gear's charm slots can
+ *  still count when an earlier slot is empty. For a slot that holds an item. */
 export function slotIdle(slot: Slot, room: SlotRoom | null | undefined): string | undefined {
   if (!room) return undefined;
   if (slot === "Ring3") return room.ring3Open ? undefined : RING3_IDLE;
   const n = charmNumber(slot);
-  if (!n) return undefined;
-  if (n > room.charmSlots) return `Does nothing: the gear and passives give ${charmCount(room.charmSlots)}.`;
-  if (n > room.charmLimit) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
-  return undefined;
+  if (!n || room.charmsCounted.includes(slot)) return undefined;
+  if (n > 3) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
+  if (!room.build.gear.active?.includes(slot)) return "Does nothing: it's switched off, so Path of Building leaves it out.";
+  const slots = room.charmSlots;
+  if (slots === 0) return "Does nothing: your belt gives no charm slots.";
+  return `Does nothing: your belt gives ${charmCount(slots)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;
+}
+
+/** Why an empty charm slot is locked, or undefined while it is open: the game locks the charm
+ *  slots past the ones the gear gives, and the belt gives them ("Has 2 Charm Slots"). */
+export function slotLocked(slot: Slot, room: SlotRoom | null | undefined): string | undefined {
+  const n = charmNumber(slot);
+  if (!room || !n || n <= room.charmSlots) return undefined;
+  if (room.charmSlots === 0) return "Locked: your belt gives no charm slots.";
+  const gear = room.build.gear;
+  const belt = gear.slots.Belt !== undefined ? gear.items[gear.slots.Belt] : undefined;
+  const line = belt?.lines.find((l) => /charm slots?$/i.test(l.text))?.text;
+  return `Locked: your belt gives ${charmCount(room.charmSlots)}${line ? ` (its "${line}" line)` : ""}.`;
 }
 
 /** Whether an item can be put in `slot` now: the third ring only while a passive opens it, Charm 4
