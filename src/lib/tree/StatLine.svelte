@@ -26,7 +26,7 @@
 </script>
 
 {#each parts as p}{#if p.tip && pinned}<button
-      type="button" class="term" aria-describedby="term-tip"
+      type="button" class="term" aria-describedby="term-tip" data-term={p.tip.title}
       onmouseenter={(e) => explain(e, p.tip)} onmouseleave={() => glossary.hide()}
       onfocus={(e) => explain(e, p.tip)} onblur={() => glossary.hide()}>{p.text}</button>{:else if p.tip}<span class="term">{p.text}</span>{:else}{p.text}{/if}{/each}
 

@@ -96,6 +96,13 @@
     if (!pinned || !tipEl) return;
     const el = tipEl;
     const was = document.activeElement as HTMLElement | null;
+    // Tab stops once at each term: a term said again further down is still pointed at, not tabbed to.
+    const seen = new Set<string>();
+    for (const b of el.querySelectorAll<HTMLElement>("button[data-term]")) {
+      const t = b.dataset.term ?? "";
+      b.tabIndex = seen.has(t) ? -1 : 0;
+      seen.add(t);
+    }
     el.focus({ preventScroll: true });
     return () => {
       if (el.contains(document.activeElement) || document.activeElement === document.body) was?.focus({ preventScroll: true });
