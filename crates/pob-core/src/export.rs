@@ -245,7 +245,6 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
     x
 }
 
-/// One passive tree (PoB Spec) from `b`'s tree fields.
 /// One skill group as Path of Building's <Skill> element.
 fn write_skill(x: &mut String, g: &crate::skills::SkillGroup) {
     let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &g.pob));
@@ -278,6 +277,7 @@ pub fn skill_xml(g: &crate::skills::SkillGroup) -> String {
     x
 }
 
+/// One passive tree (PoB Spec) from `b`'s tree fields.
 fn write_spec(x: &mut String, b: &Build, tree: &Tree, class_pos: usize, title: &str) {
     let class = tree.class(&b.class);
     let asc = b.ascendancy.as_deref().and_then(|a| class?.ascendancies.iter().find(|x| x.id == a || x.name == a));

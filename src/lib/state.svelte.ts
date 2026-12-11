@@ -20,10 +20,6 @@ export interface PowerState {
   error?: string;
 }
 
-/** While PoB recalculates, keep its figures from before the change on screen instead of dropping
- *  to Doryani's rough estimate for a moment and jumping back (`held` marks them; they show dimmed).
- *  Only for the same build and loadout; what the change itself decides (the build, which sets a
- *  skill is tied to) is always the new view's. */
 /** What PoB's "what if" needs of how a change moves the skill list (see `Preview`). `adding`: the
  *  change still adds passives there (a skill is brought back only with its passive). */
 function regroupReq(r: Regroup | undefined, adding = true): { mainGroup?: number; bring?: string[]; mainBring?: number } {
@@ -36,6 +32,10 @@ function regroupReq(r: Regroup | undefined, adding = true): { mainGroup?: number
   return out;
 }
 
+/** While PoB recalculates, keep its figures from before the change on screen instead of dropping
+ *  to Doryani's rough estimate for a moment and jumping back (`held` marks them; they show dimmed).
+ *  Only for the same build and loadout; what the change itself decides (the build, which sets a
+ *  skill is tied to) is always the new view's. */
 function holdEngine(v: BuildView, old: BuildView | null): BuildView {
   if (!old?.engine || old.buildId !== v.buildId || old.loadouts.active !== v.loadouts.active) return v;
   const before = new Map(old.build.skills.groups.map((g, i) => [g.id, old.skills[i]] as const));
