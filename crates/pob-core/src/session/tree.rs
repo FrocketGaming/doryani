@@ -8,8 +8,21 @@ use serde_json::{Value, json};
 impl<'a> Session<'a> {
     /// What can be scored for `b` in `set`: every passive it could take with its path, nearest
     /// first, and every allocated passive (that counts now) with what removing it would take away.
-    fn targets_of(&self, b: &Build, set: u8) -> Value {
+    /// With `regroup` (`b` is the open build, the one PoB has), an entry whose click would take a
+    /// passive's skill away or bring one back also says how (`regroup`, see `regroup`).
+    fn targets_of(&self, b: &Build, set: u8, regroup: bool) -> Value {
         let t = self.tree;
+        let grants = |ids: &[NodeId]| ids.iter().any(|id| t.node(*id).is_some_and(|n| n.stats.iter().any(|s| s.starts_with("Grants Skill: "))));
+        let sources: Vec<NodeId> = b.skills.groups.iter().filter_map(|g| g.granting_passive()).collect();
+        // The build as clicking `id` leaves it, skills and all, and how its skill list moves.
+        let regrouped = |id: NodeId| {
+            let mut after = b.clone();
+            after.toggle_in(t, id, set).ok()?;
+            let level = after.level;
+            after.skills.sync_tree_skills(self.gems, t, &after.allocated, level);
+            let r = self.regroup(b, &after);
+            (!r.is_empty()).then(|| Value::Object(r))
+        };
         let add: Vec<Value> = b
             .paths_all(t, set)
             .into_iter()
@@ -19,14 +32,25 @@ impl<'a> Session<'a> {
             .map(|(id, path)| {
                 let n = t.node(id);
                 let points = path.iter().filter(|p| !t.node(**p).is_some_and(|n| n.choice_option)).count();
-                json!({ "node": id, "path": path, "points": points, "ascendancy": n.is_some_and(|n| n.ascendancy.is_some()) })
+                let mut e = json!({ "node": id, "path": path, "points": points, "ascendancy": n.is_some_and(|n| n.ascendancy.is_some()) });
+                if let Some(r) = (regroup && grants(&path)).then(|| regrouped(id)).flatten() {
+                    e["regroup"] = r;
+                }
+                e
             })
             .collect();
         let roots = b.roots(t);
         let remove: Vec<Value> = b
             .active_nodes()
             .filter(|id| !roots.contains(id) && !b.node_stats(t, **id).is_empty())
-            .map(|&id| json!({ "node": id, "nodes": b.removal_set(t, id) }))
+            .map(|&id| {
+                let nodes = b.removal_set(t, id);
+                let mut e = json!({ "node": id, "nodes": nodes });
+                if let Some(r) = (regroup && nodes.iter().any(|n| sources.contains(n))).then(|| regrouped(id)).flatten() {
+                    e["regroup"] = r;
+                }
+                e
+            })
             .collect();
         json!({ "add": add, "remove": remove })
     }
@@ -146,7 +170,7 @@ impl<'a> Session<'a> {
             // would take away. PoB's engine then scores each (PoB's own CalcsTab:PowerBuilder idea).
             "power_targets" => {
                 let set = arg::<Option<u8>>(args, "set")?.unwrap_or(0);
-                read(self.targets_of(&self.build, set).to_string())
+                read(self.targets_of(&self.build, set, true).to_string())
             }
             // The tree planner's work list: `power_targets` for the build as a plan would leave it
             // (see `planned`), with what the plan changes (`added`, `removed`: what PoB is asked to
@@ -161,7 +185,7 @@ impl<'a> Session<'a> {
                 let removed: Vec<NodeId> = self.build.allocated.difference(&b.allocated).copied().collect();
                 let (used_main, used_asc) = b.points_used(t);
                 let (max_main, max_asc) = b.limit();
-                let mut targets = self.targets_of(&b, set);
+                let mut targets = self.targets_of(&b, set, false);
                 targets["added"] = json!(added);
                 targets["removed"] = json!(removed);
                 targets["level"] = json!(b.level);

@@ -100,7 +100,8 @@ export async function enginePreview(xml: string, req: EnginePreviewReq): Promise
 export interface PowerReq {
   stat: string;
   /** An entry may add and remove passives at once (the tree planner: a plan so far, plus a candidate). */
-  entries: ({ add: number[]; remove?: number[] } | { remove: number[] } | { anoint: string })[];
+  /** A passives entry may carry how it moves the skill list (`mainGroup`, `bring`, `mainBring`). */
+  entries: (({ add: number[]; remove?: number[] } | { remove: number[] }) & { mainGroup?: number | null; bring?: string[]; mainBring?: number } | { anoint: string })[];
   slot?: string;
   item?: string;
   itemId?: number;

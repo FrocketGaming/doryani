@@ -341,3 +341,45 @@ fn taking_a_passive_again_previews_its_skill_back_as_main() {
     let same = engine.preview(&xml, &json!({})).unwrap();
     assert_eq!(num(&same, "DPS"), num(&before["damage"], "value"));
 }
+
+/// The power heat map scores a passive whose skill is the main skill with the skill list as the
+/// click leaves it (#535). Taken off, the skill goes and the main skill becomes another; with the
+/// passive off, taking it again brings the skill back as main skill, which PoB's "what if" alone
+/// misses (its list hasn't got the skill). Each score must equal a full calculation after the click.
+#[test]
+fn the_heat_map_scores_a_passive_s_main_skill_with_it() {
+    let Some((engine, mut s)) = kelari_build() else { return };
+    let damage = |engine: &Engine, s: &pob_core::session::Session| num(&engine.calculate(&s.engine_xml()).unwrap()["damage"], "value");
+
+    // Taking Barya of Kelari off.
+    let xml = s.engine_xml();
+    let base = damage(&engine, &s);
+    let targets: Value = serde_json::from_str(&s.call("power_targets", &json!({})).unwrap().json).unwrap();
+    let off = targets["remove"].as_array().unwrap().iter().find(|e| e["node"] == 13289).expect("the barya can be taken off").clone();
+    assert!(off["regroup"]["mainGroup"].is_u64(), "{off}");
+    let mut entry = off["regroup"].clone();
+    entry["remove"] = off["nodes"].clone();
+    let r = engine.power(&xml, &json!({ "stat": "Damage", "entries": [entry] })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let real = damage(&engine, &s);
+    let score = r["values"][0].as_f64().unwrap();
+    eprintln!("damage {base}, taken off: scored {score}, after the click {real}");
+    assert!(close(score, real), "scored {score} vs {real}");
+    assert!(!close(score, base), "taking the main skill away changes the damage");
+
+    // Taking it again.
+    let xml = s.engine_xml();
+    let base = damage(&engine, &s);
+    let targets: Value = serde_json::from_str(&s.call("power_targets", &json!({})).unwrap().json).unwrap();
+    let on = targets["add"].as_array().unwrap().iter().find(|e| e["node"] == 13289).expect("the barya can be taken").clone();
+    assert_eq!(on["regroup"]["mainBring"], 1, "{on}");
+    let mut entry = on["regroup"].clone();
+    entry["add"] = on["path"].clone();
+    let r = engine.power(&xml, &json!({ "stat": "Damage", "entries": [entry, { "add": on["path"] }] })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let real = damage(&engine, &s);
+    let (score, plain) = (r["values"][0].as_f64().unwrap(), r["values"][1].as_f64().unwrap());
+    eprintln!("damage {base}, taken again: scored {score} (PoB's \"what if\" alone {plain}), after the click {real}");
+    assert!(close(score, real), "scored {score} vs {real}");
+    assert!(!close(plain, real), "PoB's own \"what if\" leaves the skill out: the case is real");
+}

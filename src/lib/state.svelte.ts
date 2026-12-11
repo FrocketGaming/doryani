@@ -749,7 +749,7 @@ class AppState {
     const wanted = this.heatMatches ?? (() => true);
     const reach = this.heatReach;
     const near = (points: number) => !reach || points <= reach;
-    type Job = { kind: "remove"; node: number; nodes: number[] } | ({ kind: "add" } & PowerTargets["add"][number]);
+    type Job = ({ kind: "remove" } & PowerTargets["remove"][number]) | ({ kind: "add" } & PowerTargets["add"][number]);
     const jobs: Job[] = [
       ...targets.remove.filter((r) => wanted(r.node) && !memo.losses.has(r.node)).map((r) => ({ kind: "remove" as const, ...r })),
       ...targets.add.filter((a) => wanted(a.node) && near(a.points) && !memo.gains.has(a.node)).map((a) => ({ kind: "add" as const, ...a })),
@@ -777,7 +777,9 @@ class AppState {
       const chunk = jobs.slice(i, i + CHUNK);
       let r: { base: number; values: number[] };
       try {
-        r = await enginePower(xml, { stat, entries: chunk.map((j) => (j.kind === "add" ? { add: j.path } : { remove: j.nodes })) });
+        // Each with the skill list as its click would leave it: a passive's skill brought back or
+        // taken away, and the main skill that follows (#535).
+        r = await enginePower(xml, { stat, entries: chunk.map((j) => (j.kind === "add" ? { add: j.path, ...regroupReq(j.regroup) } : { remove: j.nodes, ...regroupReq(j.regroup) })) });
       } catch (e) {
         if (run === this.powerRun && this.power) this.power = { ...this.power, running: false, error: e instanceof Error ? e.message : String(e) };
         return;

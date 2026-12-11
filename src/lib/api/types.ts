@@ -475,8 +475,9 @@ export interface ImportReport {
 /** What the power heat map scores: passives you could take (with their paths, nearest first)
  *  and the passives you have (with what removing each would take away). */
 export interface PowerTargets {
-  add: { node: number; path: number[]; points: number; ascendancy: boolean }[];
-  remove: { node: number; nodes: number[] }[];
+  /** `regroup`: when the click would bring a passive's skill back or take one away. */
+  add: { node: number; path: number[]; points: number; ascendancy: boolean; regroup?: Regroup }[];
+  remove: { node: number; nodes: number[]; regroup?: Regroup }[];
 }
 
 /** The same for the build as a plan would leave it (passives removed, then passives taken in
