@@ -94,3 +94,35 @@ fn nothing_of_punch_shows_and_the_games_costs_count() {
     assert!(calcs["skill"].is_null());
     assert!(calcs["sections"].as_array().unwrap().iter().all(|x| x["kind"] != "OFFENCE"));
 }
+
+/// A new Spirit skill used with one weapon set reserves its Spirit in that set alone: the per-set
+/// figures (the Skills tab's meters, the check-up's over-Spirit check) count it where it is used.
+#[test]
+fn a_new_spirit_skill_counts_in_its_own_weapon_set() {
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        return;
+    }
+    let engine = Engine::start(&up).expect("PoB starts");
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    let nova = call(&mut s, "add_skill", json!({ "gem": "IceNovaPlayer" }))["group"].as_u64().unwrap();
+    call(&mut s, "set_main_group", json!({ "group": nova }));
+    let settle = |s: &mut Session| {
+        let xml: String = call(s, "engine_xml", json!({})).as_str().unwrap().to_owned();
+        let result = engine.calculate(&xml).unwrap();
+        s.call("set_engine_result", &json!({ "xml": xml, "result": result })).unwrap();
+        call(s, "get_build", json!({}))
+    };
+    let reserved = |v: &Value| -> [u64; 2] {
+        let sets = v["spiritSets"].as_array().unwrap_or_else(|| panic!("PoB reports both weapon sets: {}", v["spiritSets"]));
+        [sets[0]["reserved"].as_u64().unwrap(), sets[1]["reserved"].as_u64().unwrap()]
+    };
+    let before = reserved(&settle(&mut s));
+
+    // Arcane Parry (30 Spirit from the game) used with weapon set II only.
+    let parry = call(&mut s, "add_skill", json!({ "gem": "ArcaneParryPlayer" }))["group"].as_u64().unwrap();
+    call(&mut s, "set_skill_sets", json!({ "group": parry, "set1": false, "set2": true }));
+    let after = reserved(&settle(&mut s));
+    assert_eq!(after[0], before[0], "set I doesn't use it: {before:?} → {after:?}");
+    assert_eq!(after[1], before[1] + 30, "set II reserves its 30 Spirit: {before:?} → {after:?}");
+}

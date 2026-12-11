@@ -200,11 +200,22 @@ impl<'a> Session<'a> {
             // Spirit PoB can't count: the game's figure for its skills PoB doesn't have yet, and
             // what such supports add to the skills it does.
             let mut spirit_beyond = 0u32;
+            // The same, by the weapon set each skill is used in.
+            let mut beyond_sets = [0u32; 2];
+            let mut add_beyond = |n: u32, sets: crate::skills::SkillSets| {
+                spirit_beyond += n;
+                if sets.set1 {
+                    beyond_sets[0] += n;
+                }
+                if sets.set2 {
+                    beyond_sets[1] += n;
+                }
+            };
             for (i, (g, v)) in self.build.skills.groups.iter().zip(skills.iter_mut()).enumerate() {
                 if !self.gems.gem(&g.active.gem).is_none_or(|d| d.calculated) {
                     // A skill PoB doesn't have yet keeps the game's own cost and Spirit.
                     if g.enabled {
-                        spirit_beyond += v.spirit;
+                        add_beyond(v.spirit, v.sets);
                     }
                     continue;
                 }
@@ -225,12 +236,17 @@ impl<'a> Session<'a> {
                     }
                     let pob_spirit = by_group.get(&i).copied().unwrap_or(0);
                     v.spirit = (pob_spirit as f64 * res_mult).round() as u32;
-                    spirit_beyond += v.spirit.saturating_sub(pob_spirit);
+                    add_beyond(v.spirit.saturating_sub(pob_spirit), v.sets);
                     // Only when PoB costed this very skill at this position.
                     if let Some((_, mana, per_second)) = mana_by_group.get(&i).filter(|(skill, _, _)| *skill == g.active.gem) {
                         v.mana_cost = (*mana > 0).then_some(((*mana as f64) * mana_mult).round() as u32);
                         v.mana_per_second = per_second.map(|p| p * mana_mult);
                     }
+                }
+            }
+            if let Some(sets) = spirit_sets.as_mut() {
+                for (s, n) in sets.iter_mut().zip(beyond_sets) {
+                    s.reserved += n;
                 }
             }
             // PoB's reservation (its reservation rules, supports and efficiency): Spirit minus what's left.
