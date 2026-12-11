@@ -102,13 +102,17 @@
   const pw = $derived(app.power);
   const gainHere = $derived(pw?.gains.find((g) => g.node === id));
   const lossHere = $derived(pw?.losses.find((l) => l.node === id));
-  function powerText(v: number): string {
+  /** `becomes`: the skill that becomes main with the click. The damage is then that skill's, so
+   *  the main skill's label and the share of its damage don't apply (#535). */
+  function powerText(v: number, becomes?: string): string {
     const res = pw?.stat.endsWith("Resist");
+    const other = !!becomes && pw?.stat === "Damage";
     const a = Math.abs(v);
     const n = (a >= 100 ? Math.round(a).toLocaleString("en-US") : (Math.round(a * 10) / 10).toString()) + (res ? "%" : "");
-    const share = pw && pw.base > 0 && !res ? ` (${(Math.round((a / pw.base) * 1000) / 10).toString()}%)` : "";
-    return `${v < 0 ? "−" : "+"}${n}${share} ${pw?.label ?? ""}`;
+    const share = pw && pw.base > 0 && !res && !other ? ` (${(Math.round((a / pw.base) * 1000) / 10).toString()}%)` : "";
+    return `${v < 0 ? "−" : "+"}${n}${share} ${other ? "DPS" : (pw?.label ?? "")}`;
   }
+  const becomesText = (becomes?: string) => (becomes && pw?.stat === "Damage" ? `, as ${becomes} becomes main` : "");
   const pts = $derived(app.view?.points);
   const isRoot = $derived(n.kind === "classStart" || n.kind === "ascendancyStart");
   // A jewel socket shows the jewel in it and, for radius jewels, the area it affects.
@@ -339,9 +343,9 @@
   {#if n.flavour}<p class="flavour">{n.flavour}</p>{/if}
 
   {#if gainHere && gainHere.gain !== 0}
-    <p class="power">{powerText(gainHere.gain)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}, from Path of Building</span></p>
+    <p class="power">{powerText(gainHere.gain, gainHere.becomes)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}{becomesText(gainHere.becomes)}, from Path of Building</span></p>
   {:else if lossHere && lossHere.loss !== 0}
-    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}</span></p>
+    <p class="power loss">{powerText(-lossHere.loss, lossHere.becomes)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}{becomesText(lossHere.becomes)}</span></p>
   {/if}
 
   {#if pathDeltas.length}

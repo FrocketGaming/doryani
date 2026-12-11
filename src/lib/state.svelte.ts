@@ -4,9 +4,9 @@ import { idleReason, itemSocketList } from "./items/itemSockets";
 import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
-export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number }
+export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
 /** A passive you have: what removing it (and what depends on it) would take away. */
-export interface PowerLoss { node: number; nodes: number[]; loss: number }
+export interface PowerLoss { node: number; nodes: number[]; loss: number; becomes?: string }
 export interface PowerState {
   stat: string;
   label: string;
@@ -789,8 +789,11 @@ class AppState {
       memo.base = r.base;
       chunk.forEach((j, k) => {
         const v = r.values[k] ?? r.base;
-        if (j.kind === "add") memo.gains.set(j.node, { node: j.node, path: j.path, points: j.points, ascendancy: j.ascendancy, gain: v - r.base });
-        else memo.losses.set(j.node, { node: j.node, nodes: j.nodes, loss: r.base - v });
+        // The skill that becomes main with the click, if it changes: the score is then that
+        // skill's damage against the main skill's now, not a change to one skill's.
+        const becomes = j.regroup?.mainSkill ?? undefined;
+        if (j.kind === "add") memo.gains.set(j.node, { node: j.node, path: j.path, points: j.points, ascendancy: j.ascendancy, gain: v - r.base, becomes });
+        else memo.losses.set(j.node, { node: j.node, nodes: j.nodes, loss: r.base - v, becomes });
       });
       publish(i + CHUNK >= jobs.length, Math.min(i + CHUNK, jobs.length));
       // Let hover previews and clicks in between chunks.

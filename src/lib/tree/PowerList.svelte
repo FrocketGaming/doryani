@@ -167,7 +167,7 @@
         {#each all ? list : list.slice(0, SHOWN) as g (g.node)}
           <li>
             <button class="cand" onmouseenter={() => enter(g.node)} onmouseleave={leave} onfocus={() => enter(g.node)} onblur={leave} onclick={() => show(g.node)} title="Show on the tree">
-              <span class="gain">{signed(g.gain)}<small>{pct(g.gain)}</small></span>
+              <span class="gain" title={g.becomes ? `${g.becomes} becomes main skill` : undefined}>{signed(g.gain)}<small>{g.becomes ? "" : pct(g.gain)}</small></span>
               <span class="cname">{#if kind(g.node) === "keystone"}<KeystoneMark />{/if}{name(g.node)}</span>
               <span class="cost" class:over={over(g)} title={over(g) ? "More points than you have left" : ""}>{g.points} {g.ascendancy ? "asc " : ""}pt{g.points === 1 ? "" : "s"}</span>
               {#if g.points > 1}<span class="per">{signed(per(g))} per point</span>{/if}
@@ -189,7 +189,7 @@
         {#each carrying as l (l.node)}
           <li>
             <button class="cand" onmouseenter={() => app.setHover(l.node)} onmouseleave={() => app.setHover(null)} onclick={() => show(l.node)} title={lossTitle(l)}>
-              <span class="gain loss">{signed(-l.loss)}<small>{pct(-l.loss)}</small></span>
+              <span class="gain loss" title={l.becomes ? `${l.becomes} becomes main skill` : undefined}>{signed(-l.loss)}<small>{l.becomes ? "" : pct(-l.loss)}</small></span>
               <span class="cname">{#if kind(l.node) === "keystone"}<KeystoneMark />{/if}{name(l.node)}</span>
               <span class="cost">{#if l.nodes.length > 1}with {l.nodes.length - 1} more{/if}</span>
             </button>
