@@ -236,6 +236,11 @@ fn unique(block: &str) -> Option<UniqueDef> {
     Some(UniqueDef { name, base, implicits, lines: explicit, radius, level })
 }
 
+/// Uniques the game has that upstream's data lacks (scripts/game-uniques.mjs), as upstream's Uniques
+/// files write them, under `uniques`. Only a name upstream doesn't have is taken from it, so upstream's
+/// own copy wins as soon as it adds a unique. The engine adds the same uniques to upstream's list.
+pub const GAME_UNIQUES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/game-uniques.lua"));
+
 fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
     let mut out = vec![];
     for file in lua_files(dir)? {
@@ -244,6 +249,13 @@ fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
             if let Some(u) = unique(&block) {
                 out.push(u);
             }
+        }
+    }
+    let upstream: std::collections::HashSet<String> = out.iter().map(|u| u.name.clone()).collect();
+    let game: Table = lua.load(GAME_UNIQUES).set_name("data/game-uniques.lua").eval().context("evaluating data/game-uniques.lua")?;
+    for block in game.get::<Table>("uniques")?.sequence_values::<String>().flatten() {
+        if let Some(u) = unique(&block).filter(|u| !upstream.contains(&u.name)) {
+            out.push(u);
         }
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
