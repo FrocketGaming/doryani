@@ -325,7 +325,7 @@ A fixed desktop shell, full window height, no page scroll: a 48px top bar (brand
 
 Regions are divided by a 1px `rule` line, not by gaps or shadows. Inside a region, spacing is tight: 2px between joined controls, 4px and 6px between items in a row or grid, 8px and 10px between a control's parts and between rows, 12px to 16px for panel padding, 18px to 24px for the padding of a dialog, a card's head band or a tab's working column. These are the steps the code reuses, not tokens; other values occur.
 
-Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments and for the smallest buttons (the weapon set buttons, the level Auto toggle); 22px for one in-row reset button on Config. A new control is at least 24px on its short side.
+Control heights vary by place: 32px in the top bar and dialog footers; 30px for buttons and filter chips inside a tab; 36px for search fields and the main action beside them; 26px to 28px for buttons inside a row or a floating bar; 24px for segments and for the smallest buttons (the weapon set buttons); 22px for one in-row reset button on Config. A new control is at least 24px on its short side.
 
 Width behavior:
 - Items and Skills keep their working column to 1240px (`--col`) so a mod and its roll stay together, and open a second column beside it once the tab is 2000px wide. Compare builds stays 1720px wide at most, centered. The tree and Calcs use all the width; Config uses what the stat index leaves.

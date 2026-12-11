@@ -239,17 +239,17 @@
       </label>
       <label class="field level">
         <span class="label">Level</span>
-        <input type="number" min="1" max="100" value={b.level} onchange={commitLevel} />
+        <input
+          type="number"
+          min="1"
+          max="100"
+          value={b.level}
+          onchange={commitLevel}
+          title={b.levelAuto
+            ? "Follows the passive tree: the lowest level with enough passive points for it. Type a level to hold it."
+            : "The character's level: the tree is limited to its passive points."}
+        />
       </label>
-      <button
-        class="auto"
-        class:on={b.levelAuto}
-        aria-pressed={!!b.levelAuto}
-        onclick={() => app.setLevelAuto(!b.levelAuto)}
-        title={b.levelAuto
-          ? "The level follows the passive tree: the lowest level with enough passive points for it. Type a level, or click, to hold it."
-          : "The level is held, and the tree is limited to its passive points. Click to let the level follow the passive tree."}
-      >Auto</button>
     </div>
 
     <div class="spacer"></div>
@@ -395,12 +395,6 @@
   }
   .field select option { background: var(--panel-2); }
   .level input { width: 58px; }
-  .auto {
-    height: 24px; padding: 0 7px; margin-left: -4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
-    background: transparent; color: var(--ink-3); font-size: var(--t-xs); cursor: pointer;
-  }
-  .auto:hover { color: var(--ink); }
-  .auto.on { color: var(--gold); border-color: var(--gold-dim); }
 
   .spacer { flex: 1; }
 

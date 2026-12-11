@@ -1278,7 +1278,6 @@ class AppState {
   reset = () => this.apply(api.reset());
   setClass = (cls: string, asc: string | null) => this.apply(api.setClass(cls, asc));
   setMeta = (name: string, level: number) => this.apply(api.setMeta(name, level));
-  setLevelAuto = (on: boolean) => this.apply(api.setLevelAuto(on));
 
   focus(id: number) {
     this.benchMax = false; // the tree has to be in view to fly to a passive
