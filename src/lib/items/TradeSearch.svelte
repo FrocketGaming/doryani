@@ -103,7 +103,7 @@
   const worn = $derived(wornId !== null ? app.view?.items[wornId]?.name : undefined);
   const place = $derived(jewel ? (socket?.label ?? "Jewel socket") : slot ? slotLabel(slot) : "");
   // The slots PoB's search can add rune mods for.
-  const takesRunes = $derived(!!slot && ["Weapon", "Offhand", "Weapon2", "Offhand2", "Helmet", "BodyArmour", "Gloves", "Boots"].includes(slot));
+  const takesRunes = $derived(!!slot && ["Weapon", "Offhand", "Weapon2", "Offhand2", "Weapon3", "Offhand3", "Helmet", "BodyArmour", "Gloves", "Boots"].includes(slot));
 
   /** Why there is no search for what's picked, or null when there can be one. */
   const cannot = $derived.by(() => {
