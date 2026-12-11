@@ -526,7 +526,9 @@
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = fill;
+            // Not taken, the ring is in the jewel blue: in plain ink it read as one more attribute
+            // ring, and the sockets were lost among them (#571).
+            ctx.strokeStyle = fill === C.ink ? RARITY.Magic : fill;
             ctx.lineWidth = lw;
             ctx.beginPath();
             ctx.arc(x, y, r - lw / 2, 0, Math.PI * 2);
