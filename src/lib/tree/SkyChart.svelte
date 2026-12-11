@@ -549,7 +549,9 @@
           ctx.arc(x, y, r - ctx.lineWidth / 2, 0, Math.PI * 2);
           ctx.stroke();
         } else {
-          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : C.ink;
+          // A passive not taken keeps its icon's color as a dot, as Path of Building shows its
+          // colors zoomed out (#553); taken, traced or the compared build's, the dot says so.
+          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(nodeView(n, app.asc).icon) ?? C.ink);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
