@@ -22,6 +22,8 @@ pub fn pob_slot(slot: Slot) -> &'static str {
         Slot::Offhand => "Weapon 2",
         Slot::Weapon2 => "Weapon 1 Swap",
         Slot::Offhand2 => "Weapon 2 Swap",
+        Slot::Weapon3 => "Weapon 1 Set 3",
+        Slot::Offhand3 => "Weapon 2 Set 3",
         Slot::Helmet => "Helmet",
         Slot::BodyArmour => "Body Armour",
         Slot::Gloves => "Gloves",
@@ -172,8 +174,9 @@ fn export(build: &Build, tree: &Tree, main_group: Option<u32>, gems: Option<&cra
     x.push_str("\t</Tree>\n");
 
     // Items: one pool, then each gear set.
-    let second = item_parts.get(ai).map_or(build.gear.weapon_set == 1, |p| p.weapon_set == 1);
-    let _ = writeln!(x, "\t<Items activeItemSet=\"{}\" useSecondWeaponSet=\"{second}\"{}>", ai + 1, attrs(&build.gear.pob));
+    let in_use = item_parts.get(ai).map_or(build.gear.weapon_set, |p| p.weapon_set);
+    // PoB 0.25 reads `weaponSet` (1 to 3); older versions read `useSecondWeaponSet`.
+    let _ = writeln!(x, "\t<Items activeItemSet=\"{}\" weaponSet=\"{}\" useSecondWeaponSet=\"{}\"{}>", ai + 1, in_use + 1, in_use == 1, attrs(&build.gear.pob));
     for (id, item) in &build.gear.items {
         match &item.pob {
             // Unedited since import: give PoB back exactly what it wrote.
@@ -187,7 +190,7 @@ fn export(build: &Build, tree: &Tree, main_group: Option<u32>, gems: Option<&cra
     }
     for (i, part) in item_parts.iter().enumerate() {
         let title = if multi { format!(" title=\"{}\"", esc(&titled(Part::Items, i, &part.title))) } else { String::new() };
-        let _ = writeln!(x, "\t\t<ItemSet id=\"{}\"{title} useSecondWeaponSet=\"{}\">", i + 1, part.weapon_set == 1);
+        let _ = writeln!(x, "\t\t<ItemSet id=\"{}\"{title} weaponSet=\"{}\" useSecondWeaponSet=\"{}\">", i + 1, part.weapon_set + 1, part.weapon_set == 1);
         // A slot's note and trade link, as PoB had them.
         let more = |name: &str| part.slot_attrs.get(name).map(attrs).unwrap_or_default();
         let mut written: Vec<&str> = vec![];

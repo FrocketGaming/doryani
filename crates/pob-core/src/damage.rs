@@ -337,7 +337,7 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     if let Some(items) = items {
         for (slot, item) in build.worn(tree) {
             let ls = local_stats(items, item);
-            if slot == if build.gear.weapon_set == 1 { Slot::Weapon2 } else { Slot::Weapon } {
+            if slot.weapon_set() == Some(build.gear.weapon_set) && matches!(slot, Slot::Weapon | Slot::Weapon2 | Slot::Weapon3) {
                 weapon = Some((item.display_name(items), ls.clone()));
             }
             for (i, l) in item.lines.iter().enumerate() {
@@ -446,20 +446,22 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
 pub fn calculate_all(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &Build) -> Vec<DamageOutput> {
     // A skill tied to one weapon set is worked out with that set's weapon and passives, whichever
     // set is switched on (as PoB does).
-    let other = build.skills.groups.iter().any(|g| g.only_set().is_some_and(|s| s != build.gear.weapon_set)).then(|| {
-        let mut b = build.clone();
-        b.gear.weapon_set = 1 - build.gear.weapon_set.min(1);
-        b
-    });
+    // A skill not used with the set switched on is worked out with the first set it is used with.
+    let elsewhere = |g: &crate::skills::SkillGroup| (!g.in_set(build.gear.weapon_set)).then(|| g.sets().iter().position(|on| *on)).flatten().map(|i| i as u8);
+    let mut others: std::collections::BTreeMap<u8, Build> = std::collections::BTreeMap::new();
+    for set in build.skills.groups.iter().filter_map(elsewhere) {
+        others.entry(set).or_insert_with(|| {
+            let mut b = build.clone();
+            b.gear.weapon_set = set;
+            b
+        });
+    }
     build
         .skills
         .groups
         .iter()
         .map(|g| {
-            let b = match (&other, g.only_set()) {
-                (Some(o), Some(s)) if s != build.gear.weapon_set => o,
-                _ => build,
-            };
+            let b = elsewhere(g).and_then(|s| others.get(&s)).unwrap_or(build);
             calculate_group(tree, items, gems, b, g)
         })
         .collect()

@@ -74,15 +74,17 @@ impl<'a> Session<'a> {
                 self.build.main_group = Some(id);
                 changed(self)
             }
-            // The weapon sets a skill is used with: set I, set II or both.
+            // The weapon sets a skill is used with: any of sets I, II and III. Without `set3`, set
+            // III follows PoB's rule for a skill saved before it: used there only with both others.
             "set_skill_sets" => {
                 let id: u32 = arg(args, "group")?;
                 let (set1, set2): (bool, bool) = (arg(args, "set1")?, arg(args, "set2")?);
-                if !set1 && !set2 {
+                let set3 = arg::<Option<bool>>(args, "set3")?.unwrap_or(set1 && set2);
+                if !set1 && !set2 && !set3 {
                     return Err("A skill is used with at least one weapon set.".into());
                 }
                 let g = self.build.skills.groups.iter_mut().find(|g| g.id == id).ok_or_else(|| format!("no skill {id}"))?;
-                g.set_sets(set1, set2);
+                g.set_sets([set1, set2, set3]);
                 changed(self)
             }
             "toggle_skill" => {

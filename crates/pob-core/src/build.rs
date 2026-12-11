@@ -67,10 +67,11 @@ pub struct Build {
     /// The skill group shown as the main skill (group id). None: the first one that deals damage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub main_group: Option<u32>,
-    /// Weapon-set passives: allocated nodes that only count while weapon set I (index 0) or
-    /// II (index 1) is in use. Nodes in neither count all the time.
-    #[serde(default, skip_serializing_if = "no_weapon_set_nodes")]
-    pub weapon_set_nodes: [BTreeSet<NodeId>; 2],
+    /// Weapon-set passives: allocated nodes that only count while weapon set I (index 0), II
+    /// (index 1) or III (index 2, opened by the Master at Arms's Manifold Master) is in use.
+    /// Nodes in none count all the time. Builds saved before set III have two.
+    #[serde(default, skip_serializing_if = "no_weapon_set_nodes", deserialize_with = "weapon_set_nodes_de")]
+    pub weapon_set_nodes: [BTreeSet<NodeId>; WEAPON_SETS],
     /// Path of Building configuration (enemy, conditions, charges, quest choices…), as PoB
     /// stores it. Kept so PoB calculates imported builds exactly as their authors set them up.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -121,8 +122,27 @@ pub struct ConfigInput {
     pub placeholder: bool,
 }
 
-fn no_weapon_set_nodes(v: &[BTreeSet<NodeId>; 2]) -> bool {
+/// How many weapon sets a build can have: two, and a third the Master at Arms's Manifold Master
+/// adds ("Gain an additional Weapon Set").
+pub const WEAPON_SETS: usize = 3;
+
+/// The roman numeral the app names a weapon set by (0 = I).
+pub fn set_numeral(i: usize) -> &'static str {
+    ["I", "II", "III"].get(i).copied().unwrap_or("?")
+}
+
+fn no_weapon_set_nodes(v: &[BTreeSet<NodeId>; WEAPON_SETS]) -> bool {
     v.iter().all(BTreeSet::is_empty)
+}
+
+/// Weapon-set passives as saved: two sets before set III, three since.
+pub(crate) fn weapon_set_nodes_de<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[BTreeSet<NodeId>; WEAPON_SETS], D::Error> {
+    let v: Vec<BTreeSet<NodeId>> = serde::Deserialize::deserialize(d)?;
+    let mut out: [BTreeSet<NodeId>; WEAPON_SETS] = Default::default();
+    for (slot, set) in out.iter_mut().zip(v) {
+        *slot = set;
+    }
+    Ok(out)
 }
 
 fn default_true() -> bool {
@@ -176,10 +196,10 @@ pub struct Preview {
     /// main tree through a weapon-set branch).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub promote: Vec<NodeId>,
-    /// Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II.
+    /// Which set the added passives join: 0 = main tree, 1 to 3 = weapon set I to III.
     pub set: u8,
     /// Not reachable where clicks allocate (a weapon set), but reachable from another place
-    /// (0 = main tree, 1 or 2 = weapon set I or II): the first that reaches it, main tree first.
+    /// (0 = main tree, 1 to 3 = weapon set I to III): the first that reaches it, main tree first.
     pub reach_in: Option<u8>,
     /// A keystone or jewel socket hovered while clicks allocate to a weapon set: it can't go in
     /// one, so the click puts it on the main tree (`set` 0) instead (#538, #551).
@@ -210,7 +230,7 @@ impl std::fmt::Display for BuildError {
                 write!(f, "Not enough {kind}: this needs {needed}, you have {left} left")
             }
             Self::WeaponSetOverBudget { set, max } => {
-                write!(f, "Not enough weapon set {} points: a set has {max}", if *set == 1 { "I" } else { "II" })
+                write!(f, "Not enough weapon set {} points: a set has {max}", set_numeral(usize::from(*set).saturating_sub(1)))
             }
         }
     }
@@ -291,23 +311,29 @@ impl Build {
         Ok(())
     }
 
-    /// Which set an allocated passive belongs to: 0 = main tree (always counts), 1 or 2 = weapon
-    /// set I or II (counts only while that weapon set is in use).
+    /// Which set an allocated passive belongs to: 0 = main tree (always counts), 1 to 3 = weapon
+    /// set I to III (counts only while that weapon set is in use).
     pub fn set_of(&self, id: NodeId) -> u8 {
-        if self.weapon_set_nodes[0].contains(&id) {
-            1
-        } else if self.weapon_set_nodes[1].contains(&id) {
-            2
-        } else {
-            0
-        }
+        self.weapon_set_nodes.iter().position(|s| s.contains(&id)).map_or(0, |i| i as u8 + 1)
     }
 
-    /// What the passives and worn items that count for weapon set `set` (0 = I, 1 = II) let the
-    /// hands hold in that set.
+    /// Whether an allocated passive gives a third weapon set (the Master at Arms's Manifold
+    /// Master), as Path of Building's AdditionalWeaponSet.
+    pub fn set3_open(&self, tree: &Tree) -> bool {
+        self.allocated.iter().any(|id| self.node_stats(tree, *id).iter().any(|s| s.eq_ignore_ascii_case("Gain an additional Weapon Set")))
+    }
+
+    /// How many weapon sets the build has: three once a passive gives one, or while set III is
+    /// in use or holds passives (an imported build), else two.
+    pub fn weapon_set_count(&self, tree: &Tree) -> usize {
+        if self.set3_open(tree) || self.gear.weapon_set == 2 || !self.weapon_set_nodes[2].is_empty() { 3 } else { 2 }
+    }
+
+    /// What the passives and worn items that count for weapon set `set` (0 = I, 1 = II, 2 = III)
+    /// let the hands hold in that set.
     pub fn hands(&self, tree: &Tree, set: u8) -> crate::items::Hands {
-        let other = &self.weapon_set_nodes[if set == 1 { 0 } else { 1 }];
-        let passives = self.allocated.iter().filter(|id| !other.contains(id)).filter_map(|id| tree.node(*id)).flat_map(|n| n.stats.iter().map(String::as_str));
+        let other = |id: &NodeId| self.weapon_set_nodes.iter().enumerate().any(|(i, s)| i != usize::from(set) && s.contains(id));
+        let passives = self.allocated.iter().filter(|id| !other(id)).filter_map(|id| tree.node(*id)).flat_map(|n| n.stats.iter().map(String::as_str));
         let worn = self
             .gear
             .slots
@@ -385,12 +411,12 @@ impl Build {
 
     /// Allocated passives that count right now: the main tree and the weapon set in use.
     pub fn active_nodes(&self) -> impl Iterator<Item = &NodeId> {
-        let off = &self.weapon_set_nodes[if self.gear.weapon_set == 1 { 0 } else { 1 }];
-        self.allocated.iter().filter(move |id| !off.contains(id))
+        let on = usize::from(self.gear.weapon_set);
+        self.allocated.iter().filter(move |id| !self.weapon_set_nodes.iter().enumerate().any(|(i, s)| i != on && s.contains(id)))
     }
 
-    /// Weapon-set passives allocated in set I and set II.
-    pub fn weapon_set_used(&self) -> [u32; 2] {
+    /// Weapon-set passives allocated in each set (I, II, III).
+    pub fn weapon_set_used(&self) -> [u32; WEAPON_SETS] {
         self.weapon_set_nodes.each_ref().map(|s| s.iter().filter(|id| self.allocated.contains(id)).count() as u32)
     }
 
@@ -404,9 +430,11 @@ impl Build {
 
     /// Weapon-set membership only for allocated, eligible passives, each in one set.
     pub(crate) fn tidy_sets(&mut self, tree: &Tree) {
-        let [a, b] = &mut self.weapon_set_nodes;
-        a.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id));
-        b.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id) && !a.contains(id));
+        let mut seen = BTreeSet::new();
+        for s in &mut self.weapon_set_nodes {
+            s.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id) && !seen.contains(id));
+            seen.extend(s.iter().copied());
+        }
     }
 
     /// Nodes that are always allocated: class start and ascendancy start.
@@ -681,7 +709,7 @@ impl Build {
         // What stays connected: the main tree from the roots, then each weapon set from the main
         // tree (a set's passives connect through the main tree and their own set only).
         let mut keep = self.connected(tree, Some(target), |id| self.set_of(id) == 0);
-        for set in [1, 2] {
+        for set in 1..=WEAPON_SETS as u8 {
             let mut q: VecDeque<usize> = keep.iter().filter(|id| self.set_of(**id) == 0).filter_map(|id| tree.idx(*id)).collect();
             while let Some(i) = q.pop_front() {
                 for &j in tree.neighbors(i) {
@@ -728,8 +756,8 @@ impl Build {
             }
             // Out of reach of a weapon set: say where it can be taken from, if anywhere (#538).
             None if set > 0 => {
-                let other = 3 - set;
-                let reach_in = [0, other].into_iter().find(|&s| self.path_in(tree, target, s).is_some());
+                let sets = self.weapon_set_count(tree) as u8;
+                let reach_in = std::iter::once(0).chain((1..=sets).filter(|&s| s != set)).find(|&s| self.path_in(tree, target, s).is_some());
                 Preview { reach_in, ..Default::default() }
             }
             None => Preview::default(),
@@ -815,10 +843,11 @@ impl Build {
         self.toggle_in(tree, target, 0)
     }
 
-    /// Click while allocating in `set` (0 = main tree, 1 or 2 = weapon set I or II).
+    /// Click while allocating in `set` (0 = main tree, 1 to 3 = weapon set I to III; III only
+    /// while the build has a third set).
     pub fn toggle_in(&mut self, tree: &Tree, target: NodeId, set: u8) -> Result<(), BuildError> {
         let node = tree.node(target).ok_or(BuildError::UnknownNode(target))?;
-        let set = set.min(2);
+        let set = set.min(self.weapon_set_count(tree) as u8);
         if self.allocated.contains(&target) {
             for id in self.removal_set(tree, target) {
                 self.allocated.remove(&id);
@@ -835,7 +864,7 @@ impl Build {
         let (path, promote) = self.path_in(tree, target, set).ok_or(BuildError::Unreachable(target))?;
 
         // Budget is enforced here, the single place allocation happens: apply to a copy, then count.
-        // A choice node's options are free, and a set I + set II pair costs one point.
+        // A choice node's options are free, and weapon-set passives cost their largest set.
         let mut after = self.clone();
         for s in self.chosen_siblings(tree, target) {
             for id in after.removal_set(tree, s) {
@@ -844,8 +873,9 @@ impl Build {
             }
         }
         for id in &promote {
-            after.weapon_set_nodes[0].remove(id);
-            after.weapon_set_nodes[1].remove(id);
+            for s in &mut after.weapon_set_nodes {
+                s.remove(id);
+            }
         }
         for id in &path {
             after.allocated.insert(*id);
@@ -907,8 +937,8 @@ impl Build {
             return;
         }
         let points = self.points_used(tree).0.saturating_sub(u32::from(self.martyr_point));
-        let [ws1, ws2] = self.weapon_set_used();
-        self.level = level_for_points(points, ws1.max(ws2));
+        let most = self.weapon_set_used().into_iter().max().unwrap_or(0);
+        self.level = level_for_points(points, most);
     }
 
     /// (main tree points, ascendancy points) spent, excluding free root nodes.
@@ -927,11 +957,12 @@ impl Build {
                 None => {}
             }
         }
-        // Weapon-set passives: one point buys a node for set I and another for set II, so the
-        // pairs count once (upstream Build.lua: PointsUsed - min(weaponSet1Used, weaponSet2Used)).
-        let [ws1, ws2] = &self.weapon_set_nodes;
-        let in_set = |s: &BTreeSet<NodeId>| s.iter().filter(|id| self.allocated.contains(id)).count() as u32;
-        main -= in_set(ws1).min(in_set(ws2)).min(main);
+        // Weapon-set passives: one point buys a node in each set, so the sets cost what the
+        // largest uses (upstream Build.lua: PointsUsed - (sum of the sets' used - the largest);
+        // for two sets that is the smaller of the two).
+        let used = self.weapon_set_used();
+        let shared = used.iter().sum::<u32>() - used.iter().copied().max().unwrap_or(0);
+        main -= shared.min(main);
         (main, asc)
     }
 

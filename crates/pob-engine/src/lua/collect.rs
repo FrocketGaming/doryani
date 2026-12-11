@@ -30,11 +30,12 @@ local function costed()
       -- it, as useSecondWeaponSet. Both are set, so a data set synced from either is calculated.
       local second, active = itemSet.useSecondWeaponSet, itemSet.weaponSet
       local groups = build.skillsTab.socketGroupList or {}
-      for set = 1, 2 do
+      -- Two sets, or three once a passive gives one (PoB's GetWeaponSetCount).
+      local count = build.itemsTab.GetWeaponSetCount and build.itemsTab:GetWeaponSetCount() or 2
+      for set = 1, count do
         local main
         for i, g in ipairs(groups) do
-          local both = g.set1 ~= false and g.set2 ~= false
-          if g.enabled and (both or (set == 1 and g.set1 ~= false) or (set == 2 and g.set2 ~= false)) then main = i break end
+          if g.enabled and g["set" .. set] ~= false then main = i break end
         end
         itemSet.useSecondWeaponSet = set == 2
         itemSet.weaponSet = set
@@ -64,7 +65,7 @@ local function costed()
     end
     build.viewMode = viewMode
   end
-  return costs, (spiritSets[1] and spiritSets[2]) and { spiritSets[1], spiritSets[2] } or nil
+  return costs, (spiritSets[1] and spiritSets[2]) and { spiritSets[1], spiritSets[2], spiritSets[3] } or nil
 end
 return function(part)
   if part == "costs" then
@@ -160,23 +161,27 @@ return function(part)
       end
     end
     collect(env.player.activeSkillList)
-    -- Skills tied to the other weapon set reserve nothing in this one: their cost is read from
-    -- a calculation of their own set.
-    local other, first = {}, nil
+    -- Skills not used with the set switched on reserve nothing in it: their cost is read from a
+    -- calculation of the first set they are used with.
+    local others = {}
     for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
-      if g.enabled and not seen[i] and (g.set1 == false) ~= (g.set2 == false) and (g.set1 == false and 2 or 1) ~= env.weaponSet then
-        other[i] = true
-        first = first or i
+      if g.enabled and not seen[i] and g["set" .. (env.weaponSet or 1)] == false then
+        local set = (g.set1 ~= false and 1) or (g.set2 ~= false and 2) or (g.set3 ~= false and 3) or nil
+        if set then
+          others[set] = others[set] or { groups = {} }
+          others[set].groups[i] = true
+          others[set].first = others[set].first or i
+        end
       end
     end
-    if first then
+    for set, o in pairs(others) do
       local calcs = build.calcsTab.calcs
       local ok, e = pcall(function()
-        local e = calcs.initEnv(build, "CALCULATOR", { weaponSet = env.weaponSet == 1 and 2 or 1, mainSocketGroup = first, skipWeaponSetContexts = true })
+        local e = calcs.initEnv(build, "CALCULATOR", { weaponSet = set, mainSocketGroup = o.first, skipWeaponSetContexts = true })
         calcs.perform(e)
         return e
       end)
-      if ok and e and e.player then collect(e.player.activeSkillList, other) end
+      if ok and e and e.player then collect(e.player.activeSkillList, o.groups) end
     end
   end
   -- The weapon sets each skill group is used with, as PoB settled them after calculating: a
@@ -187,7 +192,7 @@ return function(part)
     if g.gemList and #g.gemList > 0 then
       groupSets[#groupSets + 1] = {
         group = i, skill = g.gemList[1].skillId,
-        set1 = g.set1 ~= false, set2 = g.set2 ~= false,
+        set1 = g.set1 ~= false, set2 = g.set2 ~= false, set3 = g.set3 ~= false,
         locked = build.skillsTab:IsSocketGroupWeaponSetLocked(g) and true or false,
         forcedBoth = g.forcedBoth and true or false,
       }

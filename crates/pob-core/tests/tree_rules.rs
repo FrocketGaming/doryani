@@ -385,14 +385,14 @@ fn weapon_set_passives_join_their_set_and_pairs_cost_one_point() {
     let (a, path_a, _) = notables_in(&t, &b, 1).remove(0);
     b.toggle_in(&t, a, 1).unwrap();
     assert!(path_a.iter().all(|id| b.set_of(*id) == 1), "the path joins set I");
-    assert_eq!(b.weapon_set_used(), [path_a.len() as u32, 0]);
+    assert_eq!(b.weapon_set_used(), [path_a.len() as u32, 0, 0]);
     assert_eq!(b.points_used(&t).0 as usize, path_a.len());
 
     // Set II can't path through set I, so its route avoids those passives.
     let (c, path_c, promote) = notables_in(&t, &b, 2).into_iter().find(|(id, _, _)| *id != a).unwrap();
     assert!(promote.is_empty() && path_c.iter().all(|id| b.set_of(*id) == 0 && !b.allocated.contains(id)));
     b.toggle_in(&t, c, 2).unwrap();
-    let [s1, s2] = b.weapon_set_used();
+    let [s1, s2, _] = b.weapon_set_used();
     assert_eq!(s2 as usize, path_c.len());
     // A set I + set II pair costs one passive point (upstream: PointsUsed - min(set I, set II)).
     assert_eq!(b.points_used(&t).0, s1 + s2 - s1.min(s2));
@@ -491,11 +491,11 @@ fn removing_the_main_tree_under_a_weapon_set_removes_it_too() {
     let mut only_set = b.clone();
     only_set.toggle(&t, path_w[0]).unwrap();
     assert!(path_m.iter().all(|id| only_set.allocated.contains(id)));
-    assert_eq!(only_set.weapon_set_used(), [0, 0]);
+    assert_eq!(only_set.weapon_set_used(), [0, 0, 0]);
     // Removing the main-tree notable it hangs from removes the branch with it.
     b.toggle(&t, m).unwrap();
     assert!(path_w.iter().all(|id| !b.allocated.contains(id)));
-    assert_eq!(b.weapon_set_used(), [0, 0]);
+    assert_eq!(b.weapon_set_used(), [0, 0, 0]);
 }
 
 #[test]

@@ -485,6 +485,7 @@ pub struct GroupView {
 pub struct SkillSets {
     pub set1: bool,
     pub set2: bool,
+    pub set3: bool,
     /// Granted by a weapon: it belongs to that weapon's set.
     pub locked: bool,
     /// Reserves in both sets whatever is chosen.
@@ -493,7 +494,7 @@ pub struct SkillSets {
 
 impl Default for SkillSets {
     fn default() -> Self {
-        Self { set1: true, set2: true, locked: false, forced_both: false }
+        Self { set1: true, set2: true, set3: true, locked: false, forced_both: false }
     }
 }
 
@@ -720,30 +721,37 @@ impl SkillGroup {
     pub fn sockets_used(&self) -> usize {
         self.supports.len() + self.socketed.len()
     }
-    /// The weapon sets the skill is tied to: (set I, set II), never neither. Kept as PoB keeps
-    /// them, in its `set1`/`set2` attributes; a skill for both sets has neither attribute.
-    pub fn sets(&self) -> (bool, bool) {
+    /// The weapon sets the skill is used with: [set I, set II, set III], never none. Kept as PoB
+    /// keeps them, in its `set1`/`set2`/`set3` attributes; a skill for every set has none. A
+    /// skill saved before set III that is tied to one set isn't used in set III (as PoB reads it).
+    pub fn sets(&self) -> [bool; 3] {
         let on = |k: &str| self.pob.get(k).is_none_or(|v| v != "false");
-        match (on("set1"), on("set2")) {
-            (false, false) => (true, true),
-            both => both,
+        let (set1, set2) = (on("set1"), on("set2"));
+        let set3 = match self.pob.get("set3") {
+            Some(v) => v != "false",
+            None => set1 && set2,
+        };
+        if set1 || set2 || set3 { [set1, set2, set3] } else { [true; 3] }
+    }
+    pub fn set_sets(&mut self, sets: [bool; 3]) {
+        for k in ["set1", "set2", "set3"] {
+            self.pob.remove(k);
+        }
+        if sets.contains(&false) {
+            for (k, on) in ["set1", "set2", "set3"].into_iter().zip(sets) {
+                self.pob.insert(k.into(), on.to_string());
+            }
         }
     }
-    pub fn set_sets(&mut self, set1: bool, set2: bool) {
-        self.pob.remove("set1");
-        self.pob.remove("set2");
-        if set1 != set2 {
-            self.pob.insert("set1".into(), set1.to_string());
-            self.pob.insert("set2".into(), set2.to_string());
-        }
-    }
-    /// The one weapon set (0 = I, 1 = II) the skill is tied to, if it isn't used with both.
+    /// The one weapon set (0 = I, 1 = II, 2 = III) the skill is tied to, if it is used with
+    /// only one.
     pub fn only_set(&self) -> Option<u8> {
-        match self.sets() {
-            (true, false) => Some(0),
-            (false, true) => Some(1),
-            _ => None,
-        }
+        let sets = self.sets();
+        (sets.iter().filter(|on| **on).count() == 1).then(|| sets.iter().position(|on| *on).unwrap_or(0) as u8)
+    }
+    /// Whether the skill is used while weapon set `set` (0 = I) is in use.
+    pub fn in_set(&self, set: u8) -> bool {
+        self.sets().get(usize::from(set)).copied().unwrap_or(true)
     }
 }
 
@@ -846,9 +854,9 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
                     req_level = req_level.max(sl.req);
                 }
             }
-            let (set1, set2) = g.sets();
+            let [set1, set2, set3] = g.sets();
             GroupView {
-                sets: SkillSets { set1, set2, ..Default::default() },
+                sets: SkillSets { set1, set2, set3, ..Default::default() },
                 socketed_types: all_types.iter().skip(1).map(|t| t.own.iter().cloned().collect()).collect(),
                 can_socket: active.is_some_and(|a| a.inbuilt_support.is_some()),
                 types: types.into_iter().collect(),

@@ -373,7 +373,8 @@ impl<'a> Session<'a> {
                 changed(self)
             }
             "set_weapon_set" => {
-                self.build.gear.weapon_set = arg::<u8>(args, "set")?.min(1);
+                let last = self.build.weapon_set_count(self.tree) as u8 - 1;
+                self.build.gear.weapon_set = arg::<u8>(args, "set")?.min(last);
                 changed(self)
             }
             // The mods an item in the build can roll, or (`base`) any item of a base.

@@ -108,6 +108,8 @@ fn slot_of(name: &str) -> Option<Slot> {
         "Weapon 2" => Slot::Offhand,
         "Weapon 1 Swap" => Slot::Weapon2,
         "Weapon 2 Swap" => Slot::Offhand2,
+        "Weapon 1 Set 3" => Slot::Weapon3,
+        "Weapon 2 Set 3" => Slot::Offhand3,
         "Helmet" => Slot::Helmet,
         "Body Armour" => Slot::BodyArmour,
         "Gloves" => Slot::Gloves,
@@ -656,7 +658,7 @@ fn import_with(
 
     if let Some(spec) = spec {
         // What the tree holds besides what is read below: notes on single passives.
-        b.spec_kept = kept_children(xml, spec, &["URL", "Sockets", "Overrides", "WeaponSet1", "WeaponSet2"]);
+        b.spec_kept = kept_children(xml, spec, &["URL", "Sockets", "Overrides", "WeaponSet1", "WeaponSet2", "WeaponSet3"]);
         let wanted: Vec<u32> = attr(spec, "nodes").unwrap_or("").split(',').filter_map(|s| s.trim().parse().ok()).collect();
         let unknown = wanted.iter().filter(|id| tree.node(**id).is_none()).count();
         b.allocated.extend(wanted.iter().copied().filter(|id| tree.node(*id).is_some()));
@@ -680,7 +682,7 @@ fn import_with(
         if unknown > 0 {
             report.warnings.push(format!("{unknown} allocated passive(s) don't exist in this tree version and were skipped."));
         }
-        for (i, tag) in ["WeaponSet1", "WeaponSet2"].into_iter().enumerate() {
+        for (i, tag) in ["WeaponSet1", "WeaponSet2", "WeaponSet3"].into_iter().enumerate() {
             let ids = child(spec, tag).and_then(|w| attr(w, "nodes")).unwrap_or("");
             b.weapon_set_nodes[i] = ids.split(',').filter_map(|s| s.trim().parse().ok()).filter(|id| b.allocated.contains(id)).collect();
         }
@@ -696,7 +698,7 @@ fn import_with(
     // ---- Items ------------------------------------------------------------------------
     if let Some(items_el) = child(root, "Items") {
         // An Items tab preference, and stat weights set for the trade search.
-        b.gear.pob = extra_attrs(items_el, &["activeItemSet", "useSecondWeaponSet"], &[]);
+        b.gear.pob = extra_attrs(items_el, &["activeItemSet", "useSecondWeaponSet", "weaponSet"], &[]);
         b.gear.kept = kept_children(xml, items_el, &["Item", "ItemSet", "Slot"]);
         let mut id_map = std::collections::HashMap::new();
         for it in items_el.children().filter(|c| c.has_tag_name("Item")) {
@@ -763,11 +765,17 @@ fn import_with(
                     }
                 }
             }
-            if attr(items_el, "useSecondWeaponSet") == Some("true") || attr(*set, "useSecondWeaponSet") == Some("true") {
-                b.gear.weapon_set = 1;
+            // PoB 0.25 names the set in use (`weaponSet`, 1 to 3); older saves say whether it is
+            // the second (`useSecondWeaponSet`), as PoB's loadWeaponSet reads them.
+            let in_use = |el: roxmltree::Node| match attr(el, "weaponSet").and_then(|v| v.parse::<u8>().ok()) {
+                Some(n) => Some(n.clamp(1, 3) - 1),
+                None => (attr(el, "useSecondWeaponSet") == Some("true")).then_some(1),
+            };
+            if let Some(set) = in_use(*set).or_else(|| in_use(items_el)) {
+                b.gear.weapon_set = set;
             }
         }
-        for w in [Slot::Weapon, Slot::Weapon2] {
+        for w in [Slot::Weapon, Slot::Weapon2, Slot::Weapon3] {
             let hands = b.hands(tree, w.weapon_set().unwrap_or(0));
             if b.gear.resolve_hands(items, w, hands).is_some() {
                 report.warnings.push("An offhand item couldn't be held with the two-handed weapon; left unequipped.".into());

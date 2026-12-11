@@ -28,7 +28,7 @@ fn skill_line(s: &Session) -> String {
 fn a_skill_is_for_both_sets_until_tied_to_one() {
     let (mut s, id) = with_skill();
     let v = call(&mut s, "get_build", json!({}));
-    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "locked": false, "forcedBoth": false }));
+    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false }));
     assert!(!skill_line(&s).contains("set1="), "both sets: nothing written");
 
     let v = call(&mut s, "set_skill_sets", json!({ "group": id, "set1": false, "set2": true }));
@@ -49,7 +49,7 @@ fn a_skill_needs_at_least_one_set() {
     let (mut s, id) = with_skill();
     let err = s.call("set_skill_sets", &json!({ "group": id, "set1": false, "set2": false })).err().expect("refused");
     assert!(err.contains("at least one weapon set"), "{err}");
-    assert_eq!(s.build.skills.groups[0].sets(), (true, true));
+    assert_eq!(s.build.skills.groups[0].sets(), [true, true, true]);
 }
 
 #[test]
@@ -58,9 +58,9 @@ fn tying_a_skill_to_a_set_is_an_undo_step() {
     let v = call(&mut s, "set_skill_sets", json!({ "group": id, "set1": true, "set2": false }));
     assert_eq!(v["undoWhat"], "skill change");
     call(&mut s, "undo", json!({}));
-    assert_eq!(s.build.skills.groups[0].sets(), (true, true));
+    assert_eq!(s.build.skills.groups[0].sets(), [true, true, true]);
     call(&mut s, "redo", json!({}));
-    assert_eq!(s.build.skills.groups[0].sets(), (true, false));
+    assert_eq!(s.build.skills.groups[0].sets(), [true, false, false]);
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn an_imported_skill_keeps_its_set() {
     let xml = s.engine_xml();
     let mut t = session();
     t.call("import_build", &json!({ "code": xml })).unwrap();
-    assert_eq!(t.build.skills.groups[0].sets(), (true, false));
+    assert_eq!(t.build.skills.groups[0].sets(), [true, false, false]);
     let v = call(&mut t, "get_build", json!({}));
     assert_eq!(v["skills"][0]["sets"]["set1"], true);
     assert_eq!(v["skills"][0]["sets"]["set2"], false);
