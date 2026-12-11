@@ -526,7 +526,9 @@ class AppState {
     }
   }
 
-  /** Show an error for four seconds; a newer one starts its own four, not what is left of the last. */
+  /** Show an error for at least four seconds, longer when it takes longer to read (a note's
+   *  reading time: a refused passive click says why in a sentence, #562); a newer one starts its
+   *  own time, not what is left of the last. */
   fail(e: unknown) {
     this.error = e instanceof Error ? e.message : String(e);
     this.timeError();
@@ -534,7 +536,7 @@ class AppState {
   private errorTimer: ReturnType<typeof setTimeout> | undefined;
   private timeError() {
     clearTimeout(this.errorTimer);
-    if (!this.messageHeld.size) this.errorTimer = setTimeout(() => (this.error = null), 4000);
+    if (!this.messageHeld.size) this.errorTimer = setTimeout(() => (this.error = null), Math.max(4000, noticeTime(this.error ?? "", false)));
   }
 
   /** Undo the last change to the open build (Ctrl+Z), or redo the last one undone (Ctrl+Y). */

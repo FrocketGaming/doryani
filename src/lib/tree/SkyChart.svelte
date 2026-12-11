@@ -6,6 +6,7 @@
   import { glossary } from "../glossary.svelte";
   import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
+  import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
   import { TreeArt } from "../art";
 
@@ -943,8 +944,21 @@
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   let clicks = 0;
   const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
+  /** A click that would take the hovered passive past a points budget (the tooltip's "Not enough
+   *  points", the meter over): it allocates nothing, so say why at once, in the tooltip's words,
+   *  rather than leave it to the core's refusal (#562). True when it is refused. */
+  function refuseShort(id: number): boolean {
+    const p = app.preview;
+    const n = app.byId.get(id);
+    if (!p?.reachable || !n || !p.add.includes(id)) return false;
+    const short = shortfall(p);
+    if (!short.length) return false;
+    app.fail(shortMessage(nodeView(n, app.who).name, short));
+    return true;
+  }
   /** Ask before allocating attribute passive `id`: the pick allocates it. */
   function askThenTake(id: number, x: number, y: number) {
+    if (refuseShort(id)) return;
     // The previewed path, when it is this passive's (the preview trails the pointer by a moment).
     const path = app.preview?.add.includes(id) ? app.preview.add : [id];
     // With too few points for it (as the tooltip counts them) there is nothing to ask: the
@@ -1071,6 +1085,7 @@
       askThenTake(id, x, y);
       return;
     }
+    if (!app.allocated.has(id) && refuseShort(id)) return;
     const click = ++clicks;
     const before = app.allocated;
     await app.toggle(id);

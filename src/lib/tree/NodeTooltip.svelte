@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pointsDelta } from "./points";
+  import { pointsDelta, shortfall } from "./points";
   import { app } from "../state.svelte";
   import { glossary, termsIn, PASSIVE_TERMS } from "../glossary.svelte";
   import { availableTo, nodeView, type NodeKind } from "../api";
@@ -263,6 +263,16 @@
     // Levels give passive points only, so raising the level is offered only when passive points
     // alone are short, and only when the levels left to 100 give enough of them (none at 100 itself).
     const levelHelps = overMain > 0 && overAsc <= 0 && pts.capMain - pts.maxMain >= overMain;
+    if (overMain <= 0 && overAsc <= 0) {
+      // Short only of the chosen weapon set's own points (Set I or II): the meter is over, so the
+      // click is refused, and the footer says so as it does for passive points (#562).
+      const set = shortfall(p).find((s) => s.kind.startsWith("Set"));
+      if (set) {
+        const over = set.need - set.left;
+        const why = set.left > 0 ? `it needs ${set.need} and you have only ${pointsOf(set.left, set.kind)} left` : `you have no ${set.kind} points left`;
+        return { main, asc, over, free: pointsOf(over, set.kind), why, levelHelps: false };
+      }
+    }
     return { main, asc, over: Math.max(overMain, overAsc, 0), free, why, levelHelps };
   });
 
