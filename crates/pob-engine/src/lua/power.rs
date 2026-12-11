@@ -8,6 +8,8 @@
 /// `{ anoint = "<notable>" }` is that item in that slot anointed with the notable, as PoB's own
 /// anoint list tries them (ItemsTab:anointItem); `{ anoint = "" }` is the item with no anoint.
 /// A granted passive can't be scored as nodes: `removeNodes` doesn't take an item's away.
+/// An entry that takes a passive's skill away or brings one back carries what
+/// `doryaniRegrouped` needs (see HELPERS), so it is scored with the skill list as it would be.
 pub(crate) const POWER: &str = r#"
 return function(req)
   -- PoB's misc calculator redoes its Full DPS roll-up (a second calculation of every skill) on
@@ -52,7 +54,11 @@ return function(req)
     if type(e.anoint) == "string" and req.item and req.slot then
       values[i] = value(calcFunc({ repSlotName = req.slot, repItem = anointed(e.anoint) }, damage and rollUp))
     elseif add or remove then
-      values[i] = value(calcFunc({ addNodes = add, removeNodes = remove }, damage and rollUp))
+      -- With the skill list as the change leaves it (see HELPERS): a passive taken off takes its
+      -- skill with it, one taken again brings its skill back (`e.bring`, `e.mainBring`,
+      -- `e.mainGroup`, from pob-core's work list).
+      local override = { addNodes = add, removeNodes = remove }
+      values[i] = value(doryaniRegrouped(e, override, function() return calcFunc(override, damage and rollUp) end))
     else
       values[i] = value(calcBase)
     end

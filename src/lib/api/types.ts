@@ -412,18 +412,33 @@ export interface Preview {
   promote?: number[];
   /** Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II. */
   set?: number;
+  /** Out of reach where clicks allocate (a weapon set), but reachable from here instead
+   *  (0 = main tree, 1 or 2 = weapon set I or II). */
+  reachIn?: number | null;
+  /** A keystone or jewel socket hovered with a weapon set chosen: they go on the main tree only. */
+  notInSets?: boolean;
   calc?: Record<string, number> | null;
   /** `calc` is Path of Building's "what if" (otherwise Doryani's own estimate, with fewer numbers). */
   pob?: boolean;
   /** PoB's "what if" for the hovered passive on its own, when the click takes more than it
    *  (a path to it, or the passives that depend on it). */
   calcAlone?: Record<string, number> | null;
+  /** `calcAlone` has the main skill move as the whole click does (see `mainSkill`). */
+  aloneMoves?: boolean;
+  // The skill list as the click leaves it, for PoB's "what if" (which keeps the list as it is).
   /** When the click takes away a passive's skill: the skill that would then be main, as its place
-   *  (1-based) in the build's skill list now, for PoB's "what if". */
+   *  (1-based) in the build's skill list now. */
   mainGroup?: number | null;
-  /** That skill's name. */
+  /** The skills the click brings back (a passive's skill set aside when it was taken off), as PoB XML. */
+  bring?: string[];
+  /** When one of those becomes the main skill: its place (1-based) in `bring`. */
+  mainBring?: number;
+  /** The skill that would become main, by name. */
   mainSkill?: string | null;
 }
+
+/** How a change to the passives moves the skill list, for PoB's "what if" (see `Preview`). */
+export type Regroup = Pick<Preview, "mainGroup" | "bring" | "mainBring" | "mainSkill">;
 
 /** Where clicks allocate passives: 0 = main tree, 1 or 2 = weapon set I or II. */
 export type AllocMode = 0 | 1 | 2;
@@ -467,8 +482,9 @@ export interface ImportReport {
 /** What the power heat map scores: passives you could take (with their paths, nearest first)
  *  and the passives you have (with what removing each would take away). */
 export interface PowerTargets {
-  add: { node: number; path: number[]; points: number; ascendancy: boolean }[];
-  remove: { node: number; nodes: number[] }[];
+  /** `regroup`: when the click would bring a passive's skill back or take one away. */
+  add: { node: number; path: number[]; points: number; ascendancy: boolean; regroup?: Regroup }[];
+  remove: { node: number; nodes: number[]; regroup?: Regroup }[];
 }
 
 /** The same for the build as a plan would leave it (passives removed, then passives taken in

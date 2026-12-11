@@ -33,7 +33,8 @@
     !main || !head ? "" : head.kind === "full" ? "Skills in Full DPS · full DPS" : `${main.skill} · ${head.kind === "dot" ? "DoT" : head.label.replace(/ DPS$/, "").toLowerCase()} DPS${mainSet}`,
   );
   const hitWord = $derived(head && head.kind !== "hit" ? "hit DPS" : "DPS");
-  /** A hovered passive takes the main skill with it: the preview's DPS is another skill's (#500). */
+  /** A hovered passive takes the main skill with it (#500) or brings one back (#534): the
+   *  preview's DPS is another skill's. */
   const becomes = $derived(app.preview?.mainSkill && app.calcPreview?.DPS !== undefined ? app.preview.mainSkill : null);
   const dpsDelta = $derived.by(() => {
     const p = app.calcPreview?.DPS;
@@ -168,7 +169,7 @@
             <!-- The line above the cards already says Path of Building is calculating; the empty line keeps the card's height. -->
             <span class="cap" aria-hidden="true">&#8203;</span>
           {:else if becomes}
-            <span class="cap becomes">If removed, {becomes} becomes main: {fmt1(app.calcPreview?.DPS ?? 0)} DPS</span>
+            <span class="cap becomes">If {app.hover !== null && app.allocated.has(app.hover) ? "removed" : "allocated"}, {becomes} becomes main: {fmt1(app.calcPreview?.DPS ?? 0)} DPS</span>
           {:else if main.dps > 0}
             <span class="cap">{fmt1(main.effectiveHit)} per hit · {fmt1(main.critChance)}% crit (+{fmt1(main.critBonus)}%) · {main.speed.toFixed(2)}/s</span>
           {:else if head?.kind === "minion"}

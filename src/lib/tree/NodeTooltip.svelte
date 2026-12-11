@@ -18,6 +18,8 @@
     classStart: "Class start",
     ascendancyStart: "Ascendancy start",
   };
+  /** Where clicks allocate, as the switch at the bottom left of the tree names it. */
+  const MODES = ["Main", "Set I", "Set II"];
 
   // Measured live, so the clamp follows content that arrives with the preview.
   let tw = $state(320), th = $state(160);
@@ -100,13 +102,17 @@
   const pw = $derived(app.power);
   const gainHere = $derived(pw?.gains.find((g) => g.node === id));
   const lossHere = $derived(pw?.losses.find((l) => l.node === id));
-  function powerText(v: number): string {
+  /** `becomes`: the skill that becomes main with the click. The damage is then that skill's, so
+   *  the main skill's label and the share of its damage don't apply (#535). */
+  function powerText(v: number, becomes?: string): string {
     const res = pw?.stat.endsWith("Resist");
+    const other = !!becomes && pw?.stat === "Damage";
     const a = Math.abs(v);
     const n = (a >= 100 ? Math.round(a).toLocaleString("en-US") : (Math.round(a * 10) / 10).toString()) + (res ? "%" : "");
-    const share = pw && pw.base > 0 && !res ? ` (${(Math.round((a / pw.base) * 1000) / 10).toString()}%)` : "";
-    return `${v < 0 ? "−" : "+"}${n}${share} ${pw?.label ?? ""}`;
+    const share = pw && pw.base > 0 && !res && !other ? ` (${(Math.round((a / pw.base) * 1000) / 10).toString()}%)` : "";
+    return `${v < 0 ? "−" : "+"}${n}${share} ${other ? "DPS" : (pw?.label ?? "")}`;
   }
+  const becomesText = (becomes?: string) => (becomes && pw?.stat === "Damage" ? `, as ${becomes} becomes main` : "");
   const pts = $derived(app.view?.points);
   const isRoot = $derived(n.kind === "classStart" || n.kind === "ascendancyStart");
   // A jewel socket shows the jewel in it and, for radius jewels, the area it affects.
@@ -171,8 +177,10 @@
 
   const cost = $derived.by(() => {
     if (!p || !pts) return null;
-    const asc = p.add.filter((i) => app.byId.get(i)?.ascendancy).length;
-    const main = p.add.length - asc;
+    // A choose-one passive's options cost nothing: the passive they hang from is the point (#540).
+    const paid = p.add.filter((i) => !app.byId.get(i)?.choiceOption);
+    const asc = paid.filter((i) => app.byId.get(i)?.ascendancy).length;
+    const main = paid.length - asc;
     // A kind is short only where the path adds points of it: Path of Building refuses a change only
     // when it takes a kind past its limit, so an ascendancy passive can be taken on a build already
     // over on passive points, and the other way round.
@@ -335,9 +343,9 @@
   {#if n.flavour}<p class="flavour">{n.flavour}</p>{/if}
 
   {#if gainHere && gainHere.gain !== 0}
-    <p class="power">{powerText(gainHere.gain)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}, from Path of Building</span></p>
+    <p class="power">{powerText(gainHere.gain, gainHere.becomes)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}{becomesText(gainHere.becomes)}, from Path of Building</span></p>
   {:else if lossHere && lossHere.loss !== 0}
-    <p class="power loss">{powerText(-lossHere.loss)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}</span></p>
+    <p class="power loss">{powerText(-lossHere.loss, lossHere.becomes)}<span>{" if removed"}{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}{becomesText(lossHere.becomes)}</span></p>
   {/if}
 
   {#if pathDeltas.length}
@@ -355,7 +363,7 @@
       <span class="label">{on ? "Removing this passive alone changes" : "This passive alone changes"}</span>
       {#if alone.length}
         <ul>
-          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
+          {#if p?.mainSkill && p.aloneMoves}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each alone.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
@@ -374,8 +382,8 @@
       </span>
       {#if changes.length}
         <ul>
-          <!-- The skill goes with the passive: the numbers below are another skill's (#500). -->
-          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
+          <!-- The skill goes with the passive (#500) or comes back with it (#534): the numbers below are another skill's. -->
+          {#if p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each changes.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
@@ -415,6 +423,11 @@
         <span class="amber">Click to allocate</span>
         <span class="meta">
           {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy point{cost.asc === 1 ? "" : "s"}{/if}
+          {#if !cost.main && !cost.asc}
+            <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
+            {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
+            No points{#if was}, in place of {was}{/if}
+          {/if}
         </span>
       {:else if n.ascendancy && !app.asc}
         <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
@@ -428,6 +441,12 @@
         {/if}
       {:else if app.grantedSockets.has(id)}
         <span class="meta">Allocated by an item, not by passive points.</span>
+      {:else if p.notInSets}
+        <!-- Where clicks allocate is a weapon set, which can't take this kind of passive (#538). -->
+        <span class="rose">Not in a weapon set</span>
+        <span class="meta">{n.kind === "keystone" ? "Keystones" : "Jewel sockets"} go on the main tree only: choose {MODES[0]} at the bottom left of the tree to allocate this.</span>
+      {:else if p.reachIn != null}
+        <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}
         <span class="meta">Not reachable from your tree.</span>
       {/if}

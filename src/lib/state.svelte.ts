@@ -1,12 +1,12 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
+import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
-export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number }
+export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
 /** A passive you have: what removing it (and what depends on it) would take away. */
-export interface PowerLoss { node: number; nodes: number[]; loss: number }
+export interface PowerLoss { node: number; nodes: number[]; loss: number; becomes?: string }
 export interface PowerState {
   stat: string;
   label: string;
@@ -18,6 +18,18 @@ export interface PowerState {
   total: number;
   running: boolean;
   error?: string;
+}
+
+/** What PoB's "what if" needs of how a change moves the skill list (see `Preview`). `adding`: the
+ *  change still adds passives there (a skill is brought back only with its passive). */
+function regroupReq(r: Regroup | undefined, adding = true): { mainGroup?: number; bring?: string[]; mainBring?: number } {
+  const out: { mainGroup?: number; bring?: string[]; mainBring?: number } = {};
+  if (r?.mainGroup) out.mainGroup = r.mainGroup;
+  if (adding && r?.bring?.length) {
+    out.bring = r.bring;
+    if (r.mainBring) out.mainBring = r.mainBring;
+  }
+  return out;
 }
 
 /** While PoB recalculates, keep its figures from before the change on screen instead of dropping
@@ -466,14 +478,15 @@ class AppState {
     const q = this.search.trim().toLowerCase();
     if (q.length < 2 || !this.tree) return [] as number[];
     const asc = this.asc;
-    return this.tree.nodes
+    // Every passive on the chart, the other ascendancies' in the ring around the tree too (#541):
+    // your own tree's first, then those, so stepping through reaches yours before the ring.
+    const found = this.tree.nodes
       .filter((n) => this.reachableIds.has(n.id))
-      .filter((n) => !n.ascendancy || n.ascendancy === asc || n.variants?.some((v) => v.ascendancy === asc))
       .filter((n) => {
         const v = nodeView(n, asc);
         return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
-      })
-      .map((n) => n.id);
+      });
+    return [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id);
   });
 
   /** What the hovered click (tree) or considered edit (items) would change, per stat template. */
@@ -569,8 +582,9 @@ class AppState {
     const active = (this.view.build.gear.weaponSet ?? 0) + 1;
     const counts = (id: number, set = this.weaponSetOf.get(id)) => !set || set === active;
     const addNodes = p.set && p.set !== active ? [] : p.add;
-    // The skill that would be main when the click takes a passive's skill away (#500).
-    const main = p.mainGroup ? { mainGroup: p.mainGroup } : {};
+    // The skill list as the click leaves it: a passive's skill taken away (#500) or brought back
+    // (#534), and the skill that would then be main.
+    const main = regroupReq(p, addNodes.length > 0);
     const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)), ...main });
     if (seq !== this.hoverSeq || !calc) return;
     this.preview = { ...p, calc, pob: true };
@@ -578,8 +592,15 @@ class AppState {
     const more = p.add.length > 1 || p.remove.length > 1;
     const adding = p.add.length > 0;
     if (!more || (adding ? !addNodes.length : !counts(id))) return;
-    const alone = await this.pobPreview(adding ? { addNodes: [id] } : { removeNodes: [id], ...main });
-    if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone };
+    // On its own, the passive brings back only its own skill.
+    const own = main.bring?.every((x) => x.includes(`source="Tree:${id}"`)) ?? true;
+    const alone = await this.pobPreview(adding ? { addNodes: [id], ...(own ? main : {}) } : { removeNodes: [id], ...main });
+    // Whether that had the main skill move as the click does: taken off on its own, the passive
+    // takes the main skill only if the main skill is its own; on the way to a passive whose skill
+    // comes back, it doesn't bring it.
+    const mainGroup = this.view.build.skills.groups.find((g) => g.id === this.view?.mainSkill);
+    const takesMain = mainGroup?.pob?.source === `Tree:${id}`;
+    if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone, aloneMoves: adding ? own : takesMain };
   }
 
   /** Point the tree and gear at a stat line's sources. */
@@ -734,7 +755,7 @@ class AppState {
     const wanted = this.heatMatches ?? (() => true);
     const reach = this.heatReach;
     const near = (points: number) => !reach || points <= reach;
-    type Job = { kind: "remove"; node: number; nodes: number[] } | ({ kind: "add" } & PowerTargets["add"][number]);
+    type Job = ({ kind: "remove" } & PowerTargets["remove"][number]) | ({ kind: "add" } & PowerTargets["add"][number]);
     const jobs: Job[] = [
       ...targets.remove.filter((r) => wanted(r.node) && !memo.losses.has(r.node)).map((r) => ({ kind: "remove" as const, ...r })),
       ...targets.add.filter((a) => wanted(a.node) && near(a.points) && !memo.gains.has(a.node)).map((a) => ({ kind: "add" as const, ...a })),
@@ -762,7 +783,9 @@ class AppState {
       const chunk = jobs.slice(i, i + CHUNK);
       let r: { base: number; values: number[] };
       try {
-        r = await enginePower(xml, { stat, entries: chunk.map((j) => (j.kind === "add" ? { add: j.path } : { remove: j.nodes })) });
+        // Each with the skill list as its click would leave it: a passive's skill brought back or
+        // taken away, and the main skill that follows (#535).
+        r = await enginePower(xml, { stat, entries: chunk.map((j) => (j.kind === "add" ? { add: j.path, ...regroupReq(j.regroup) } : { remove: j.nodes, ...regroupReq(j.regroup) })) });
       } catch (e) {
         if (run === this.powerRun && this.power) this.power = { ...this.power, running: false, error: e instanceof Error ? e.message : String(e) };
         return;
@@ -771,8 +794,11 @@ class AppState {
       memo.base = r.base;
       chunk.forEach((j, k) => {
         const v = r.values[k] ?? r.base;
-        if (j.kind === "add") memo.gains.set(j.node, { node: j.node, path: j.path, points: j.points, ascendancy: j.ascendancy, gain: v - r.base });
-        else memo.losses.set(j.node, { node: j.node, nodes: j.nodes, loss: r.base - v });
+        // The skill that becomes main with the click, if it changes: the score is then that
+        // skill's damage against the main skill's now, not a change to one skill's.
+        const becomes = j.regroup?.mainSkill ?? undefined;
+        if (j.kind === "add") memo.gains.set(j.node, { node: j.node, path: j.path, points: j.points, ascendancy: j.ascendancy, gain: v - r.base, becomes });
+        else memo.losses.set(j.node, { node: j.node, nodes: j.nodes, loss: r.base - v, becomes });
       });
       publish(i + CHUNK >= jobs.length, Math.min(i + CHUNK, jobs.length));
       // Let hover previews and clicks in between chunks.

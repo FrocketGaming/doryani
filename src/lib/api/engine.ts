@@ -62,7 +62,8 @@ export async function engineCalcs(xml: string): Promise<CalcsData> {
  *  headline numbers keyed like CalcOutput stats, plus DPS. */
 /** `meta`: also return PoB's display stat list (labels, formats) as `meta`.
  *  `empty`: the slot (PoB's name) with nothing in it, for what the item worn there carries. */
-export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean; mainGroup?: number } | { slot: string; item: string; itemId: number } | { slot: string; empty: true };
+/** `mainGroup`, `bring`, `mainBring`: the skill list as the change leaves it (see `Preview`). */
+export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean; mainGroup?: number; bring?: string[]; mainBring?: number } | { slot: string; item: string; itemId: number } | { slot: string; empty: true };
 /** One of Path of Building's display stats (Modules/BuildDisplayStats.lua), as its tooltips compare them. */
 export interface StatMeta {
   stat: string;
@@ -99,7 +100,8 @@ export async function enginePreview(xml: string, req: EnginePreviewReq): Promise
 export interface PowerReq {
   stat: string;
   /** An entry may add and remove passives at once (the tree planner: a plan so far, plus a candidate). */
-  entries: ({ add: number[]; remove?: number[] } | { remove: number[] } | { anoint: string })[];
+  /** A passives entry may carry how it moves the skill list (`mainGroup`, `bring`, `mainBring`), or `keepSkills` to leave it as it is. */
+  entries: (({ add: number[]; remove?: number[] } | { remove: number[] }) & { mainGroup?: number | null; bring?: string[]; mainBring?: number; keepSkills?: boolean } | { anoint: string })[];
   slot?: string;
   item?: string;
   itemId?: number;

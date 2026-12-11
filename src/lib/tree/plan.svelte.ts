@@ -121,7 +121,8 @@ class Planner {
       const values: number[] = [];
       for (let i = 0; i < entries.length; i += CHUNK) {
         const chunk = entries.slice(i, i + CHUNK);
-        const r = await enginePower(xml, { stat: options.stat, entries: chunk });
+        // The skill list as it is: a plan's scores don't say which skill follows one it takes away.
+        const r = await enginePower(xml, { stat: options.stat, entries: chunk.map((e) => ({ ...e, keepSkills: true })) });
         check();
         base = r.base;
         chunk.forEach((_, k) => values.push(r.values[k] ?? r.base));

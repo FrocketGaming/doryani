@@ -312,8 +312,39 @@ fn keystones_and_jewel_sockets_stay_on_the_main_tree() {
         .unwrap();
     let mut b2 = b.clone();
     assert!(b2.toggle_in(&t, key, 1).is_err(), "can't allocate a keystone or socket into a weapon set");
-    assert!(!b2.preview_in(&t, key, 1).reachable);
+    let p = b2.preview_in(&t, key, 1);
+    assert!(!p.reachable);
+    // The tooltip says why, and where it can be taken from (#538).
+    assert!(p.not_in_sets, "{p:?}");
+    assert_eq!(p.reach_in, Some(0), "the main tree reaches it: {p:?}");
     assert!(b2.toggle_in(&t, key, 0).is_ok());
+}
+
+/// A passive out of reach of the weapon set clicks allocate to, but in reach of another place,
+/// says which (#538): past a set I branch, set II can't go, but the main tree or set I can.
+#[test]
+fn a_passive_out_of_a_weapon_set_s_reach_says_where_it_can_be_taken() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    let (w, path, _) = notables_in(&t, &b, 1).into_iter().next().expect("a set I notable");
+    b.toggle_in(&t, w, 1).unwrap();
+    let past = t
+        .node(w)
+        .unwrap()
+        .edges
+        .iter()
+        .map(|e| e.to)
+        .chain(t.data.nodes.iter().filter(|n| n.edges.iter().any(|e| e.to == w)).map(|n| n.id))
+        .find(|id| !b.allocated.contains(id) && !path.contains(id) && b.preview_in(&t, *id, 1).reachable && !b.preview_in(&t, *id, 2).reachable);
+    let Some(past) = past else { panic!("no passive past the set I notable that set II can't reach") };
+    let p = b.preview_in(&t, past, 2);
+    assert!(!p.reachable && !p.not_in_sets, "{p:?}");
+    assert!(matches!(p.reach_in, Some(0) | Some(1)), "the main tree or set I reaches it: {p:?}");
+    // A passive nothing reaches says nothing more.
+    let far = t.data.nodes.iter().find(|n| n.ascendancy.is_none() && b.path_in(&t, n.id, 0).is_none() && b.path_in(&t, n.id, 1).is_none() && !b.allocated.contains(&n.id)).map(|n| n.id);
+    if let Some(far) = far {
+        assert_eq!(b.preview_in(&t, far, 2).reach_in, None);
+    }
 }
 
 #[test]

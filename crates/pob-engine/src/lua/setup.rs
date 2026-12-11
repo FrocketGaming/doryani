@@ -270,6 +270,58 @@ function doryaniDamage(out, noFull)
   return own > 0 and own or hit, "hit"
 end
 
+-- PoB's "what if" (its misc calculator) keeps the skill list as it is: only its main calculation
+-- takes a passive's skill group out when the passive goes, and brings one set aside back when the
+-- passive is taken again. `doryaniRegrouped(req, override, f)` returns `f()` calculated with the
+-- list as the change leaves it (#500, #534, #535): the groups of `override.removeNodes` taken out,
+-- `req.bring` (groups as PoB <Skill> XML) put at the end, and as main skill `req.mainBring` (its
+-- place in `bring`), else the main skill now if it stays, else `req.mainGroup` (its place in the
+-- list as it is). `req.keepSkills`: the list as it is (the tree planner, whose scores don't say
+-- which skill follows). The list is put back after, whatever `f` does.
+function doryaniRegrouped(req, override, f)
+  if req.keepSkills then return f() end
+  local tab = build.skillsTab
+  local groups = tab.socketGroupList
+  local gone = {}
+  for n in pairs(override.removeNodes or {}) do gone["Tree:" .. n.id] = true end
+  local list, changed = {}, false
+  for _, g in ipairs(groups) do
+    if g.source and gone[g.source] then changed = true else list[#list + 1] = g end
+  end
+  local brought = {}
+  if type(req.bring) == "table" and #req.bring > 0 then
+    -- PoB's own loader reads each group (gems, supports, settings) into a skill set of its own.
+    local key = "doryaniBring"
+    tab.skillSets[key] = { socketGroupList = brought, removedSocketGroupList = {} }
+    local ok, err = pcall(function()
+      for _, text in ipairs(req.bring) do
+        local x, msg = common.xml.ParseXML(text)
+        if not x or not x[1] then error("a skill group to bring back doesn't read: " .. tostring(msg), 0) end
+        tab:LoadSkill(x[1], key)
+      end
+    end)
+    tab.skillSets[key] = nil
+    if not ok then error(err, 0) end
+    for _, g in ipairs(brought) do list[#list + 1] = g end
+    changed = changed or #brought > 0
+  end
+  if not changed then return f() end
+  local at
+  if type(req.mainBring) == "number" and brought[req.mainBring] then at = #list - #brought + req.mainBring end
+  local main = groups[build.mainSocketGroup]
+  if not at then for i, g in ipairs(list) do if g == main then at = i end end end
+  local follows = type(req.mainGroup) == "number" and groups[req.mainGroup] or nil
+  if not at then for i, g in ipairs(list) do if g == follows then at = i end end end
+  local mainBefore = override.mainSocketGroup
+  override.mainSocketGroup = math.max(1, math.min(#list, at or 1))
+  tab.socketGroupList = list
+  local ok, res = pcall(f)
+  tab.socketGroupList = groups
+  override.mainSocketGroup = mainBefore
+  if not ok then error(res, 0) end
+  return res
+end
+
 -- PoB's display stats (Modules/BuildDisplayStats.lua) for an actor's main skill, the way
 -- buildMode:CompareStatList picks them: those for the skill's kind (flag), not child stats.
 function doryaniStatList(stats, actor)
