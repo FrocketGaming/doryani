@@ -478,14 +478,15 @@ class AppState {
     const q = this.search.trim().toLowerCase();
     if (q.length < 2 || !this.tree) return [] as number[];
     const asc = this.asc;
-    return this.tree.nodes
+    // Every passive on the chart, the other ascendancies' in the ring around the tree too (#541):
+    // your own tree's first, then those, so stepping through reaches yours before the ring.
+    const found = this.tree.nodes
       .filter((n) => this.reachableIds.has(n.id))
-      .filter((n) => !n.ascendancy || n.ascendancy === asc || n.variants?.some((v) => v.ascendancy === asc))
       .filter((n) => {
         const v = nodeView(n, asc);
         return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
-      })
-      .map((n) => n.id);
+      });
+    return [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id);
   });
 
   /** What the hovered click (tree) or considered edit (items) would change, per stat template. */
