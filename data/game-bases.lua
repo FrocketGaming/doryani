@@ -428,8 +428,8 @@ itemBases["Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger8Endgame"] = 
 	quality = 20,
 	socketLimit = 3,
 	tags = { dagger = true, default = true, one_hand_weapon = true, onehand = true, vaal_basetype = true, weapon = true, },
-	implicit = "Ambushing Hits with this Weapon inflict Corrupted Blood on\nHit equal to (21-37)% of Damage dealt",
-	implicitModTypes = { {  }, {  }, },
+	implicit = "Ambushing Hits with this Weapon inflict Corrupted Blood on Hit equal to (21-37)% of Damage dealt",
+	implicitModTypes = { {  }, },
 	weapon = { PhysicalMin = 20, PhysicalMax = 53, CritChanceBase = 16, AttackRateBase = 1.7, Range = 14, },
 	req = { level = 78, dex = 100, int = 80, },
 }
@@ -1201,8 +1201,8 @@ itemBases["Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap5Endgame"] = {
 	type = "TrapTool",
 	quality = 20,
 	tags = { default = true, maraketh_basetype = true, trap = true, twohand = true, },
-	implicit = "Ignites you inflict spread to other Enemies that\nstay within 1.5 metres for 0.5 seconds",
-	implicitModTypes = { {  }, {  }, },
+	implicit = "Ignites you inflict spread to other Enemies that stay within 1.5 metres for 0.5 seconds",
+	implicitModTypes = { {  }, },
 	req = { level = 75, dex = 85, int = 85, },
 }
 itemBases["Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap1"] = {
@@ -1218,8 +1218,8 @@ itemBases["Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap5"] = {
 	type = "TrapTool",
 	quality = 20,
 	tags = { default = true, maraketh_basetype = true, trap = true, twohand = true, },
-	implicit = "Ignites you inflict spread to other Enemies that\nstay within 1.5 metres for 0.5 seconds",
-	implicitModTypes = { {  }, {  }, },
+	implicit = "Ignites you inflict spread to other Enemies that stay within 1.5 metres for 0.5 seconds",
+	implicitModTypes = { {  }, },
 	req = { level = 21, dex = 23, int = 23, },
 }
 itemBases["Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap12"] = {

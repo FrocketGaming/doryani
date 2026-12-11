@@ -65,6 +65,20 @@ const SCALE = {
 };
 const IGNORED_SPECS = new Set(["reminderstring", "canonical_stat"]);
 
+// The game breaks a long description over lines with the same \n that separates two statements
+// ("...inflict Corrupted Blood on\nHit equal to..."). A part that goes on in lower case, or follows
+// a word no statement ends on, is the same line wrapped: joined back into one.
+const GOES_ON = new Set(["a", "an", "the", "on", "of", "to", "in", "per", "each", "with", "against", "for", "by", "and", "or", "that", "your", "you've", "increased", "reduced", "more", "less", "from", "at", "while", "when", "if"]);
+function unwrap(parts) {
+  const out = [];
+  for (const p of parts) {
+    const prev = out.at(-1);
+    const last = prev?.trim().split(/\s+/).pop()?.toLowerCase();
+    if (prev !== undefined && (/^[a-z]/.test(p) || GOES_ON.has(last))) out[out.length - 1] = `${prev.trimEnd()} ${p.trimStart()}`;
+    else out.push(p);
+  }
+  return out;
+}
 function sanitise(t) {
   return t.replace(/<[^>]*>/g, "").replace(/[‐-―−]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
 }
@@ -158,7 +172,7 @@ export function statDescriptions(raw) {
         .replace(/\{(\d?):([+-]?)d?\}/g, (_, n, sign) => show(val[Number(n || 0)], sign))
         .replace(/%%/g, "%");
       let o = d.order;
-      for (const line of text.split("\\n")) {
+      for (const line of unwrap(text.split("\\n"))) {
         lines.push({ text: sanitise(line), order: o });
         o += 0.1;
       }

@@ -39,14 +39,22 @@ fn num_map(t: Option<Table>) -> BTreeMap<String, f64> {
 /// apart, as upstream's base picker labels them: of the bases sharing a name, the one upstream's
 /// `data.getItemBase` picks (not hidden, then lowest level, then path) keeps the plain name, and
 /// each other shown one gets upstream's `data.getItemBaseDistinction` in brackets ("Shrine Sceptre
-/// (Purity of Ice)"); hidden ones that share a shown one's name are left out. Upstream reads such a
-/// name back by dropping the brackets and matching the implicits.
+/// (Purity of Ice)"); hidden ones that share a shown one's name are left out. Where all of them are
+/// hidden (the game's four Runemastered Vampiric Longswords), they are named apart among themselves,
+/// so that each can be picked, but only by an implicit: upstream reads such a name back by dropping
+/// the brackets and matching the implicits, so one no implicit tells apart would be calculated as
+/// another, and is left out.
 fn name_apart(group: Vec<(bool, u32, String, ItemBase)>) -> Vec<ItemBase> {
-    let shown: Vec<&(bool, u32, String, ItemBase)> = group.iter().filter(|b| !b.0).collect();
+    let mut shown: Vec<&(bool, u32, String, ItemBase)> = group.iter().filter(|b| !b.0).collect();
+    let all_hidden = shown.is_empty();
+    if all_hidden {
+        shown = group.iter().collect();
+    }
     if shown.len() <= 1 {
         return group.into_iter().take(1).map(|b| b.3).collect();
     }
-    let distinction = |me: usize| -> String {
+    // The words that tell a base apart, and whether an implicit does.
+    let distinction = |me: usize| -> (String, bool) {
         let base = &shown[me].3;
         for (i, line) in base.implicits.iter().enumerate() {
             if shown.iter().enumerate().all(|(j, other)| j == me || other.3.implicits.get(i) != Some(line)) {
@@ -56,16 +64,24 @@ fn name_apart(group: Vec<(bool, u32, String, ItemBase)>) -> Vec<ItemBase> {
                     let (lo, hi) = range.split_once('-')?;
                     (!lo.is_empty() && !hi.is_empty() && lo.chars().chain(hi.chars()).all(|c| c.is_ascii_digit())).then_some(name)
                 });
-                return skill.unwrap_or(line).to_owned();
+                return (skill.unwrap_or(line).to_owned(), true);
             }
         }
         if shown.iter().enumerate().all(|(j, other)| j == me || other.3.req.level != base.req.level) {
-            return format!("Level {}", base.req.level.max(1));
+            return (format!("Level {}", base.req.level.max(1)), false);
         }
-        format!("#{}", group.iter().position(|b| b.2 == shown[me].2).unwrap_or(me) + 1)
+        (format!("#{}", group.iter().position(|b| b.2 == shown[me].2).unwrap_or(me) + 1), false)
     };
-    let names: Vec<String> = (0..shown.len()).map(|i| if i == 0 { shown[0].3.name.clone() } else { format!("{} ({})", shown[i].3.name, distinction(i)) }).collect();
-    shown.into_iter().zip(names).map(|(b, name)| ItemBase { name, ..b.3.clone() }).collect()
+    let names: Vec<Option<String>> = (0..shown.len())
+        .map(|i| {
+            if i == 0 {
+                return Some(shown[0].3.name.clone());
+            }
+            let (words, by_implicit) = distinction(i);
+            (by_implicit || !all_hidden).then(|| format!("{} ({words})", shown[i].3.name))
+        })
+        .collect();
+    shown.into_iter().zip(names).filter_map(|(b, name)| Some(ItemBase { name: name?, ..b.3.clone() })).collect()
 }
 
 /// Item bases from the game's own files that upstream's data lacks (scripts/game-bases.mjs), in
