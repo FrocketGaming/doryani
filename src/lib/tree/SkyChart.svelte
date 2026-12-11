@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
+  import { glossary } from "../glossary.svelte";
   import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
   import TreeCompare from "./TreeCompare.svelte";
@@ -41,6 +42,12 @@
    *  that takes with it. Otherwise `nodes` are allocated already. */
   let menu = $state<{ id: number; x: number; y: number; nodes: number[]; take: boolean } | null>(null);
   let away = $state({ x: 1, y: 1 });
+  /** The passive tooltip held open with Alt, as in the game, so its terms can be read (#568): the
+   *  passive, and where the pointer was. Alt holds it whether it is held down or only pressed, so
+   *  the pointer can cross the sky to it. It closes on Alt again, Esc, a click, the pointer leaving
+   *  it, or the pointer coming onto another passive. */
+  let pin = $state<{ id: number; x: number; y: number } | null>(null);
+  let onTip = false;
   let lastKey = "", fadeStart = 0;
   /** When the chart last flew to a node on request (e.g. "Show on the tree"); it flashes for FLASH_MS. */
   let focusAt = -Infinity;
@@ -979,6 +986,11 @@
   });
   function onDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    // A click with the tooltip held open only lets it go: it doesn't take the passive under it.
+    if (pin) {
+      unpin();
+      return;
+    }
     menu = null;
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
@@ -997,7 +1009,43 @@
         return;
       }
     }
+    if (pin) {
+      const at = hit(mouse.x, mouse.y)?.id;
+      if (!onTip && at !== undefined && at !== pin.id) unpin();
+      return;
+    }
     app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
+  }
+  function unpin() {
+    if (!pin) return;
+    pin = null;
+    onTip = false;
+    glossary.hide();
+    void app.setHover(mouse.inside ? (hit(mouse.x, mouse.y)?.id ?? null) : null);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && pin) {
+      e.preventDefault();
+      unpin();
+      return;
+    }
+    if (e.key === "Escape" && menu && !dialogOpen()) {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (e.key !== "Alt" || e.repeat) return;
+    if (pin) {
+      e.preventDefault();
+      unpin();
+    } else if (glossary.on && app.hover !== null && mouse.inside && !menu && !drag && !dialogOpen()) {
+      e.preventDefault();
+      pin = { id: app.hover, x: mouse.x, y: mouse.y };
+    }
+  }
+  function onKeyUp(e: KeyboardEvent) {
+    // Keeps the window's menu key from taking focus as Alt is let go.
+    if (e.key === "Alt" && pin) e.preventDefault();
   }
   async function onUp() {
     const id = drag && !drag.moved ? app.hover : null;
@@ -1019,6 +1067,7 @@
   }
   function onLeave() {
     mouse.inside = false;
+    if (pin) return;
     // While the menu asks about a path, the path stays previewed.
     if (!drag && !menu?.take) app.setHover(null);
   }
@@ -1123,7 +1172,7 @@
 
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape" && menu && !dialogOpen()) { e.preventDefault(); closeMenu(); } }} />
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={unpin} />
 
 <div class="chart" bind:this={host}>
   <canvas
@@ -1138,7 +1187,13 @@
     aria-label="Passive tree chart"
   ></canvas>
 
-  {#if app.hover !== null && mouse.inside && !menu}
+  {#if pin}
+    <NodeTooltip
+      id={pin.id} x={pin.x} y={pin.y} {W} {H} awayX={away.x} awayY={away.y} pinned
+      onpointerenter={() => (onTip = true)}
+      onpointerleave={unpin}
+    />
+  {:else if app.hover !== null && mouse.inside && !menu}
     <NodeTooltip id={app.hover} x={mouse.x} y={mouse.y} {W} {H} awayX={away.x} awayY={away.y} />
   {/if}
 

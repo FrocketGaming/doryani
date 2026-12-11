@@ -1,7 +1,9 @@
 // Game terms in plain words. Wherever the game's own text is shown (passives, gems, the guided
 // start, the check-up), a term in it can be hovered for what it means, with the open build's own
 // number where there is one. Switched off as a whole with `glossary.on` (remembered).
+// The passive tooltip marks the game's own keywords instead, with the game's definitions (keywords.ts).
 import type { BuildView } from "./api";
+import { Keywords, type KeywordData } from "./keywords";
 import { app } from "./state.svelte";
 
 export interface Term {
@@ -231,13 +233,30 @@ export function termsIn(text: string): Term[] {
   return splitTerms(text).flatMap((p) => (p.term && !seen.has(p.term.id) && seen.add(p.term.id) ? [p.term] : []));
 }
 
+/** What the explanation bubble shows: one of the terms above, or one of the game's own keywords. */
+export type Explanation = Pick<Term, "title" | "text" | "yours">;
+
+/** The terms above that the passive tooltip marks beside the game's own keywords: the game has
+ *  no keyword for them, and nearly every passive says one. */
+export const PASSIVE_TERMS = new Set(["increased", "more"]);
+
 const KEY = "doryani.explainTerms";
 
 class Glossary {
   /** Terms are marked and explained. Remembered. */
   on = $state(typeof localStorage === "undefined" || localStorage.getItem(KEY) !== "0");
   /** The explanation on screen: which term, and the element it is for. */
-  tip = $state.raw<{ term: Term; rect: DOMRect } | null>(null);
+  tip = $state.raw<{ term: Explanation; rect: DOMRect } | null>(null);
+  /** The game's keywords (keywords.json), loaded the first time a passive's tooltip asks. */
+  keywords = $state.raw<Keywords | null>(null);
+  private loading = false;
+
+  /** Starts loading the game's keywords; they arrive in `keywords`. */
+  loadKeywords() {
+    if (this.loading) return;
+    this.loading = true;
+    void import("./keywords.json").then((m) => (this.keywords = new Keywords(m.default as unknown as KeywordData)));
+  }
 
   toggle() {
     this.on = !this.on;
@@ -246,7 +265,7 @@ class Glossary {
       localStorage.setItem(KEY, this.on ? "1" : "0");
     } catch {}
   }
-  show(e: Event, term: Term | undefined) {
+  show(e: Event, term: Explanation | undefined) {
     if (!this.on || !term) return;
     this.tip = { term, rect: (e.currentTarget as HTMLElement).getBoundingClientRect() };
   }
@@ -254,7 +273,7 @@ class Glossary {
     this.tip = null;
   }
   /** The open build's figure for a term. */
-  yours(term: Term): string | null {
+  yours(term: Explanation): string | null {
     return app.view && term.yours ? term.yours(app.view) : null;
   }
 }

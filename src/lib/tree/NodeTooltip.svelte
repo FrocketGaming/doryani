@@ -1,13 +1,20 @@
 <script lang="ts">
   import { pointsDelta } from "./points";
   import { app } from "../state.svelte";
-  import { glossary, termsIn } from "../glossary.svelte";
+  import { glossary, termsIn, PASSIVE_TERMS } from "../glossary.svelte";
   import { availableTo, nodeView, type NodeKind } from "../api";
   import { compare, pobChanges } from "../items/compare.svelte";
+  import StatLine from "./StatLine.svelte";
 
   let {
-    id, x, y, W, H, awayX = 0, awayY = 0,
-  }: { id: number; x: number; y: number; W: number; H: number; awayX?: number; awayY?: number } = $props();
+    id, x, y, W, H, awayX = 0, awayY = 0, pinned = false, onpointerenter, onpointerleave,
+  }: {
+    id: number; x: number; y: number; W: number; H: number; awayX?: number; awayY?: number;
+    /** Held open with Alt (SkyChart): the pointer can come onto it, and its terms can be read. */
+    pinned?: boolean;
+    onpointerenter?: () => void;
+    onpointerleave?: () => void;
+  } = $props();
 
   const KIND: Record<NodeKind, string> = {
     normal: "Passive",
@@ -79,6 +86,31 @@
     });
   });
   const v = $derived(nodeView(n, app.asc, choice));
+  // Whether any stat line has a term to read: the game's keywords (loaded with the first tooltip)
+  // or "increased" and "more".
+  $effect(() => {
+    if (glossary.on) glossary.loadKeywords();
+  });
+  // Pinned, focus comes into it, so Tab goes to its terms; it goes back where it was when it closes.
+  $effect(() => {
+    if (!pinned || !tipEl) return;
+    const el = tipEl;
+    const was = document.activeElement as HTMLElement | null;
+    el.focus({ preventScroll: true });
+    return () => {
+      if (el.contains(document.activeElement) || document.activeElement === document.body) was?.focus({ preventScroll: true });
+    };
+  });
+  const marked = $derived.by(() => {
+    if (!glossary.on) return false;
+    const lines = [
+      ...v.stats.flatMap((s) => s.split("\n")),
+      ...choiceOptions.flatMap((o) => o.view.stats.flatMap((s) => s.split("\n"))),
+      ...(n.choices && n.choices.length > 1 ? n.choices.flatMap((c) => c.stats) : []),
+    ];
+    const kw = glossary.keywords;
+    return lines.some((l) => kw?.mark(l).some((p) => p.keyword) || termsIn(l).some((t) => PASSIVE_TERMS.has(t.id)));
+  });
   const on = $derived(app.allocated.has(id));
   // The kind under the name, unless the name already says it (every plain socket is "Jewel Socket").
   const kindLabel = $derived(v.name.toLowerCase() === KIND[n.kind].toLowerCase() ? "" : KIND[n.kind]);
@@ -274,7 +306,14 @@
   });
 </script>
 
-<div class="tip" bind:this={tipEl} style:left="{left}px" style:top="{top}px" role="tooltip">
+<!-- Pinned, it is a small dialog the pointer and Tab can go into (focus comes to it, -1: not a tab stop
+     itself); otherwise a tooltip the pointer passes through. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+  class="tip" class:pinned bind:this={tipEl} style:left="{left}px" style:top="{top}px"
+  role={pinned ? "dialog" : "tooltip"} aria-label={pinned ? `${v.name}: terms` : undefined} tabindex={pinned ? -1 : undefined}
+  {onpointerenter} {onpointerleave}
+>
   <header>
     {#if socketArt}
       <i class="icon socket" style:background-image="url('{socketArt.url}')" style:background-position={socketArt.frame.pos} style:background-size={socketArt.frame.size}>
@@ -293,12 +332,9 @@
   {#if v.stats.length}
     <ul>
       {#each v.stats as s}
-        {#each s.split("\n") as line}<li>{line}</li>{/each}
+        {#each s.split("\n") as line}<li><StatLine {line} {pinned} /></li>{/each}
       {/each}
     </ul>
-    {#if glossary.on && tight < 2}
-      {#each termsIn(v.stats.join("\n")).slice(0, 2) as t}<p class="term"><b>{t.title}:</b> {t.short}</p>{/each}
-    {/if}
   {/if}
 
   {#if choiceOptions.length}
@@ -309,7 +345,7 @@
           <b>{o.view.name}</b>{#if app.allocated.has(o.id)}<span class="chosen">&ensp;·&ensp;chosen</span>{/if}
           <ul>
             {#each o.view.stats as s}
-              {#each s.split("\n") as line}<li>{line}</li>{/each}
+              {#each s.split("\n") as line}<li><StatLine {line} {pinned} /></li>{/each}
             {/each}
           </ul>
         </div>
@@ -324,11 +360,19 @@
         <div class="option" class:taken={on && i === (choice ?? 0)}>
           <b>{c.name}</b>{#if i === (choice ?? 0)}<span class="chosen">&ensp;·&ensp;{on ? "taken" : "if taken"}</span>{/if}
           <ul>
-            {#each c.stats as s}<li>{s}</li>{/each}
+            {#each c.stats as s}<li><StatLine line={s} {pinned} /></li>{/each}
           </ul>
         </div>
       {/each}
     </section>
+  {/if}
+
+  {#if marked && (pinned || tight < 2)}
+    <!-- How to read the underlined words, as the game does: Alt keeps the tooltip open (#568). -->
+    <p class="keys">
+      {#if pinned}Point at an underlined term, or Tab to it, to read it. <kbd>Alt</kbd> or <kbd>Esc</kbd> closes.
+      {:else}Press <kbd>Alt</kbd> to read the underlined terms.{/if}
+    </p>
   {/if}
 
   {#if n.kind === "jewelSocket"}
@@ -476,14 +520,16 @@
 </div>
 
 <style>
-  .term { margin: 6px 0 0; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
-  .term b { font-weight: 600; color: var(--ink-2); }
+  .keys { margin: 8px 0 0; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
   .tip {
     position: absolute; z-index: 4; width: max-content; max-width: 340px; pointer-events: none;
     padding: 12px 14px; background: var(--panel-2);
     border: 1px solid var(--rule-strong); border-radius: var(--r-md); box-shadow: var(--shadow-float);
     animation: in 120ms var(--ease-out);
   }
+  /* Held open with Alt: it takes the pointer, and its border steps to ink-3, as a focused control's does. */
+  .tip.pinned { pointer-events: auto; border-color: var(--ink-3); }
+  .tip:focus { outline: none; }
   @keyframes in { from { opacity: 0; transform: translateY(3px); } }
   header { display: flex; align-items: center; gap: 11px; margin-bottom: 9px; }
   .titles { display: flex; flex-direction: column; gap: 2px; }

@@ -25,7 +25,7 @@
   });
 </script>
 
-<div class="tip" popover="manual" bind:this={el} bind:offsetHeight={height} style:left="{pos.left}px" style:top="{pos.top}px" style:width="{WIDTH}px" role="tooltip">
+<div class="tip" id="term-tip" popover="manual" bind:this={el} bind:offsetHeight={height} style:left="{pos.left}px" style:top="{pos.top}px" style:width="{WIDTH}px" role="tooltip">
   {#if tip}
     <p class="title">{tip.term.title}</p>
     <p class="text">{tip.term.text}</p>
@@ -39,6 +39,7 @@
     background: var(--panel-2); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: var(--r-md); box-shadow: var(--shadow-float);
   }
   .title { margin: 0 0 4px; font-size: var(--t-sm); font-weight: 600; }
-  .text { margin: 0; font-size: var(--t-xs); line-height: 1.5; color: var(--ink-2); }
+  /* The game's own definitions come in paragraphs. */
+  .text { margin: 0; font-size: var(--t-xs); line-height: 1.5; color: var(--ink-2); white-space: pre-line; }
   .yours { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--rule); font-size: var(--t-xs); color: var(--gold); font-variant-numeric: tabular-nums; }
 </style>
