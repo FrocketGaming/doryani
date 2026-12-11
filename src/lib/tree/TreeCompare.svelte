@@ -5,7 +5,7 @@
   // notables and keystones only they have.
   import { GitCompareArrows, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { availableTo } from "../api";
+  import { availableTo, nodeView } from "../api";
   import { versus } from "../versus.svelte";
   import KeystoneMark from "./KeystoneMark.svelte";
 
@@ -44,13 +44,15 @@
     return { missing, asc };
   });
 
-  /** Notables and keystones only they have, keystones first. */
-  const theirNotables = $derived(
-    (d?.onlyTheirs ?? [])
+  /** Notables and keystones only they have, keystones first, named as their class has them. */
+  const theirNotables = $derived.by(() => {
+    const who = { cls: c?.class ?? null, asc: c?.ascendancy ?? null };
+    return (d?.onlyTheirs ?? [])
       .map((id) => app.byId.get(id))
       .filter((n) => n && (n.kind === "notable" || n.kind === "keystone") && availableTo(n, app.asc))
-      .sort((a, b) => Number(b!.kind === "keystone") - Number(a!.kind === "keystone") || a!.name.localeCompare(b!.name)),
-  );
+      .map((n) => ({ id: n!.id, kind: n!.kind, name: nodeView(n!, who).name }))
+      .sort((a, b) => Number(b.kind === "keystone") - Number(a.kind === "keystone") || a.name.localeCompare(b.name));
+  });
 
   function show(id: number) {
     app.focusTarget = id;
@@ -92,8 +94,8 @@
         <div class="notables">
           <span class="label">Notables only they have</span>
           <div class="chips">
-            {#each theirNotables as n (n!.id)}
-              <button class="chip" class:key={n!.kind === "keystone"} onclick={() => show(n!.id)} title="Show on the tree">{#if n!.kind === "keystone"}<KeystoneMark />{/if}{n!.name}</button>
+            {#each theirNotables as n (n.id)}
+              <button class="chip" class:key={n.kind === "keystone"} onclick={() => show(n.id)} title="Show on the tree">{#if n.kind === "keystone"}<KeystoneMark />{/if}{n.name}</button>
             {/each}
           </div>
         </div>
