@@ -1,0 +1,1313 @@
+{
+ "uniques": [
+  {
+   "name": "Abyssus",
+   "poe2db": "https://poe2db.tw/us/Abyssus",
+   "base": "Goliath Greathelm",
+   "lines": [
+    {
+     "text": "250% increased Armour",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (200-300)% increased Armour | (150-300)% increased Armour"
+    },
+    {
+     "text": "50% increased Critical Hit Chance",
+     "implicit": false,
+     "mod": "UniqueCriticalStrikeChance2",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "+15 to all Attributes",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(10-20) to all Attributes | +(10-15) to all Attributes | +(15-25) to all Attributes"
+    },
+    {
+     "text": "Every Rage also grants 2 to 3 Added Physical Damage to Melee Attacks",
+     "implicit": false,
+     "mod": "UniqueRageAlsoGrantsAddedPhysicalDamage1",
+     "rule": "worded a word apart from the game's row (poe2db's value outside its range: the game's range is written)"
+    },
+    {
+     "text": "Every Rage also grants 1% increased Damage Taken",
+     "implicit": false,
+     "mod": "UniqueRageAlsoGrantsIncreasedDamageTaken1",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "Every Rage also grants 1 Life gained per enemy killed",
+     "implicit": false,
+     "mod": "UniqueRageAlsoGrantsLifeOnKill1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Extra gore",
+     "implicit": false,
+     "mod": "UniqueDestroyEnemiesOnKillingBlow1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Goliath Greathelm"
+  },
+  {
+   "name": "Aegis Aurora",
+   "poe2db": "https://poe2db.tw/us/Aegis_Aurora",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Agnar",
+   "poe2db": "https://poe2db.tw/us/Agnar",
+   "base": "Vampiric Longsword",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 15 Fangs of Agnar",
+     "implicit": true,
+     "mod": "UniqueFangsOfAgnarSkill1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Leeches (8-12)% of Physical Damage as Life",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "Hits with this Weapon have (2-4) to (5-7) Added Cold Damage per Player Level",
+     "implicit": false,
+     "mod": "UniqueColdDamagePerPlayerLevel1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+5% to Critical Hit Chance",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(3-5)% to Critical Hit Chance | +5% to Critical Hit Chance | +(3-6)% to Critical Hit Chance | +(4-6)% to Critical Hit Chance | +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+    },
+    {
+     "text": "+(10-20)% to Critical Damage Bonus",
+     "implicit": false,
+     "mod": "UniqueLocalCriticalMultiplier4",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Hits with this Weapon Penetrate 50% Cold Resistance against Frozen Enemies",
+     "implicit": false,
+     "mod": "UniqueColdPenetrationVsFrozen1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "(50-100)% increased Immobilisation Buildup",
+     "implicit": false,
+     "mod": "UniqueImmobilisationBuildup1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Life Leech recovers based on your Cold damage as well as Physical damage",
+     "implicit": false,
+     "mod": "UniqueLifeLeechAlsoBasedOnColdDamage1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Vampiric Longsword"
+  },
+  {
+   "name": "Ako's Answer",
+   "poe2db": "https://poe2db.tw/us/Akos_Answer",
+   "base": "Barrier Quarterstaff",
+   "lines": [
+    {
+     "text": "+(12-18)% to Block chance",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "149% increased Physical Damage",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (100-150)% increased Physical Damage | (120-160)% increased Physical Damage | (140-180)% increased Physical Damage | (125-150)% increased Physical Damage | (130-180)% increased Physical Damage | (120-200)% increased Physical Damage"
+    },
+    {
+     "text": "+1 to Level of all Melee Skills",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(1-2) to Level of all Melee Skills | +(1-3) to Level of all Melee Skills"
+    },
+    {
+     "text": "50% increased Stun Buildup",
+     "implicit": false,
+     "mod": "UniqueStunDamageIncrease3",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "Strike skills which create Bells are Ancestrally Boosted",
+     "implicit": false,
+     "mod": "UniqueBellSkillsAreAncestrallyBoosted1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Skills which create Bells have +2 to Limit",
+     "implicit": false,
+     "mod": "UniqueBellSkillLimit1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Bells you create are Immune to Elemental Ailments",
+     "implicit": false,
+     "mod": "UniqueBellsAreImmuneToElementalAilments1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Hits with this weapon do not count towards the number of Hits Bells take to destroy",
+     "implicit": false,
+     "mod": "UniqueHitsWithThisWeaponDoNotDecreaseBellCount1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Barrier Quarterstaff"
+  },
+  {
+   "name": "Ancestral Arbalest",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Ashcaller",
+   "poe2db": "https://poe2db.tw/us/Ashcaller",
+   "base": "Searing Wand",
+   "lines": [
+    {
+     "text": "Grants Skill: Burning Effigy",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "Grants Skill: Level 11 Spirit of Ngamahu",
+     "implicit": true,
+     "mod": "UniqueSummonSpiritOfNgamahu1",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "Gain 50% of Damage as Extra Fire Damage",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: Gain (40-60)% of Damage as Extra Fire Damage | Gain (30-50)% of Damage as Extra Fire Damage | Gain (40-50)% of Damage as Extra Fire Damage | Gain 50% of Damage as Extra Fire Damage"
+    },
+    {
+     "text": "The next (2-3) Fire Spells you cast after gaining a Fire Infusion are Ancestrally Boosted",
+     "implicit": false,
+     "mod": "UniqueBoostXFireSpellsOnCollectingFireInfusion1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Ancestral Boost has (15-25)% increased effect on your skills per summoned Spirit of Ngamahu",
+     "implicit": false,
+     "mod": "UniqueAncestralBoostEffectPerAncestralSpirit1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+1 to maximum Fire Infusions",
+     "implicit": false,
+     "mod": "UniqueMaximumFireInfusions1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "118% increased Fire Damage",
+     "implicit": false,
+     "mod": "UniqueFireDamageOnWeapon1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Searing Wand"
+  },
+  {
+   "name": "Belmund's Bandolier",
+   "poe2db": "https://poe2db.tw/us/Belmunds_Bandolier",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Belmund's Bane",
+   "poe2db": "https://poe2db.tw/us/Belmunds_Bane",
+   "base": "Winged Dagger",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 14 Batwing Brume",
+     "implicit": true,
+     "mod": "UniqueBatwingBrumeSkill1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Projectile Attacks Chain an additional time",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "(200-300)% increased Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalIncreasedPhysicalDamagePercent1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "+(5-7)% to Critical Hit Chance",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+    },
+    {
+     "text": "Hits with this Weapon Impale 5 times",
+     "implicit": false,
+     "mod": "UniqueLocalHitsInflictXImpales1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Extracting Impales causes you to recover 1% of Extracted damage as life over 4 seconds",
+     "implicit": false,
+     "mod": "UniqueRecoverPercentOfExtractedDamageAsLife1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Targets you have Extracted Impale from cannot ever recover life",
+     "implicit": false,
+     "mod": "UniqueExtractingImpalePreventsTargetLifeRecovery1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Projectiles from Spells Chain +1 times",
+     "implicit": false,
+     "mod": "UniqueLoreweaveSnakepit2",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Winged Dagger"
+  },
+  {
+   "name": "Benevolence",
+   "poe2db": "https://poe2db.tw/us/Benevolence",
+   "base": "Commander Sword",
+   "lines": [
+    {
+     "text": "Rallies for (10-12)% of Weapon Damage",
+     "implicit": true,
+     "mod": "SwordImplictRallyAura1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "+10.74% to Critical Hit Chance",
+     "implicit": false,
+     "mod": "UniqueLocalCriticalStrikeChance19",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Adds 144 to 295 Chaos damage",
+     "implicit": false,
+     "mod": "UniqueLocalChaosDamage3",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "212% increased Magnitude of Ignite inflicted with this weapon",
+     "implicit": false,
+     "mod": "UniqueHitsWithWeaponIgniteMagnitude1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Chaos Incarnate",
+     "implicit": false,
+     "mod": "UniqueKeeperOfTheFlame1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Commander Sword"
+  },
+  {
+   "name": "Bluetongue",
+   "poe2db": "https://poe2db.tw/us/Bluetongue",
+   "base": "Shortsword",
+   "lines": [
+    {
+     "text": "Adds (4-6) to (7-10) Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "10% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: 10% increased Attack Speed | (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (6-10)% increased Attack Speed | (8-14)% increased Attack Speed | (5-10)% increased Attack Speed | (8-12)% increased Attack Speed"
+    },
+    {
+     "text": "Lose 3 Mana per enemy killed",
+     "implicit": false,
+     "mod": "UniqueManaGainedFromEnemyDeath1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "100% increased Attack Damage while not on Low Mana",
+     "implicit": false,
+     "mod": "UniqueAttackDamageNotOnLowMana1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Shortsword"
+  },
+  {
+   "name": "Bonemeld",
+   "poe2db": "https://poe2db.tw/us/Bonemeld",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Cradle of Blood",
+   "poe2db": "https://poe2db.tw/us/Cradle_of_Blood",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Daresso's Defiance",
+   "poe2db": "https://poe2db.tw/us/Daressos_Defiance",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Death's Hand",
+   "poe2db": "https://poe2db.tw/us/Deaths_Hand",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Dreadroar",
+   "poe2db": "https://poe2db.tw/us/Dreadroar",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Dreamer's Benediction",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Duskblight",
+   "poe2db": "https://poe2db.tw/us/Duskblight",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Echo of Kalandra",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Edge of Confluence",
+   "poe2db": "https://poe2db.tw/us/Edge_of_Confluence",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Elysium",
+   "poe2db": "https://poe2db.tw/us/Elysium",
+   "base": "Sickle Sword",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 8 Siege of Sands",
+     "implicit": true,
+     "mod": "UniqueGrantsSiegeOfSands1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "25% increased Melee Strike Range with this weapon",
+     "implicit": true,
+     "mod": "MaceImplicitWeaponRange1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Gain Sand-Ingrained after using a Skill from Ready Stance",
+     "implicit": false,
+     "mod": "UniqueGainCoatedInSandOnReadiedSkillUse1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Adds 29 to 41 [Physical",
+     "implicit": false,
+     "mod": "UniqueLocalAddedPhysicalDamage30",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "+239 to [Accuracy",
+     "implicit": false,
+     "mod": "UniqueLocalIncreasedAccuracy9",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "Hits [ArmourBreak",
+     "implicit": false,
+     "flag": "no game row words it"
+    },
+    {
+     "text": "14% increased [Attack] Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (10-16)% increased Attack Speed | (14-22)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (13-18)% increased Attack Speed | (13-23)% increased Attack Speed | (11-18)% increased Attack Speed"
+    },
+    {
+     "text": "23% increased Area of Effect",
+     "implicit": false,
+     "mod": "UniqueAreaOfEffect3",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    }
+   ],
+   "resolvedBase": "Sickle Sword"
+  },
+  {
+   "name": "Ervig's Cane",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Fellflight",
+   "poe2db": "https://poe2db.tw/us/Fellflight",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Fidelio",
+   "poe2db": "https://poe2db.tw/us/Fidelio",
+   "base": "Shaded Mask",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 18 Curtain Call",
+     "implicit": false,
+     "mod": "UniqueCurtainCall1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "116% increased Evasion and Energy Shield",
+     "implicit": false,
+     "mod": "UniqueLocalIncreasedEvasionAndEnergyShield22",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "+17 to Dexterity and Intelligence",
+     "implicit": false,
+     "mod": "UniqueDexterityAndIntelligence1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Chance to Deflect Hits is Lucky if Stealth has broken Recently",
+     "implicit": false,
+     "mod": "UniqueLuckyDeflectionIfBrokenStealthRecently1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Surprise enemies in your Presence when you lose Stealth",
+     "implicit": false,
+     "mod": "UniqueSurpriseEnemiesOnStealthLost1",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "Trigger Curtain Call when your Marks Activate",
+     "implicit": false,
+     "mod": "UniqueCurtainCall1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Shaded Mask"
+  },
+  {
+   "name": "Gatecrasher",
+   "poe2db": "https://poe2db.tw/us/Gatecrasher",
+   "base": "Sturdy Crossbow",
+   "lines": []
+  },
+  {
+   "name": "Grasp of Undeath",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Graveturn Bell",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Greentusk",
+   "poe2db": "https://poe2db.tw/us/Greentusk",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Hand of Weeping Black",
+   "poe2db": "https://poe2db.tw/us/Hand_of_Weeping_Black",
+   "base": "Rattling Sceptre",
+   "lines": [
+    {
+     "text": "Grants Skill: Skeletal Warrior",
+     "implicit": true,
+     "flag": "no game row words it"
+    },
+    {
+     "text": "Has No Spirit",
+     "implicit": false,
+     "mod": "UniqueNoLocalSpirit1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Allies in your Presence deal 10 to 14 added Attack Physical Damage",
+     "implicit": false,
+     "mod": "UniqueNearbyAlliesAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Raise Zombie does not Consume a Corpse or Power Charge",
+     "implicit": false,
+     "mod": "UniqueRaisedZombiesUseNoCorpsesOrCharges1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Take Physical Damage equal to 20% of your maximum Life plus maximum Energy Shield when you Raise a Zombie",
+     "implicit": false,
+     "mod": "UniqueTakePhysicalDamageOnRaisingZombies1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Raised Zombies are always empowered",
+     "implicit": false,
+     "mod": "UniqueRaisedZombiesAlwaysEmpowered1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Raised Zombies have infinite Duration",
+     "implicit": false,
+     "mod": "UniqueRaisedZombiesInfiniteDuration1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Rattling Sceptre"
+  },
+  {
+   "name": "Hiltless",
+   "poe2db": "https://poe2db.tw/us/Hiltless",
+   "base": "Acred Blade",
+   "lines": [
+    {
+     "text": "99% increased Physical Damage",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (80-120)% increased Physical Damage | (70-100)% increased Physical Damage | (90-120)% increased Physical Damage | (80-100)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
+    },
+    {
+     "text": "12% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (8-12)% increased Attack Speed | (11-18)% increased Attack Speed"
+    },
+    {
+     "text": "You are Blood-Soaked",
+     "implicit": false,
+     "mod": "UniqueAlwaysCoatedInBlood1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Skill that consume Blood-Soaked deal 4 to 8 Added Physical Damage per 10 Blood Loss you have",
+     "implicit": false,
+     "flag": "no game row words it"
+    },
+    {
+     "text": "Take Physical Damage equal to 8% of your maximum Life when you use an Attack",
+     "implicit": false,
+     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Physical damage taken this way causes Blood Loss",
+     "implicit": false,
+     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Arced Blade",
+   "baseNote": "poe2db spells it \"Acred Blade\""
+  },
+  {
+   "name": "Hinekora's Will",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Kaom's Roots",
+   "poe2db": "https://poe2db.tw/us/Kaoms_Roots",
+   "base": "Monument Greaves",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 13 Mountain's Wake",
+     "implicit": true,
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+(200-350) to maximum Life",
+     "implicit": false,
+     "mod": "UniqueIncreasedLife60",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Cannot be Knocked Back",
+     "implicit": false,
+     "mod": "UniqueCannotBeKnockedBack1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Cannot be Light Stunned",
+     "implicit": false,
+     "mod": "UniqueCannotBeLightStunned1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Your speed is unaffected by Slows",
+     "implicit": false,
+     "mod": "UniqueNoSlowPotency1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Gain 1 Crushing Pressure every 0.25 seconds while stationary, up to a maximum of 15",
+     "implicit": false,
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Consume 1 Crushing Pressure to Trigger Mountain's Wake every 0.2 seconds while moving",
+     "implicit": false,
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Monument Greaves"
+  },
+  {
+   "name": "Makoto",
+   "poe2db": "https://poe2db.tw/us/Makoto",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Nighthowl",
+   "poe2db": "https://poe2db.tw/us/Nighthowl",
+   "base": "Lunar Amulet",
+   "lines": [
+    {
+     "text": "+(20-30) to maximum Energy Shield",
+     "implicit": true,
+     "baseImplicit": true
+    }
+   ],
+   "resolvedBase": "Lunar Amulet"
+  },
+  {
+   "name": "Nightwalker",
+   "poe2db": "https://poe2db.tw/us/Nightwalker",
+   "base": "Frayed Shoes",
+   "lines": [
+    {
+     "text": "10% increased Movement Speed",
+     "implicit": false,
+     "mod": "UniqueMovementVelocity12",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "+23 to Evasion Rating",
+     "implicit": false,
+     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "+22 to maximum Energy Shield",
+     "implicit": false,
+     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "+2 to Shade Limit",
+     "implicit": false,
+     "mod": "UniqueMaximumShades1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "10% increased Movement Speed while in Stealth",
+     "implicit": false,
+     "mod": "UniqueMovementSpeedWhileStealth1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Frayed Shoes"
+  },
+  {
+   "name": "Oro's Sacrifice",
+   "poe2db": "https://poe2db.tw/us/Oros_Sacrifice",
+   "base": "Twilight Longsword",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 13 Infernal Step",
+     "implicit": true,
+     "mod": "UniqueGrantsInfernalStep1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Bejewelled",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "No Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalNoWeaponPhysicalDamage1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Hits with this Weapon always Ignite targets that are on Full Life",
+     "implicit": false,
+     "mod": "UniqueLocalIgniteOnFullLife1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 12% of Damage as Extra Fire Damage per Sacrificial Flame",
+     "implicit": false,
+     "mod": "UniqueDamageAsExtraFirePerSacrificialFlame1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 1 Frenzy Charge every 1 second while at maximum Sacrificial Flame",
+     "implicit": false,
+     "mod": "UniqueFrenzyChargePerSecondAtMaximumSacrificialFlame1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "unique oros sacrifice frenzy art variation [1]",
+     "implicit": false,
+     "notMod": "a note on the unique's art, not a mod"
+    },
+    {
+     "text": "Adds 250 to 343 Fire Damage",
+     "implicit": false,
+     "mod": "UniqueLocalAddedFireDamage10",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "21% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (15-30)% increased Attack Speed | (5-30)% increased Attack Speed | (20-30)% increased Attack Speed | (14-22)% increased Attack Speed | (12-22)% increased Attack Speed | (13-23)% increased Attack Speed"
+    }
+   ],
+   "resolvedBase": "Twilight Longsword"
+  },
+  {
+   "name": "Pale Sovereign's Demand",
+   "poe2db": "https://poe2db.tw/us/Pale_Sovereigns_Demand",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Penance",
+   "poe2db": "https://poe2db.tw/us/Penance",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Redbeak",
+   "poe2db": "https://poe2db.tw/us/Redbeak",
+   "base": "Shortsword",
+   "lines": [
+    {
+     "text": "Adds (4-6) to (7-10) Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "10% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: 10% increased Attack Speed | (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (6-10)% increased Attack Speed | (8-14)% increased Attack Speed | (5-10)% increased Attack Speed | (8-12)% increased Attack Speed"
+    },
+    {
+     "text": "Gain 3 Life per enemy killed",
+     "implicit": false,
+     "mod": "UniqueLifeGainedFromEnemyDeath1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "100% increased Attack Damage while on Low Life",
+     "implicit": false,
+     "mod": "UniqueAttackDamageOnLowLife1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Shortsword"
+  },
+  {
+   "name": "Reins of the Lord",
+   "poe2db": "https://poe2db.tw/us/Reins_of_the_Lord",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Requiem",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Riptide",
+   "poe2db": "https://poe2db.tw/us/Riptide",
+   "base": "Seaglass Spear",
+   "lines": [
+    {
+     "text": "Grants Skill: Spear Throw",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "Strikes are Ancestrally Boosted, no more than once every 6 seconds",
+     "implicit": true,
+     "mod": "SpearImplicitAncestralBoost1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Adds 121 to 237 Cold Damage",
+     "implicit": false,
+     "mod": "UniqueLocalAddedColdDamage10",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 25% of Damage as Extra Cold Damage against Frozen targets",
+     "implicit": false,
+     "mod": "UniqueDamageAsExtraColdAgainstFrozenEnemies1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+5.88% to Critical Hit Chance",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(3-6)% to Critical Hit Chance | +(4-6)% to Critical Hit Chance | +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+    },
+    {
+     "text": "+26 to Dexterity",
+     "implicit": false,
+     "mod": "UniqueDexterity35",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "246% increased Freeze Buildup inflicted on Parried targets",
+     "implicit": false,
+     "mod": "UniqueFreezeBuildupAgainstParriedEnemies1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Seaglass Spear"
+  },
+  {
+   "name": "Sable Edge",
+   "poe2db": "https://poe2db.tw/us/Sable_Edge",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Screamcatcher",
+   "poe2db": "https://poe2db.tw/us/Screamcatcher",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Seske's Spoon",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Seven-League Step",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Shattered Moon",
+   "poe2db": "https://poe2db.tw/us/Shattered_Moon",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Shiversting",
+   "poe2db": "https://poe2db.tw/us/Shiversting",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Siegebreaker",
+   "poe2db": "https://poe2db.tw/us/Siegebreaker",
+   "base": "Ornate Belt",
+   "lines": [
+    {
+     "text": "Has (1-3) Charm Slots",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "(10-15)% reduced Charm Charges used",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "Grants Skill: Level 14 Bunkerbuster",
+     "implicit": false,
+     "mod": "UniqueGrantsSkillBunkerbuster1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+84 to maximum Life",
+     "implicit": false,
+     "mod": "UniqueIncreasedLife24",
+     "rule": "the only unused row whose range holds poe2db's value at the drop level the unique's other rows share (63)"
+    },
+    {
+     "text": "+28 to Strength",
+     "implicit": false,
+     "mod": "UniqueStrength21",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "Minions have 25% increased maximum Life",
+     "implicit": false,
+     "mod": "UniqueMinionLife1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Minions Regenerate 1.2% of maximum Life per second",
+     "implicit": false,
+     "mod": "UniqueMinionLifeRegeneration1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "-1.5 seconds to Minion Revival timer when you cast Bunkerbuster",
+     "implicit": false,
+     "mod": "UniqueMinionResummonTimeBunkerbuster1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Ornate Belt"
+  },
+  {
+   "name": "Silver Wolves Heirloom",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Solerai's Radiance",
+   "poe2db": "https://poe2db.tw/us/Solerais_Radiance",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Sorrowshroud",
+   "poe2db": "https://poe2db.tw/us/Sorrowshroud",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Spinehail",
+   "poe2db": "https://poe2db.tw/us/Spinehail",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Stalwart Ode",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "The Celestial Brace",
+   "poe2db": "https://poe2db.tw/us/The_Celestial_Brace",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "The Flame of Hope",
+   "poe2db": "https://poe2db.tw/us/The_Flame_of_Hope",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "The Hallowed Monarch",
+   "poe2db": "https://poe2db.tw/us/The_Hallowed_Monarch",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "The Honoured Dead",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "The Leviathan",
+   "poe2db": "https://poe2db.tw/us/The_Leviathan",
+   "base": "Chieftain Cuirass",
+   "lines": [
+    {
+     "text": "230% increased Armour",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (200-300)% increased Armour | (150-300)% increased Armour"
+    },
+    {
+     "text": "+30 to Spirit",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +30 to Spirit | +(30-35) to Spirit | +(20-40) to Spirit | +(30-40) to Spirit | +(30-50) to Spirit | +(10-30) to Spirit"
+    },
+    {
+     "text": "+43% to Fire and Cold Resistances",
+     "implicit": false,
+     "mod": "UniqueFireAndColdResistance1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 1 Leviathan Scale every 4 seconds",
+     "implicit": false,
+     "mod": "UniqueGainLeviathanPlates1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 3 Leviathan Scales for each Endurance Charge you consume",
+     "implicit": false,
+     "mod": "UniqueLeviathanPlateStacks1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "You have no Lightning Resistance",
+     "implicit": false,
+     "mod": "UniqueLightningResistanceDoesNotExist1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Chieftain Cuirass"
+  },
+  {
+   "name": "The Sands of Time",
+   "poe2db": "https://poe2db.tw/us/The_Sands_of_Time",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "The Thaumic Draw",
+   "poe2db": "https://poe2db.tw/us/The_Thaumic_Draw",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "The Wanderer",
+   "poe2db": "https://poe2db.tw/us/The_Wanderer",
+   "base": "Leather Vest",
+   "lines": [
+    {
+     "text": "+125 to Ailment Threshold",
+     "implicit": false,
+     "mod": "UniqueAilmentThreshold3",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "20% increased Experience gain",
+     "implicit": false,
+     "mod": "UniqueExperienceIncrease2",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "1% reduced Experience gained per 5 Player levels",
+     "implicit": false,
+     "mod": "UniqueExperiencePerLevel1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Ignore all Movement Penalties from Armour",
+     "implicit": false,
+     "mod": "UniqueNoMovementPenaltyFromArmor1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "You cannot increase the Rarity of Items found",
+     "implicit": false,
+     "mod": "UniqueNoItemRarity1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Wayfarer",
+     "implicit": false,
+     "mod": "UniqueWayfarer1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Leather Vest"
+  },
+  {
+   "name": "The Watcher in the Dark",
+   "poe2db": "https://poe2db.tw/us/The_Watcher_in_the_Dark",
+   "base": "Rotwood Oar",
+   "lines": [
+    {
+     "text": "Grants Skill: Abyssal Pact",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "Grants Skill: Level 19 Abyssal Pact",
+     "implicit": false,
+     "flag": "no game row words it"
+    },
+    {
+     "text": "Grants Skill: Level 19 Lightless Stalker",
+     "implicit": false,
+     "mod": "UniqueLightlessStalker1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+133 to Spirit",
+     "implicit": false,
+     "mod": "UniqueIncreasedSpirit13",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+1 to Level of all Minion Skills",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(1-2) to Level of all Minion Skills | +1 to Level of all Minion Skills"
+    },
+    {
+     "text": "18% reduced Cast Speed",
+     "implicit": false,
+     "mod": "UniqueIncreasedCastSpeed18",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "Minions deal 112% increased Damage",
+     "implicit": false,
+     "mod": "UniqueMinionDamage2",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Minions explode on death, dealing 11% of their maximum life as Physical Damage to enemies within 2 metres",
+     "implicit": false,
+     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "[1 custom Desecrated Modifiers]",
+     "implicit": false,
+     "notMod": "a slot for a desecrated modifier the player adds, not a mod of the unique"
+    }
+   ],
+   "resolvedBase": "Rotwood Oar"
+  },
+  {
+   "name": "Torchoak Step",
+   "poe2db": "https://poe2db.tw/us/Torchoak_Step",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Vile Communion",
+   "poe2db": "https://poe2db.tw/us/Vile_Communion",
+   "base": "",
+   "lines": []
+  },
+  {
+   "name": "Viper's Pledge",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  },
+  {
+   "name": "Windripper",
+   "poe2db": "https://poe2db.tw/us/Windripper",
+   "base": "Double Limb Bow",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 13 Perfect Squall",
+     "implicit": true,
+     "mod": "UniquePerfectSquallSkill1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Repeatable Attacks have (20-25)% chance to Repeat an additional time",
+     "implicit": true,
+     "mod": "BowImplicitRepeatChance1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Hits with this weapon Penetrate infinite Lightning Resistance of Shocked monsters",
+     "implicit": false,
+     "mod": "UniqueLocalHitsInfinitePenLightningRes1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Hits with this weapon Penetrate infinite Cold Resistance of Chilled monsters",
+     "implicit": false,
+     "mod": "UniqueLocalHitsInfinitePenColdRes1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "(30-50)% increased Magnitude of Non-Damaging Ailments you inflict",
+     "implicit": false,
+     "mod": "UniqueAilmentMagnitude1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 30% of Damage as Extra Lightning Damag]",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsLightning2",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "Gain 30% of Damage as Extra Cold Damag]",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsCold3",
+     "rule": "worded a word apart from the game's row"
+    },
+    {
+     "text": "100% increased Physical Damage",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (100-150)% increased Physical Damage | (80-120)% increased Physical Damage | (70-100)% increased Physical Damage | (90-120)% increased Physical Damage | (100-120)% increased Physical Damage | (80-100)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
+    },
+    {
+     "text": "12% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (8-12)% increased Attack Speed | (11-18)% increased Attack Speed"
+    }
+   ],
+   "resolvedBase": "Double Limb Bow"
+  },
+  {
+   "name": "Winter's Bite",
+   "poe2db": "https://poe2db.tw/us/Winters_Bite",
+   "base": "Glass Shank",
+   "lines": [
+    {
+     "text": "No Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalNoWeaponPhysicalDamage1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Adds (8-10) to (15-18) Cold Damage",
+     "implicit": false,
+     "mod": "UniqueLocalAddedColdDamage1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Freezes targets with Opening Blows",
+     "implicit": false,
+     "mod": "UniqueLocalFreezeOnFullLife1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Glass Shank"
+  },
+  {
+   "name": "Zalatl's Ire",
+   "poe2db": null,
+   "base": null,
+   "lines": []
+  }
+ ],
+ "note": "Written by scripts/game-uniques.mjs. Uniques the game has and Path of Building lacks: each unique's base and lines as poe2db.tw shows them (the list of which mods it has, which the game files do not hold) and the game mod row each line was matched to. The numbers written to data/game-uniques.lua come from those game rows, not from here. Each matched line names the rule that decided it; a unique with a line flagged (no single row) is not written."
+}
