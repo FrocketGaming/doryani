@@ -419,6 +419,10 @@
         <span class="meta">
           Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it: {cost.why}.
         </span>
+        {#if p.notInSets}
+          <!-- The weapon set's own points may be free: say which points this takes (#555). -->
+          <span class="meta"><b>Main tree only</b>: {n.kind === "keystone" ? "keystones" : "jewel sockets"} can't go in a weapon set, so this takes main tree points.</span>
+        {/if}
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
         <span class="meta">
