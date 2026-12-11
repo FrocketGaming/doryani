@@ -80,12 +80,36 @@ export const charmNumber = (slot: Slot) => (slot.startsWith("Charm") ? Number(sl
 
 const charmCount = (n: number) => (n === 0 ? "no charm slots" : n === 1 ? "only one charm slot" : `only ${n} charm slots`);
 
+/** Whose build a slot is in, for the words that say why it counts for nothing: the open build's
+ *  ("your") or the compared one's ("their"). */
+export type Whose = "your" | "their";
+
+/** Where the charm slots come from, as words that follow "Locked: " or "Does nothing: ": no belt
+ *  worn, charms forbidden ("Cannot use Charms" on gear or a passive), the belt's own line when it
+ *  gives them all, or the gear as a whole when other gear adds to the belt. */
+function charmSource(room: SlotRoom, whose: Whose): string {
+  const gear = room.build.gear;
+  const belt = gear.slots.Belt !== undefined ? gear.items[gear.slots.Belt] : undefined;
+  const line = belt?.lines.find((l) => /charm slots?$/i.test(l.text))?.text;
+  const fromBelt = line ? Number(line.match(/\d+/)?.[0] ?? 0) : 0;
+  const slots = room.charmSlots;
+  if (slots === 0) {
+    if (!belt) return "no belt is worn, and the belt gives the charm slots";
+    if (fromBelt > 0) return `something on ${whose} gear or passives says ${whose === "your" ? "you" : "they"} cannot use charms`;
+    return `${whose} belt gives no charm slots`;
+  }
+  // The belt gives them all, or other gear adds to it ("+2 Charm Slots" on a helmet).
+  if (line && fromBelt === slots) return `${whose} belt gives ${charmCount(slots)} (its "${line}" line)`;
+  if (line) return `${whose} gear gives ${charmCount(slots)} (the belt's "${line}" and the rest from other gear)`;
+  return `${whose} gear gives ${charmCount(slots)}`;
+}
+
 /** Why the item in `slot` counts for nothing, or undefined while it counts: the third ring with no
  *  passive to open it, or a charm Path of Building leaves out. Path of Building counts the first
  *  charms that are switched on, in slot order, as many as the charm slots (at most three, and none
  *  in Charm 4 to 6): which ones is `charmsCounted`, so a charm past the gear's charm slots can
  *  still count when an earlier slot is empty. For a slot that holds an item. */
-export function slotIdle(slot: Slot, room: SlotRoom | null | undefined): string | undefined {
+export function slotIdle(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
   if (!room) return undefined;
   if (slot === "Ring3") return room.ring3Open ? undefined : RING3_IDLE;
   const n = charmNumber(slot);
@@ -93,24 +117,16 @@ export function slotIdle(slot: Slot, room: SlotRoom | null | undefined): string 
   if (n > 3) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
   if (!room.build.gear.active?.includes(slot)) return "Does nothing: it's switched off, so Path of Building leaves it out.";
   const slots = room.charmSlots;
-  if (slots === 0) return "Does nothing: your belt gives no charm slots.";
-  return `Does nothing: your belt gives ${charmCount(slots)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;
+  if (slots === 0) return `Does nothing: ${charmSource(room, whose)}.`;
+  return `Does nothing: ${charmSource(room, whose)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;
 }
 
 /** Why an empty charm slot is locked, or undefined while it is open: the game locks the charm
- *  slots past the ones the gear gives, and the belt gives them ("Has 2 Charm Slots"). */
-export function slotLocked(slot: Slot, room: SlotRoom | null | undefined): string | undefined {
+ *  slots past the ones the gear gives (a belt's "Has 2 Charm Slots", "+1 Charm Slot" elsewhere). */
+export function slotLocked(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
   const n = charmNumber(slot);
   if (!room || !n || n <= room.charmSlots) return undefined;
-  if (room.charmSlots === 0) return "Locked: your belt gives no charm slots.";
-  const gear = room.build.gear;
-  const belt = gear.slots.Belt !== undefined ? gear.items[gear.slots.Belt] : undefined;
-  const line = belt?.lines.find((l) => /charm slots?$/i.test(l.text))?.text;
-  // The belt gives them all, or other gear adds to it ("+2 Charm Slots" on a helmet).
-  const fromBelt = line ? Number(line.match(/\d+/)?.[0] ?? 0) : 0;
-  if (line && fromBelt === room.charmSlots) return `Locked: your belt gives ${charmCount(room.charmSlots)} (its "${line}" line).`;
-  if (line) return `Locked: your gear gives ${charmCount(room.charmSlots)} (the belt's "${line}" and the rest from other gear).`;
-  return `Locked: your gear gives ${charmCount(room.charmSlots)}.`;
+  return `Locked: ${charmSource(room, whose)}.`;
 }
 
 /** Whether an item can be put in `slot` now: the third ring only while a passive opens it, Charm 4

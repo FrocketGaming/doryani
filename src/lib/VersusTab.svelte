@@ -108,7 +108,7 @@
   });
   /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens,
    *  or a charm past what that side's gear gives or Path of Building counts. */
-  const idleIn = (side: "mine" | "theirs", slot: Slot) => slotIdle(slot, side === "mine" ? me : them);
+  const idleIn = (side: "mine" | "theirs", slot: Slot) => slotIdle(slot, side === "mine" ? me : them, side === "mine" ? "your" : "their");
   /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   const hoverPair = $derived.by(() => {
     const h = hover;
@@ -307,6 +307,7 @@
               names={f.names}
               set={f.set}
               room={f.room}
+              whose={f.side === "mine" ? "your" : "their"}
               selected={pinned}
               sockets={app.showSockets}
               traced={hover ? [hover.slot] : []}

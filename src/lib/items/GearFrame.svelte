@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, type SlotRoom, type SlotSpec } from "./util";
+  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, type SlotRoom, type SlotSpec, type Whose } from "./util";
 
   let {
     gear,
@@ -14,6 +14,7 @@
     selected = null,
     open,
     room,
+    whose = "your",
     traced = [],
     unmet = {},
     sockets = false,
@@ -33,6 +34,8 @@
      *  a passive opens it, and the second row of charms while the gear gives more than three
      *  charm slots; either is shown too while it holds an item (one that does nothing). */
     room?: SlotRoom | null;
+    /** Whose build this is, for the words on a slot that counts for nothing: "their" in Compare builds. */
+    whose?: Whose;
     traced?: Slot[];
     /** Unmet requirements by item id: marks the item. */
     unmet?: Record<string, string[]>;
@@ -90,8 +93,8 @@
         {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
       </div>
     {:else}
-      {@const idle = item ? slotIdle(spec.slot, room) : undefined}
-      {@const locked = item ? undefined : slotLocked(spec.slot, room)}
+      {@const idle = item ? slotIdle(spec.slot, room, whose) : undefined}
+      {@const locked = item ? undefined : slotLocked(spec.slot, room, whose)}
       {@const picture = locked ? LOCKED_CHARM_PICTURE : SLOT_PICTURE[spec.glyph]}
       <button
         class="slot"
