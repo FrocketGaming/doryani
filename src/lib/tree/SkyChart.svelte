@@ -81,7 +81,7 @@
   const C = {
     ink: "#ececee", ink2: "#b9b9c0", ink3: "#93939c", rule: "#232327",
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
-    set1: "#b48cf2", set2: "#3fcab4", set3: "#9ad35a", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#f3a96b",
+    set1: "#b48cf2", set2: "#3fcab4", set3: "#7fe07a", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#9ee6f0",
   };
   /** Color of your allocated passive by set (main tree gold, weapon sets their own). */
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : set === 3 ? C.set3 : C.gold);
@@ -445,7 +445,14 @@
     ctx.strokeStyle = "rgba(147,147,156,0.15)";
     ctx.stroke(faint);
     ctx.lineWidth = lw * 2.2;
-    other.forEach((p, i) => { ctx.strokeStyle = theirColor(i); ctx.stroke(p); });
+    // The compared build's weapon-set connections are dashed, so whose they are doesn't rest on
+    // color alone.
+    other.forEach((p, i) => {
+      ctx.strokeStyle = theirColor(i);
+      ctx.setLineDash(i > 0 ? [4, 3] : []);
+      ctx.stroke(p);
+    });
+    ctx.setLineDash([]);
     ctx.lineWidth = lw * 2.6;
     mine.forEach((p, i) => { ctx.strokeStyle = mineColor(i); ctx.stroke(p); });
     ctx.globalAlpha = 1;

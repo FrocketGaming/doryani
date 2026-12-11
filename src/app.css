@@ -24,10 +24,10 @@
   --theirs: #74b9f0;        /* the other build in a comparison (tree compare, Compare builds) */
   --set1: #b48cf2;          /* weapon set I passives */
   --set2: #3fcab4;          /* weapon set II passives */
-  --set3: #9ad35a;          /* weapon set III passives (the Master at Arms's Manifold Master) */
+  --set3: #7fe07a;          /* weapon set III passives (the Master at Arms's Manifold Master) */
   --theirs-set1: #ec8ee0;   /* the compared build's weapon set I passives */
   --theirs-set2: #c4d86a;   /* the compared build's weapon set II passives */
-  --theirs-set3: #f3a96b;   /* the compared build's weapon set III passives */
+  --theirs-set3: #9ee6f0;   /* the compared build's weapon set III passives */
   --good: #6fd08c;          /* a change for the better (comparisons); worse is --rose */
 
   /* Item rarity: game semantics, used only on item names and the rarity chip. */
@@ -72,10 +72,10 @@
   --theirs: #2768ad;
   --set1: #7347c0;
   --set2: #127265;
-  --set3: #4a6e12;
+  --set3: #336e14;
   --theirs-set1: #a63a95;
   --theirs-set2: #61700c;
-  --theirs-set3: #a3521a;
+  --theirs-set3: #1b6a86;
   --good: #1e7539;
 
   --r-normal: #4f5768;

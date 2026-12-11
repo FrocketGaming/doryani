@@ -24,8 +24,8 @@ colors:
   set2: "#3fcab4"
   theirs-set1: "#ec8ee0"
   theirs-set2: "#c4d86a"
-  set3: "#9ad35a"
-  theirs-set3: "#f3a96b"
+  set3: "#7fe07a"
+  theirs-set3: "#9ee6f0"
   r-normal: "#cfcfd4"
   r-magic: "#93a8ff"
   r-rare: "#ede08c"
@@ -59,8 +59,8 @@ colors:
   set2-light: "#127265"
   theirs-set1-light: "#a63a95"
   theirs-set2-light: "#61700c"
-  set3-light: "#4a6e12"
-  theirs-set3-light: "#a3521a"
+  set3-light: "#336e14"
+  theirs-set3-light: "#1b6a86"
   r-normal-light: "#4f5768"
   r-magic-light: "#3550c4"
   r-rare-light: "#7a6500"
@@ -269,7 +269,7 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
   - The game's "Corrupted" status: the Corrupted line in an item tooltip and the Corrupted chip when on.
 - **Better Green** (`good`): a change for the better to one of your figures: deltas beside figures in the Character panel, compare tables, the item card's edit effect, the passive tooltip's gain list. It appears nowhere else. Its opposite is always rose.
 - **Other Build Blue** (`theirs`): the other build in a comparison (tree compare, Compare builds): their passives, their name, their chips.
-- **Weapon set colors** (`set1` violet, `set2` teal, `set3` lime for the third set a passive gives; `theirs-set1`, `theirs-set2`, `theirs-set3` light orange for the compared build): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
+- **Weapon set colors** (`set1` violet, `set2` teal, `set3` lime for the third set a passive gives; `theirs-set1`, `theirs-set2`, `theirs-set3` ice blue for the compared build): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
 
 ### Neutral
 - **Sky** (`ground`): the tree's sky and the app background. Also the recessed tone inside panels: inputs, figure tiles, list items, most segmented tracks.
@@ -295,6 +295,8 @@ These come from the game and are not interface accents.
 **The Better and Worse Rule.** There are two cases in the code, and both end in rose. A change to one of your own figures, shown as a delta beside it or in a comparison, is `good` when better and `rose` when worse. The gain a candidate offers in a ranked list (a support, an anoint, a passive in the heatmap list or the planner, a mod in the trade search, the "power" line in the passive tooltip) is `gold`, and `rose` when it is a loss.
 
 **The Game Colors Rule.** Rarity, gem and attribute colors belong to game objects: names, dots, sockets and the game's own stat text. New work does not use them as interface accents.
+
+**The Whose Is It Rule.** On the tree, the compared build's weapon-set connections are dashed and yours are solid, so whose a set is never rests on color alone. A new weapon-set color stays clear of the others (at least 10 apart in CIEDE2000 within a theme) and of `gold`, `theirs` and `amber`, and reaches 4.5:1 as text on `panel-3`.
 
 ## Typography
 
