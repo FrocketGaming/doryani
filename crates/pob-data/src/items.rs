@@ -68,15 +68,32 @@ fn name_apart(group: Vec<(bool, u32, String, ItemBase)>) -> Vec<ItemBase> {
     shown.into_iter().zip(names).map(|(b, name)| ItemBase { name, ..b.3.clone() }).collect()
 }
 
+/// Item bases from the game's own files that upstream's data lacks (scripts/game-bases.mjs), in
+/// upstream's Bases shape. Only a name upstream doesn't have is taken from it, so upstream's own
+/// copy wins as soon as it exports a base. The engine adds the same bases to upstream's data.
+pub const GAME_BASES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/game-bases.lua"));
+
 fn bases(lua: &Lua, dir: &Path) -> Result<Vec<ItemBase>> {
     let mut found: Vec<(bool, u32, String, ItemBase)> = vec![];
+    let mut chunks: Vec<(String, Function)> = vec![];
     for file in lua_files(dir)? {
         let Value::Function(f) = eval(lua, &file)? else { continue };
-        let f: Function = f;
+        chunks.push((file.display().to_string(), f));
+    }
+    let upstream_files = chunks.len();
+    chunks.push(("data/game-bases.lua".into(), lua.load(GAME_BASES).set_name("data/game-bases.lua").eval().context("evaluating data/game-bases.lua")?));
+    let mut upstream_names: std::collections::HashSet<String> = Default::default();
+    for (i, (label, f)) in chunks.into_iter().enumerate() {
+        if i == upstream_files {
+            upstream_names = found.iter().map(|b| b.3.name.clone()).collect();
+        }
         let tbl = lua.create_table()?;
-        f.call::<()>(tbl.clone()).with_context(|| format!("running {}", file.display()))?;
+        f.call::<()>(tbl.clone()).with_context(|| format!("running {label}"))?;
         for (id, b) in tbl.pairs::<String, Table>().flatten() {
             let name = b.get::<Option<String>>("name")?.unwrap_or_else(|| id.clone());
+            if i >= upstream_files && upstream_names.contains(&name) {
+                continue;
+            }
             let hidden = b.get::<Option<bool>>("hidden")?.unwrap_or(false);
             let tags: Vec<String> = b
                 .get::<Option<Table>>("tags")?
@@ -113,6 +130,7 @@ fn bases(lua: &Lua, dir: &Path) -> Result<Vec<ItemBase>> {
                 } else {
                     None
                 },
+                game_id: id.trim_end_matches("#game").to_owned(),
             };
             found.push((hidden, level, id, base));
         }

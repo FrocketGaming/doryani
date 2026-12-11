@@ -48,6 +48,10 @@ pub struct ItemBase {
     /// Which of a rune's effects apply: "weapon", "armour" or "caster" (plus the item type).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rune_class: Option<String>,
+    /// The game's id for the base (upstream's key for it), which the extractor finds its picture by
+    /// when the game has since renamed it. Not saved: empty once read back from items.json.
+    #[serde(skip)]
+    pub game_id: String,
 }
 
 pub(super) fn is_zero_u32(v: &u32) -> bool {

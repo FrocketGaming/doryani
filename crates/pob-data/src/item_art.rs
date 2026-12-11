@@ -39,14 +39,20 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
         .filter_map(|r| Some((r.get("Id")?.as_str()?.to_owned(), r.get("DDSFile")?.as_str()?.to_owned())))
         .collect();
 
-    // name -> (dds, w, h). First row per name wins (later rows are alternates/variants).
+    // name -> (dds, w, h). First row per name wins (later rows are alternates/variants). By id too,
+    // for a base the game has renamed since upstream's data ("Iron Greatsword", now "Bastard Sword"),
+    // or one upstream names apart ("Shrine Sceptre (Purity of Ice)", "Energy Blade One Handed").
     let mut base_art: HashMap<String, (String, u32, u32)> = HashMap::new();
+    let mut id_art: HashMap<String, (String, u32, u32)> = HashMap::new();
     for r in table(dump, "baseitemtypes")? {
         let (Some(name), Some(vid)) = (r.get("Name").and_then(Value::as_str), id_of(&r, "ItemVisualIdentity")) else { continue };
         let Some(dds) = visuals.get(&vid) else { continue };
         let w = r.get("Width").and_then(Value::as_u64).unwrap_or(1) as u32;
         let h = r.get("Height").and_then(Value::as_u64).unwrap_or(1) as u32;
         base_art.entry(name.to_owned()).or_insert((dds.clone(), w, h));
+        if let Some(id) = r.get("Id").and_then(Value::as_str) {
+            id_art.insert(id.to_lowercase(), (dds.clone(), w, h));
+        }
     }
     let mut unique_art: HashMap<String, String> = HashMap::new();
     for r in table(dump, "uniquestashlayout")? {
@@ -114,7 +120,7 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
         }
     }
     for b in &items.bases {
-        if let Some((dds, w, h)) = base_art.get(&b.name) {
+        if let Some((dds, w, h)) = base_art.get(&b.name).or_else(|| id_art.get(&b.game_id.to_lowercase())) {
             if let Some(file) = emit(dds, *w, *h)? {
                 art.bases.insert(b.name.clone(), ArtRef { file, w: *w, h: *h });
             }
