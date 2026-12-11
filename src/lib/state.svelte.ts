@@ -595,7 +595,12 @@ class AppState {
     // On its own, the passive brings back only its own skill.
     const own = main.bring?.every((x) => x.includes(`source="Tree:${id}"`)) ?? true;
     const alone = await this.pobPreview(adding ? { addNodes: [id], ...(own ? main : {}) } : { removeNodes: [id], ...main });
-    if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone };
+    // Whether that had the main skill move as the click does: taken off on its own, the passive
+    // takes the main skill only if the main skill is its own; on the way to a passive whose skill
+    // comes back, it doesn't bring it.
+    const mainGroup = this.view.build.skills.groups.find((g) => g.id === this.view?.mainSkill);
+    const takesMain = mainGroup?.pob?.source === `Tree:${id}`;
+    if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone, aloneMoves: adding ? own : takesMain };
   }
 
   /** Point the tree and gear at a stat line's sources. */

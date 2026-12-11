@@ -423,6 +423,8 @@ export interface Preview {
   /** PoB's "what if" for the hovered passive on its own, when the click takes more than it
    *  (a path to it, or the passives that depend on it). */
   calcAlone?: Record<string, number> | null;
+  /** `calcAlone` has the main skill move as the whole click does (see `mainSkill`). */
+  aloneMoves?: boolean;
   /** The skill list as the click leaves it, for PoB's "what if" (which keeps the list as it is). */
   /** When the click takes away a passive's skill: the skill that would then be main, as its place
    *  (1-based) in the build's skill list now. */

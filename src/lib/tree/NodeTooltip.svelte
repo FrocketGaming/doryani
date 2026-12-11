@@ -363,7 +363,7 @@
       <span class="label">{on ? "Removing this passive alone changes" : "This passive alone changes"}</span>
       {#if alone.length}
         <ul>
-          {#if p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
+          {#if p?.mainSkill && p.aloneMoves}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each alone.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
