@@ -25,7 +25,8 @@
   });
 </script>
 
-<div class="tip" id="term-tip" popover="manual" bind:this={el} bind:offsetHeight={height} style:left="{pos.left}px" style:top="{pos.top}px" style:width="{WIDTH}px" role="tooltip">
+<!-- Opened from over the tree it wears the tree's night colors, as the tooltip it comes from does. -->
+<div class="tip" class:night={tip?.night} id="term-tip" popover="manual" bind:this={el} bind:offsetHeight={height} style:left="{pos.left}px" style:top="{pos.top}px" style:width="{WIDTH}px" role="tooltip">
   {#if tip}
     <p class="title">{tip.term.title}</p>
     <p class="text">{tip.term.text}</p>

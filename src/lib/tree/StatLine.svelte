@@ -22,8 +22,8 @@
 
 {#each parts as p}{#if p.tip && pinned}<button
       type="button" class="term" aria-describedby="term-tip"
-      onmouseenter={(e) => glossary.show(e, p.tip)} onmouseleave={() => glossary.hide()}
-      onfocus={(e) => glossary.show(e, p.tip)} onblur={() => glossary.hide()}>{p.text}</button>{:else if p.tip}<span class="term">{p.text}</span>{:else}{p.text}{/if}{/each}
+      onmouseenter={(e) => glossary.show(e, p.tip, { night: true })} onmouseleave={() => glossary.hide()}
+      onfocus={(e) => glossary.show(e, p.tip, { night: true })} onblur={() => glossary.hide()}>{p.text}</button>{:else if p.tip}<span class="term">{p.text}</span>{:else}{p.text}{/if}{/each}
 
 <style>
   .term { text-decoration: underline dotted; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
