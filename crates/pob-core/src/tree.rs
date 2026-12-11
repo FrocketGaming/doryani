@@ -254,6 +254,44 @@ pub struct Tree {
     pub data: TreeData,
     index: HashMap<NodeId, usize>,
     adj: Vec<Vec<usize>>,
+    gates: HashMap<NodeId, Gate>,
+}
+
+/// A passive a 1.0 choose-one passive decides (the Master at Arms's warbands): the 1.0 data puts
+/// each warband's passives (named in their icons: MasterAtArmsRedblade1…) and a "Select a Warband"
+/// placeholder in the same spots, linked to Lessons in War. In the game only the chosen warband's
+/// passives can be taken, and the placeholders never.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    Placeholder,
+    Member { choice: NodeId, variant: usize },
+}
+
+fn gates_of(nodes: &[Node]) -> HashMap<NodeId, Gate> {
+    let mut gates = HashMap::new();
+    for c in nodes.iter().filter(|c| c.choices.len() > 1) {
+        let names: Vec<String> = c.choices.iter().map(|v| v.name.to_lowercase()).collect();
+        let linked = |n: &Node| n.edges.iter().any(|e| e.to == c.id) || c.edges.iter().any(|e| e.to == n.id);
+        let members: Vec<(&Node, usize)> = nodes
+            .iter()
+            .filter(|n| n.ascendancy == c.ascendancy && linked(n))
+            .filter_map(|n| {
+                let file = n.icon.as_deref()?.rsplit('/').next()?.to_lowercase();
+                names.iter().position(|v| !v.is_empty() && file.contains(v.as_str())).map(|i| (n, i))
+            })
+            .collect();
+        for (n, i) in &members {
+            gates.insert(n.id, Gate::Member { choice: c.id, variant: *i });
+        }
+        for n in nodes {
+            if n.id != c.id && n.ascendancy == c.ascendancy && !gates.contains_key(&n.id)
+                && members.iter().any(|(m, _)| (m.x - n.x).hypot(m.y - n.y) < 4.0)
+            {
+                gates.insert(n.id, Gate::Placeholder);
+            }
+        }
+    }
+    gates
 }
 
 impl Tree {
@@ -276,7 +314,13 @@ impl Tree {
                 }
             }
         }
-        Self { data, index, adj }
+        let gates = gates_of(&data.nodes);
+        Self { data, index, adj, gates }
+    }
+
+    /// Whether a choose-one passive decides this passive, and how (see `Gate`).
+    pub fn gate(&self, id: NodeId) -> Option<Gate> {
+        self.gates.get(&id).copied()
     }
 
     pub fn from_json(json: &str) -> serde_json::Result<Self> {
