@@ -345,7 +345,7 @@
   {#if gainHere && gainHere.gain !== 0}
     <p class="power">{powerText(gainHere.gain, gainHere.becomes)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}{becomesText(gainHere.becomes)}, from Path of Building</span></p>
   {:else if lossHere && lossHere.loss !== 0}
-    <p class="power loss">{powerText(-lossHere.loss, lossHere.becomes)}<span> if removed{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}{becomesText(lossHere.becomes)}</span></p>
+    <p class="power loss">{powerText(-lossHere.loss, lossHere.becomes)}<span>{" if removed"}{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}{becomesText(lossHere.becomes)}</span></p>
   {/if}
 
   {#if pathDeltas.length}
