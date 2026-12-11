@@ -30,13 +30,18 @@ pub enum Slot {
     Charm1,
     Charm2,
     Charm3,
+    /// Charms 4 to 6, the second row a character with more than three charm slots fills.
+    /// Path of Building 0.25 has no such slots and counts at most three charms (`Build::worn`).
+    Charm4,
+    Charm5,
+    Charm6,
 }
 
 impl Slot {
-    pub const ALL: [Slot; 18] = [
+    pub const ALL: [Slot; 21] = [
         Slot::Weapon, Slot::Offhand, Slot::Helmet, Slot::BodyArmour, Slot::Gloves,
         Slot::Boots, Slot::Amulet, Slot::Ring1, Slot::Ring2, Slot::Ring3, Slot::Belt,
-        Slot::LifeFlask, Slot::ManaFlask, Slot::Charm1, Slot::Charm2, Slot::Charm3,
+        Slot::LifeFlask, Slot::ManaFlask, Slot::Charm1, Slot::Charm2, Slot::Charm3, Slot::Charm4, Slot::Charm5, Slot::Charm6,
         Slot::Weapon2, Slot::Offhand2,
     ];
 
@@ -60,6 +65,9 @@ impl Slot {
             Slot::Charm1 => "Charm 1",
             Slot::Charm2 => "Charm 2",
             Slot::Charm3 => "Charm 3",
+            Slot::Charm4 => "Charm 4",
+            Slot::Charm5 => "Charm 5",
+            Slot::Charm6 => "Charm 6",
             Slot::Helmet => "Helmet",
             Slot::BodyArmour => "Body Armour",
             Slot::Gloves => "Gloves",
@@ -78,7 +86,7 @@ impl Slot {
         match self {
             Slot::LifeFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Life"),
             Slot::ManaFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Mana"),
-            Slot::Charm1 | Slot::Charm2 | Slot::Charm3 => item_type == "Charm",
+            Slot::Charm1 | Slot::Charm2 | Slot::Charm3 | Slot::Charm4 | Slot::Charm5 | Slot::Charm6 => item_type == "Charm",
             Slot::Offhand2 => Slot::Offhand.accepts(base),
             Slot::Weapon2 => Slot::Weapon.accepts(base),
             Slot::Helmet => item_type == "Helmet",

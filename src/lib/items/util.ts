@@ -1,17 +1,19 @@
 // Helpers for the Items tab: the in-game inventory layout, art lookup, rarity colors,
 // and roll-range editing.
 
-import type { Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
+import type { Gear, Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
 
 export type Glyph = "weapon" | "offhand" | "helmet" | "body" | "gloves" | "boots" | "ring" | "amulet" | "belt" | "flask" | "manaflask" | "charm";
 
 /** The game's own picture for an empty slot, cut from its inventory panel (public/items/slots, by
- *  scripts/extract-item-art.mjs): the sword and shield is the game's for both hands. The game has
- *  none for a charm slot, which keeps its drawn outline. */
+ *  scripts/extract-item-art.mjs): the sword and shield is the game's for both hands, and a charm
+ *  slot is a cell of the game's charm strip. */
 export const SLOT_PICTURE: Partial<Record<Glyph, string>> = {
   weapon: "weapon", offhand: "weapon", helmet: "helmet", body: "body", gloves: "gloves", boots: "boots",
-  ring: "ring", amulet: "amulet", belt: "belt", flask: "lifeflask", manaflask: "manaflask",
+  ring: "ring", amulet: "amulet", belt: "belt", flask: "lifeflask", manaflask: "manaflask", charm: "charm",
 };
+/** A charm slot the gear doesn't unlock: the charm cell under the game's blocker. */
+export const LOCKED_CHARM_PICTURE = "charmlocked";
 
 /**
  * Slot rectangles in the in-game inventory, measured from the PoE2 character panel
@@ -32,9 +34,15 @@ const RECTS: Record<string, [number, number, number, number]> = {
   belt: [276, 392, 150, 86],
   boots: [446, 330, 150, 148],
   lifeFlask: [138, 492, 76, 128],
-  charm1: [242, 530, 64, 64],
-  charm2: [318, 530, 64, 64],
-  charm3: [394, 530, 64, 64],
+  // The charms, three across between the flasks, as the game's charm strip: one row, or two when
+  // the gear gives more than three charm slots (the game's 3 by 2 strip). The rows meet the
+  // flasks' top and bottom, so the first row stays put when the second comes and goes.
+  charm1: [248, 492, 60, 60],
+  charm2: [320, 492, 60, 60],
+  charm3: [392, 492, 60, 60],
+  charm4: [248, 560, 60, 60],
+  charm5: [320, 560, 60, 60],
+  charm6: [392, 560, 60, 60],
   manaFlask: [486, 492, 76, 128],
 };
 
@@ -53,6 +61,81 @@ export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
 
 /** What a ring in the third ring slot says while no passive opens that slot. */
 export const RING3_IDLE = "Does nothing: no passive opens the third ring slot (the Ritualist's Unfurled Finger).";
+
+/** What decides which of a build's slots count: whether a passive opens the third ring slot, the
+ *  charm slots its gear and passives give (as the game counts them, up to six), how many charms
+ *  Path of Building counts (up to three) and which charm slots those are, and the gear itself
+ *  (which charms are switched on, what the belt says). A build's view and a compared build's both
+ *  carry these. */
+export interface SlotRoom {
+  ring3Open: boolean;
+  charmSlots: number;
+  charmLimit: number;
+  charmsCounted: Slot[];
+  build: { gear: Gear };
+}
+
+/** A charm slot's place in the strip (1 to 6), or 0 for any other slot. */
+export const charmNumber = (slot: Slot) => (slot.startsWith("Charm") ? Number(slot.slice(5)) : 0);
+
+const charmCount = (n: number) => (n === 0 ? "no charm slots" : n === 1 ? "only one charm slot" : `only ${n} charm slots`);
+
+/** Whose build a slot is in, for the words that say why it counts for nothing: the open build's
+ *  ("your") or the compared one's ("their"). */
+export type Whose = "your" | "their";
+
+/** Where the charm slots come from, as words that follow "Locked: " or "Does nothing: ": no belt
+ *  worn, charms forbidden ("Cannot use Charms" on gear or a passive), the belt's own line when it
+ *  gives them all, or the gear as a whole when other gear adds to the belt. */
+function charmSource(room: SlotRoom, whose: Whose): string {
+  const gear = room.build.gear;
+  const belt = gear.slots.Belt !== undefined ? gear.items[gear.slots.Belt] : undefined;
+  const line = belt?.lines.find((l) => /charm slots?$/i.test(l.text))?.text;
+  const fromBelt = line ? Number(line.match(/\d+/)?.[0] ?? 0) : 0;
+  const slots = room.charmSlots;
+  if (slots === 0) {
+    if (!belt) return "no belt is worn, and the belt gives the charm slots";
+    if (fromBelt > 0) return `something on ${whose} gear or passives says ${whose === "your" ? "you" : "they"} cannot use charms`;
+    return `${whose} belt gives no charm slots`;
+  }
+  // The belt gives them all, or other gear adds to it ("+2 Charm Slots" on a helmet).
+  if (line && fromBelt === slots) return `${whose} belt gives ${charmCount(slots)} (its "${line}" line)`;
+  if (line) return `${whose} gear gives ${charmCount(slots)} (the belt's "${line}" and the rest from other gear)`;
+  return `${whose} gear gives ${charmCount(slots)}`;
+}
+
+/** Why the item in `slot` counts for nothing, or undefined while it counts: the third ring with no
+ *  passive to open it, or a charm Path of Building leaves out. Path of Building counts the first
+ *  charms that are switched on, in slot order, as many as the charm slots (at most three, and none
+ *  in Charm 4 to 6): which ones is `charmsCounted`, so a charm past the gear's charm slots can
+ *  still count when an earlier slot is empty. For a slot that holds an item. */
+export function slotIdle(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
+  if (!room) return undefined;
+  if (slot === "Ring3") return room.ring3Open ? undefined : RING3_IDLE;
+  const n = charmNumber(slot);
+  if (!n || room.charmsCounted.includes(slot)) return undefined;
+  if (n > 3) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
+  if (!room.build.gear.active?.includes(slot)) return "Does nothing: it's switched off, so Path of Building leaves it out.";
+  const slots = room.charmSlots;
+  if (slots === 0) return `Does nothing: ${charmSource(room, whose)}.`;
+  return `Does nothing: ${charmSource(room, whose)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;
+}
+
+/** Why an empty charm slot is locked, or undefined while it is open: the game locks the charm
+ *  slots past the ones the gear gives (a belt's "Has 2 Charm Slots", "+1 Charm Slot" elsewhere). */
+export function slotLocked(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
+  const n = charmNumber(slot);
+  if (!room || !n || n <= room.charmSlots) return undefined;
+  return `Locked: ${charmSource(room, whose)}.`;
+}
+
+/** Whether an item can be put in `slot` now: the third ring only while a passive opens it, Charm 4
+ *  to 6 only while the gear gives that many charm slots (Charm 1 to 3 always, as in Path of Building). */
+export function slotOpen(slot: Slot, room: SlotRoom | null | undefined): boolean {
+  if (slot === "Ring3") return !!room?.ring3Open;
+  const n = charmNumber(slot);
+  return n <= 3 || n <= (room?.charmSlots ?? 0);
+}
 
 
 export const SLOTS: SlotSpec[] = [
@@ -73,6 +156,9 @@ export const SLOTS: SlotSpec[] = [
   { slot: "Charm1", label: "Charm 1", glyph: "charm", rect: pct(RECTS.charm1) },
   { slot: "Charm2", label: "Charm 2", glyph: "charm", rect: pct(RECTS.charm2) },
   { slot: "Charm3", label: "Charm 3", glyph: "charm", rect: pct(RECTS.charm3) },
+  { slot: "Charm4", label: "Charm 4", glyph: "charm", rect: pct(RECTS.charm4) },
+  { slot: "Charm5", label: "Charm 5", glyph: "charm", rect: pct(RECTS.charm5) },
+  { slot: "Charm6", label: "Charm 6", glyph: "charm", rect: pct(RECTS.charm6) },
   { slot: "ManaFlask", label: "Mana Flask", glyph: "manaflask", rect: pct(RECTS.manaFlask) },
 ];
 /** An item type as a player knows it: the game data's own name for traps is "TrapTool". */
@@ -99,7 +185,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Weapon": case "Weapon2": return WEAPONS.has(t);
     case "LifeFlask": return t === "Flask" && base.subType === "Life";
     case "ManaFlask": return t === "Flask" && base.subType === "Mana";
-    case "Charm1": case "Charm2": case "Charm3": return t === "Charm";
+    case "Charm1": case "Charm2": case "Charm3": case "Charm4": case "Charm5": case "Charm6": return t === "Charm";
   }
 }
 

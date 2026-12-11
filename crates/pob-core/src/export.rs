@@ -36,6 +36,9 @@ pub fn pob_slot(slot: Slot) -> &'static str {
         Slot::Charm1 => "Charm 1",
         Slot::Charm2 => "Charm 2",
         Slot::Charm3 => "Charm 3",
+        Slot::Charm4 => "Charm 4",
+        Slot::Charm5 => "Charm 5",
+        Slot::Charm6 => "Charm 6",
     }
 }
 

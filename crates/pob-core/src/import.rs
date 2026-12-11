@@ -122,6 +122,9 @@ fn slot_of(name: &str) -> Option<Slot> {
         "Charm 1" => Slot::Charm1,
         "Charm 2" => Slot::Charm2,
         "Charm 3" => Slot::Charm3,
+        "Charm 4" => Slot::Charm4,
+        "Charm 5" => Slot::Charm5,
+        "Charm 6" => Slot::Charm6,
         _ => return None,
     })
 }

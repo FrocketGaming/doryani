@@ -4,7 +4,7 @@
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
   import { compare } from "./compare.svelte";
   import { spareJewels as spares } from "./itemSockets";
-  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, typeLabel } from "./util";
+  import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, slotLocked, typeLabel } from "./util";
 
   let { slot, jewel = null, onpaste, onclear }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void; onclear?: () => void } = $props();
 
@@ -36,6 +36,8 @@
     const id = slot ? app.view?.build.gear.slots[slot] : undefined;
     return id !== undefined ? app.view?.items[id]?.name : undefined;
   });
+  /** Why the picked empty charm slot is locked (the game locks the ones the gear doesn't give). */
+  const locked = $derived(slot && worn === undefined ? slotLocked(slot, app.view) : undefined);
   const socket = $derived(jewel ? app.jewelSockets.find((s) => JSON.stringify(s.target) === JSON.stringify(jewel)) : undefined);
   const socketName = $derived(jewel ? (socket?.label ?? "Jewel socket") : "");
   /** The jewel in the picked socket (Back from a socketed jewel lands here with the socket full). */
@@ -219,6 +221,7 @@
       <p class="label" tabindex="-1">{jewel ? `${socketName} · ${held ? `holding ${held}` : "empty"}` : slot ? `${slotLabel(slot)} · ${worn ? `wearing ${worn}` : "empty"}` : "No item selected"}</p>
       {#if (slot || jewel) && onclear}<button class="link back" onclick={onclear}>Show bases for every slot</button>{/if}
     </div>
+    {#if locked}<p class="locked-note">{locked}</p>{/if}
     {#if spareJewels.length}
       <div class="spare-jewels">
         <span>Socket a jewel you have:</span>
@@ -337,6 +340,8 @@
   .lead { margin: 4px 0 12px; color: var(--ink-2); }
   .where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
   .where .label { margin: 0; }
+  /* Why the picked charm slot is locked, in plain words, as the item card's note on an item that does nothing. */
+  .locked-note { margin: 4px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
   .where .back { font-size: var(--t-sm); font-weight: 400; color: var(--ink-2); }
   .where .back:hover { color: var(--ink); }
   .link { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

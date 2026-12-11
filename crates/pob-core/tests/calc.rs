@@ -169,3 +169,80 @@ fn the_third_ring_counts_only_with_its_passive() {
     assert!(back.gear.slots.contains_key(&Slot::Ring3), "read back into Ring 3, not set aside");
     assert!(back.gear.other_slots.is_empty());
 }
+
+/// Path of Exile 2 1.0 lets a character wear up to six charms: Charm 4 to 6 are written out by
+/// Path of Building's names and read back into their slots, switched on as they were. The charm
+/// slots are the gear's "Has N Charm Slots" and "+N Charm Slots" added up; Path of Building counts
+/// at most three charms and has no Charm 4 to 6, so those are not worn (#570).
+#[test]
+fn six_charms_round_trip_and_count_as_path_of_building_does() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Huntress").unwrap();
+    let line = |text: &str| ModLine { text: text.into(), kind: LineKind::Implicit, mod_id: None };
+    let mut belt = Item::new(b.gear.alloc_id(), it.base("Rawhide Belt").unwrap(), Rarity::Rare);
+    belt.lines = vec![line("Has 3 Charm Slots")];
+    b.gear.slots.insert(Slot::Belt, belt.id);
+    b.gear.items.insert(belt.id, belt);
+    assert_eq!((b.charm_slots(&t), b.charm_limit(&t)), (3, 3));
+    let mut helmet = Item::new(b.gear.alloc_id(), it.base("Rusted Greathelm").unwrap(), Rarity::Rare);
+    helmet.lines = vec![ModLine { text: "+2 Charm Slots".into(), kind: LineKind::Explicit, mod_id: None }];
+    let helmet_id = helmet.id;
+    b.gear.slots.insert(Slot::Helmet, helmet.id);
+    b.gear.items.insert(helmet.id, helmet);
+    assert_eq!((b.charm_slots(&t), b.charm_limit(&t)), (5, 3), "five slots in game, three counted by Path of Building");
+
+    let charm = it.data.bases.iter().find(|x| x.item_type == "Charm").expect("a charm base");
+    let charms = [Slot::Charm1, Slot::Charm2, Slot::Charm3, Slot::Charm4, Slot::Charm5, Slot::Charm6];
+    for slot in charms {
+        let c = Item::new(b.gear.alloc_id(), charm, Rarity::Normal);
+        assert!(slot.accepts(charm));
+        b.gear.slots.insert(slot, c.id);
+        b.gear.items.insert(c.id, c);
+    }
+    let worn: Vec<Slot> = b.worn(&t).map(|(s, _)| s).filter(|s| charms.contains(s)).collect();
+    assert_eq!(worn, charms[..3], "Charm 4 to 6 aren't worn: Path of Building has no such slots");
+
+    b.gear.active.extend([Slot::Charm4, Slot::Charm6]);
+    let xml = pob_core::export::export_xml(&b, &t, None);
+    for n in 4..=6 {
+        assert!(xml.contains(&format!(r#"<Slot name="Charm {n}""#)), "written out as Path of Building's Charm {n}");
+    }
+    let g = pob_core::skills::Gems::from_json(pob_bundle::SKILLS_JSON).unwrap();
+    let (back, _) = pob_core::import::import_xml(&xml, &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    for slot in charms {
+        assert!(back.gear.slots.contains_key(&slot), "{slot:?} read back into its slot, not set aside");
+    }
+    assert!(back.gear.other_slots.is_empty());
+    let active = &back.gear.active;
+    assert!(active.contains(&Slot::Charm4) && active.contains(&Slot::Charm6) && !active.contains(&Slot::Charm5));
+
+    b.gear.items.get_mut(&helmet_id).unwrap().lines.push(line("Cannot use Charms"));
+    assert_eq!(b.charm_slots(&t), 0);
+}
+
+/// Path of Building counts the first `charm_limit` switched-on charms in slot order, not the
+/// charms in the first `charm_limit` slots: an empty or switched-off slot is skipped, so with one
+/// charm slot and Charm 1 empty the charm in Charm 2 counts (#570).
+#[test]
+fn charms_counted_follow_switched_on_charms_in_slot_order() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Huntress").unwrap();
+    let mut belt = Item::new(b.gear.alloc_id(), it.base("Rawhide Belt").unwrap(), Rarity::Rare);
+    belt.lines = vec![ModLine { text: "Has 1 Charm Slot".into(), kind: LineKind::Implicit, mod_id: None }];
+    b.gear.slots.insert(Slot::Belt, belt.id);
+    b.gear.items.insert(belt.id, belt);
+    let charm = it.data.bases.iter().find(|x| x.item_type == "Charm").unwrap();
+    for slot in [Slot::Charm2, Slot::Charm3] {
+        let c = Item::new(b.gear.alloc_id(), charm, Rarity::Normal);
+        b.gear.slots.insert(slot, c.id);
+        b.gear.items.insert(c.id, c);
+        b.gear.active.insert(slot);
+    }
+    assert_eq!(b.charms_counted(&t), [Slot::Charm2], "Charm 1 is empty: the charm in Charm 2 takes the one slot");
+    b.gear.active.remove(&Slot::Charm2);
+    assert_eq!(b.charms_counted(&t), [Slot::Charm3], "Charm 2 switched off: Charm 3 counts");
+    b.gear.active.clear();
+    assert!(b.charms_counted(&t).is_empty(), "switched-off charms count for nothing");
+}
