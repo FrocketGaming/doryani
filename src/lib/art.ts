@@ -100,8 +100,9 @@ export class TreeArt {
     art.sheets.forEach(async (s, i) => {
       try {
         const [lit, dim] = await Promise.all([
-          loadImage(`${art.base}/${s.file}`),
-          loadImage(`${art.base}/${s.dimFile}`),
+          // Readable, so a passive's color can be read from its icon (`iconTint`) on a synced set's art too.
+          loadImage(`${art.base}/${s.file}`, true),
+          loadImage(`${art.base}/${s.dimFile}`, true),
         ]);
         const crops = new Map(Object.entries(CROP).flatMap(([path, k]) => {
           const hit = art.icons[path];
@@ -171,8 +172,8 @@ export class TreeArt {
     try {
       px = g.getImageData(0, 0, n, n).data;
     } catch (e) {
-      // Unreadable art (a sheet from another origin without CORS): the caller falls back to the
-      // rarity color, and the miss is kept, so the tree's drawing never stops on it.
+      // Unreadable art (a sheet from another origin without CORS): the caller falls back to its
+      // own color (a jewel's rarity, a passive's ink), and the miss is kept, so the tree's drawing never stops on it.
       console.warn(`[doryani] ${what} color unreadable:`, e);
       this.tints.set(key, null);
       return null;
