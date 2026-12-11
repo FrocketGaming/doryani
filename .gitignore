@@ -10,3 +10,14 @@ data/UPDATE-REPORT.md
 parity/REPORT.md
 parity/roundtrip/
 /src-tauri/pob
+
+# Local files: the OS, editors, logs, secrets and Claude Code's own settings
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+.vscode/
+.idea/
+.claude/settings.local.json
+.claude/worktrees/
