@@ -8,6 +8,7 @@
 use anyhow::{Context, Result};
 use image::imageops;
 use pob_core::items::{ArtRef, ItemArt, ItemData};
+use pob_core::skills::GemDef;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -32,8 +33,8 @@ fn slug(dds: &str) -> String {
         .replace(['/', ' '], "-")
 }
 
-/// `gems`: every gem's name, matched to the game's gem items (both are named after the gem).
-pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Path) -> Result<()> {
+/// `gems`: every gem, matched to the game's gem item by its game id, else by name.
+pub fn convert(items: &mut ItemData, gems: &[GemDef], dump: &Path, web_root: &Path) -> Result<()> {
     let visuals: HashMap<String, String> = table(dump, "itemvisualidentity")?
         .iter()
         .filter_map(|r| Some((r.get("Id")?.as_str()?.to_owned(), r.get("DDSFile")?.as_str()?.to_owned())))
@@ -112,10 +113,12 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
             }
         }
     }
-    for name in gems {
-        if let Some((dds, w, h)) = base_art.get(name) {
+    // By the game's id first: the game names some gem items apart from Path of Building
+    // ("Ambrosia I" for its "Ambrosia").
+    for g in gems {
+        if let Some((dds, w, h)) = id_art.get(&g.game_id.to_lowercase()).or_else(|| base_art.get(&g.name)) {
             if let Some(file) = emit(dds, *w, *h)? {
-                art.gems.insert(name.clone(), ArtRef { file, w: *w, h: *h });
+                art.gems.insert(g.name.clone(), ArtRef { file, w: *w, h: *h });
             }
         }
     }

@@ -479,7 +479,7 @@ pub fn extract_items(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
 }
 
 /// Item and gem pictures from a game dump made by scripts/extract-item-art.mjs.
-pub fn add_item_art(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Path) -> Result<()> {
+pub fn add_item_art(items: &mut ItemData, gems: &[pob_core::skills::GemDef], dump: &Path, web_root: &Path) -> Result<()> {
     item_art::convert(items, gems, dump, web_root)
 }
 

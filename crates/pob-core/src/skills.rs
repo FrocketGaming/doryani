@@ -95,6 +95,11 @@ pub struct GemDef {
     /// Granted-effect id (stable key, e.g. "IceNovaPlayer").
     pub id: String,
     pub name: String,
+    /// The game's id for the gem item ("Metadata/Items/Gem/SupportGemAmbrosia"), which its
+    /// picture is found by: the game names the item apart from Path of Building at times
+    /// ("Ambrosia I" for "Ambrosia"). Only the extractor needs it, so it is not written out.
+    #[serde(skip)]
+    pub game_id: String,
     pub support: bool,
     /// "Spell", "Attack", "Buff", "Minion", "Support", …
     pub gem_type: String,

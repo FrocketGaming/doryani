@@ -93,7 +93,6 @@ fn main() -> Result<()> {
     // Items and gems are only ever "current" upstream: one copy, tagged with the latest tree version.
     let mut item_data = extract_items(&lua, &src, &latest)?;
     let skill_data = extract_skills(&src, &latest)?;
-    let gem_names: Vec<String> = skill_data.gems.iter().map(|g| g.name.clone()).collect();
     // Item art from a game dump made by scripts/extract-item-art.mjs (your own PoE2 install).
     // Defaults to .cache/poe2-dump. Without a dump, the index already in items.json is kept (the
     // pictures it points at are committed in public/items), so a plain `npm run extract` never
@@ -102,7 +101,7 @@ fn main() -> Result<()> {
     let dump = dump.map(PathBuf::from).or_else(|| Some(PathBuf::from(".cache/poe2-dump")).filter(|p| p.join("tables").exists()));
     match &dump {
         Some(d) => {
-            add_item_art(&mut item_data, &gem_names, d, &web_root)?;
+            add_item_art(&mut item_data, &skill_data.gems, d, &web_root)?;
             match add_slot_art(d, &web_root)? {
                 0 => println!("  note: the game dump has no inventory panel art; the empty gear slot pictures were kept."),
                 n => println!("  slot art: {n} empty gear slot pictures"),
