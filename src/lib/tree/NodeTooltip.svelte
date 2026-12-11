@@ -206,9 +206,12 @@
     let why = "";
     if (first && !second) {
       const path = pathOf(first.kind), left = first.left;
+      // With a weapon set chosen, a keystone or socket still takes main tree points: say so, or
+      // "3 left" reads as the set's own points beside its meter.
+      const mainTree = first.kind === "passive" && p.notInSets;
       why = left < 0 ? `${path} for this path and the ${-left} you are already over`
-        : left > 0 ? `it needs ${path} and you have only ${left} left`
-        : "you have none left";
+        : left > 0 ? `it needs ${path} and you have only ${mainTree ? pointsOf(left, "main tree") : left} left`
+        : mainTree ? "you have no main tree points left" : "you have none left";
     } else if (second) {
       const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : `are already ${pointsOf(-s.left, s.kind)} over`);
       // "have only 1 passive point left and no ascendancy points left": the verb is said once.
