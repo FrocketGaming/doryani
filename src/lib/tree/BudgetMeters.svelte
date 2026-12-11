@@ -60,7 +60,8 @@
   .ghost.add { background: var(--amber); }
   .ghost.rm { background: var(--rose); opacity: 0.8; }
   .meter.over .ghost.add { background: var(--rose); }
-  .meter.ws { width: 86px; }
+  /* Wide enough for "Set III" beside "24 / 24". */
+  .meter.ws { width: 84px; }
   .meter.s1 .fill { background: var(--set1); }
   .meter.s2 .fill { background: var(--set2); }
   .meter.s3 .fill { background: var(--set3); }
