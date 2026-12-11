@@ -285,7 +285,7 @@
       {/if}
       {#if switchSlot}
         <div class="switch-row">
-          <p class="idle-note">{idle ?? "Switched on: Path of Building counts it."}</p>
+          <p class="idle-note">{!idle ? "Switched on: Path of Building counts it." : switchedOn ? `Switched on, but it ${idle.replace(/^Does/, "does")}` : idle}</p>
           <button class="switch-btn" onclick={() => app.itemOp(api.setSlotActive(switchSlot, !switchedOn))}>{switchedOn ? "Switch off" : "Switch on"}</button>
         </div>
       {:else if idle}<p class="idle-note">{idle}</p>{/if}

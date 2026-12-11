@@ -151,8 +151,8 @@
             class:on
             role="switch"
             aria-checked={on}
-            aria-label="Count {names[item.id] ?? spec.label} ({spec.label})"
-            title={on ? "On: Path of Building counts it. Click to switch it off." : "Off: Path of Building leaves it out. Click to switch it on."}
+            aria-label="Count {names[item.id] ?? spec.label} ({spec.label}){on && idle ? `. On, but it ${idle.replace(/^Does/, 'does')}` : ''}"
+            title={on && idle ? `On, but it ${idle.replace(/^Does/, "does")} Click to switch it off.` : on ? "On: Path of Building counts it. Click to switch it off." : "Off: Path of Building leaves it out. Click to switch it on."}
             onclick={() => onswitch(spec.slot, !on)}
           ><i></i></button>
         </span>
@@ -230,8 +230,9 @@
      a ground ring so it reads over any art in either theme, in a 22px by 14px button: no bigger, so the middle of a 32px charm cell still opens the charm. */
   .switch-place { position: absolute; pointer-events: none; z-index: 2; }
   .switch {
-    position: absolute; right: 1px; bottom: 1px; display: grid; place-items: center;
-    width: 22px; height: 14px; padding: 0; pointer-events: auto; cursor: pointer;
+    position: absolute; right: 0; bottom: 0; display: grid; place-items: center;
+    /* Never past the middle of the cell, which opens the item: a cell shrinks with its panel. */
+    width: min(22px, 70%); height: min(14px, 44%); padding: 0; pointer-events: auto; cursor: pointer;
     border: 0; border-radius: var(--r-sm); background: transparent;
   }
   .switch i {
