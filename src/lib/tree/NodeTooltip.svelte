@@ -443,8 +443,8 @@
         <span class="meta">Allocated by an item, not by passive points.</span>
       {:else if p.notInSets}
         <!-- Where clicks allocate is a weapon set, which can't take this kind of passive (#538). -->
-        <span class="rose">Not in a weapon set</span>
-        <span class="meta">{n.kind === "keystone" ? "Keystones" : "Jewel sockets"} go on the main tree only: choose {MODES[0]} at the bottom left of the tree to allocate this.</span>
+        <span class="rose">Main tree only</span>
+        <span class="meta">{n.kind === "keystone" ? "Keystones" : "Jewel sockets"} can't go in a weapon set: choose {MODES[0]} at the bottom left of the tree to allocate this.</span>
       {:else if p.reachIn != null}
         <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}
