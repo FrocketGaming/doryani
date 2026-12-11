@@ -261,6 +261,7 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
             calculated: true,
             game_text: None,
             art: None,
+            game_types: vec![],
         });
     }
     out.sort_by(|a, b| a.support.cmp(&b.support).then(a.name.cmp(&b.name)).then(a.id.cmp(&b.id)));

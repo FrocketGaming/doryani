@@ -285,7 +285,16 @@ function extract(game) {
     }
   }
 
-  writeFileSync(GAME_GEMS, `${JSON.stringify({ source: "Path of Exile 2 game files", gems })}\n`);
+  // The game's types of the skills Path of Building has: its types are older, and the game's 1.0
+  // supports ask for some its skills don't have yet ("Hit"). Doryani matches the game's supports
+  // against these (GemDef::game_types).
+  const skillTypes = {};
+  for (const g of pob) {
+    if (g.support) continue;
+    const types = ids(active.get(granted.get(g.id)?.ActiveSkill?.Id)?.ActiveSkillTypes).sort();
+    if (types.length) skillTypes[g.id] = types;
+  }
+  writeFileSync(GAME_GEMS, `${JSON.stringify({ source: "Path of Exile 2 game files", gems, skillTypes })}\n`);
   const n = (f) => gems.filter(f).length;
   console.log(
     `  ${gems.length} gems Path of Building lacks: ${n((g) => !g.support && !g.granted)} skills, ${n((g) => g.support)} supports, ${n((g) => g.granted)} granted skills; ${pictures} pictures.` +
