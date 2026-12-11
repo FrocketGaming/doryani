@@ -420,8 +420,8 @@
     // Connections, batched by state. While tracing, everything but the figure recedes.
     const base = new Path2D(), amber = new Path2D(), rose = new Path2D();
     // Yours by set (main, I, II) and theirs by set, so each weapon set reads as its own path.
-    const mine = [new Path2D(), new Path2D(), new Path2D()];
-    const other = [new Path2D(), new Path2D(), new Path2D()];
+    const mine = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const other = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     const faint = new Path2D();
     for (const s of segs) {
       const aIn = alloc.has(s.a), bIn = alloc.has(s.b);
