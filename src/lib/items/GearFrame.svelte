@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, SLOT_PICTURE, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
+  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, type SlotRoom, type SlotSpec, type Whose } from "./util";
 
   let {
     gear,
@@ -13,7 +13,8 @@
     set = 0,
     selected = null,
     open,
-    ring3 = false,
+    room,
+    whose = "your",
     traced = [],
     unmet = {},
     sockets = false,
@@ -29,9 +30,12 @@
     selected?: Slot | null;
     /** Whether the off hand of set I and II can hold anything, when the build's passives decide it. */
     open?: boolean[];
-    /** Whether a passive opens the third ring slot. Without it the slot is shown only while it
-     *  holds a ring (one that does nothing, as in Path of Building). */
-    ring3?: boolean;
+    /** Which slots count: the third ring and the charm slots. The third ring slot is shown while
+     *  a passive opens it, and the second row of charms while the gear gives more than three
+     *  charm slots; either is shown too while it holds an item (one that does nothing). */
+    room?: SlotRoom | null;
+    /** Whose build this is, for the words on a slot that counts for nothing: "their" in Compare builds. */
+    whose?: Whose;
     traced?: Slot[];
     /** Unmet requirements by item id: marks the item. */
     unmet?: Record<string, string[]>;
@@ -44,8 +48,13 @@
     onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
   } = $props();
 
-  const ring3Shown = $derived(ring3 || gear?.slots.Ring3 !== undefined);
-  const shown = $derived(SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown)));
+  const ring3Shown = $derived(slotOpen("Ring3", room) || gear?.slots.Ring3 !== undefined);
+  // The charm strip's second row comes as a whole, as the game's 3 by 2 strip.
+  const row2 = ["Charm4", "Charm5", "Charm6"] as const;
+  const charmRow2Shown = $derived(row2.some((s) => slotOpen(s, room) || gear?.slots[s] !== undefined));
+  const shown = $derived(
+    SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown) && (charmNumber(s.slot) < 4 || charmRow2Shown)),
+  );
   const itemIn = (s: Slot) => {
     const id = gear?.slots[s];
     return id !== undefined ? gear?.items[id] : undefined;
@@ -84,6 +93,9 @@
         {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
       </div>
     {:else}
+      {@const idle = item ? slotIdle(spec.slot, room, whose) : undefined}
+      {@const locked = item ? undefined : slotLocked(spec.slot, room, whose)}
+      {@const picture = locked ? LOCKED_CHARM_PICTURE : SLOT_PICTURE[spec.glyph]}
       <button
         class="slot"
         data-slot={spec.slot}
@@ -91,15 +103,14 @@
         class:selected={selected === spec.slot}
         class:traced={traced.includes(spec.slot)}
         class:suggested={!!item && isSuggested(item)}
-        class:idle={spec.slot === "Ring3" && !ring3}
-        title={spec.slot === "Ring3" && !ring3
-          ? "No passive opens the third ring slot, so this ring does nothing"
-          : item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined}
+        class:idle={!!idle}
+        class:locked={!!locked}
+        title={idle ?? locked ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
         style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
-        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{spec.slot === 'Ring3' && !ring3 ? ', does nothing: no passive opens this slot' : ''}"
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{idle || locked ? `. ${idle ?? locked}` : ''}"
         aria-pressed={selected === spec.slot}
       >
         {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
@@ -108,8 +119,8 @@
         {:else if item}
           <span class="glyph filled-glyph"><SlotGlyph glyph={spec.glyph} /></span>
           <span class="noart">{names[item.id]}</span>
-        {:else if SLOT_PICTURE[spec.glyph]}
-          <img class="empty-pic" src="/items/slots/{SLOT_PICTURE[spec.glyph]}.webp" alt="" draggable="false" />
+        {:else if picture}
+          <img class="empty-pic" src="/items/slots/{picture}.webp" alt="" draggable="false" />
         {:else}
           <span class="glyph"><SlotGlyph glyph={spec.glyph} /></span>
         {/if}
@@ -160,7 +171,8 @@
   .slot.selected { border-color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ink-3); }
   .slot.blocked { cursor: not-allowed; border-style: dashed; }
   .slot.blocked img { opacity: 0.22; filter: grayscale(1); }
-  /* A ring left in the third ring slot with no passive to open it: there, but counting for nothing. */
+  /* An item that counts for nothing: a ring in the third ring slot with no passive to open it, or a
+     charm Path of Building leaves out. */
   .slot.idle { border-style: dashed; }
   .slot.idle img, .slot.idle .glyph, .slot.idle .noart { opacity: 0.45; filter: grayscale(1); }
   .slot.traced { border-color: var(--amber); background: radial-gradient(ellipse at 50% 40%, var(--amber-wash), var(--ground) 80%); }
@@ -176,6 +188,9 @@
     mix-blend-mode: screen; opacity: 0.5;
   }
   :global(:root[data-theme="light"]) .slot img.empty-pic { mix-blend-mode: multiply; opacity: 0.4; }
+  /* The charm cell is a texture all over, not a shape: at 0.4 it darkens the whole light recess
+     into a gray block, so it is kept faint there. */
+  :global(:root[data-theme="light"]) .slot img.empty-pic[src$="/charm.webp"] { opacity: 0.15; }
   /* Strong enough to tell which slot is which when it is empty (3:1 against the slot). */
   .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.8; }
   .filled-glyph { opacity: 0.9; color: var(--rc); }

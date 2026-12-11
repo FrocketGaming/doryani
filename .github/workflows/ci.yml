@@ -43,6 +43,9 @@ jobs:
       - name: Skill suggestion rules
         run: node --experimental-strip-types --test scripts/suggest.test.mjs
 
+      - name: Game keywords in passive tooltips
+        run: node --experimental-strip-types --test scripts/keywords.test.mjs
+
       - name: Frontend types
         run: npm run check
 

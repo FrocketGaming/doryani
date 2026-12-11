@@ -9,7 +9,7 @@
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
   import { itemSocket } from "./itemSockets";
-  import { RING3_IDLE, SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotLabel, statTemplate, typeLabel } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotLabel, slotOpen, statTemplate, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -44,8 +44,8 @@
     return `Socketed in ${slotLabel(at.slot)}${sockets > 1 ? `, socket ${at.n}` : ""}`;
   });
   const openSockets = $derived(isJewel && !jewelAt ? app.jewelSockets.filter((s) => s.item === null && s.allocated) : []);
-  // The third ring slot is offered only while a passive opens it.
-  const fits = $derived(base ? SLOTS.filter((s) => (s.slot !== "Ring3" || !!app.view?.ring3Open) && slotAccepts(s.slot, base)) : []);
+  // The third ring slot is offered only while a passive opens it, Charm 4 to 6 only while the gear gives that many charm slots.
+  const fits = $derived(base ? SLOTS.filter((s) => slotOpen(s.slot, app.view) && slotAccepts(s.slot, base)) : []);
   const art = $derived(itemArt(app.itemData, item));
   const isUnique = $derived(item.rarity === "Unique");
   // Amulets can be anointed with a notable: an enchant line, "Allocates <notable>".
@@ -61,8 +61,9 @@
 
   // Stat index totals, to show each line's share of what the build has.
   const totals = $derived(new Map((app.view?.stats ?? []).flatMap((g) => g.lines).map((l) => [l.template, l])));
-  // A ring in a third ring slot no passive opens counts for nothing, so it has no share of any total.
-  const idle = $derived(slot === "Ring3" && !app.view?.ring3Open);
+  // A ring in a third ring slot no passive opens, or a charm in a slot that doesn't count, counts
+  // for nothing, so it has no share of any total.
+  const idle = $derived(slot ? slotIdle(slot, app.view) : undefined);
   function share(text: string): { pct: number; total: string } | null {
     if (idle) return null;
     const row = totals.get(statTemplate(text));
@@ -85,7 +86,7 @@
   /** Why a line has no share, for the mark that stands in its place. */
   function noShare(text: string, local: boolean): string {
     if (local) return "Changes this item's own stats above, so it has no part of a build total";
-    if (idle) return RING3_IDLE;
+    if (idle) return idle;
     const row = totals.get(statTemplate(text));
     return row && row.sources.length < 2 ? "Nothing else in your build gives this stat" : "Your build has no total for this stat";
   }
@@ -278,7 +279,7 @@
       {#if app.view?.calc.unmet[item.id]}
         <p class="unmet">Requirements not met: {app.view.calc.unmet[item.id].join("; ")}</p>
       {/if}
-      {#if idle}<p class="idle-note">{RING3_IDLE}</p>{/if}
+      {#if idle}<p class="idle-note">{idle}</p>{/if}
       <div class="chips">
         <label class="chip"><span>Item level</span><input type="number" min="1" max="100" value={item.itemLevel} onchange={(e) => save({ ...item, itemLevel: num(e, 1, 100) })} /></label>
         <label class="chip"><span>Quality</span><input type="number" min="0" max="30" value={item.quality} onchange={(e) => save({ ...item, quality: num(e, 0, 30) })} /><span>%</span></label>
@@ -312,7 +313,8 @@
             <Scale size={14} strokeWidth={1.8} />Compare
           </button>
         {/if}
-        {#each fits.slice(0, 3) as s}
+        <!-- A charm can go in any charm slot the gear gives (up to six); other items offer their first three places. -->
+        {#each glyph === "charm" ? fits : fits.slice(0, 3) as s}
           <button onclick={() => app.itemOp(api.equip(item.id, s.slot))}>Equip {fits.length > 1 ? s.label : ""}</button>
         {/each}
       {/if}

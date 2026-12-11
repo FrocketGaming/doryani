@@ -4,6 +4,7 @@
 mod build_planner;
 mod calcs;
 mod collect;
+mod game_bases;
 mod gem_text;
 mod power;
 mod preview;
@@ -13,6 +14,7 @@ mod trade_query;
 pub(crate) use build_planner::BUILD_PLANNER;
 pub(crate) use calcs::CALCS;
 pub(crate) use collect::COLLECT;
+pub(crate) use game_bases::{ADD_GAME_BASES, GAME_BASES};
 pub(crate) use gem_text::GEM_TEXT;
 pub(crate) use power::{POWER, SKILL_POWER, SUPPORT_POWER};
 pub(crate) use preview::PREVIEW;

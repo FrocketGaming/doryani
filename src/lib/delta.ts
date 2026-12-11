@@ -2,7 +2,7 @@
 // ("15% increased X" ×3 → template "#% increased X", values [45]). Used for click previews
 // on the tree (a path of nodes) and on items (mod lines being added, removed or re-rolled).
 
-import { nodeView, type TreeNode } from "./api";
+import { nodeView, type TreeNode, type Who } from "./api";
 
 const NUM = /\d+(?:\.\d+)?/g;
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(2)));
@@ -37,13 +37,13 @@ export function sumLines(lines: string[]): Delta[] {
 export function sumGrants(
   ids: number[],
   byId: Map<number, TreeNode>,
-  asc: string | null,
+  who: Who,
   choices: Record<string, number>,
 ): Delta[] {
   const lines: string[] = [];
   for (const id of ids) {
     const n = byId.get(id);
-    if (n) lines.push(...nodeView(n, asc, choices[id]).stats);
+    if (n) lines.push(...nodeView(n, who, choices[id]).stats);
   }
   return sumLines(lines);
 }

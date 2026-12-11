@@ -46,7 +46,7 @@ On the Build tab, a panel at the left shows your gear, your jewels and every ski
 
 ### Learn the terms as you go
 
-Game terms are underlined wherever the game's own text appears. Hover one for what it means in plain words, with your build's own number where there is one. **Settings** (the gear at the top right) switches it off.
+Game terms are underlined wherever the game's own text appears. Hover one for what it means in plain words, with your build's own number where there is one. In a passive's tooltip the game's own keywords are underlined, as in the game: press **Alt** to hold the tooltip open, then point at or Tab to one for the game's definition. **Settings** (the gear at the top right) switches it off.
 
 ### Get a check-up
 

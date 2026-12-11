@@ -48,7 +48,7 @@
     if (kind === "Tree") {
       const id = Number(rest[0]);
       const n = app.byId.get(id);
-      return { label: n ? nodeView(n, app.asc).name : `Passive ${id}`, node: id };
+      return { label: n ? nodeView(n, app.who).name : `Passive ${id}`, node: id };
     }
     if (kind === "Item") {
       const id = Number(rest[0]);

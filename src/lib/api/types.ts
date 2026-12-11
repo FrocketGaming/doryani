@@ -74,7 +74,7 @@ export interface TreeData {
 export type Slot =
   | "Weapon" | "Offhand" | "Weapon2" | "Offhand2" | "Helmet" | "BodyArmour" | "Gloves"
   | "Boots" | "Amulet" | "Ring1" | "Ring2" | "Ring3" | "Belt"
-  | "LifeFlask" | "ManaFlask" | "Charm1" | "Charm2" | "Charm3";
+  | "LifeFlask" | "ManaFlask" | "Charm1" | "Charm2" | "Charm3" | "Charm4" | "Charm5" | "Charm6";
 export type Rarity = "Normal" | "Magic" | "Rare" | "Unique";
 export type LineKind = "implicit" | "enchant" | "rune" | "prefix" | "suffix" | "explicit";
 export type Affix = "Prefix" | "Suffix";
@@ -119,6 +119,8 @@ export interface Gear {
   treeSockets?: Record<string, number>;
   /** Items in sockets Doryani has no slot for, by PoB slot name (e.g. "Gloves Jewel Socket 1"). */
   otherSlots?: Record<string, number>;
+  /** Flasks and charms switched on (Path of Building counts them only then). */
+  active?: Slot[];
 }
 
 /** Where a jewel goes: a passive tree socket, or a jewel socket on an item. */
@@ -266,6 +268,11 @@ export interface VersusView {
   points: { main: number; ascendancy: number };
   /** Whether a passive opens their third ring slot (Ring 3). */
   ring3Open: boolean;
+  /** Their charm slots, as the game counts them (up to six), and how many charms Path of Building counts (up to three). */
+  charmSlots: number;
+  charmLimit: number;
+  /** Their charm slots whose charms Path of Building counts. */
+  charmsCounted: Slot[];
   /** The build as PoB XML, for PoB's engine. */
   xml: string;
 }
@@ -341,6 +348,11 @@ export interface BuildView {
   offhandOpen: [boolean, boolean];
   /** Whether a passive opens the third ring slot (Ring 3). */
   ring3Open: boolean;
+  /** The charm slots the gear and passives give, as the game counts them (up to six), and how many charms Path of Building counts (up to three). */
+  charmSlots: number;
+  charmLimit: number;
+  /** The charm slots whose charms Path of Building counts: the first switched-on charms, in slot order. */
+  charmsCounted: Slot[];
   loadouts: LoadoutsView;
   points: {
     main: number;

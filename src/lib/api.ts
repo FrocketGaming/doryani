@@ -46,8 +46,6 @@ export const api = {
   chooseAttribute: (nodes: number[], choice: number) =>
     call<BuildView>("choose_attribute", { nodes, choice }),
   setMeta: (name: string, level: number) => call<BuildView>("set_meta", { name, level }),
-  /** Let the level follow the passive tree, or hold it where it is. */
-  setLevelAuto: (on: boolean) => call<BuildView>("set_level_auto", { on }),
   reset: () => call<BuildView>("reset_tree"),
   /** Add an empty build on the newest tree to the build list and open it. */
   newBuild: () => call<BuildView>("new_build"),
@@ -138,9 +136,21 @@ export const api = {
   restoreItem: (item: Item, slot?: Slot) => call<BuildView>("restore_item", { item, slot: slot ?? null }),
 };
 
-/** Name/stats as they apply under the chosen ascendancy (e.g. Abyssal Lich overrides). */
-export function nodeView(n: TreeNode, asc: string | null, choice?: number) {
-  const v = asc ? n.variants?.find((x) => x.ascendancy === asc) : undefined;
+/** Whose version of a passive a build gets: its class and its ascendancy. */
+export type Who = { cls: string | null; asc: string | null };
+
+/** The version of a passive `who` gets: the class's (1.0 swaps passives near a shared class
+ *  start: a Duelist's Attack Damage is a Mercenary's Projectile Damage), else the ascendancy's
+ *  (an Abyssal Lich's Lich passives), in the order Path of Building tries them. */
+export function variantFor(n: TreeNode, who: Who) {
+  const keyed = (key: string | null) => (key ? n.variants?.find((x) => x.ascendancy === key) : undefined);
+  return keyed(who.cls) ?? keyed(who.asc);
+}
+
+/** Name/stats/icon as they apply to the build's class and ascendancy (class-switched passives,
+ *  Abyssal Lich overrides). */
+export function nodeView(n: TreeNode, who: Who, choice?: number) {
+  const v = variantFor(n, who);
   const opt = choice !== undefined ? n.options?.[choice] : undefined;
   // A "choose one" passive is its picked variant, else its first (what taking it gives).
   const pick = n.choices?.length ? (n.choices[choice ?? 0] ?? n.choices[0]) : undefined;

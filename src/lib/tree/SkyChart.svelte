@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
+  import { glossary } from "../glossary.svelte";
   import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
   import TreeCompare from "./TreeCompare.svelte";
@@ -41,6 +42,12 @@
    *  that takes with it. Otherwise `nodes` are allocated already. */
   let menu = $state<{ id: number; x: number; y: number; nodes: number[]; take: boolean } | null>(null);
   let away = $state({ x: 1, y: 1 });
+  /** The passive tooltip held open with Alt, as in the game, so its terms can be read (#568): the
+   *  passive, and where the pointer was. Alt holds it whether it is held down or only pressed, so
+   *  the pointer can cross the sky to it, over other passives too. It closes on Alt again, Esc, a
+   *  click, the pointer leaving it once on it, or the pointer going well away from it. */
+  let pin = $state<{ id: number; x: number; y: number } | null>(null);
+  let onTip = false;
   let lastKey = "", fadeStart = 0;
   /** When the chart last flew to a node on request (e.g. "Show on the tree"); it flashes for FLASH_MS. */
   let focusAt = -Infinity;
@@ -233,7 +240,7 @@
   /** A passive's icon on the chart. A 1.0 choose-one passive shows its own until taken, then the
    *  variant it became (the build's pick, else the first), as Path of Building draws it. */
   const iconOf = (n: TreeNode) =>
-    n.choices?.length && !app.allocated.has(n.id) ? n.icon : nodeView(n, app.asc, app.view?.build.attributeChoices[n.id]).icon;
+    n.choices?.length && !app.allocated.has(n.id) ? n.icon : nodeView(n, app.who, app.view?.build.attributeChoices[n.id]).icon;
   /** An ascendancy passive's frame: its ascendancy's own (0.5: WitchFrameLargeNormal; 1.0 keeps
    *  one only for the Oracle, OracleFrameNotableUnallocated), else 1.0's shared one, a "choose
    *  one" passive wearing the multi-choice frame. */
@@ -874,7 +881,7 @@
     const overlaps = (b: number[], p: number[]) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1];
     for (const n of cands) {
       const big = n.kind === "keystone";
-      const name = nodeView(n, app.asc).name;
+      const name = nodeView(n, app.who).name;
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
       const isCur = n.id === current;
@@ -979,6 +986,11 @@
   });
   function onDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    // A click with the tooltip held open only lets it go: it doesn't take the passive under it.
+    if (pin) {
+      unpin();
+      return;
+    }
     menu = null;
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
@@ -997,7 +1009,55 @@
         return;
       }
     }
+    if (pin) {
+      // On its way to the tooltip the pointer may cross other passives: they don't count. Only
+      // going well away from both the passive and the tooltip lets it go.
+      if (!onTip && farFromPin(e.clientX, e.clientY)) unpin();
+      return;
+    }
     app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
+  }
+  /** How far the pointer may stray from the held passive and its tooltip before the pin lets go. */
+  const PIN_SLACK = 120;
+  function farFromPin(cx: number, cy: number): boolean {
+    if (!pin) return false;
+    const r = canvas.getBoundingClientRect();
+    if (Math.hypot(cx - (r.left + pin.x), cy - (r.top + pin.y)) <= PIN_SLACK) return false;
+    const t = host.querySelector<HTMLElement>(".tip.pinned")?.getBoundingClientRect();
+    if (!t) return true;
+    const dx = Math.max(t.left - cx, 0, cx - t.right), dy = Math.max(t.top - cy, 0, cy - t.bottom);
+    return Math.hypot(dx, dy) > PIN_SLACK;
+  }
+  function unpin() {
+    if (!pin) return;
+    pin = null;
+    onTip = false;
+    glossary.hide();
+    void app.setHover(mouse.inside ? (hit(mouse.x, mouse.y)?.id ?? null) : null);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && pin) {
+      e.preventDefault();
+      unpin();
+      return;
+    }
+    if (e.key === "Escape" && menu && !dialogOpen()) {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (e.key !== "Alt" || e.repeat) return;
+    if (pin) {
+      e.preventDefault();
+      unpin();
+    } else if (glossary.on && app.hover !== null && mouse.inside && !menu && !drag && !dialogOpen()) {
+      e.preventDefault();
+      pin = { id: app.hover, x: mouse.x, y: mouse.y };
+    }
+  }
+  function onKeyUp(e: KeyboardEvent) {
+    // Keeps the window's menu key from taking focus as Alt is let go.
+    if (e.key === "Alt" && pin) e.preventDefault();
   }
   async function onUp() {
     const id = drag && !drag.moved ? app.hover : null;
@@ -1019,6 +1079,7 @@
   }
   function onLeave() {
     mouse.inside = false;
+    if (pin) return;
     // While the menu asks about a path, the path stays previewed.
     if (!drag && !menu?.take) app.setHover(null);
   }
@@ -1026,6 +1087,10 @@
     e.preventDefault();
     // Alt + wheel steps the allocation mode (main tree, weapon set I, weapon set II), as in PoB.
     if (e.altKey) {
+      // Alt went down to switch where clicks allocate, not to read a tooltip: the pin its press made
+      // goes, so the next click is a click on the tree again. Alt pins only as it goes down, so
+      // holding it on through more turns of the wheel doesn't pin again.
+      unpin();
       const next = Math.max(0, Math.min(2, app.allocMode + (e.deltaY < 0 ? 1 : -1)));
       app.setAllocMode(next as 0 | 1 | 2);
       return;
@@ -1035,6 +1100,8 @@
   }
   function onContext(e: MouseEvent) {
     e.preventDefault();
+    // A right-click lets a held tooltip go, so the menu it may open isn't drawn under it.
+    unpin();
     const r = canvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const n = hit(x, y);
@@ -1123,7 +1190,7 @@
 
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape" && menu && !dialogOpen()) { e.preventDefault(); closeMenu(); } }} />
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={unpin} />
 
 <div class="chart" bind:this={host}>
   <canvas
@@ -1138,7 +1205,13 @@
     aria-label="Passive tree chart"
   ></canvas>
 
-  {#if app.hover !== null && mouse.inside && !menu}
+  {#if pin}
+    <NodeTooltip
+      id={pin.id} x={pin.x} y={pin.y} {W} {H} awayX={away.x} awayY={away.y} pinned
+      onpointerenter={() => (onTip = true)}
+      onpointerleave={unpin}
+    />
+  {:else if app.hover !== null && mouse.inside && !menu}
     <NodeTooltip id={app.hover} x={mouse.x} y={mouse.y} {W} {H} awayX={away.x} awayY={away.y} />
   {/if}
 

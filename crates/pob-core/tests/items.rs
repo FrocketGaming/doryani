@@ -616,3 +616,67 @@ fn item_socket_jewels_are_stat_index_sources() {
     s.build.gear.other_slots.insert("Gloves Jewel Socket 2".to_owned(), jewel);
     assert_eq!(es_text(&s), ("393% increased maximum Energy Shield".to_owned(), false));
 }
+
+/// Bases new in the game (1.0) that upstream's data lacks come from the game files
+/// (scripts/game-bases.mjs), with the game's own figures, and work as any other base (#581).
+#[test]
+fn bases_new_in_the_game_are_there_with_their_figures() {
+    let it = items();
+    let sword = it.base("Bastard Sword").expect("Bastard Sword, a 1.0 base");
+    assert_eq!(sword.item_type, "Two Hand Sword");
+    assert_eq!(sword.weapon.get("PhysicalMin"), Some(&12.0));
+    assert_eq!(sword.weapon.get("PhysicalMax"), Some(&22.0));
+    assert_eq!(sword.weapon.get("AttackRateBase"), Some(&1.25));
+    assert_eq!(sword.weapon.get("CritChanceBase"), Some(&5.0));
+    assert_eq!((sword.req.level, sword.req.str, sword.req.dex), (5, 9, 8));
+    assert_eq!((sword.max_quality, sword.socket_limit, sword.rune_class.as_deref()), (20, 4, Some("weapon")));
+    assert!(sword.tags.iter().any(|t| t == "sword") && sword.tags.iter().any(|t| t == "two_hand_weapon"), "{:?}", sword.tags);
+    // One of each kind the game added.
+    for (name, kind) in [("Kopis", "One Hand Sword"), ("Plate Piercer", "Dagger"), ("Basket Trap", "TrapTool"), ("Warbow", "Bow"), ("Overclad Armour", "Body Armour"), ("Plumed Cap", "Helmet"), ("Oracular Focus", "Focus"), ("Golden Bracers", "Gloves")] {
+        assert_eq!(it.base(name).unwrap_or_else(|| panic!("{name} missing")).item_type, kind, "{name}");
+    }
+    // A game implicit worded from the game's stat descriptions.
+    assert!(it.base("Hungering Longsword").unwrap().implicits.iter().any(|l| l.contains("Leech")), "{:?}", it.base("Hungering Longsword").unwrap().implicits);
+    // A description the game wraps over two lines is one implicit.
+    assert_eq!(
+        it.base("Ritual Dagger").unwrap().implicits,
+        ["Ambushing Hits with this Weapon inflict Corrupted Blood on Hit equal to (21-37)% of Damage dealt"]
+    );
+    // Hidden bases that share a name are named apart by the implicit that tells each apart.
+    for name in ["Runemastered Vampiric Longsword", "Runemastered Vampiric Longsword (Cold Damage also Contributes to Bleeding Magnitude)", "Runemastered Vampiric Longsword (Your Sand Disks deal (25-35)% more Damage against Frozen enemies)"] {
+        assert!(it.data.bases.iter().any(|b| b.name == name), "{name} missing");
+    }
+    // Upstream's own bases stay as they are, under upstream's names.
+    assert!(it.base("Iron Greatsword").is_some(), "upstream's name for the base the game now calls Bastard Sword");
+    assert!(it.base("Energy Blade One Handed").is_some() && it.base("Energy Blade").is_none(), "upstream names the Energy Blades itself");
+    // Each name once (game bases sharing a name are named apart, as upstream's are).
+    let mut names: Vec<&str> = it.data.bases.iter().map(|b| b.name.as_str()).collect();
+    names.sort();
+    let n = names.len();
+    names.dedup();
+    assert_eq!(names.len(), n, "a base name is listed twice");
+}
+
+/// An item on a new base can be pasted from the game and made, and goes to Path of Building as one.
+#[test]
+fn an_item_on_a_new_base_can_be_pasted_and_made() {
+    let it = items();
+    let text = "Item Class: Two Hand Swords\nRarity: Rare\nGrim Edge\nBastard Sword\n--------\nQuality: +20% (augmented)\nPhysical Damage: 14-26 (augmented)\n--------\nRequires: Level 5, 9 Str, 8 Dex\n--------\nItem Level: 40\n--------\n+10 to Strength\n";
+    let item = parse_clipboard(&it, text, 1).unwrap();
+    assert_eq!(item.base, "Bastard Sword");
+    assert_eq!(item.rarity, Rarity::Rare);
+    let base = it.base("Bastard Sword").unwrap();
+    let made = Item::new(2, base, Rarity::Rare);
+    let pob = pob_core::export::pob_item_text(&made);
+    assert!(pob.lines().any(|l| l == "Bastard Sword"), "{pob}");
+    assert!(!it.mod_pool(base).is_empty(), "mods can roll on it");
+}
+
+/// Every base has a picture: new ones and those the game renamed since upstream's data.
+#[test]
+fn every_base_has_a_picture() {
+    let it = items();
+    let art = it.data.art.as_ref().expect("an art index");
+    let missing: Vec<&str> = it.data.bases.iter().filter(|b| !art.bases.contains_key(&b.name)).map(|b| b.name.as_str()).collect();
+    assert!(missing.is_empty(), "{} bases have no picture: {missing:?}", missing.len());
+}
