@@ -133,3 +133,81 @@ fn path_of_buildings_gems_win() {
     assert_eq!(blades.len(), 1);
     assert!(blades[0].calculated && blades[0].id == "BladeOfNightUpstream");
 }
+
+/// The game's supports ask for the game's types ("Hit"), which Path of Building's skills don't
+/// have yet: they are matched against the game's types for those skills, so Amplification fits
+/// Ice Shot as in the game.
+#[test]
+fn the_games_supports_fit_path_of_buildings_skills() {
+    let mut s = session();
+    let ice = call(&mut s, "add_skill", json!({ "gem": "IceShotPlayer" }))["group"].as_u64().unwrap();
+    let fits = call(&mut s, "compatible_supports", json!({ "group": ice }));
+    let fits: Vec<&str> = fits.as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    for (id, name) in [("SupportOverchargeTwoPlayer", "Amplification"), ("SupportBreakingPinPlayer", "Breaking Pin")] {
+        assert!(fits.contains(&id), "{name} fits Ice Shot");
+    }
+    // And once socketed it counts as working there (not "no effect here").
+    call(&mut s, "add_support", json!({ "group": ice, "gem": "SupportOverchargeTwoPlayer" }));
+    let v = call(&mut s, "get_build", json!({}));
+    assert_eq!(v["skills"][0]["supportOk"][0], true);
+    // Path of Building's own supports still go by Path of Building's types.
+    let g = gems();
+    let ice_def = g.gem("IceShotPlayer").unwrap();
+    assert!(ice_def.game_types.iter().any(|t| t == "Hit") && !ice_def.types.iter().any(|t| t == "Hit"));
+}
+
+/// A support the picker offers is one the editor counts as working: Blade Eruption adds the
+/// type it excludes (so that no second one takes the skill), which mustn't shut out itself.
+#[test]
+fn what_the_picker_offers_works_once_socketed() {
+    let mut s = session();
+    let blade = call(&mut s, "add_skill", json!({ "gem": "BladeOfNightPlayer" }))["group"].as_u64().unwrap();
+    let fits = call(&mut s, "compatible_supports", json!({ "group": blade }));
+    let fits: Vec<String> = fits.as_array().unwrap().iter().filter_map(|x| x.as_str().map(str::to_owned)).collect();
+    assert!(fits.iter().any(|x| x == "SupportBladeEruptionPlayer"));
+    for id in fits.iter().take(5) {
+        let _ = s.call("add_support", &json!({ "group": blade, "gem": id }));
+    }
+    let v = call(&mut s, "get_build", json!({}));
+    let ok = v["skills"][0]["supportOk"].as_array().unwrap();
+    assert!(ok.iter().all(|x| x == true), "every support the picker offered works: {:?}", v["build"]["skills"]["groups"][0]["supports"]);
+    let mut s = session();
+    let blade = call(&mut s, "add_skill", json!({ "gem": "BladeOfNightPlayer" }))["group"].as_u64().unwrap();
+    call(&mut s, "add_support", json!({ "group": blade, "gem": "SupportBladeEruptionPlayer" }));
+    let v = call(&mut s, "get_build", json!({}));
+    assert_eq!(v["skills"][0]["supportOk"][0], true, "Blade Eruption works on Blade of Night");
+}
+
+/// Path of Building counts a group's main skill among the skills it has data for: Doryani's place
+/// goes out as PoB's, and comes back in as Doryani's.
+#[test]
+fn the_main_skill_is_counted_as_path_of_building_counts_it() {
+    use pob_core::skills::{GemSlot, SkillGroup};
+    let g = gems();
+    let slot = |id: &str| GemSlot { gem: id.into(), level: 1, quality: 0, pob: Default::default(), children: vec![] };
+    let group = SkillGroup {
+        id: 1,
+        active: slot("MetaCastOnCritPlayer"),
+        socketed: vec![slot("BladeOfNightPlayer"), slot("IceNovaPlayer")],
+        supports: vec![],
+        enabled: true,
+        pob: Default::default(),
+        kept_gems: vec![],
+    };
+    assert_eq!(group.pob_place(&g, 1), Some(1));
+    assert_eq!(group.pob_place(&g, 2), None, "Blade of Night: not in PoB's list");
+    assert_eq!(group.pob_place(&g, 3), Some(2), "Ice Nova is PoB's second");
+    assert_eq!(group.doryani_place(&g, 2), 3);
+}
+
+/// Two granted skills of one name (Byrnabas's Storm Caster, cold and lightning) are one skill
+/// found by its name: only one goes in.
+#[test]
+fn granted_skills_have_names_of_their_own() {
+    let g = gems();
+    let mut names = HashSet::new();
+    for gem in g.data.gems.iter().filter(|x| !x.calculated) {
+        assert!(names.insert((gem.support, gem.name.as_str())), "{} is in twice", gem.name);
+    }
+    assert_eq!(g.data.gems.iter().filter(|x| x.name == "Storm Caster").count(), 1);
+}

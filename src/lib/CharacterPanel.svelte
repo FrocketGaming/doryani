@@ -5,6 +5,7 @@
   import PowerList from "./tree/PowerList.svelte";
   import Planner from "./tree/Planner.svelte";
   import Checkup from "./Checkup.svelte";
+  import { uncalculatedMain } from "./skills/uncalculated";
 
   const GROUPS: { title: string; stats: [string, string][] }[] = [
     { title: "Pools", stats: [["Life", "Life"], ["Mana", "Mana"], ["EnergyShield", "Energy Shield"], ["Spirit", "Spirit"]] },
@@ -29,13 +30,7 @@
   const mainOff = $derived(app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill)?.enabled === false);
   const head = $derived(main ? (main.headline ?? { kind: "hit" as const, label: "Hit DPS", value: main.dps }) : null);
   /** The main skill is a gem Path of Building doesn't have yet: it has no figure to show. */
-  const mainUncalculated = $derived.by(() => {
-    const g = app.view?.build.skills.groups.find((x) => x.id === app.view?.mainSkill);
-    if (!g) return false;
-    const at = Math.max(1, Number(g.pob?.mainActiveSkill ?? 1));
-    const slot = at === 1 ? g.active : g.socketed?.[at - 2];
-    return !!slot && app.gemById.get(slot.gem)?.calculated === false;
-  });
+  const mainUncalculated = $derived(!!uncalculatedMain());
   /** "Raise Zombie · minion DPS"; Full DPS spans every skill included in it. */
   const headLabel = $derived(
     !main || !head ? "" : mainUncalculated ? main.skill : head.kind === "full" ? "Skills in Full DPS · full DPS" : `${main.skill} · ${head.kind === "dot" ? "DoT" : head.label.replace(/ DPS$/, "").toLowerCase()} DPS${mainSet}`,
@@ -149,7 +144,7 @@
       <span class="who">Level {app.view?.build.level} {app.view?.build.ascendancy ?? app.view?.build.class}</span>
     </div>
     <p class="engine" class:busy={app.engineState === "busy"} class:off={!pob && app.engineState === "off"} title={pob ? (app.view?.engine ?? app.view?.held) : (app.engineError ?? "")}>
-      {#if app.engineState === "busy"}Calculating with Path of Building…{:else if pob}Calculated by Path of Building{:else if app.engineState === "off"}Rough estimate: Path of Building's engine isn't running{:else}Rough estimate{/if}
+      {#if app.engineState === "busy"}Calculating with Path of Building…{:else if pob && mainUncalculated}Defenses calculated by Path of Building{:else if pob}Calculated by Path of Building{:else if app.engineState === "off"}Rough estimate: Path of Building's engine isn't running{:else}Rough estimate{/if}
     </p>
 
     {#if main}

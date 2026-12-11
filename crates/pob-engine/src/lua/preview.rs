@@ -37,8 +37,12 @@ return function(req)
   end
   -- The build's damage (see HELPERS), and the player's hit DPS on its own.
   r.DPS = (doryaniDamage(out))
-  r.HitDPS = out.TotalDPS
-  r.AverageHit = out.AverageHit or out.AverageDamage
+  -- A main skill PoB has no data for: PoB calculated another skill (Punch) in its place, so
+  -- nothing of the main skill's goes out (see doryaniUncalculated).
+  if not doryaniUncalculated then
+    r.HitDPS = out.TotalDPS
+    r.AverageHit = out.AverageHit or out.AverageDamage
+  end
   -- For item comparisons: PoB's Effective Hit Pool and movement speed (1 = 100%).
   r.EHP = out.TotalEHP
   r.MoveSpeed = out.EffectiveMovementSpeedMod
@@ -77,6 +81,15 @@ return function(req)
     end
   end
   local player = list(build.displayStats, env and env.player)
+  if doryaniUncalculated then
+    -- The main skill's stats (hits, rates, costs) come before the attributes in PoB's list: they
+    -- are Punch's here, so they are left out; the character's own stats stay.
+    local from = #player + 1
+    for i, s in ipairs(player) do if s.stat == "Str" then from = i break end end
+    local kept = {}
+    for i = from, #player do kept[#kept + 1] = player[i] end
+    player = kept
+  end
   -- PoE2's PoB comments Item Rarity out of its list; add it back (value from its multiplier).
   local hasRarity = false
   for _, s in ipairs(player) do if s.stat == "LootRarity" then hasRarity = true end end

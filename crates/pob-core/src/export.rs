@@ -98,6 +98,16 @@ pub fn pob_item_text(item: &Item) -> String {
 
 /// The build as PoB XML. `main_group` is the skill group shown as main (its id).
 pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String {
+    export(build, tree, main_group, None)
+}
+
+/// The same, with each group's main skill counted as Path of Building counts it (`gems` says
+/// which gems it has no data for, which its list of a group's skills leaves out).
+pub fn export_xml_for(build: &Build, tree: &Tree, main_group: Option<u32>, gems: &crate::skills::Gems) -> String {
+    export(build, tree, main_group, Some(gems))
+}
+
+fn export(build: &Build, tree: &Tree, main_group: Option<u32>, gems: Option<&crate::skills::Gems>) -> String {
     let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<PathOfBuilding2>\n");
     let main_index = main_group
         .and_then(|id| build.skills.groups.iter().position(|g| g.id == id))
@@ -208,7 +218,7 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         let title = if multi { format!(" title=\"{}\"", esc(&titled(Part::Skills, i, &part.title))) } else { String::new() };
         let _ = writeln!(x, "\t\t<SkillSet id=\"{}\"{title}>", i + 1);
         for g in &part.groups {
-            write_skill(&mut x, g);
+            write_skill(&mut x, g, gems);
         }
         // Groups Doryani doesn't show, after the ones it does: those keep their places.
         for kept in &part.kept_groups {
@@ -246,8 +256,18 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
 }
 
 /// One skill group as Path of Building's <Skill> element.
-fn write_skill(x: &mut String, g: &crate::skills::SkillGroup) {
-    let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &g.pob));
+fn write_skill(x: &mut String, g: &crate::skills::SkillGroup, gems: Option<&crate::skills::Gems>) {
+    // The main skill as Path of Building counts the group's skills (see `pob_place`).
+    let mut pob = std::borrow::Cow::Borrowed(&g.pob);
+    if let Some(gems) = gems {
+        for key in ["mainActiveSkill", "mainActiveSkillCalcs"] {
+            let at = g.pob.get(key).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1);
+            if let Some(p) = g.pob_place(gems, at).filter(|p| *p != at) {
+                pob.to_mut().insert(key.into(), p.to_string());
+            }
+        }
+    }
+    let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &pob));
     // Active skills first, in order (PoB's mainActiveSkill counts them), then supports.
     for gem in g.actives().chain(&g.supports) {
         let open = format!("\t\t\t\t<Gem skillId=\"{}\" level=\"{}\" quality=\"{}\"{}", esc(&gem.gem), gem.level, gem.quality, merged(GEM_DEFAULTS, &gem.pob));
@@ -273,7 +293,7 @@ fn write_skill(x: &mut String, g: &crate::skills::SkillGroup) {
 /// have yet, such as a passive's skill set aside, which a "what if" brings back.
 pub fn skill_xml(g: &crate::skills::SkillGroup) -> String {
     let mut x = String::new();
-    write_skill(&mut x, g);
+    write_skill(&mut x, g, None);
     x
 }
 

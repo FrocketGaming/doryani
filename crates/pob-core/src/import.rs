@@ -868,7 +868,7 @@ fn import_with(
                 ));
             }
             b.skills.next_id += 1;
-            let group = SkillGroup {
+            let mut group = SkillGroup {
                 id: b.skills.next_id,
                 active,
                 socketed,
@@ -877,6 +877,16 @@ fn import_with(
                 pob: extra_attrs(*g, &["enabled"], crate::export::GROUP_DEFAULTS),
                 kept_gems,
             };
+            // PoB counts the main skill among the group's skills it knows; Doryani among all of
+            // them, the game's gems PoB doesn't have yet too (export maps it back).
+            for key in ["mainActiveSkill", "mainActiveSkillCalcs"] {
+                if let Some(at) = group.pob.get(key).and_then(|v| v.parse::<usize>().ok()) {
+                    let mine = group.doryani_place(gems, at);
+                    if mine != at {
+                        group.pob.insert(key.into(), mine.to_string());
+                    }
+                }
+            }
             if gi + 1 == main {
                 b.main_group = Some(group.id);
             }

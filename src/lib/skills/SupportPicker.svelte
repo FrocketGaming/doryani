@@ -4,6 +4,7 @@
   import GemIcon from "./GemIcon.svelte";
   import { ArrowLeft, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
+  import { uncalculatedIn } from "./uncalculated";
   import { api, engineSupportPower, type SkillGroup } from "../api";
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
@@ -97,9 +98,18 @@
   /** "+12%", "+3.5%", "−20%"; empty for rounding noise. */
   const pct = (v: number) => (Math.abs(v) < 0.005 || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
 
+  /** The skill is one Path of Building doesn't have yet: there is nothing to rank supports by. */
+  const uncalc = $derived(uncalculatedIn(group));
+
   $effect(() => {
     if (socket || !app.view?.engine) {
       scoring = false;
+      return;
+    }
+    if (uncalc) {
+      scoring = false;
+      scores = null;
+      unranked = true;
       return;
     }
     if (!ids) return;
@@ -256,7 +266,8 @@
       </label>
     {/if}
     {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
-    {#if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
+    {#if !socket && unranked && uncalc}<span class="hint why">Not ranked: Path of Building doesn't calculate {uncalc.name} yet, so there is nothing to compare supports by.</span>
+    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
 
   <ul>

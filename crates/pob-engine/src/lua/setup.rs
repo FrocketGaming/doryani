@@ -237,6 +237,9 @@ return function(xml, name)
   loads = loads + 1
   if loads % 8 == 0 then jit.flush() end
   if wipeGlobalCache then wipeGlobalCache() end
+  -- Doryani marks a build whose main skill PoB has no data for (a gem new in the game): PoB
+  -- would calculate an unarmed Punch, or another skill of the group, in its place.
+  doryaniUncalculated = xml:find("<!-- doryani: main skill not calculated -->", 1, true) ~= nil
   launch.promptMsg = nil
   loadBuildFromXML(xml, name)
   local problem = launch.promptMsg
@@ -258,9 +261,12 @@ pub(crate) const HELPERS: &str = r#"
 -- it, else the main skill's combined DPS (hits, damage over time, ailments) plus its minion's.
 -- Kinds: "full", "minion" (the minion deals all of it), "both", "dot" (damage over time and no
 -- hits), "combined" (hits and more), "hit".
+-- While the main skill is one PoB has no data for (doryaniUncalculated, set when the build
+-- loads), its damage is nothing PoB worked out: there is none, beyond Full DPS's other skills.
 function doryaniDamage(out, noFull)
   local function n(v) return type(v) == "number" and v == v and v or 0 end
   if not noFull and n(out.FullDPS) > 0 then return out.FullDPS, "full" end
+  if doryaniUncalculated then return 0, "hit" end
   local own = n(out.CombinedDPS)
   local minion = type(out.Minion) == "table" and n(out.Minion.CombinedDPS) or 0
   if minion > 0 then return own + minion, own > 0 and "both" or "minion" end

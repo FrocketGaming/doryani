@@ -133,6 +133,15 @@ return function(req)
     if #statWeights == 0 then
       statWeights = { { stat = "FullDPS", label = "Full DPS", weightMult = 1 }, { stat = "TotalEHP", label = "Effective Hit Pool", weightMult = 0.5 } }
     end
+    -- A main skill PoB has no data for: its damage would be an unarmed Punch's (see
+    -- doryaniUncalculated), so mods are weighed by the rest.
+    if doryaniUncalculated then
+      local kept = {}
+      for _, w in ipairs(statWeights) do
+        if not (w.stat:find("DPS") or w.stat:find("Damage") or w.stat:find("Hit$")) then kept[#kept + 1] = w end
+      end
+      statWeights = #kept > 0 and kept or { { stat = "TotalEHP", label = "Effective Hit Pool", weightMult = 1 } }
+    end
     local isJewel = slot.slotName:find("Jewel") ~= nil
     local options = {
       statWeights = statWeights,
