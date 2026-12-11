@@ -365,6 +365,24 @@ impl Build {
         self.charm_slots(tree).min(3)
     }
 
+    /// The charm slots whose charms Path of Building counts: the first `charm_limit` switched-on
+    /// charms in Charm 1 to 3, in slot order, an empty or switched-off slot skipped, and a charm
+    /// worn twice counted once, in its first slot (upstream CalcSetup's env.charms and
+    /// CalcPerform's charm loop). Not by position: with one charm slot and Charm 1 empty, the
+    /// charm in Charm 2 counts.
+    pub fn charms_counted(&self, tree: &Tree) -> Vec<crate::items::Slot> {
+        use crate::items::Slot;
+        let mut seen = BTreeSet::new();
+        [Slot::Charm1, Slot::Charm2, Slot::Charm3]
+            .into_iter()
+            .filter(|s| self.gear.active.contains(s))
+            .filter_map(|s| self.gear.slots.get(&s).filter(|id| self.gear.items.contains_key(id)).map(|id| (s, *id)))
+            .filter(|(_, id)| seen.insert(*id))
+            .map(|(s, _)| s)
+            .take(self.charm_limit(tree) as usize)
+            .collect()
+    }
+
     /// Allocated passives that count right now: the main tree and the weapon set in use.
     pub fn active_nodes(&self) -> impl Iterator<Item = &NodeId> {
         let off = &self.weapon_set_nodes[if self.gear.weapon_set == 1 { 0 } else { 1 }];

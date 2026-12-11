@@ -68,6 +68,8 @@ pub struct BuildView {
     /// six), and how many of those Path of Building counts (up to three).
     pub charm_slots: u32,
     pub charm_limit: u32,
+    /// The charm slots whose charms Path of Building counts (`Build::charms_counted`).
+    pub charms_counted: Vec<crate::items::Slot>,
     pub points: Points,
     pub stats: Vec<StatGroup>,
     pub items: BTreeMap<u32, ItemView>,
@@ -254,6 +256,7 @@ impl<'a> Session<'a> {
             ring3_open: self.build.ring3_open(self.tree),
             charm_slots: self.build.charm_slots(self.tree),
             charm_limit: self.build.charm_limit(self.tree),
+            charms_counted: self.build.charms_counted(self.tree),
             loadouts,
             points: Points {
                 main,

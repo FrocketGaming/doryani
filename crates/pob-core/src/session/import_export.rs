@@ -28,6 +28,7 @@ impl<'a> Session<'a> {
             "ring3Open": b.ring3_open(tree),
             "charmSlots": b.charm_slots(tree),
             "charmLimit": b.charm_limit(tree),
+            "charmsCounted": b.charms_counted(tree),
             "xml": crate::export::export_xml(b, tree, main),
         }))
     }

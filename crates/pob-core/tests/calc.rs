@@ -220,3 +220,29 @@ fn six_charms_round_trip_and_count_as_path_of_building_does() {
     b.gear.items.get_mut(&helmet_id).unwrap().lines.push(line("Cannot use Charms"));
     assert_eq!(b.charm_slots(&t), 0);
 }
+
+/// Path of Building counts the first `charm_limit` switched-on charms in slot order, not the
+/// charms in the first `charm_limit` slots: an empty or switched-off slot is skipped, so with one
+/// charm slot and Charm 1 empty the charm in Charm 2 counts (#570).
+#[test]
+fn charms_counted_follow_switched_on_charms_in_slot_order() {
+    let t = tree();
+    let it = items();
+    let mut b = Build::new(&t, "Huntress").unwrap();
+    let mut belt = Item::new(b.gear.alloc_id(), it.base("Rawhide Belt").unwrap(), Rarity::Rare);
+    belt.lines = vec![ModLine { text: "Has 1 Charm Slot".into(), kind: LineKind::Implicit, mod_id: None }];
+    b.gear.slots.insert(Slot::Belt, belt.id);
+    b.gear.items.insert(belt.id, belt);
+    let charm = it.data.bases.iter().find(|x| x.item_type == "Charm").unwrap();
+    for slot in [Slot::Charm2, Slot::Charm3] {
+        let c = Item::new(b.gear.alloc_id(), charm, Rarity::Normal);
+        b.gear.slots.insert(slot, c.id);
+        b.gear.items.insert(c.id, c);
+        b.gear.active.insert(slot);
+    }
+    assert_eq!(b.charms_counted(&t), [Slot::Charm2], "Charm 1 is empty: the charm in Charm 2 takes the one slot");
+    b.gear.active.remove(&Slot::Charm2);
+    assert_eq!(b.charms_counted(&t), [Slot::Charm3], "Charm 2 switched off: Charm 3 counts");
+    b.gear.active.clear();
+    assert!(b.charms_counted(&t).is_empty(), "switched-off charms count for nothing");
+}
