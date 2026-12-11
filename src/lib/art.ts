@@ -100,8 +100,9 @@ export class TreeArt {
     art.sheets.forEach(async (s, i) => {
       try {
         const [lit, dim] = await Promise.all([
-          loadImage(`${art.base}/${s.file}`),
-          loadImage(`${art.base}/${s.dimFile}`),
+          // Readable, so a passive's color can be read from its icon (`iconTint`) on a synced set's art too.
+          loadImage(`${art.base}/${s.file}`, true),
+          loadImage(`${art.base}/${s.dimFile}`, true),
         ]);
         const crops = new Map(Object.entries(CROP).flatMap(([path, k]) => {
           const hit = art.icons[path];
@@ -148,7 +149,19 @@ export class TreeArt {
   tint(name: string | undefined): string | null {
     if (name === undefined) return null;
     if (this.tints.has(name)) return this.tints.get(name)!;
-    const sprite = this.socket(name);
+    return this.tintOf(name, this.socket(name), "jewel");
+  }
+
+  /** A passive's own color, from its icon (a fire passive's red, a minion passive's green), for a
+   *  star zoomed out too far to show the icon (#553); worked out as a jewel's is. */
+  iconTint(path: string | undefined): string | null {
+    if (path === undefined) return null;
+    const key = `icon:${path}`;
+    if (this.tints.has(key)) return this.tints.get(key)!;
+    return this.tintOf(key, this.icon(path, true), "passive");
+  }
+
+  private tintOf(key: string, sprite: IconSprite | null, what: string): string | null {
     if (!sprite) return null;
     const n = 16;
     const c = document.createElement("canvas");
@@ -159,10 +172,10 @@ export class TreeArt {
     try {
       px = g.getImageData(0, 0, n, n).data;
     } catch (e) {
-      // Unreadable art (a sheet from another origin without CORS): the caller falls back to the
-      // rarity color, and the miss is kept, so the tree's drawing never stops on it.
-      console.warn("[doryani] jewel color unreadable:", e);
-      this.tints.set(name, null);
+      // Unreadable art (a sheet from another origin without CORS): the caller falls back to its
+      // own color (a jewel's rarity, a passive's ink), and the miss is kept, so the tree's drawing never stops on it.
+      console.warn(`[doryani] ${what} color unreadable:`, e);
+      this.tints.set(key, null);
       return null;
     }
     let r = 0, gr = 0, b = 0, w = 0;
@@ -184,7 +197,7 @@ export class TreeArt {
       const nearGold = sat > 0 && Math.abs(((h - GOLD_HUE + 540) % 360) - 180) <= 25;
       tint = `hsl(${Math.round(h)} ${Math.round(sat * 100)}% ${nearGold ? 48 : 62}%)`;
     }
-    this.tints.set(name, tint);
+    this.tints.set(key, tint);
     return tint;
   }
 
