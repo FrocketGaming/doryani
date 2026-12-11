@@ -637,6 +637,15 @@ fn bases_new_in_the_game_are_there_with_their_figures() {
     }
     // A game implicit worded from the game's stat descriptions.
     assert!(it.base("Hungering Longsword").unwrap().implicits.iter().any(|l| l.contains("Leech")), "{:?}", it.base("Hungering Longsword").unwrap().implicits);
+    // A description the game wraps over two lines is one implicit.
+    assert_eq!(
+        it.base("Ritual Dagger").unwrap().implicits,
+        ["Ambushing Hits with this Weapon inflict Corrupted Blood on Hit equal to (21-37)% of Damage dealt"]
+    );
+    // Hidden bases that share a name are named apart by the implicit that tells each apart.
+    for name in ["Runemastered Vampiric Longsword", "Runemastered Vampiric Longsword (Cold Damage also Contributes to Bleeding Magnitude)", "Runemastered Vampiric Longsword (Your Sand Disks deal (25-35)% more Damage against Frozen enemies)"] {
+        assert!(it.data.bases.iter().any(|b| b.name == name), "{name} missing");
+    }
     // Upstream's own bases stay as they are, under upstream's names.
     assert!(it.base("Iron Greatsword").is_some(), "upstream's name for the base the game now calls Bastard Sword");
     assert!(it.base("Energy Blade One Handed").is_some() && it.base("Energy Blade").is_none(), "upstream names the Energy Blades itself");
