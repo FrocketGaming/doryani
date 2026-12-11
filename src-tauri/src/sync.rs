@@ -494,7 +494,10 @@ fn build_and_check(job: &Job, work: &Path, say: &dyn Fn(&'static str, usize, usi
     // already here carry over, and an item new in this PoB has none until the next installer.
     items.art = serde_json::from_str::<ItemData>(&prev.texts.items).ok().and_then(|i| i.art);
     texts.items = serde_json::to_string(&items).map_err(|e| incompatible("items")(e.to_string()))?;
-    let skills = pob_data::extract_skills(&src, &latest).map_err(|e| incompatible("gems")(text(e)))?;
+    let mut skills = pob_data::extract_skills(&src, &latest).map_err(|e| incompatible("gems")(text(e)))?;
+    // The gems the game has and that Path of Building didn't, as the installer has them: kept
+    // until Path of Building has them too (its own then win).
+    skills.add_game_gems_json(pob_bundle::GAME_GEMS_JSON);
     texts.skills = serde_json::to_string(&skills).map_err(|e| incompatible("gems")(e.to_string()))?;
     texts.write(work).map_err(network)?;
 
@@ -550,7 +553,8 @@ pub fn reread(set_dir: &Path) -> Result<(), String> {
     let mut items = pob_data::extract_items(&lua, &src, &latest).map_err(|e| format!("items: {}", text(e)))?;
     items.art = serde_json::from_str::<ItemData>(&old.items).ok().and_then(|i| i.art);
     texts.items = serde_json::to_string(&items).map_err(text)?;
-    let skills = pob_data::extract_skills(&src, &latest).map_err(|e| format!("gems: {}", text(e)))?;
+    let mut skills = pob_data::extract_skills(&src, &latest).map_err(|e| format!("gems: {}", text(e)))?;
+    skills.add_game_gems_json(pob_bundle::GAME_GEMS_JSON);
     texts.skills = serde_json::to_string(&skills).map_err(text)?;
     OwnedGameData::parse(texts.trees.clone(), texts.items.clone(), texts.skills.clone()).map_err(|e| format!("the data doesn't load: {e}"))?;
 

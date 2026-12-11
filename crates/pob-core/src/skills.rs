@@ -152,6 +152,18 @@ pub struct GemDef {
     pub cast_time: Option<f64>,
     #[serde(default)]
     pub stat_set: StatSet,
+    /// False for a gem the game has and Path of Building doesn't yet (scripts/game-gems.mjs adds
+    /// them from the game files): its data is the game's own, but nothing calculates it. Doryani's
+    /// estimate leaves it out and the app says so where its damage would be.
+    #[serde(default = "yes", skip_serializing_if = "Clone::clone")]
+    pub calculated: bool,
+    /// Such a gem's stat lines in the game's own words, for the app (its parts, each with its
+    /// lines at every level). Path of Building's gems get theirs from the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_text: Option<serde_json::Value>,
+    /// Such a gem's picture: a file in the item art folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -162,6 +174,44 @@ pub struct SkillData {
     /// Upstream's global stat → modifier map (Data/SkillStatMap.lua).
     #[serde(default)]
     pub stat_map: std::collections::BTreeMap<String, StatMapEntry>,
+}
+
+/// data/game-gems.json: the gems the game has and Path of Building didn't, when
+/// scripts/game-gems.mjs last read the game.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct GameGems {
+    #[serde(default)]
+    pub gems: Vec<GemDef>,
+}
+
+impl SkillData {
+    /// Adds the game's gems that Path of Building doesn't have, after taking out any added
+    /// before; returns how many went in. Path of Building's own gems always win: a game gem is
+    /// left out when Path of Building has its skill id, or (one a player picks) a gem of the same
+    /// kind and name. A granted skill is found by its name (the passive or item line that grants
+    /// it), so one goes in only where no other skill has that name. The order stays pob-data's:
+    /// skills, then supports, each by name.
+    pub fn add_game_gems(&mut self, game: &[GemDef]) -> usize {
+        self.gems.retain(|g| g.calculated);
+        let ids: BTreeSet<&str> = self.gems.iter().map(|g| g.id.as_str()).collect();
+        let picked: BTreeSet<(bool, &str)> = self.gems.iter().filter(|g| !g.granted).map(|g| (g.support, g.name.as_str())).collect();
+        let socketable: Vec<GemDef> = game.iter().filter(|g| !g.granted && !ids.contains(g.id.as_str()) && !picked.contains(&(g.support, g.name.as_str()))).cloned().collect();
+        let names: BTreeSet<&str> = self.gems.iter().chain(&socketable).map(|g| g.name.as_str()).collect();
+        let granted: Vec<GemDef> = game.iter().filter(|g| g.granted && !ids.contains(g.id.as_str()) && !names.contains(g.name.as_str())).cloned().collect();
+        let added = socketable.len() + granted.len();
+        self.gems.extend(socketable);
+        self.gems.extend(granted);
+        self.gems.sort_by(|a, b| a.support.cmp(&b.support).then(a.name.cmp(&b.name)).then(a.id.cmp(&b.id)));
+        added
+    }
+
+    /// The same, from data/game-gems.json's text (nothing added when it doesn't read).
+    pub fn add_game_gems_json(&mut self, json: &str) -> usize {
+        match serde_json::from_str::<GameGems>(json) {
+            Ok(g) => self.add_game_gems(&g.gems),
+            Err(_) => 0,
+        }
+    }
 }
 
 pub struct Gems {

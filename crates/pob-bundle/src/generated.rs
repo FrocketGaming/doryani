@@ -12,3 +12,6 @@ pub const TREES: &[(&str, &str)] = &[
 
 pub const ITEMS_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/items.json"));
 pub const SKILLS_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/skills.json"));
+/// The gems the game has and Path of Building didn't (scripts/game-gems.mjs): a sync adds them
+/// to the gems it extracts.
+pub const GAME_GEMS_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/game-gems.json"));

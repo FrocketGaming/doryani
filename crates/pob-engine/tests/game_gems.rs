@@ -1,0 +1,39 @@
+//! A build holding a gem Path of Building doesn't know yet (one Doryani adds from the game files,
+//! marked `calculated: false`) still calculates: Path of Building passes over the gem, works out
+//! the rest of the build, and Doryani's view keeps the gem with no damage figure of PoB's.
+//! Needs the upstream checkout; skipped when it's missing.
+
+use pob_core::session::{Session, leak_game_data};
+use pob_engine::{Engine, default_upstream};
+use serde_json::{Value, json};
+
+fn call(s: &mut Session, cmd: &str, args: Value) -> Value {
+    serde_json::from_str(&s.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}")).json).unwrap_or(Value::Null)
+}
+
+#[test]
+fn a_build_with_a_new_gem_calculates() {
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        return;
+    }
+    let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    // A skill PoB knows, and the new one as the main skill.
+    call(&mut s, "add_skill", json!({ "gem": "IceNovaPlayer" }));
+    let blade = call(&mut s, "add_skill", json!({ "gem": "BladeOfNightPlayer" }))["group"].as_u64().unwrap();
+    call(&mut s, "set_main_group", json!({ "group": blade }));
+    let xml: String = call(&mut s, "engine_xml", json!({})).as_str().unwrap().to_owned();
+    assert!(xml.contains(r#"skillId="BladeOfNightPlayer""#));
+
+    let engine = Engine::start(&up).expect("PoB starts");
+    let result = engine.calculate(&xml).expect("PoB calculates a build holding a gem it doesn't know");
+    assert!(result["output"]["Life"].as_f64().unwrap_or(0.0) > 0.0, "the rest of the build is calculated: {}", result["output"]);
+
+    // Doryani takes PoB's result and keeps the new gem's "not calculated" note.
+    s.call("set_engine_result", &json!({ "xml": xml, "result": result })).unwrap();
+    let v = call(&mut s, "get_build", json!({}));
+    assert!(v["engine"].as_str().is_some_and(|e| e.starts_with("Path of Building")), "the engine's result was taken");
+    let d = v["damage"].as_array().unwrap().iter().find(|d| d["group"] == blade).unwrap();
+    assert_eq!(d["kind"], "None");
+    assert!(d["headline"].is_null(), "no figure of PoB's for a skill it doesn't know: {d}");
+}

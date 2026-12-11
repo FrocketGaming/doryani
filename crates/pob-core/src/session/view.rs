@@ -217,7 +217,9 @@ impl<'a> Session<'a> {
                 spirit_reserved = (total - left).round().max(0.0) as u32;
             }
             calc = crate::pob::calc_output(&e.result, &self.build, self.tree, self.gems, calc);
-            if let Some(m) = main_skill {
+            // A skill Path of Building doesn't know has no figure of PoB's to take: it keeps its
+            // "not calculated" note.
+            if let Some(m) = main_skill.filter(|m| self.main_calculated(*m)) {
                 if let Some(d) = crate::pob::main_damage(&e.result, m, &self.build, self.tree, self.gems) {
                     match damage.iter_mut().find(|x| x.group == m) {
                         Some(slot) => *slot = d,
@@ -306,6 +308,15 @@ impl<'a> Session<'a> {
             .zip(damage)
             .find(|(g, d)| g.enabled && d.kind != "None" && d.dps > 0.0)
             .map(|(g, _)| g.id)
+    }
+
+    /// Whether Path of Building can calculate the skill group `id` shows as its main one (its own
+    /// skill, or the socketed one its mainActiveSkill names).
+    fn main_calculated(&self, id: u32) -> bool {
+        let Some(g) = self.build.skills.groups.iter().find(|g| g.id == id) else { return true };
+        let at = g.pob.get("mainActiveSkill").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
+        let slot = if at == 1 { Some(&g.active) } else { g.socketed.get(at - 2) };
+        slot.and_then(|s| self.gems.gem(&s.gem)).is_none_or(|d| d.calculated)
     }
 
     /// Headline numbers for the current build (used by the parity check against PoB).

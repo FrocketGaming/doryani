@@ -283,6 +283,10 @@ pub fn calculate_group(tree: &Tree, items: Option<&Items>, gems: &Gems, build: &
     let mut out = DamageOutput { group: group.id, kind: "None".into(), ..Default::default() };
     let Some(active) = gems.gem(&group.active.gem) else { return out };
     out.skill = active.name.clone();
+    if !active.calculated {
+        out.notes.push(format!("Path of Building doesn't calculate {} yet, so it has no damage figure.", active.name));
+        return out;
+    }
     let global = &gems.data.stat_map;
 
     // Skill flags: from the gem's base flags, plus hit/cast.

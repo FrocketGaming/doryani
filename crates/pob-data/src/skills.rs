@@ -258,6 +258,9 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
             icon: eff.get("icon")?,
             cast_time: eff.get("castTime")?,
             stat_set: stat_set_of(&eff)?,
+            calculated: true,
+            game_text: None,
+            art: None,
         });
     }
     out.sort_by(|a, b| a.support.cmp(&b.support).then(a.name.cmp(&b.name)).then(a.id.cmp(&b.id)));
