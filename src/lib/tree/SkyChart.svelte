@@ -44,8 +44,8 @@
   let away = $state({ x: 1, y: 1 });
   /** The passive tooltip held open with Alt, as in the game, so its terms can be read (#568): the
    *  passive, and where the pointer was. Alt holds it whether it is held down or only pressed, so
-   *  the pointer can cross the sky to it. It closes on Alt again, Esc, a click, the pointer leaving
-   *  it, or the pointer coming onto another passive. */
+   *  the pointer can cross the sky to it, over other passives too. It closes on Alt again, Esc, a
+   *  click, the pointer leaving it once on it, or the pointer going well away from it. */
   let pin = $state<{ id: number; x: number; y: number } | null>(null);
   let onTip = false;
   let lastKey = "", fadeStart = 0;
@@ -1010,11 +1010,23 @@
       }
     }
     if (pin) {
-      const at = hit(mouse.x, mouse.y)?.id;
-      if (!onTip && at !== undefined && at !== pin.id) unpin();
+      // On its way to the tooltip the pointer may cross other passives: they don't count. Only
+      // going well away from both the passive and the tooltip lets it go.
+      if (!onTip && farFromPin(e.clientX, e.clientY)) unpin();
       return;
     }
     app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
+  }
+  /** How far the pointer may stray from the held passive and its tooltip before the pin lets go. */
+  const PIN_SLACK = 120;
+  function farFromPin(cx: number, cy: number): boolean {
+    if (!pin) return false;
+    const r = canvas.getBoundingClientRect();
+    if (Math.hypot(cx - (r.left + pin.x), cy - (r.top + pin.y)) <= PIN_SLACK) return false;
+    const t = host.querySelector<HTMLElement>(".tip.pinned")?.getBoundingClientRect();
+    if (!t) return true;
+    const dx = Math.max(t.left - cx, 0, cx - t.right), dy = Math.max(t.top - cy, 0, cy - t.bottom);
+    return Math.hypot(dx, dy) > PIN_SLACK;
   }
   function unpin() {
     if (!pin) return;
