@@ -1,7 +1,7 @@
 //! Item art from the player's own PoE2 install.
 //!
 //! `scripts/extract-item-art.mjs` uses poe_data_tools to dump the game tables
-//! (baseitemtypes, itemvisualidentity, uniquestashlayout) as JSON and the gear art as PNG
+//! (baseitemtypes, itemvisualidentity, uniquestashlayout, words) as JSON and the gear art as PNG
 //! into a dump folder. This step joins them to our bases/uniques, resizes to a fixed size
 //! per inventory cell, and writes WebP files plus an index into ItemData.
 
@@ -55,6 +55,17 @@ pub fn convert(items: &mut ItemData, gems: &[GemDef], dump: &Path, web_root: &Pa
             id_art.insert(id.to_lowercase(), (dds.clone(), w, h));
         }
     }
+    // A unique's stash row names it by its word, whose Text can be an old or internal name: the name
+    // the game shows, and Path of Building uses, is the word's Text2 ("Brynabas" shows as
+    // "Byrnabas", "The Immortan" as "The Road Warrior"). Indexed by both.
+    let shown: HashMap<String, String> = table(dump, "words")?
+        .iter()
+        .filter_map(|w| {
+            let text = w.get("Text")?.as_str()?;
+            let text2 = w.get("Text2").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty())?;
+            Some((text.to_owned(), text2.to_owned()))
+        })
+        .collect();
     let mut unique_art: HashMap<String, String> = HashMap::new();
     for r in table(dump, "uniquestashlayout")? {
         if r.get("IsAlternateArt").and_then(Value::as_bool).unwrap_or(false) {
@@ -62,6 +73,9 @@ pub fn convert(items: &mut ItemData, gems: &[GemDef], dump: &Path, web_root: &Pa
         }
         let (Some(name), Some(vid)) = (id_of(&r, "WordsKey"), id_of(&r, "ItemVisualIdentityKey")) else { continue };
         if let Some(dds) = visuals.get(&vid) {
+            if let Some(shown) = shown.get(&name) {
+                unique_art.entry(shown.clone()).or_insert(dds.clone());
+            }
             unique_art.entry(name).or_insert(dds.clone());
         }
     }
