@@ -23,11 +23,12 @@ export const ROLES: { role: Role; label: string; about: string; listLabel?: stri
 const has = (g: GemDef, ...types: string[]) => types.some((t) => g.types.includes(t));
 
 /** Which role a skill plays beside a main skill; null for skills that aren't suggested: supports,
- *  skills items or passives grant, skills that need a creature chosen ("{0}"), and meta skills that
- *  only work with skills socketed in them. Every other attack and spell is "other": suggested only
- *  where Path of Building finds it raises the main skill's damage or defense (`synergy`). */
+ *  skills items or passives grant, skills that need a creature chosen ("{0}"), skills Path of
+ *  Building doesn't calculate yet (it measures what is suggested), and meta skills that only work
+ *  with skills socketed in them. Every other attack and spell is "other": suggested only where
+ *  Path of Building finds it raises the main skill's damage or defense (`synergy`). */
 export function roleOf(g: GemDef): Role | null {
-  if (g.support || g.granted || g.name.includes("{0}") || has(g, "Meta")) return null;
+  if (g.support || g.granted || g.calculated === false || g.name.includes("{0}") || has(g, "Meta")) return null;
   if (has(g, "Travel", "Movement", "DodgeReplacement")) return "movement";
   if (has(g, "Herald")) return "herald";
   if (has(g, "Aura", "AffectsPresence")) return "aura";

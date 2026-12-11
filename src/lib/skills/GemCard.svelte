@@ -2,7 +2,8 @@
   // A gem laid out the way the game's own gem panel is: name and kind, tags, then its figures
   // (tier, level, cost, cast time…) and requirements, the description, a titled section for each
   // part of the skill, and what quality adds. The figures and wording are Path of Building's;
-  // without the engine the card shows what the gem data alone has.
+  // without the engine the card shows what the gem data alone has. A gem Path of Building doesn't
+  // have yet shows the game's own figures and lines, and says that nothing calculates it.
   import GemIcon from "./GemIcon.svelte";
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
@@ -11,7 +12,9 @@
 
   let { gem, level, quality = 0 }: { gem: GemDef; level: number; quality?: number } = $props();
 
-  const text = $derived(gemText.get(gem.id, level));
+  const text = $derived(gemText.of(gem, level));
+  /** From the game files: Path of Building doesn't have it, so nothing calculates it. */
+  const fromGame = $derived(gem.calculated === false);
   const at = $derived(gem.levels[level - 1] ?? gem.levels[0]);
 
   /** The figures under the tags. Path of Building's rows, with the gem's level after its tier. */
@@ -20,7 +23,7 @@
       ...(gem.support ? [] : [{ label: "Level", value: `${level}${level >= gem.maxLevel ? " (Max)" : ""}` }]),
       ...(quality > 0 && !gem.support ? [{ label: "Quality", value: `+${quality}%` }] : []),
     ];
-    if (text) {
+    if (text && !fromGame) {
       const tier = text.base.filter((r) => r.label === "Tier");
       return [...tier, ...own, ...text.base.filter((r) => r.label !== "Tier")];
     }
@@ -38,6 +41,7 @@
   const requires = $derived.by(() => {
     const r = text?.requires;
     const parts = r ? [r.level > 1 ? `Level ${r.level}` : "", r.str ? `${r.str} Str` : "", r.dex ? `${r.dex} Dex` : "", r.int ? `${r.int} Int` : ""] : [];
+    if (fromGame && (at?.req ?? 0) > 1) parts.push(`Level ${at.req}`);
     return [...parts, gem.weaponReq ?? ""].filter(Boolean);
   });
 
@@ -54,6 +58,7 @@
     <p class="kind">{gem.gemType}</p>
   </header>
   {#if gem.tags.length}<p class="tags">{gem.tags.join(", ")}</p>{/if}
+  {#if fromGame}<p class="uncalc">Path of Building doesn't calculate this {gem.support ? "support" : "skill"} yet. Its figures and wording are the game's own.</p>{/if}
   <dl>
     {#each rows as r}<div><dt>{r.label}:</dt><dd>{r.value}</dd></div>{/each}
     {#if requires.length}<div><dt>Requires:</dt><dd>{requires.join(", ")}</dd></div>{/if}
@@ -87,6 +92,7 @@
   h3 { margin: 0; font: italic 600 19px/1.2 var(--serif); color: var(--gc); }
   .kind { margin: 2px 0 0; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   .tags { margin: 10px 0 0; font-size: var(--t-sm); color: var(--ink-3); }
+  .uncalc { margin: 8px 0 0; font-size: var(--t-sm); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
   dl { margin: 6px 0 0; display: grid; gap: 1px; font-size: var(--t-sm); line-height: 1.5; }
   dl div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
   dt, .fig span { color: var(--ink-3); }

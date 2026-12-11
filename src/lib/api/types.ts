@@ -157,7 +157,7 @@ export interface QuestReward { act: string; area: string; boss?: string; level?:
 export interface ModTier { id: string; tier: number; name: string; level: number; lines: string[] }
 export interface ModFamily { affix: Affix; group: string; tags: string[]; tiers: ModTier[] }
 
-export interface GemLevel { req: number; mana?: number; manaPerSec?: number; spirit?: number; reservationMult?: number; manaMult?: number }
+export interface GemLevel { req: number; mana?: number; manaPerSec?: number; spirit?: number; reservationMult?: number; manaMult?: number; crit?: number; baseMult?: number }
 export interface GemDef {
   id: string;
   name: string;
@@ -177,6 +177,14 @@ export interface GemDef {
   types: string[];
   levels: GemLevel[];
   icon?: string;
+  /** False for a gem the game has and Path of Building doesn't yet (scripts/game-gems.mjs): its
+   *  data is the game's own, nothing calculates it, and the app says so. */
+  calculated?: boolean;
+  /** Such a gem's stat lines in the game's own words: for each part of the skill, the lines at
+   *  each level (0: the same as the level before). Path of Building's gems get theirs from the engine. */
+  gameText?: { label: string; lines: (string[] | 0)[] }[];
+  /** Such a gem's picture: a file in the item art folder. */
+  art?: string;
 }
 export interface SkillData { version: string; gems: GemDef[] }
 export interface GemSlot { gem: string; level: number; quality: number }

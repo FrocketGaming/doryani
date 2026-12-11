@@ -314,6 +314,7 @@
           <td>
             <button class="pick" onclick={() => onpick(g.id, gemLevelAt(g, app.view?.build.level ?? 1))}><GemIcon gem={g} size={24} /><span style:color="var(--g-{g.color})">{g.name}</span></button>
             {#if g.weaponReq}<span class="weap">{g.weaponReq}</span>{/if}
+            {#if g.calculated === false}<span class="weap" title="Path of Building doesn't calculate this skill yet: it has the game's own figures and no damage">Not calculated yet</span>{/if}
           </td>
           <td class="num dim">{g.tier || "–"}</td>
           <td class="dim type">{g.gemType}</td>

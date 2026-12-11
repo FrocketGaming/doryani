@@ -7,8 +7,9 @@
 
   const art = $derived.by(() => {
     const a = app.itemData?.art;
-    const ref = gem ? a?.gems?.[gem.name] : undefined;
-    return a && ref ? `${a.base}/${ref.file}` : null;
+    // A gem from the game files brings its own picture's file (gem.art).
+    const file = gem ? (a?.gems?.[gem.name]?.file ?? gem.art) : undefined;
+    return a && file ? `${a.base}/${file}` : null;
   });
 </script>
 

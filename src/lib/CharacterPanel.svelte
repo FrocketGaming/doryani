@@ -28,9 +28,17 @@
    *  whether or not it is enabled, so the figure is still PoB's: what the skill would deal. */
   const mainOff = $derived(app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill)?.enabled === false);
   const head = $derived(main ? (main.headline ?? { kind: "hit" as const, label: "Hit DPS", value: main.dps }) : null);
+  /** The main skill is a gem Path of Building doesn't have yet: it has no figure to show. */
+  const mainUncalculated = $derived.by(() => {
+    const g = app.view?.build.skills.groups.find((x) => x.id === app.view?.mainSkill);
+    if (!g) return false;
+    const at = Math.max(1, Number(g.pob?.mainActiveSkill ?? 1));
+    const slot = at === 1 ? g.active : g.socketed?.[at - 2];
+    return !!slot && app.gemById.get(slot.gem)?.calculated === false;
+  });
   /** "Raise Zombie · minion DPS"; Full DPS spans every skill included in it. */
   const headLabel = $derived(
-    !main || !head ? "" : head.kind === "full" ? "Skills in Full DPS · full DPS" : `${main.skill} · ${head.kind === "dot" ? "DoT" : head.label.replace(/ DPS$/, "").toLowerCase()} DPS${mainSet}`,
+    !main || !head ? "" : mainUncalculated ? main.skill : head.kind === "full" ? "Skills in Full DPS · full DPS" : `${main.skill} · ${head.kind === "dot" ? "DoT" : head.label.replace(/ DPS$/, "").toLowerCase()} DPS${mainSet}`,
   );
   const hitWord = $derived(head && head.kind !== "hit" ? "hit DPS" : "DPS");
   /** A hovered passive takes the main skill with it (#500) or brings one back (#534): the
@@ -156,7 +164,9 @@
         >
           <span class="flabel">{headLabel}</span>
           <span class="fval big" class:waiting={app.awaitingEngine} title={app.awaitingEngine ? "Path of Building is working out this skill's DPS" : undefined}>
-            {#if app.awaitingEngine}
+            {#if mainUncalculated}
+              <span class="uncalc">Not calculated</span>
+            {:else if app.awaitingEngine}
               <!-- A newly opened build: Doryani's rough figure would change under the player when PoB's lands.
                    The zero-width space gives the line the figure's height, so the cards below don't move. -->
               <span class="spin" aria-hidden="true"></span>&#8203;
@@ -165,7 +175,9 @@
               {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
             {/if}
           </span>
-          {#if app.awaitingEngine}
+          {#if mainUncalculated}
+            <span class="cap wrap">Path of Building doesn't calculate this skill yet</span>
+          {:else if app.awaitingEngine}
             <!-- The line above the cards already says Path of Building is calculating; the empty line keeps the card's height. -->
             <span class="cap" aria-hidden="true">&#8203;</span>
           {:else if becomes}
@@ -373,6 +385,9 @@
   .main-off button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .fig.dps { width: 100%; }
   .fval.big { font-size: var(--t-xl); }
+  /* A main skill Path of Building doesn't have yet: words where its figure would be. */
+  .fval .uncalc { font-size: var(--t-lg); color: var(--ink-2); }
+  .cap.wrap { white-space: normal; text-wrap: pretty; color: var(--ink-2); }
   .fval.waiting { align-items: center; }
   .types { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: var(--t-sm); }
   .types th { text-align: left; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 0 4px 4px; }
