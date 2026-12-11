@@ -3,6 +3,8 @@
 //   npm run update-data              pull upstream, re-extract, test, report
 //   npm run update-data -- --no-pull use the upstream checkout as it is
 //   npm run update-data -- --art     also re-dump item art from your game install (POE2_DIR)
+//   With POE2_DIR set, the gems Path of Building doesn't have yet are read again from the game
+//   (scripts/game-gems.mjs); without it, the ones in data/game-gems.json are added as they are.
 //
 // Writes data/UPDATE-REPORT.md: what upstream changed and what that means for Doryani
 // (new tree versions, passives added/removed/reworded, gems, bases, uniques, mods).
@@ -51,6 +53,9 @@ const commits = oldRev === newRev ? [] : git("log", "--oneline", `${oldRev}..${n
 
 // ---- Extract --------------------------------------------------------------------------
 console.log("\n▸ Extracting tree, items and gems…");
+// Gems the game has and Path of Building doesn't yet: read again from the game when POE2_DIR is set
+// (scripts/game-gems.mjs); pob-data adds data/game-gems.json's to the gems either way.
+if (process.env.POE2_DIR) execFileSync("node", ["scripts/game-gems.mjs", process.env.POE2_DIR], { stdio: "inherit" });
 if (flag("--art")) {
   const game = process.env.POE2_DIR;
   if (!game) {
