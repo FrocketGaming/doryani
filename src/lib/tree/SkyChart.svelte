@@ -1088,6 +1088,8 @@
   }
   function onContext(e: MouseEvent) {
     e.preventDefault();
+    // A right-click lets a held tooltip go, so the menu it may open isn't drawn under it.
+    unpin();
     const r = canvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const n = hit(x, y);
