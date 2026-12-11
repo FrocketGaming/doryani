@@ -461,6 +461,8 @@ class AppState {
     }
   }
   asc = $derived(this.view?.build.ascendancy ?? null);
+  /** The build's class and ascendancy, which pick the version of a switched passive it gets. */
+  who = $derived({ cls: this.view?.build.class ?? null, asc: this.asc });
 
   /** Nodes with at least one connection. Isolated ones (Sinister sockets, item-granted notables)
    *  can't be pathed to, so the chart and search leave them out. */
@@ -485,7 +487,7 @@ class AppState {
     const found = this.tree.nodes
       .filter((n) => this.reachableIds.has(n.id) && !hidden.has(n.id))
       .filter((n) => {
-        const v = nodeView(n, asc);
+        const v = nodeView(n, this.who);
         return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
       });
     return [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id);
@@ -500,8 +502,8 @@ class AppState {
     if (!p) return { add: new Map<string, Delta>(), remove: new Map<string, Delta>() };
     const index = (ds: Delta[]) => new Map(ds.map((d) => [d.template, d]));
     return {
-      add: index(sumGrants(p.add, this.byId, this.asc, choices)),
-      remove: index(sumGrants(p.remove, this.byId, this.asc, choices)),
+      add: index(sumGrants(p.add, this.byId, this.who, choices)),
+      remove: index(sumGrants(p.remove, this.byId, this.who, choices)),
     };
   });
 
@@ -696,13 +698,13 @@ class AppState {
   textMatcher(filter: string): ((id: number) => boolean) | null {
     const terms = filter.toLowerCase().split(",").map((t) => t.trim()).filter(Boolean);
     if (!terms.length) return null;
-    const asc = this.asc;
+    const who = this.who;
     const cache = new Map<number, boolean>();
     return (id: number) => {
       let hit = cache.get(id);
       if (hit === undefined) {
         const n = this.byId.get(id);
-        const v = n ? nodeView(n, asc) : null;
+        const v = n ? nodeView(n, who) : null;
         // An attribute passive matches on the attribute it could be (Strength, Dexterity…).
         const text = n && v ? [v.name, ...v.stats, ...(n.options ?? []).flatMap((o) => [o.name, ...o.stats])].join("\n").toLowerCase() : "";
         hit = terms.some((t) => text.includes(t));
@@ -1034,7 +1036,7 @@ class AppState {
       let near = "", best = Infinity;
       for (const m of notables) {
         const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
-        if (d < best) { best = d; near = nodeView(m, this.asc).name; }
+        if (d < best) { best = d; near = nodeView(m, this.who).name; }
       }
       out.push({
         target: { kind: "tree", node: n.id },
