@@ -106,7 +106,11 @@ export function slotLocked(slot: Slot, room: SlotRoom | null | undefined): strin
   const gear = room.build.gear;
   const belt = gear.slots.Belt !== undefined ? gear.items[gear.slots.Belt] : undefined;
   const line = belt?.lines.find((l) => /charm slots?$/i.test(l.text))?.text;
-  return `Locked: your belt gives ${charmCount(room.charmSlots)}${line ? ` (its "${line}" line)` : ""}.`;
+  // The belt gives them all, or other gear adds to it ("+2 Charm Slots" on a helmet).
+  const fromBelt = line ? Number(line.match(/\d+/)?.[0] ?? 0) : 0;
+  if (line && fromBelt === room.charmSlots) return `Locked: your belt gives ${charmCount(room.charmSlots)} (its "${line}" line).`;
+  if (line) return `Locked: your gear gives ${charmCount(room.charmSlots)} (the belt's "${line}" and the rest from other gear).`;
+  return `Locked: your gear gives ${charmCount(room.charmSlots)}.`;
 }
 
 /** Whether an item can be put in `slot` now: the third ring only while a passive opens it, Charm 4
