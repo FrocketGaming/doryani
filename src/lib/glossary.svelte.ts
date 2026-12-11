@@ -255,7 +255,11 @@ class Glossary {
   loadKeywords() {
     if (this.loading) return;
     this.loading = true;
-    void import("./keywords.json").then((m) => (this.keywords = new Keywords(m.default as unknown as KeywordData)));
+    import("./keywords.json").then(
+      (m) => (this.keywords = new Keywords(m.default as unknown as KeywordData)),
+      // Failed (the page lost its server, say): the next tooltip tries again.
+      () => (this.loading = false),
+    );
   }
 
   toggle() {
