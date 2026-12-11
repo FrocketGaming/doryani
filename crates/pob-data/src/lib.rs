@@ -6,6 +6,7 @@ pub mod art;
 mod item_art;
 mod items;
 mod skills;
+mod slot_art;
 
 use anyhow::{Context, Result};
 pub use mlua::Lua;
@@ -429,6 +430,12 @@ pub fn extract_items(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
 /// Item and gem pictures from a game dump made by scripts/extract-item-art.mjs.
 pub fn add_item_art(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Path) -> Result<()> {
     item_art::convert(items, gems, dump, web_root)
+}
+
+/// Empty gear slot pictures from a game dump made by scripts/extract-item-art.mjs; returns how many
+/// were written (none when the dump has no inventory panel art).
+pub fn add_slot_art(dump: &Path, web_root: &Path) -> Result<usize> {
+    slot_art::convert(dump, web_root)
 }
 
 /// Gems. Runs in its own Lua state: skills need permissive globals (see skills.rs).
