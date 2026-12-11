@@ -181,6 +181,7 @@ impl<'a> Session<'a> {
 
     pub(super) fn touch(&mut self) {
         self.settle_hands();
+        self.build.gear.prune_active();
         let t = self.index.tick();
         let e = self.entry_for(&self.index.active, &self.build, t);
         self.index.put(e);
