@@ -127,7 +127,12 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
     let Value::Table(gems) = eval(lua, &data.join("Gems.lua"))? else { anyhow::bail!("Gems.lua didn't return a table") };
     let mut out: Vec<GemDef> = vec![];
     let mut seen: HashMap<String, ()> = HashMap::new();
-    for (_, g) in gems.pairs::<String, Table>().flatten() {
+    // One gem per granted skill. From 1.0 two gems can grant the same one (Empowered Sparks I and
+    // II): read in a fixed order, the lowest tier first, so the same one is kept on every run.
+    let mut gems: Vec<(String, Table)> = gems.pairs::<String, Table>().flatten().collect();
+    let tier = |g: &Table| g.get::<Option<u32>>("Tier").ok().flatten().unwrap_or(0);
+    gems.sort_by(|(ka, a), (kb, b)| tier(a).cmp(&tier(b)).then_with(|| ka.cmp(kb)));
+    for (_, g) in gems {
         let Some(effect_id) = g.get::<Option<String>>("grantedEffectId")? else { continue };
         if seen.insert(effect_id.clone(), ()).is_some() {
             continue;

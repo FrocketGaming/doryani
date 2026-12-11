@@ -7,7 +7,8 @@ fn tree() -> Tree {
 #[test]
 fn every_class_has_start_and_ascendancy_starts() {
     let t = tree();
-    assert_eq!(t.data.classes.len(), 8);
+    // 1.0 brought the Druid and the Duelist back to ten.
+    assert_eq!(t.data.classes.len(), 10);
     for c in &t.data.classes {
         let start = t.node(c.start_node).unwrap();
         assert_eq!(start.kind, NodeKind::ClassStart, "{}", c.name);
@@ -27,10 +28,11 @@ fn attribute_nodes_have_three_choices() {
 }
 
 /// Anoint recipes come across from upstream: three distilled emotions for a notable outside the
-/// ascendancies (and the one jewel socket an amulet can allocate, Zarokh's Gift).
+/// ascendancies (and the one jewel socket an amulet can allocate, Zarokh's Gift). Upstream's 1.0
+/// tree has none yet, so this reads the 0.5 tree's.
 #[test]
 fn anointable_notables_carry_their_recipe() {
-    let t = tree();
+    let t = Tree::from_json(pob_bundle::tree_json("0_5").unwrap()).expect("tree json");
     let with: Vec<_> = t.data.nodes.iter().filter(|n| !n.recipe.is_empty()).collect();
     assert!(with.len() > 500, "only {} passives have a recipe", with.len());
     for n in &with {
@@ -137,15 +139,16 @@ fn abyssal_lich_uses_switchable_lich_nodes_with_overrides() {
     b.toggle(&t, price.id).unwrap();
     assert_eq!(b.node_name(&t, price.id), "Steward of Kulemak");
 
-    // Non-switchable Lich nodes stay off-limits to Abyssal Lich.
-    let lich_only = t
+    // From 1.0 the Abyssal Lich replaces the Lich (upstream's `replace`): the Lich's passives it
+    // has no version of are open to it as they are.
+    let plain = t
         .data
         .nodes
         .iter()
-        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.variants.is_empty() && n.kind == NodeKind::Notable);
-    if let Some(n) = lich_only {
-        assert!(b.path_to(&t, n.id).is_none(), "{} should be Lich-only", n.name);
-    }
+        .find(|n| n.ascendancy.as_deref() == Some("Lich") && n.kind == NodeKind::Notable && n.variant(Some("Abyssal Lich")).is_some_and(|v| v.name.is_none()))
+        .expect("a Lich notable with no Abyssal Lich version");
+    assert!(b.path_to(&t, plain.id).is_some(), "{} is open to the Abyssal Lich", plain.name);
+    assert_eq!(b.node_name(&t, plain.id), plain.name);
 }
 
 #[test]
@@ -212,16 +215,17 @@ fn allocation_respects_ascendancy_budget() {
     assert!(refused, "the Lich tree has more than 8 points of nodes, so something must be refused");
 }
 
-/// Gemling's Implanted Gems (and the other "choose one" ascendancy nodes): the node costs a point,
-/// the option chosen under it is free, and choosing another option replaces it.
+/// The Master at Arms's Traditions of Combat (the "choose one" ascendancy nodes whose options are
+/// passives of their own): the node costs a point, the option chosen under it is free, and
+/// choosing another option replaces it.
 #[test]
 fn choice_node_options_are_free_and_one_at_a_time() {
     let t = tree();
-    let mut b = Build::new(&t, "Mercenary").unwrap();
-    b.set_class(&t, "Mercenary", Some("Gemling Legionnaire")).unwrap();
+    let mut b = Build::new(&t, "Duelist").unwrap();
+    b.set_class(&t, "Duelist", Some("Master at Arms")).unwrap();
     b.level = 100;
-    let id = |name: &str| t.data.nodes.iter().find(|n| n.name == name && n.ascendancy.as_deref() == Some("Gemling Legionnaire")).unwrap_or_else(|| panic!("{name}")).id;
-    let (parent, a, c) = (id("Implanted Gems"), id("Bolstering Implants"), id("Motoric Implants"));
+    let id = |name: &str| t.data.nodes.iter().find(|n| n.name == name && n.ascendancy.as_deref() == Some("Master at Arms")).unwrap_or_else(|| panic!("{name}")).id;
+    let (parent, a, c) = (id("Traditions of Combat"), id("Maraketh Artefacts"), id("Vaal Artefacts"));
     assert!(t.node(parent).unwrap().choice && t.node(a).unwrap().choice_option);
 
     // Choosing an option takes the path through Implanted Gems: only the path's nodes cost points.
@@ -240,6 +244,30 @@ fn choice_node_options_are_free_and_one_at_a_time() {
     assert!(b.allocated.contains(&c) && !b.allocated.contains(&a), "one option at a time");
     assert_eq!(b.points_used(&t), before);
 }
+
+/// A 1.0 choice passive whose options are variants of itself (the Gemling's Implanted Gems):
+/// taken, it is its first variant, as upstream's AllocNode makes it; another can be picked; and
+/// the pick goes out in the build's VariantOverride and comes back in on import.
+#[test]
+fn variant_passives_are_their_first_variant_until_another_is_picked() {
+    let t = tree();
+    let mut b = Build::new(&t, "Mercenary").unwrap();
+    b.set_class(&t, "Mercenary", Some("Gemling Legionnaire")).unwrap();
+    b.level = 100;
+    let gems = t.data.nodes.iter().find(|n| n.name == "Implanted Gems").expect("Implanted Gems");
+    assert!(gems.choices.len() >= 2 && gems.options.is_empty(), "its options are variants, not attribute picks");
+    b.toggle(&t, gems.id).unwrap();
+    assert_eq!(b.node_name(&t, gems.id), gems.choices[0].name);
+    assert_eq!(b.node_stats(&t, gems.id), &gems.choices[0].stats[..]);
+    b.choose_attribute(&t, gems.id, 1).unwrap();
+    assert_eq!(b.node_name(&t, gems.id), gems.choices[1].name);
+
+    let xml = pob_core::export::export_xml(&b, &t, None);
+    let line = format!("<VariantOverride nodeId=\"{}\" effectId=\"{}\"/>", gems.id, gems.choices[1].effect);
+    assert!(xml.contains(&line), "{line} in:
+{xml}");
+}
+
 // ---- Weapon-set passives -------------------------------------------------------------------
 
 /// Notables reachable in `set` with paths of at least 3 new nodes, nearest first.

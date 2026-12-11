@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
+  import { FRAME_RATIO, SLOTS, SLOT_PICTURE, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
 
   let {
     gear,
@@ -108,6 +108,8 @@
         {:else if item}
           <span class="glyph filled-glyph"><SlotGlyph glyph={spec.glyph} /></span>
           <span class="noart">{names[item.id]}</span>
+        {:else if SLOT_PICTURE[spec.glyph]}
+          <img class="empty-pic" src="/items/slots/{SLOT_PICTURE[spec.glyph]}.webp" alt="" draggable="false" />
         {:else}
           <span class="glyph"><SlotGlyph glyph={spec.glyph} /></span>
         {/if}
@@ -150,6 +152,8 @@
     background: radial-gradient(ellipse at 50% 40%, var(--panel-2), var(--ground) 75%);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ground) 60%, transparent);
     cursor: pointer; overflow: hidden;
+    /* The empty slot's picture blends with the slot's own ground, not with the panel behind it. */
+    isolation: isolate;
     transition: border-color 120ms var(--ease-out), background 120ms var(--ease-out);
   }
   .slot:hover { border-color: var(--ink-3); }
@@ -164,6 +168,14 @@
     position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain;
     filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
   }
+  /* An empty slot shows the game's own picture of what goes there. Its texture is black and its
+     shape light, so in the dark theme it lightens the slot (screen) and in the light theme it
+     darkens it (multiply), leaving a pencil-gray recess with the shape drawn in light. */
+  .slot img.empty-pic {
+    inset: 3%; width: 94%; height: 94%; filter: none;
+    mix-blend-mode: screen; opacity: 0.5;
+  }
+  :global(:root[data-theme="light"]) .slot img.empty-pic { mix-blend-mode: multiply; opacity: 0.4; }
   /* Strong enough to tell which slot is which when it is empty (3:1 against the slot). */
   .glyph { width: 46%; max-width: 56px; aspect-ratio: 1; color: var(--ink-3); opacity: 0.8; }
   .filled-glyph { opacity: 0.9; color: var(--rc); }

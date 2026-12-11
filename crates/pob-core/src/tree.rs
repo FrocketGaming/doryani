@@ -35,6 +35,20 @@ pub struct AttrOption {
     pub stats: Vec<String>,
 }
 
+/// One way a choice passive of the 1.0 tree can be taken (Lessons in War: Redblade, …): taken,
+/// the passive becomes it, as Path of Building's VariantOverride makes it.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ChoiceVariant {
+    /// Path of Building's `effectId`, written in the build's VariantOverride.
+    pub effect: u32,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub stats: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Unlock {
@@ -94,12 +108,16 @@ pub struct Node {
     /// can't be anointed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recipe: Vec<String>,
+    /// A 1.0 choice passive's variants, one of which it becomes when taken (the first unless
+    /// another is picked); empty for every other passive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<ChoiceVariant>,
     /// Connections as listed in the source data (directed; `Tree` builds the undirected graph).
     pub edges: Vec<Edge>,
 }
 
 impl Node {
-    fn variant(&self, asc: Option<&str>) -> Option<&Variant> {
+    pub fn variant(&self, asc: Option<&str>) -> Option<&Variant> {
         let asc = asc?;
         self.variants.iter().find(|v| v.ascendancy == asc)
     }

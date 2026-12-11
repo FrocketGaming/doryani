@@ -111,7 +111,8 @@ fn tree_life_nodes_count() {
         .nodes
         .iter()
         .filter(|n| n.ascendancy.is_none() && n.kind != NodeKind::ClassStart)
-        .filter(|n| n.stats.iter().any(|s| s.contains("% increased maximum Life") && !s.contains(" while ") && !s.contains("Minions") && !s.contains("Companions")))
+        // The player's own: "3% increased maximum Life", not "Shades have …" or "… while …".
+        .filter(|n| n.stats.iter().any(|s| s.split_once("% increased maximum Life").is_some_and(|(n, rest)| n.parse::<u32>().is_ok() && rest.is_empty())))
         .filter_map(|n| b.path_to(&t, n.id).map(|p| (n.id, p.len())))
         .min_by_key(|(_, l)| *l)
         .unwrap()

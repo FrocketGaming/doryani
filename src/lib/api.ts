@@ -142,10 +142,12 @@ export const api = {
 export function nodeView(n: TreeNode, asc: string | null, choice?: number) {
   const v = asc ? n.variants?.find((x) => x.ascendancy === asc) : undefined;
   const opt = choice !== undefined ? n.options?.[choice] : undefined;
+  // A "choose one" passive is its picked variant, else its first (what taking it gives).
+  const pick = n.choices?.length ? (n.choices[choice ?? 0] ?? n.choices[0]) : undefined;
   return {
     name: v?.name ?? n.name,
-    stats: opt?.stats ?? v?.stats ?? n.stats,
-    icon: v?.icon ?? n.icon,
+    stats: pick?.stats ?? opt?.stats ?? v?.stats ?? n.stats,
+    icon: pick?.icon ?? v?.icon ?? n.icon,
   };
 }
 

@@ -1,7 +1,8 @@
 //! Converts upstream's passive-tree art (zstd-compressed DDS texture arrays, BC1/BC7) into
 //! WebP sprite sheets and backgrounds the web frontend can draw.
 //!
-//! `ddsCoords` in tree.lua maps each sheet file to { asset name → 1-based array layer }.
+//! `ddsCoords` in tree.lua maps each sheet file to { asset name → 1-based array layer }. From the
+//! 1.0 tree, the art is WebP atlases instead (`spriteCoords`): see the end of this file.
 
 use anyhow::{Context, Result, bail};
 use ddsfile::{D3DFormat, Dds, DxgiFormat};
@@ -166,7 +167,13 @@ fn background_file(coords: &DdsCoords) -> Option<&String> {
 }
 
 /// The texture files `convert` reads (names within upstream's `TreeData/<version>`).
-pub fn texture_files(coords: &DdsCoords) -> Vec<String> {
+pub fn texture_files(coords: &Coords) -> Vec<String> {
+    if coords.atlas() {
+        let mut files: Vec<String> = coords.sprites.keys().cloned().collect();
+        files.sort();
+        return files;
+    }
+    let coords = &coords.dds;
     let mut files: BTreeSet<String> = sheets_by_size(coords, "skills").into_values().map(str::to_owned).collect();
     files.extend(sheets_by_size(coords, "skills-disabled").into_values().map(str::to_owned));
     files.extend(background_file(coords).cloned());
@@ -178,7 +185,11 @@ pub fn texture_files(coords: &DdsCoords) -> Vec<String> {
 /// `tree` draws? Then, if the textures are unchanged, converting again would add nothing.
 /// `frames`: the passives' frames too. Art converted before them has none, and the chart draws
 /// it without them (in rims), so it can still be drawn; only converting again would add them.
-pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex, frames: bool) -> bool {
+pub fn covers(tree: &TreeData, coords: &Coords, have: &ArtIndex, frames: bool) -> bool {
+    if coords.atlas() {
+        return covers_atlas(tree, &coords.sprites, have, frames);
+    }
+    let coords = &coords.dds;
     let (want, _) = wanted_icons(tree, coords);
     // An icon wanted at both sizes is indexed at the larger (`convert` writes the sheets smallest first).
     let mut size: BTreeMap<&String, u32> = BTreeMap::new();
@@ -200,7 +211,11 @@ pub fn covers(tree: &TreeData, coords: &DdsCoords, have: &ArtIndex, frames: bool
     icons && backgrounds && sockets
 }
 
-pub fn convert(tree: &mut TreeData, coords: &DdsCoords, tree_dir: &Path, web_root: &Path) -> Result<()> {
+pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: &Path) -> Result<()> {
+    if coords.atlas() {
+        return convert_atlas(tree, &coords.sprites, tree_dir, web_root);
+    }
+    let coords = &coords.dds;
     let rel = format!("tree/{}", tree.version);
     let out = web_root.join(&rel);
     std::fs::create_dir_all(&out)?;
@@ -266,7 +281,7 @@ pub fn convert(tree: &mut TreeData, coords: &DdsCoords, tree_dir: &Path, web_roo
                 continue;
             };
             let img = imageops::resize(&arr.layer(layer)?, 900, 900, imageops::FilterType::Lanczos3);
-            let fname = format!("bg-{}.webp", name.trim_start_matches("Classes").replace(' ', "-").to_lowercase());
+            let fname = background_fname(name);
             write_webp(&img, &out.join(&fname), 80.0)?;
             index.backgrounds.insert(name.clone(), fname);
         }
@@ -299,6 +314,206 @@ pub fn convert(tree: &mut TreeData, coords: &DdsCoords, tree_dir: &Path, web_roo
         }
         write_webp(&sheet, &out.join("sockets.webp"), 88.0)?;
         println!("  sockets: {} frames and jewels", cells.len());
+        index.sockets = Some(SpriteSheet { file: "sockets.webp".into(), cell: CELL, cols, cells });
+    }
+
+    tree.art = Some(index);
+    Ok(())
+}
+
+// ---- Sprite atlases (the 1.0 tree on) ------------------------------------------------------
+//
+// From the 1.0 tree, upstream ships its art as WebP atlases: `spriteCoords` maps each atlas file
+// to { sprite name → its rectangle }. `skills.webp` holds the passives' icons (by icon path),
+// `frame.webp` their frames and the jewel sockets', and `background-<class>.webp` each class's and
+// ascendancy's background (`class<Name>:Class<n>`). There is no disabled art: it is made here.
+
+/// A sprite's place in its atlas.
+#[derive(serde::Deserialize, Clone, Copy, Debug)]
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+}
+
+pub type SpriteCoords = HashMap<String, HashMap<String, Rect>>;
+
+/// Where a tree's art is: DDS texture arrays (up to 0.5) or sprite atlases (from 1.0).
+#[derive(Default)]
+pub struct Coords {
+    pub dds: DdsCoords,
+    pub sprites: SpriteCoords,
+}
+
+impl Coords {
+    fn atlas(&self) -> bool {
+        !self.sprites.is_empty()
+    }
+}
+
+/// The atlases, decoded as they are first read.
+struct Atlases<'a> {
+    coords: &'a SpriteCoords,
+    dir: &'a Path,
+    open: HashMap<&'a str, RgbaImage>,
+}
+
+impl<'a> Atlases<'a> {
+    fn new(coords: &'a SpriteCoords, dir: &'a Path) -> Self {
+        Self { coords, dir, open: HashMap::new() }
+    }
+
+    /// The atlas a sprite is in, and where; an icon's own atlas first, as a name may be in two.
+    fn find(coords: &'a SpriteCoords, name: &str) -> Option<(&'a str, Rect)> {
+        let mut files: Vec<&String> = coords.keys().collect();
+        files.sort_by_key(|f| (f.as_str() != "skills.webp", f.as_str() != "frame.webp", f.as_str()));
+        files.into_iter().find_map(|f| coords[f].get(name).map(|r| (f.as_str(), *r)))
+    }
+
+    fn sprite(&mut self, name: &str) -> Result<Option<RgbaImage>> {
+        let Some((file, r)) = Self::find(self.coords, name) else { return Ok(None) };
+        if !self.open.contains_key(file) {
+            let path = self.dir.join(file);
+            let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+            let img = webp::Decoder::new(&bytes).decode().with_context(|| format!("webp {}", path.display()))?;
+            let (w, h) = (img.width(), img.height());
+            let rgba = if img.is_alpha() {
+                img.to_vec()
+            } else {
+                img.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+            };
+            self.open.insert(file, RgbaImage::from_raw(w, h, rgba).context("atlas size")?);
+        }
+        let atlas = &self.open[file];
+        if r.x + r.w > atlas.width() || r.y + r.h > atlas.height() || r.w == 0 || r.h == 0 {
+            return Ok(None);
+        }
+        Ok(Some(imageops::crop_imm(atlas, r.x, r.y, r.w, r.h).to_image()))
+    }
+}
+
+/// The icons a 1.0 tree's nodes draw, by the cell they are drawn at, and how many it lacks.
+fn atlas_icons(tree: &TreeData, coords: &SpriteCoords) -> (BTreeMap<u32, BTreeSet<String>>, usize) {
+    let mut want: BTreeMap<u32, BTreeSet<String>> = BTreeMap::new();
+    let mut missing = 0;
+    for n in &tree.nodes {
+        let cell = match n.kind {
+            NodeKind::Normal | NodeKind::Attribute if n.ascendancy.is_none() => 64,
+            _ => 128,
+        };
+        let icons = n.icon.iter().cloned().chain(n.variants.iter().filter_map(|x| x.icon.clone())).chain(n.choices.iter().filter_map(|c| c.icon.clone()));
+        for icon in icons {
+            if Atlases::find(coords, &icon).is_some() {
+                want.entry(cell).or_default().insert(icon);
+            } else {
+                missing += 1;
+            }
+        }
+    }
+    (want, missing)
+}
+
+/// The frames round the passives and the jewel sockets' art, in `frame.webp`.
+fn atlas_frames(coords: &SpriteCoords) -> Vec<String> {
+    let mut names: Vec<String> = coords.get("frame.webp").map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    names.sort();
+    names
+}
+
+fn background_fname(name: &str) -> String {
+    format!("bg-{}.webp", name.trim_start_matches("Classes").replace([' ', ':'], "-").to_lowercase())
+}
+
+/// Disabled art, which the atlases don't have: the icon grayed and darkened, as the game's is.
+fn dimmed(img: &RgbaImage) -> RgbaImage {
+    RgbaImage::from_fn(img.width(), img.height(), |x, y| {
+        let [r, g, b, a] = img.get_pixel(x, y).0;
+        // Darkened and partly grayed, keeping some of its color, as the game's own disabled icons
+        // do: fully gray, the zoomed-in tree lost the hue that tells its regions apart.
+        let l = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;
+        let c = |v: u8| ((l * 0.55 + v as f32 * 0.45) * 0.55) as u8;
+        image::Rgba([c(r), c(g), c(b), a])
+    })
+}
+
+fn covers_atlas(tree: &TreeData, coords: &SpriteCoords, have: &ArtIndex, frames: bool) -> bool {
+    let (want, _) = atlas_icons(tree, coords);
+    let mut size: BTreeMap<&String, u32> = BTreeMap::new();
+    for (cell, icons) in &want {
+        for icon in icons {
+            size.insert(icon, *cell);
+        }
+    }
+    let icons = size.iter().all(|(icon, cell)| have.icons.get(*icon).and_then(|(sheet, _)| have.sheets.get(*sheet as usize)).is_some_and(|s| s.cell == *cell));
+    let backgrounds = background_names(tree).iter().filter(|n| Atlases::find(coords, n).is_some()).all(|n| have.backgrounds.contains_key(n));
+    let sockets = atlas_frames(coords)
+        .iter()
+        .filter(|name| frames || !is_passive_frame(name))
+        .all(|name| have.sockets.as_ref().is_some_and(|s| s.cells.contains_key(name)));
+    icons && backgrounds && sockets
+}
+
+fn convert_atlas(tree: &mut TreeData, coords: &SpriteCoords, tree_dir: &Path, web_root: &Path) -> Result<()> {
+    let rel = format!("tree/{}", tree.version);
+    let out = web_root.join(&rel);
+    std::fs::create_dir_all(&out)?;
+    let mut index = ArtIndex { base: format!("/{rel}"), ..Default::default() };
+    let mut atlases = Atlases::new(coords, tree_dir);
+
+    let (want, missing) = atlas_icons(tree, coords);
+    for (cell, icons) in &want {
+        let cols = (icons.len() as f64).sqrt().ceil() as u32;
+        let rows = (icons.len() as u32).div_ceil(cols);
+        let mut lit_sheet = RgbaImage::new(cols * cell, rows * cell);
+        let mut dim_sheet = RgbaImage::new(cols * cell, rows * cell);
+        let sheet_idx = index.sheets.len() as u8;
+        for (i, icon) in icons.iter().enumerate() {
+            let Some(img) = atlases.sprite(icon)? else { continue };
+            let img = imageops::resize(&img, *cell, *cell, imageops::FilterType::Lanczos3);
+            let (x, y) = (((i as u32) % cols * cell) as i64, ((i as u32) / cols * cell) as i64);
+            imageops::replace(&mut dim_sheet, &dimmed(&img), x, y);
+            imageops::replace(&mut lit_sheet, &img, x, y);
+            index.icons.insert(icon.clone(), (sheet_idx, i as u32));
+        }
+        let (lf, df) = (format!("icons-{cell}.webp"), format!("icons-{cell}-dim.webp"));
+        write_webp(&lit_sheet, &out.join(&lf), 88.0)?;
+        write_webp(&dim_sheet, &out.join(&df), 80.0)?;
+        index.sheets.push(Sheet { file: lf, dim_file: df, cell: *cell, cols });
+        println!("  icons {cell}px: {} in a {cols}-column sheet", icons.len());
+    }
+    if missing > 0 {
+        println!("  note: {missing} node icons not found in the atlases");
+    }
+
+    for name in &background_names(tree) {
+        let Some(img) = atlases.sprite(name)? else {
+            println!("  note: no background art for {name}");
+            continue;
+        };
+        let img = imageops::resize(&img, 900, 900, imageops::FilterType::Lanczos3);
+        let fname = background_fname(name);
+        write_webp(&img, &out.join(&fname), 80.0)?;
+        index.backgrounds.insert(name.clone(), fname);
+    }
+    println!("  backgrounds: {}", index.backgrounds.len());
+
+    let frames = atlas_frames(coords);
+    if !frames.is_empty() {
+        const CELL: u32 = 128;
+        let cols = (frames.len() as f64).sqrt().ceil() as u32;
+        let rows = (frames.len() as u32).div_ceil(cols);
+        let mut sheet = RgbaImage::new(cols * CELL, rows * CELL);
+        let mut cells = BTreeMap::new();
+        for (i, name) in frames.iter().enumerate() {
+            let Some(img) = atlases.sprite(name)? else { continue };
+            let img = imageops::resize(&img, CELL, CELL, imageops::FilterType::Lanczos3);
+            let i = i as u32;
+            imageops::replace(&mut sheet, &img, ((i % cols) * CELL) as i64, ((i / cols) * CELL) as i64);
+            cells.insert(name.clone(), i);
+        }
+        write_webp(&sheet, &out.join("sockets.webp"), 88.0)?;
+        println!("  sockets: {} frames", cells.len());
         index.sockets = Some(SpriteSheet { file: "sockets.webp".into(), cell: CELL, cols, cells });
     }
 
