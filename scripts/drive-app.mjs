@@ -110,7 +110,7 @@ drag <x1> <y1> <x2> <y2>  press, move and release
 wheel <x> <y> <dy> [alt]  scroll at a point (negative dy zooms the tree in)
 type <text>               type into whatever has focus
 fill <target> <text>      click a field, replace what is in it
-key <keys>                Enter, Escape, Tab, F6, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
+key <keys>                Enter, Escape, Tab, Alt, F6, Ctrl+Z, Ctrl+Shift+Z, ArrowDown, Slash ... (write Slash, not /:
                           Git Bash turns a lone / into a folder path)
 shot <file.png> [targets] a picture of the window's contents. With one or more targets, each is
                           marked with a magenta box and the picture is cut down to them, with
@@ -733,7 +733,7 @@ const KEYS = {
   enter: ["Enter", "Enter", 13, "\r"], escape: ["Escape", "Escape", 27], esc: ["Escape", "Escape", 27], tab: ["Tab", "Tab", 9],
   backspace: ["Backspace", "Backspace", 8], delete: ["Delete", "Delete", 46], home: ["Home", "Home", 36], end: ["End", "End", 35],
   arrowleft: ["ArrowLeft", "ArrowLeft", 37], arrowup: ["ArrowUp", "ArrowUp", 38], arrowright: ["ArrowRight", "ArrowRight", 39], arrowdown: ["ArrowDown", "ArrowDown", 40],
-  space: [" ", "Space", 32, " "], "/": ["/", "Slash", 191, "/"], slash: ["/", "Slash", 191, "/"], "+": ["+", "Equal", 187, "+"], "=": ["=", "Equal", 187, "="], "-": ["-", "Minus", 189, "-"],
+  alt: ["Alt", "AltLeft", 18], space: [" ", "Space", 32, " "], "/": ["/", "Slash", 191, "/"], slash: ["/", "Slash", 191, "/"], "+": ["+", "Equal", 187, "+"], "=": ["=", "Equal", 187, "="], "-": ["-", "Minus", 189, "-"],
 };
 
 /** Press a key with its modifiers, as "Ctrl+Shift+Z". */
