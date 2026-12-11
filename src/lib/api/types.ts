@@ -33,10 +33,15 @@ export interface TreeNode {
   flavour?: string;
   unlock?: { ascendancy?: string; nodes: number[] };
   variants?: Variant[];
+  /** A 1.0 "choose one" passive that becomes one of its variants (Implanted Gems): taken, it is
+   *  the one picked, else the first, as in Path of Building. */
+  choices?: ChoiceVariant[];
   /** The distilled emotions that anoint this notable onto an amulet; absent when it can't be. */
   recipe?: string[];
   edges: Edge[];
 }
+
+export interface ChoiceVariant { effect: number; name: string; icon?: string; stats: string[] }
 
 export interface AscendancyInfo { id: string; name: string; startNode: number | null; background?: ArtRect }
 export interface ClassInfo { name: string; startNode: number; background?: ArtRect; ascendancies: AscendancyInfo[] }

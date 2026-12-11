@@ -896,10 +896,12 @@ impl Build {
         }
     }
 
-    /// The variant a taken 1.0 choice passive is: the one picked, else the first (as upstream's
-    /// PassiveSpec:AllocNode picks); none for a passive not taken or not a choice.
+    /// The variant a 1.0 choice passive is: the one picked, else the first (as upstream's
+    /// PassiveSpec:AllocNode picks), taken or not (untaken, it is what taking it would give);
+    /// none for a passive that is not a choice.
     pub fn variant_of<'t>(&self, n: &'t crate::tree::Node) -> Option<&'t crate::tree::ChoiceVariant> {
-        if n.choices.is_empty() || !self.allocated.contains(&n.id) {
+        // Untaken it is what taking it gives (its first variant), so it is scored and offered.
+        if n.choices.is_empty() {
             return None;
         }
         n.choices.get(self.attribute_choices.get(&n.id).copied().unwrap_or(0)).or(n.choices.first())

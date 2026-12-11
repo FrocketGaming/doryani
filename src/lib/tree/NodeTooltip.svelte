@@ -317,6 +317,20 @@
     </section>
   {/if}
 
+  {#if n.choices && n.choices.length > 1}
+    <section class="choices">
+      <span class="label">One of these, the first unless another is picked</span>
+      {#each n.choices as c, i (c.effect)}
+        <div class="option" class:taken={on && i === (choice ?? 0)}>
+          <b>{c.name}</b>{#if i === (choice ?? 0)}<span class="chosen">&ensp;·&ensp;{on ? "taken" : "if taken"}</span>{/if}
+          <ul>
+            {#each c.stats as s}<li>{s}</li>{/each}
+          </ul>
+        </div>
+      {/each}
+    </section>
+  {/if}
+
   {#if n.kind === "jewelSocket"}
     {#if jewel}
       <section class="jewel">
