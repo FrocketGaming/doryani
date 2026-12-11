@@ -412,6 +412,11 @@ export interface Preview {
   promote?: number[];
   /** Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II. */
   set?: number;
+  /** Out of reach where clicks allocate (a weapon set), but reachable from here instead
+   *  (0 = main tree, 1 or 2 = weapon set I or II). */
+  reachIn?: number | null;
+  /** A keystone or jewel socket hovered with a weapon set chosen: they go on the main tree only. */
+  notInSets?: boolean;
   calc?: Record<string, number> | null;
   /** `calc` is Path of Building's "what if" (otherwise Doryani's own estimate, with fewer numbers). */
   pob?: boolean;

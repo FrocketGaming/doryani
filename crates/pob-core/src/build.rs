@@ -178,6 +178,11 @@ pub struct Preview {
     pub promote: Vec<NodeId>,
     /// Which set the added passives join: 0 = main tree, 1 or 2 = weapon set I or II.
     pub set: u8,
+    /// Not reachable where clicks allocate (a weapon set), but reachable from another place
+    /// (0 = main tree, 1 or 2 = weapon set I or II): the first that reaches it, main tree first.
+    pub reach_in: Option<u8>,
+    /// A keystone or jewel socket, which can't go in a weapon set (#538).
+    pub not_in_sets: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -656,13 +661,20 @@ impl Build {
         if self.allocated.contains(&target) {
             return Preview { remove: self.removal_set(tree, target), reachable: true, ..Default::default() };
         }
-        let blocked = set > 0 && tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
+        let not_in_sets = tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
+        let blocked = set > 0 && not_in_sets;
         let set = if tree.node(target).is_some_and(|n| n.ascendancy.is_some()) { 0 } else { set };
         match self.path_in(tree, target, set).filter(|_| !blocked) {
             Some((add, promote)) => {
                 // Choosing an option replaces the one already chosen.
                 let remove = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
-                Preview { add, remove, reachable: true, promote, set }
+                Preview { add, remove, reachable: true, promote, set, ..Default::default() }
+            }
+            // Out of reach of a weapon set: say where it can be taken from, if anywhere (#538).
+            None if set > 0 => {
+                let other = 3 - set;
+                let reach_in = [0, other].into_iter().find(|&s| (s == 0 || !not_in_sets) && self.path_in(tree, target, s).is_some());
+                Preview { reach_in, not_in_sets: blocked, ..Default::default() }
             }
             None => Preview::default(),
         }

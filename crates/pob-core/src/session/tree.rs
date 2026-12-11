@@ -157,7 +157,7 @@ impl<'a> Session<'a> {
                 let calc = if toggled { Some(self.values_of(&after)) } else { None };
                 // For PoB's "what if", which keeps the skill list as it is: the skills the click
                 // brings back and the skill that becomes main (`mainSkill` names it), if it changes.
-                let mut reply = json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc });
+                let mut reply = json!({ "add": p.add, "remove": p.remove, "reachable": p.reachable, "promote": p.promote, "set": p.set, "calc": calc, "reachIn": p.reach_in, "notInSets": p.not_in_sets });
                 if toggled {
                     for (k, v) in self.regroup(&self.build, &after) {
                         reply[k] = v;
