@@ -4,8 +4,9 @@
 //! the inventory panel's background, and its flask slots into their own pieces. This step cuts
 //! each slot's picture out of them and stretches its levels, so the slot's dark texture sinks to
 //! black and the shape rises to full light: the app blends it into the slot (lightening in the
-//! dark theme, darkening in the light one), so only the game's own shading shows. The game has
-//! no picture for an empty charm slot.
+//! dark theme, darkening in the light one), so only the game's own shading shows. An empty charm
+//! slot is one cell of the game's charm strip (a plain dark textured cell), and a charm slot the
+//! gear doesn't give is that cell with the game's blocker (an ornate grille) over it.
 
 use anyhow::{Context, Result};
 use image::{Rgba, RgbaImage, imageops};
@@ -27,6 +28,12 @@ const SLOTS: &[(&str, &str, u32, u32, u32, u32)] = &[
     ("lifeflask", "inventorypanelpotionlifeleft", 22, 10, 76, 140),
     ("manaflask", "inventorypanelpotionmanaright", 22, 10, 76, 140),
 ];
+
+/// One cell of the charm strip (inventorypanelcharmslots3x2), inside its gold trim, and the blocker
+/// the game lays over a locked cell, which is the cell's size: (x, y, w, h).
+const CHARM_STRIP: &str = "inventorypanelcharmslots3x2";
+const CHARM_BLOCKER: &str = "inventorypanelcharmblocker";
+const CHARM_CELL: (u32, u32, u32, u32) = (3, 3, 80, 78);
 
 fn percentile(v: &[f32], p: f32) -> f32 {
     let mut s = v.to_vec();
@@ -59,12 +66,28 @@ pub fn convert(dump: &Path, web_root: &Path) -> Result<usize> {
     }
     let out = web_root.join("items/slots");
     std::fs::create_dir_all(&out)?;
-    for &(name, file, x, y, w, h) in SLOTS {
+    let open = |file: &str| -> Result<RgbaImage> {
         let png = dir.join(format!("{file}.png"));
-        let img = image::open(&png).with_context(|| format!("reading {}", png.display()))?.to_rgba8();
-        let pic = levels(&imageops::crop_imm(&img, x, y, w, h).to_image());
-        let enc = webp::Encoder::from_rgba(pic.as_raw(), w, h);
+        Ok(image::open(&png).with_context(|| format!("reading {}", png.display()))?.to_rgba8())
+    };
+    let save = |name: &str, tile: &RgbaImage| -> Result<()> {
+        let pic = levels(tile);
+        let enc = webp::Encoder::from_rgba(pic.as_raw(), pic.width(), pic.height());
         std::fs::write(out.join(format!("{name}.webp")), &*enc.encode(90.0))?;
+        Ok(())
+    };
+    for &(name, file, x, y, w, h) in SLOTS {
+        save(name, &imageops::crop_imm(&open(file)?, x, y, w, h).to_image())?;
     }
-    Ok(SLOTS.len())
+    // The charm cell and the locked cell, when the dump holds the charm strip (older dumps don't).
+    if !dir.join(format!("{CHARM_STRIP}.png")).exists() {
+        return Ok(SLOTS.len());
+    }
+    let (x, y, w, h) = CHARM_CELL;
+    let cell = imageops::crop_imm(&open(CHARM_STRIP)?, x, y, w, h).to_image();
+    save("charm", &cell)?;
+    let mut locked = cell;
+    imageops::overlay(&mut locked, &open(CHARM_BLOCKER)?, 0, 0);
+    save("charmlocked", &locked)?;
+    Ok(SLOTS.len() + 2)
 }

@@ -28,9 +28,10 @@ const dump = resolve(".cache/poe2-dump");
 mkdirSync(dump, { recursive: true });
 const tool = (...args) => execFileSync("poe_data_tools", ["--patch", "2", "--steam", game, ...args], { stdio: "inherit" });
 
-// The inventory panel: the game paints its empty gear slots into it.
+// The inventory panel: the game paints its empty gear slots into it, and the charm strip and
+// its blocker are pieces of it.
 const panel = "art/textures/interface/2d/2dart/uiimages/ingame/inventorypanel";
-const slotArt = [`${panel}/inventorypanelupperbackground.dds`, `${panel}/inventorypanelpotion*.dds`];
+const slotArt = [`${panel}/inventorypanelupperbackground.dds`, `${panel}/inventorypanelpotion*.dds`, `${panel}/inventorypanelcharm*.dds`];
 if (slotsOnly) {
   console.log("Dumping the inventory panel…");
   tool("dump-art", `${dump}/art`, ...slotArt);
