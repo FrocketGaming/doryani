@@ -1075,6 +1075,10 @@
     e.preventDefault();
     // Alt + wheel steps the allocation mode (main tree, weapon set I, weapon set II), as in PoB.
     if (e.altKey) {
+      // Alt went down to switch where clicks allocate, not to read a tooltip: the pin its press made
+      // goes, so the next click is a click on the tree again. Alt pins only as it goes down, so
+      // holding it on through more turns of the wheel doesn't pin again.
+      unpin();
       const next = Math.max(0, Math.min(2, app.allocMode + (e.deltaY < 0 ? 1 : -1)));
       app.setAllocMode(next as 0 | 1 | 2);
       return;
