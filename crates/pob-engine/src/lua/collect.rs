@@ -26,7 +26,9 @@ local function costed()
     -- skill the set has nothing of its own to show, and it is left out.
     local itemSet = build.itemsTab and build.itemsTab.activeItemSet
     if itemSet then
-      local second = itemSet.useSecondWeaponSet
+      -- PoB 0.25 (the 1.0 data) keeps the set switched on as a number (itemSet.weaponSet); before
+      -- it, as useSecondWeaponSet. Both are set, so a data set synced from either is calculated.
+      local second, active = itemSet.useSecondWeaponSet, itemSet.weaponSet
       local groups = build.skillsTab.socketGroupList or {}
       for set = 1, 2 do
         local main
@@ -35,6 +37,7 @@ local function costed()
           if g.enabled and (both or (set == 1 and g.set1 ~= false) or (set == 2 and g.set2 ~= false)) then main = i break end
         end
         itemSet.useSecondWeaponSet = set == 2
+        itemSet.weaponSet = set
         -- No skill of its own: the set alone, without the other set's skills.
         local override = (main and { mainSocketGroup = main }) or (#groups == 0 and {}) or { weaponSet = set, skipWeaponSetContexts = true }
         local ok, o = pcall(calcFunc, override, false)
@@ -43,6 +46,7 @@ local function costed()
         end
       end
       itemSet.useSecondWeaponSet = second
+      itemSet.weaponSet = active
     end
     for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
       if g.enabled and g.gemList and #g.gemList > 0 then
