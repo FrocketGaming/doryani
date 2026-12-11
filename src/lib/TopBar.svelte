@@ -245,6 +245,7 @@
           max="100"
           value={b.level}
           onchange={commitLevel}
+          onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           title={b.levelAuto
             ? "Follows the passive tree: the lowest level with enough passive points for it. Type a level to hold it."
             : "The character's level: the tree is limited to its passive points."}
