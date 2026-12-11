@@ -322,12 +322,20 @@ fn write_spec(x: &mut String, b: &Build, tree: &Tree, class_pos: usize, title: &
         };
         by_attr[i].push(id.to_string());
     }
+    // Each taken 1.0 choice passive's variant, as upstream's PassiveSpec:Save writes it.
+    let mut variants = String::new();
+    for id in &b.allocated {
+        if let Some(v) = tree.node(*id).and_then(|n| b.variant_of(n)) {
+            let _ = writeln!(variants, "\t\t\t\t<VariantOverride nodeId=\"{id}\" effectId=\"{}\"/>", v.effect);
+        }
+    }
     let _ = writeln!(
         x,
-        "\t\t\t<Overrides>\n\t\t\t\t<AttributeOverride strNodes=\"{}\" dexNodes=\"{}\" intNodes=\"{}\"/>\n\t\t\t</Overrides>\n{}\t\t</Spec>",
+        "\t\t\t<Overrides>\n\t\t\t\t<AttributeOverride strNodes=\"{}\" dexNodes=\"{}\" intNodes=\"{}\"/>\n{}\t\t\t</Overrides>\n{}\t\t</Spec>",
         by_attr[0].join(","),
         by_attr[1].join(","),
         by_attr[2].join(","),
+        variants,
         b.spec_kept.iter().map(|k| format!("\t\t\t{k}\n")).collect::<String>(),
     );
 }

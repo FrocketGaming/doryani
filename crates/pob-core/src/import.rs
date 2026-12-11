@@ -667,6 +667,13 @@ fn import_with(
                 }
             }
         }
+        // Which variant each 1.0 choice passive was taken as.
+        for ov in child(spec, "Overrides").into_iter().flat_map(|o| o.children()).filter(|c| c.has_tag_name("VariantOverride")) {
+            let (Some(id), Some(effect)) = (attr(ov, "nodeId").and_then(|v| v.parse::<u32>().ok()), attr(ov, "effectId").and_then(|v| v.parse::<u32>().ok())) else { continue };
+            if let Some(i) = tree.node(id).and_then(|n| n.choices.iter().position(|c| c.effect == effect)) {
+                b.attribute_choices.insert(id, i);
+            }
+        }
         if unknown > 0 {
             report.warnings.push(format!("{unknown} allocated passive(s) don't exist in this tree version and were skipped."));
         }

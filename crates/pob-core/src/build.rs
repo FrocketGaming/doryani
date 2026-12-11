@@ -879,6 +879,9 @@ impl Build {
     /// Stat lines a node contributes given current choices (attribute nodes resolve to the pick).
     pub fn node_stats<'t>(&self, tree: &'t Tree, id: NodeId) -> &'t [String] {
         let Some(n) = tree.node(id) else { return &[] };
+        if let Some(v) = self.variant_of(n) {
+            return &v.stats;
+        }
         match self.attribute_choices.get(&id).and_then(|&c| n.options.get(c)) {
             Some(opt) => &opt.stats,
             None => n.stats_for(self.ascendancy.as_deref()),
@@ -886,7 +889,20 @@ impl Build {
     }
 
     pub fn node_name<'t>(&self, tree: &'t Tree, id: NodeId) -> &'t str {
-        tree.node(id).map(|n| n.name_for(self.ascendancy.as_deref())).unwrap_or("")
+        let Some(n) = tree.node(id) else { return "" };
+        match self.variant_of(n) {
+            Some(v) => &v.name,
+            None => n.name_for(self.ascendancy.as_deref()),
+        }
+    }
+
+    /// The variant a taken 1.0 choice passive is: the one picked, else the first (as upstream's
+    /// PassiveSpec:AllocNode picks); none for a passive not taken or not a choice.
+    pub fn variant_of<'t>(&self, n: &'t crate::tree::Node) -> Option<&'t crate::tree::ChoiceVariant> {
+        if n.choices.is_empty() || !self.allocated.contains(&n.id) {
+            return None;
+        }
+        n.choices.get(self.attribute_choices.get(&n.id).copied().unwrap_or(0)).or(n.choices.first())
     }
 
     /// A click that also picks Str/Dex/Int (option index) for the attribute passives it allocates:
@@ -906,7 +922,7 @@ impl Build {
     /// Pick Str/Dex/Int (option index) for an allocated attribute node.
     pub fn choose_attribute(&mut self, tree: &Tree, id: NodeId, choice: usize) -> Result<(), BuildError> {
         let n = tree.node(id).ok_or(BuildError::UnknownNode(id))?;
-        if choice < n.options.len() {
+        if choice < n.options.len().max(n.choices.len()) {
             self.attribute_choices.insert(id, choice);
         }
         Ok(())
