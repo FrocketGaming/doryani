@@ -46,7 +46,9 @@ tool("dump-tables", "--mode", "json", `${dump}/tables`,
 
 console.log("Dumping gear art…");
 const folders = ["armours", "weapons", "offhand", "rings", "amulets", "flasks", "belts", "quivers", "charms", "jewels", "gems", "currency"];
-tool("dump-art", `${dump}/art`, ...folders.map((f) => `art/2ditems/${f}/**/*.dds`), ...slotArt);
+// The Transcendent Limbs: the game shows them with the temple map's picture.
+const limbs = "art/2ditems/maps/templemap.dds";
+tool("dump-art", `${dump}/art`, ...folders.map((f) => `art/2ditems/${f}/**/*.dds`), limbs, ...slotArt);
 
 console.log("Converting…");
 execFileSync("cargo", ["run", "-q", "-p", "pob-data", "--release", "--", `${upstream}/src`, "data", "--game-dump", dump], { stdio: "inherit" });
