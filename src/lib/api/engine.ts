@@ -62,7 +62,8 @@ export async function engineCalcs(xml: string): Promise<CalcsData> {
  *  headline numbers keyed like CalcOutput stats, plus DPS. */
 /** `meta`: also return PoB's display stat list (labels, formats) as `meta`.
  *  `empty`: the slot (PoB's name) with nothing in it, for what the item worn there carries. */
-export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean; mainGroup?: number } | { slot: string; item: string; itemId: number } | { slot: string; empty: true };
+/** `mainGroup`, `bring`, `mainBring`: the skill list as the change leaves it (see `Preview`). */
+export type EnginePreviewReq = { addNodes?: number[]; removeNodes?: number[]; meta?: boolean; mainGroup?: number; bring?: string[]; mainBring?: number } | { slot: string; item: string; itemId: number } | { slot: string; empty: true };
 /** One of Path of Building's display stats (Modules/BuildDisplayStats.lua), as its tooltips compare them. */
 export interface StatMeta {
   stat: string;

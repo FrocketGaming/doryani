@@ -208,26 +208,7 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
         let title = if multi { format!(" title=\"{}\"", esc(&titled(Part::Skills, i, &part.title))) } else { String::new() };
         let _ = writeln!(x, "\t\t<SkillSet id=\"{}\"{title}>", i + 1);
         for g in &part.groups {
-            let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &g.pob));
-            // Active skills first, in order (PoB's mainActiveSkill counts them), then supports.
-            for gem in g.actives().chain(&g.supports) {
-                let open = format!("\t\t\t\t<Gem skillId=\"{}\" level=\"{}\" quality=\"{}\"{}", esc(&gem.gem), gem.level, gem.quality, merged(GEM_DEFAULTS, &gem.pob));
-                if gem.children.is_empty() {
-                    let _ = writeln!(x, "{open}/>");
-                } else {
-                    // The stat set in use, as PoB wrote it.
-                    let _ = writeln!(x, "{open}>");
-                    for kept in &gem.children {
-                        let _ = writeln!(x, "\t\t\t\t\t{kept}");
-                    }
-                    x.push_str("\t\t\t\t</Gem>\n");
-                }
-            }
-            // Gems of the group Doryani doesn't show, as PoB wrote them.
-            for kept in &g.kept_gems {
-                let _ = writeln!(x, "\t\t\t\t{kept}");
-            }
-            x.push_str("\t\t\t</Skill>\n");
+            write_skill(&mut x, g);
         }
         // Groups Doryani doesn't show, after the ones it does: those keep their places.
         for kept in &part.kept_groups {
@@ -265,6 +246,38 @@ pub fn export_xml(build: &Build, tree: &Tree, main_group: Option<u32>) -> String
 }
 
 /// One passive tree (PoB Spec) from `b`'s tree fields.
+/// One skill group as Path of Building's <Skill> element.
+fn write_skill(x: &mut String, g: &crate::skills::SkillGroup) {
+    let _ = writeln!(x, "\t\t\t<Skill enabled=\"{}\"{}>", g.enabled, merged(GROUP_DEFAULTS, &g.pob));
+    // Active skills first, in order (PoB's mainActiveSkill counts them), then supports.
+    for gem in g.actives().chain(&g.supports) {
+        let open = format!("\t\t\t\t<Gem skillId=\"{}\" level=\"{}\" quality=\"{}\"{}", esc(&gem.gem), gem.level, gem.quality, merged(GEM_DEFAULTS, &gem.pob));
+        if gem.children.is_empty() {
+            let _ = writeln!(x, "{open}/>");
+        } else {
+            // The stat set in use, as PoB wrote it.
+            let _ = writeln!(x, "{open}>");
+            for kept in &gem.children {
+                let _ = writeln!(x, "\t\t\t\t\t{kept}");
+            }
+            x.push_str("\t\t\t\t</Gem>\n");
+        }
+    }
+    // Gems of the group Doryani doesn't show, as PoB wrote them.
+    for kept in &g.kept_gems {
+        let _ = writeln!(x, "\t\t\t\t{kept}");
+    }
+    x.push_str("\t\t\t</Skill>\n");
+}
+
+/// One skill group as Path of Building's <Skill> element, on its own: for a group PoB doesn't
+/// have yet, such as a passive's skill set aside, which a "what if" brings back.
+pub fn skill_xml(g: &crate::skills::SkillGroup) -> String {
+    let mut x = String::new();
+    write_skill(&mut x, g);
+    x
+}
+
 fn write_spec(x: &mut String, b: &Build, tree: &Tree, class_pos: usize, title: &str) {
     let class = tree.class(&b.class);
     let asc = b.ascendancy.as_deref().and_then(|a| class?.ascendancies.iter().find(|x| x.id == a || x.name == a));

@@ -285,3 +285,59 @@ fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
     let same = engine.preview(&xml, &json!({})).unwrap();
     assert_eq!(num(&same, "DPS"), num(&before["damage"], "value"));
 }
+
+/// The Disciple of Varashta with Ice Nova and Kelari, the Tainted Sands (Barya of Kelari's skill)
+/// as main skill, Barya of Kelari and Kelari's Deception taken: for #534 and #535.
+fn kelari_build() -> Option<(Engine, pob_core::session::Session<'static>)> {
+    let up = default_upstream();
+    if !up.join("src/HeadlessWrapper.lua").exists() {
+        eprintln!("skipped: no upstream checkout");
+        return None;
+    }
+    let engine = Engine::start(&up).expect("PoB starts");
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("set_class", &json!({ "class": "Sorceress", "ascendancy": "Disciple of Varashta" })).unwrap();
+    let gem = |s: &pob_core::session::Session, name: &str| s.gems.data.gems.iter().find(|g| g.name == name && !g.support).unwrap().id.clone();
+    let nova = gem(&s, "Ice Nova");
+    let kelari = gem(&s, "Kelari, the Tainted Sands");
+    s.call("add_skill", &json!({ "gem": nova, "level": 15 })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    s.call("toggle_node", &json!({ "node": 23265 })).unwrap();
+    let k = s.build.skills.groups.iter().find(|g| g.active.gem == kelari).unwrap().id;
+    s.call("set_main_group", &json!({ "group": k })).unwrap();
+    Some((engine, s))
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= b.abs() * 1e-9
+}
+
+/// Hovering a passive that brings back the main skill (#534): PoB's "what if" hasn't got the
+/// skill's group (it was set aside with the passive), so the preview brings it back (`bring`) as
+/// main skill (`mainBring`). The result must equal a full calculation after the click, and differ
+/// from the build as it is.
+#[test]
+fn taking_a_passive_again_previews_its_skill_back_as_main() {
+    let Some((engine, mut s)) = kelari_build() else { return };
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let xml = s.engine_xml();
+    let before = engine.calculate(&xml).unwrap();
+
+    let p: Value = serde_json::from_str(&s.call("preview", &json!({ "node": 13289 })).unwrap().json).unwrap();
+    assert_eq!(p["mainBring"], 1, "{p}");
+    let pv = engine.preview(&xml, &json!({ "addNodes": p["add"], "bring": p["bring"], "mainBring": p["mainBring"] })).unwrap();
+    s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
+    let real = engine.calculate(&s.engine_xml()).unwrap();
+    eprintln!("damage {} → preview {}, after the click {}", num(&before["damage"], "value"), num(&pv, "DPS"), num(&real["damage"], "value"));
+    let (a, b) = (num(&pv, "DPS"), num(&real["damage"], "value"));
+    assert!(close(a, b), "damage {a} vs {b}");
+    assert_ne!(a, num(&before["damage"], "value"), "the main skill comes back, so the damage moves");
+    for k in ["Life", "EnergyShield", "Mana", "Spirit"] {
+        assert_eq!(num(&pv, k), num(&real["output"], k), "{k}");
+    }
+    // The build PoB has is left as it was.
+    engine.calculate(&xml).unwrap();
+    let same = engine.preview(&xml, &json!({})).unwrap();
+    assert_eq!(num(&same, "DPS"), num(&before["damage"], "value"));
+}

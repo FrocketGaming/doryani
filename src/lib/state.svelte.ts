@@ -1,7 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type TreeData, type TreeNode } from "./api";
+import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number }
@@ -24,6 +24,18 @@ export interface PowerState {
  *  to Doryani's rough estimate for a moment and jumping back (`held` marks them; they show dimmed).
  *  Only for the same build and loadout; what the change itself decides (the build, which sets a
  *  skill is tied to) is always the new view's. */
+/** What PoB's "what if" needs of how a change moves the skill list (see `Preview`). `adding`: the
+ *  change still adds passives there (a skill is brought back only with its passive). */
+function regroupReq(r: Regroup | undefined, adding = true): { mainGroup?: number; bring?: string[]; mainBring?: number } {
+  const out: { mainGroup?: number; bring?: string[]; mainBring?: number } = {};
+  if (r?.mainGroup) out.mainGroup = r.mainGroup;
+  if (adding && r?.bring?.length) {
+    out.bring = r.bring;
+    if (r.mainBring) out.mainBring = r.mainBring;
+  }
+  return out;
+}
+
 function holdEngine(v: BuildView, old: BuildView | null): BuildView {
   if (!old?.engine || old.buildId !== v.buildId || old.loadouts.active !== v.loadouts.active) return v;
   const before = new Map(old.build.skills.groups.map((g, i) => [g.id, old.skills[i]] as const));
@@ -569,8 +581,9 @@ class AppState {
     const active = (this.view.build.gear.weaponSet ?? 0) + 1;
     const counts = (id: number, set = this.weaponSetOf.get(id)) => !set || set === active;
     const addNodes = p.set && p.set !== active ? [] : p.add;
-    // The skill that would be main when the click takes a passive's skill away (#500).
-    const main = p.mainGroup ? { mainGroup: p.mainGroup } : {};
+    // The skill list as the click leaves it: a passive's skill taken away (#500) or brought back
+    // (#534), and the skill that would then be main.
+    const main = regroupReq(p, addNodes.length > 0);
     const calc = await this.pobPreview({ addNodes, removeNodes: p.remove.filter((id) => counts(id)), ...main });
     if (seq !== this.hoverSeq || !calc) return;
     this.preview = { ...p, calc, pob: true };
@@ -578,7 +591,9 @@ class AppState {
     const more = p.add.length > 1 || p.remove.length > 1;
     const adding = p.add.length > 0;
     if (!more || (adding ? !addNodes.length : !counts(id))) return;
-    const alone = await this.pobPreview(adding ? { addNodes: [id] } : { removeNodes: [id], ...main });
+    // On its own, the passive brings back only its own skill.
+    const own = main.bring?.every((x) => x.includes(`source="Tree:${id}"`)) ?? true;
+    const alone = await this.pobPreview(adding ? { addNodes: [id], ...(own ? main : {}) } : { removeNodes: [id], ...main });
     if (seq === this.hoverSeq && alone) this.preview = { ...p, calc, pob: true, calcAlone: alone };
   }
 

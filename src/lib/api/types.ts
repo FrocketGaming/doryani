@@ -418,12 +418,20 @@ export interface Preview {
   /** PoB's "what if" for the hovered passive on its own, when the click takes more than it
    *  (a path to it, or the passives that depend on it). */
   calcAlone?: Record<string, number> | null;
+  /** The skill list as the click leaves it, for PoB's "what if" (which keeps the list as it is). */
   /** When the click takes away a passive's skill: the skill that would then be main, as its place
-   *  (1-based) in the build's skill list now, for PoB's "what if". */
+   *  (1-based) in the build's skill list now. */
   mainGroup?: number | null;
-  /** That skill's name. */
+  /** The skills the click brings back (a passive's skill set aside when it was taken off), as PoB XML. */
+  bring?: string[];
+  /** When one of those becomes the main skill: its place (1-based) in `bring`. */
+  mainBring?: number;
+  /** The skill that would become main, by name. */
   mainSkill?: string | null;
 }
+
+/** How a change to the passives moves the skill list, for PoB's "what if" (see `Preview`). */
+export type Regroup = Pick<Preview, "mainGroup" | "bring" | "mainBring" | "mainSkill">;
 
 /** Where clicks allocate passives: 0 = main tree, 1 or 2 = weapon set I or II. */
 export type AllocMode = 0 | 1 | 2;

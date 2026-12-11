@@ -355,7 +355,7 @@
       <span class="label">{on ? "Removing this passive alone changes" : "This passive alone changes"}</span>
       {#if alone.length}
         <ul>
-          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
+          {#if p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each alone.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
@@ -374,8 +374,8 @@
       </span>
       {#if changes.length}
         <ul>
-          <!-- The skill goes with the passive: the numbers below are another skill's (#500). -->
-          {#if on && p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
+          <!-- The skill goes with the passive (#500) or comes back with it (#534): the numbers below are another skill's. -->
+          {#if p?.mainSkill}<li class="becomes">Main skill becomes <b>{p.mainSkill}</b></li>{/if}
           {#each changes.slice(0, STATS) as c}
             <li><b class={c.tone}>{c.text}</b> {c.minion ? "Minion " : ""}{c.label}</li>
           {/each}
