@@ -325,10 +325,44 @@ impl Build {
     }
 
     /// The items that affect the character: those `Gear::equipped` gives, less a ring in Ring 3
-    /// while no passive opens that slot (Path of Building leaves it out then too).
+    /// while no passive opens that slot (Path of Building leaves it out then too), and less the
+    /// charms in Charm 4 to 6, slots Path of Building 0.25 doesn't have.
     pub fn worn<'a>(&'a self, tree: &Tree) -> impl Iterator<Item = (crate::items::Slot, &'a crate::items::Item)> {
+        use crate::items::Slot;
         let ring3 = self.ring3_open(tree);
-        self.gear.equipped().filter(move |(s, _)| ring3 || *s != crate::items::Slot::Ring3)
+        self.gear
+            .equipped()
+            .filter(move |(s, _)| ring3 || *s != Slot::Ring3)
+            .filter(|(s, _)| !matches!(s, Slot::Charm4 | Slot::Charm5 | Slot::Charm6))
+    }
+
+    /// The charm slots the character's worn items and passives give, as the game counts them:
+    /// every "Has 2 Charm Slots" (a belt's implicit) and "+1 Charm Slot" added up, none with
+    /// "Cannot use Charms", and at most six. Path of Building reads the same lines (its
+    /// CharmLimit) but counts at most three charms: `charm_limit`.
+    pub fn charm_slots(&self, tree: &Tree) -> u32 {
+        static SLOTS: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)^(?:has )?\+?(\d+) charm slots?$").unwrap());
+        let items = self.worn(tree).flat_map(|(_, item)| item.lines.iter().map(|l| l.text.as_str()));
+        let passives = self.active_nodes().flat_map(|id| self.node_stats(tree, *id).iter().map(String::as_str));
+        let mut total = 0;
+        for line in items.chain(passives) {
+            let line = line.trim();
+            if line.eq_ignore_ascii_case("Cannot use Charms") {
+                return 0;
+            }
+            if let Some(n) = SLOTS.captures(line).and_then(|c| c[1].parse::<u32>().ok()) {
+                total += n;
+            }
+        }
+        total.min(6)
+    }
+
+    /// How many charms Path of Building counts: the charm slots, but at most three (upstream
+    /// CalcPerform caps CharmLimit at 3, and its gear has only Charm 1 to 3). A charm in a slot
+    /// past this does nothing to the numbers.
+    pub fn charm_limit(&self, tree: &Tree) -> u32 {
+        self.charm_slots(tree).min(3)
     }
 
     /// Allocated passives that count right now: the main tree and the weapon set in use.

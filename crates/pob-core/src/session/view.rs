@@ -64,6 +64,10 @@ pub struct BuildView {
     pub offhand_open: [bool; 2],
     /// Whether a passive opens the third ring slot (Ring 3), so the Items tab shows it.
     pub ring3_open: bool,
+    /// The charm slots the character's gear and passives give, as the game counts them (up to
+    /// six), and how many of those Path of Building counts (up to three).
+    pub charm_slots: u32,
+    pub charm_limit: u32,
     pub points: Points,
     pub stats: Vec<StatGroup>,
     pub items: BTreeMap<u32, ItemView>,
@@ -248,6 +252,8 @@ impl<'a> Session<'a> {
             build,
             offhand_open,
             ring3_open: self.build.ring3_open(self.tree),
+            charm_slots: self.build.charm_slots(self.tree),
+            charm_limit: self.build.charm_limit(self.tree),
             loadouts,
             points: Points {
                 main,

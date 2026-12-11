@@ -26,6 +26,8 @@ impl<'a> Session<'a> {
             "mainSkill": main,
             "points": { "main": points, "ascendancy": ascendancy },
             "ring3Open": b.ring3_open(tree),
+            "charmSlots": b.charm_slots(tree),
+            "charmLimit": b.charm_limit(tree),
             "xml": crate::export::export_xml(b, tree, main),
         }))
     }
