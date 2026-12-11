@@ -219,10 +219,26 @@
   const frameAsc = (n: TreeNode) => (app.asc && n.variants?.some((v) => v.ascendancy === app.asc) ? app.asc : n.ascendancy);
   /** The game's name for a passive's frame in a state: not taken, on the path, taken. */
   const frameName = (n: TreeNode, state: 0 | 1 | 2) =>
-    n.ascendancy ? `${frameAsc(n)}Frame${n.kind === "notable" ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`
+    n.ascendancy ? ascFrame(n, state)
     : n.kind === "notable" ? `NotableFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : n.kind === "keystone" ? `KeystoneFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state];
+  /** A passive's icon on the chart. A 1.0 choose-one passive shows its own until taken, then the
+   *  variant it became (the build's pick, else the first), as Path of Building draws it. */
+  const iconOf = (n: TreeNode) =>
+    n.choices?.length && !app.allocated.has(n.id) ? n.icon : nodeView(n, app.asc, app.view?.build.attributeChoices[n.id]).icon;
+  /** An ascendancy passive's frame: its ascendancy's own (0.5: WitchFrameLargeNormal; 1.0 keeps
+   *  one only for the Oracle, OracleFrameNotableUnallocated), else 1.0's shared one, a "choose
+   *  one" passive wearing the multi-choice frame. */
+  const ascFrame = (n: TreeNode, state: 0 | 1 | 2) => {
+    const asc = frameAsc(n), notable = n.kind === "notable";
+    const old = `${asc}Frame${notable ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`;
+    if (!art || art.socket(old)) return old;
+    const st = ["Unallocated", "CanAllocate", "Allocated"][state];
+    const own = `${asc}Frame${notable ? "Notable" : ""}${st}`;
+    if (art.socket(own)) return own;
+    return `AscendancyFrame${n.choices?.length ? "Multichoice" : notable ? "Notable" : "Normal"}${st}`;
+  };
   /** Whether this tree's art has the passives' frames (art converted before them has none). */
   const hasFrames = () => !!art?.socket("PSSkillFrame");
   /** A star's outer edge on screen: its frame's, once it has one, so marks ring the frame. */
@@ -455,7 +471,7 @@
       const t = iconT(n, r);
       const onlyTheirs = !on && !!theirs?.has(n.id);
       const lit = on || onlyTheirs || add.has(n.id) || trace.has(n.id) || n.id === app.hover;
-      const sprite = t > 0 && art ? art.icon(nodeView(n, app.asc).icon, lit) : null;
+      const sprite = t > 0 && art ? art.icon(iconOf(n), lit) : null;
       const dotA = sprite ? 1 - t : 1;
       // Traced (a hovered stat line's sources): the star itself turns amber, no marks around it.
       const traced = trace.has(n.id);
@@ -551,7 +567,7 @@
         } else {
           // A passive not taken keeps its icon's color as a dot, as Path of Building shows its
           // colors zoomed out (#553); taken, traced or the compared build's, the dot says so.
-          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(nodeView(n, app.asc).icon) ?? C.ink);
+          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(iconOf(n)) ?? C.ink);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();

@@ -12,7 +12,7 @@ pub use mlua::Lua;
 use mlua::LuaSerdeExt;
 use pob_core::items::ItemData;
 use pob_core::skills::SkillData;
-use pob_core::tree::{ArtRect, AscendancyInfo, AttrOption, ClassInfo, Edge, Node, NodeKind, TreeData, Unlock, Variant};
+use pob_core::tree::{ArtRect, AscendancyInfo, AttrOption, ChoiceVariant, ClassInfo, Edge, Node, NodeKind, TreeData, Unlock, Variant};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -25,6 +25,8 @@ struct RawTree {
     nodes: HashMap<u32, RawNode>,
     #[serde(default, rename = "ddsCoords")]
     dds_coords: art::DdsCoords,
+    #[serde(default, rename = "spriteCoords")]
+    sprite_coords: art::SpriteCoords,
 }
 
 #[derive(Deserialize)]
@@ -50,6 +52,13 @@ struct RawClass {
     background: Option<RawBackground>,
     #[serde(default)]
     ascendancies: Vec<RawAsc>,
+    /// The class's base attributes: in tree.lua from the 1.0 tree, in tree.json before it.
+    #[serde(rename = "base_str")]
+    base_str: Option<u32>,
+    #[serde(rename = "base_dex")]
+    base_dex: Option<u32>,
+    #[serde(rename = "base_int")]
+    base_int: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +68,8 @@ struct RawAsc {
     name: String,
     internal_id: Option<String>,
     background: Option<RawBackground>,
+    /// The ascendancy whose tree this one uses (1.0: Abyssal Lich takes the Lich's).
+    replace: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +134,9 @@ struct RawNode {
     is_multiple_choice: bool,
     #[serde(default)]
     is_multiple_choice_option: bool,
+    /// A 1.0 choice passive: `options` are its variants, not attribute picks.
+    #[serde(default)]
+    is_multiple_choice_variant: bool,
     /// Array of attribute choices, or a map keyed by ascendancy for switchable nodes.
     options: Option<serde_json::Value>,
     flavour_text: Option<serde_json::Value>,
@@ -130,6 +144,12 @@ struct RawNode {
     /// Distilled emotions that anoint this notable.
     #[serde(default)]
     recipe: Vec<String>,
+}
+
+/// Stat lines one to a line: the 1.0 tree puts some keystones' lines in one string, split on
+/// line breaks (as upstream's PassiveTree:ProcessStats splits them).
+fn lines(stats: &[String]) -> Vec<String> {
+    stats.iter().flat_map(|s| s.split('\n')).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
 }
 
 fn load_lua_table<T: for<'de> Deserialize<'de>>(lua: &Lua, path: &Path) -> Result<T> {
@@ -154,7 +174,7 @@ fn attr_options(v: &Option<serde_json::Value>) -> Vec<AttrOption> {
                     .get("stats")?
                     .as_array()?
                     .iter()
-                    .filter_map(|s| s.as_str().map(str::to_owned))
+                    .filter_map(|s| s.as_str()).flat_map(|s| s.split('\n')).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned)
                     .collect(),
             })
         })
@@ -174,13 +194,29 @@ fn variants(v: &Option<serde_json::Value>) -> Vec<Variant> {
                 .to_owned(),
             name: o.get("name").and_then(|s| s.as_str()).map(str::to_owned),
             stats: o.get("stats").and_then(|s| s.as_array()).map(|a| {
-                a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect()
+                a.iter().filter_map(|s| s.as_str()).flat_map(|s| s.split('\n')).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
             }),
             icon: o.get("icon").and_then(|s| s.as_str()).map(str::to_owned),
         })
         .collect();
     out.sort_by(|a, b| a.ascendancy.cmp(&b.ascendancy));
     out
+}
+
+/// A 1.0 choice passive's variants: `options` is an array of { effectId, name, icon, stats }.
+fn choice_variants(v: &Option<serde_json::Value>) -> Vec<ChoiceVariant> {
+    let Some(serde_json::Value::Array(items)) = v else { return vec![] };
+    items
+        .iter()
+        .filter_map(|o| {
+            Some(ChoiceVariant {
+                effect: o.get("effectId")?.as_u64()? as u32,
+                name: o.get("name")?.as_str()?.to_owned(),
+                icon: o.get("icon").and_then(|s| s.as_str()).map(str::to_owned),
+                stats: o.get("stats").and_then(|s| s.as_array()).map(|a| a.iter().filter_map(|s| s.as_str()).flat_map(|s| s.split('\n')).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()).unwrap_or_default(),
+            })
+        })
+        .collect()
 }
 
 fn flavour(v: &Option<serde_json::Value>) -> Option<String> {
@@ -232,11 +268,11 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
             y: (g.y - angle.cos() * r) as f32,
             group: gid,
             orbit: n.orbit as u8,
-            stats: n.stats.clone(),
+            stats: lines(&n.stats),
             icon: n.icon.clone(),
             ascendancy: n.ascendancy_name.clone(),
             class_start: n.classes_start.clone(),
-            options: attr_options(&n.options),
+            options: if n.is_multiple_choice_variant { vec![] } else { attr_options(&n.options) },
             flavour: flavour(&n.flavour_text),
             unlock: n.unlock_constraint.as_ref().map(|u| Unlock {
                 ascendancy: u.ascendancy.clone(),
@@ -246,6 +282,7 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
             choice: n.is_multiple_choice,
             choice_option: n.is_multiple_choice_option,
             recipe: n.recipe.clone(),
+            choices: if n.is_multiple_choice_variant { choice_variants(&n.options) } else { vec![] },
             edges: n
                 .connections
                 .iter()
@@ -259,10 +296,24 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
         n.edges.retain(|e| ids.contains(&e.to));
     }
     nodes.sort_by_key(|n| n.id);
+    // From the 1.0 tree, an ascendancy that replaces another (Abyssal Lich, the Lich) can take all
+    // of that one's passives, as upstream's PassiveTreeView reads `replace`: those it has no
+    // version of its own are open to it as they are (a variant with nothing changed).
+    for a in raw.classes.iter().flat_map(|c| &c.ascendancies) {
+        let Some(replaced) = &a.replace else { continue };
+        for n in nodes.iter_mut().filter(|n| n.ascendancy.as_deref() == Some(replaced.as_str())) {
+            if !n.variants.iter().any(|v| v.ascendancy == a.id) {
+                n.variants.push(Variant { ascendancy: a.id.clone(), name: None, stats: None, icon: None });
+            }
+        }
+    }
 
     let mut classes = Vec::new();
     for rc in &raw.classes {
-        let base = base_attrs.get(&rc.name).copied().unwrap_or([0, 0, 0]);
+        let base = match (rc.base_str, rc.base_dex, rc.base_int) {
+            (Some(s), Some(d), Some(i)) => [s, d, i],
+            _ => base_attrs.get(&rc.name).copied().unwrap_or([0, 0, 0]),
+        };
         let start = nodes
             .iter()
             .find(|n| n.class_start.iter().any(|s| s == &rc.name))
@@ -363,7 +414,7 @@ pub fn tree_versions(src: &Path) -> Result<Vec<String>> {
 /// A tree converted from upstream's tree.lua, before its art.
 pub struct ReadTree {
     pub tree: TreeData,
-    coords: art::DdsCoords,
+    coords: art::Coords,
 }
 
 /// Convert upstream's `TreeData/<version>` (tree.lua and tree.json). The tree has no art yet:
@@ -385,7 +436,7 @@ pub fn read_tree(lua: &Lua, src: &Path, version: &str) -> Result<ReadTree> {
         .collect();
     let mut tree = convert_tree(&raw, version, &base_attrs)?;
     tree.jewel_radii = jewel_radii(src, version);
-    Ok(ReadTree { tree, coords: raw.dds_coords })
+    Ok(ReadTree { tree, coords: art::Coords { dds: raw.dds_coords, sprites: raw.sprite_coords } })
 }
 
 impl ReadTree {
