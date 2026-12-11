@@ -45,7 +45,7 @@ To make a new installer, bump the version (`package.json`, `src-tauri/tauri.conf
 
 ## Game patches (e.g. 1.0)
 
-Run `npm run update-data` when upstream PoB ships the patch data. It pulls `../PathOfBuilding-PoE2`, re-extracts every tree version, items and gems, runs the tests, rebuilds the web build, and writes `data/UPDATE-REPORT.md`: new tree versions, notables/keystones added, removed or reworded, gems, bases, uniques and mods that changed. Extraction is deterministic, so the report only lists real changes. Add `--art` (with `POE2_DIR` set) after the game itself patches to refresh item pictures, or `--no-pull` to re-extract the checkout as it is. Then run `npm run parity` to see whether any numbers drifted.
+Run `npm run update-data` when upstream PoB ships the patch data. It pulls `../PathOfBuilding-PoE2`, re-extracts every tree version, items and gems, runs the tests, rebuilds the web build, and writes `data/UPDATE-REPORT.md`: new tree versions, notables/keystones added, removed or reworded, gems, bases, uniques and mods that changed. Extraction is deterministic, so the report only lists real changes. Add `--art` (with `POE2_DIR` set) after the game itself patches to refresh item pictures, or `--no-pull` to re-extract the checkout as it is. Then run `npm run parity` to see whether any numbers drifted. With `POE2_DIR` set it first runs `scripts/game-gems.mjs`, which reads the gems the game has and Path of Building doesn't yet into `data/game-gems.json` (with their pictures in `public/items/`); pob-data adds them to `skills.json` on every extract (and the in-app sync does too), marked `calculated: false`, and leaves out any that Path of Building has by then.
 
 On patch day, in this order:
 
