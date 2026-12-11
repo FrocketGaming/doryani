@@ -891,7 +891,7 @@ impl Build {
         }
         match self.attribute_choices.get(&id).and_then(|&c| n.options.get(c)) {
             Some(opt) => &opt.stats,
-            None => n.stats_for(self.ascendancy.as_deref()),
+            None => n.stats_for(Some(&self.class), self.ascendancy.as_deref()),
         }
     }
 
@@ -899,7 +899,7 @@ impl Build {
         let Some(n) = tree.node(id) else { return "" };
         match self.variant_of(n) {
             Some(v) => &v.name,
-            None => n.name_for(self.ascendancy.as_deref()),
+            None => n.name_for(Some(&self.class), self.ascendancy.as_deref()),
         }
     }
 
