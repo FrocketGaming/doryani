@@ -246,7 +246,7 @@ class Glossary {
   /** Terms are marked and explained. Remembered. */
   on = $state(typeof localStorage === "undefined" || localStorage.getItem(KEY) !== "0");
   /** The explanation on screen: which term, and the element it is for. */
-  tip = $state.raw<{ term: Explanation; rect: DOMRect; night?: boolean } | null>(null);
+  tip = $state.raw<{ term: Explanation; rect: DOMRect; night?: boolean; beside?: DOMRect } | null>(null);
   /** The game's keywords (keywords.json), loaded the first time a passive's tooltip asks. */
   keywords = $state.raw<Keywords | null>(null);
   private loading = false;
@@ -265,10 +265,11 @@ class Glossary {
       localStorage.setItem(KEY, this.on ? "1" : "0");
     } catch {}
   }
-  /** `night`: asked from over the passive tree, which keeps its night colors in the light theme. */
-  show(e: Event, term: Explanation | undefined, opts: { night?: boolean } = {}) {
+  /** `night`: asked from over the passive tree, which keeps its night colors in the light theme.
+   *  `beside`: the box the term sits in, which the explanation opens beside instead of over. */
+  show(e: Event, term: Explanation | undefined, opts: { night?: boolean; beside?: DOMRect } = {}) {
     if (!this.on || !term) return;
-    this.tip = { term, rect: (e.currentTarget as HTMLElement).getBoundingClientRect(), night: opts.night };
+    this.tip = { term, rect: (e.currentTarget as HTMLElement).getBoundingClientRect(), night: opts.night, beside: opts.beside };
   }
   hide() {
     this.tip = null;

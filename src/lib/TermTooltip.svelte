@@ -15,10 +15,21 @@
       if (!el.matches(":popover-open")) el.showPopover();
     } else if (el.matches(":popover-open")) el.hidePopover();
   });
-  /** Under the term when there is room, else above it; kept on screen sideways. */
+  /** Under the term when there is room, else above it; kept on screen sideways. Beside a box the
+   *  term sits in (a held passive tooltip), it opens to the box's side away from the window's
+   *  middle, level with the term, so it covers none of the box's lines. */
   const pos = $derived.by(() => {
     if (!tip) return { left: 0, top: 0 };
     const r = tip.rect;
+    const b = tip.beside;
+    if (b) {
+      const right = b.left + b.width / 2 < window.innerWidth / 2;
+      const want = right ? b.right + 8 : b.left - 8 - WIDTH;
+      return {
+        left: Math.max(8, Math.min(want, window.innerWidth - WIDTH - 8)),
+        top: Math.max(8, Math.min(r.top, window.innerHeight - height - 8)),
+      };
+    }
     const left = Math.max(8, Math.min(r.left, window.innerWidth - WIDTH - 8));
     const top = r.bottom + 8 + height < window.innerHeight ? r.bottom + 8 : Math.max(8, r.top - 8 - height);
     return { left, top };

@@ -18,12 +18,17 @@
         : splitTerms(p.text).map((t) => (t.term && PASSIVE_TERMS.has(t.term.id) ? { text: t.text, tip: t.term } : { text: t.text })),
     );
   });
+  /** The definition opens beside the held tooltip, not over its lines, in the tree's colors. */
+  function explain(e: Event, tip: Explanation | undefined) {
+    const box = (e.currentTarget as HTMLElement).closest(".tip")?.getBoundingClientRect();
+    glossary.show(e, tip, { night: true, beside: box });
+  }
 </script>
 
 {#each parts as p}{#if p.tip && pinned}<button
       type="button" class="term" aria-describedby="term-tip"
-      onmouseenter={(e) => glossary.show(e, p.tip, { night: true })} onmouseleave={() => glossary.hide()}
-      onfocus={(e) => glossary.show(e, p.tip, { night: true })} onblur={() => glossary.hide()}>{p.text}</button>{:else if p.tip}<span class="term">{p.text}</span>{:else}{p.text}{/if}{/each}
+      onmouseenter={(e) => explain(e, p.tip)} onmouseleave={() => glossary.hide()}
+      onfocus={(e) => explain(e, p.tip)} onblur={() => glossary.hide()}>{p.text}</button>{:else if p.tip}<span class="term">{p.text}</span>{:else}{p.text}{/if}{/each}
 
 <style>
   .term { text-decoration: underline dotted; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
