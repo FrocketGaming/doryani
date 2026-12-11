@@ -90,7 +90,7 @@ Pick a gear slot and **Find upgrades**. Every mod that can roll on that kind of 
 
 ![The item editor, showing an equipped bow and its mods](docs/images/item-editor.png)
 
-Click any equipped item to edit it, or start from a base under **New item**. Add and remove mods, change rolls, quality and sockets, and the numbers update as you go. You can also anoint amulets and socket runes and jewels.
+Click any equipped item to edit it, or start from a base under **New item**. Add and remove mods, change rolls, quality and sockets, and the numbers update as you go. You can also anoint amulets and socket runes and jewels. Each flask and charm has a switch in its slot: Path of Building counts one only while it is switched on, and a newly equipped one starts off, as in Path of Building.
 
 ### Set up your skills and supports
 
@@ -112,7 +112,7 @@ Paste another player's code or link into **Compare builds**. Their gear, skills,
 
 ### Take your build back to Path of Building, or into the game
 
-**Export** copies your build as a Path of Building code. Everything PoB uses comes across both ways: loadouts, tree jewels, weapon-set passives, configuration, and gem and flask toggles. What Doryani has no screen for yet, such as a build's notes, its custom modifiers and the buffs on PoB's Party tab, is kept as PoB wrote it and goes back out with the build. Export can also save a file for the game's own Build Planner.
+**Export** copies your build as a Path of Building code. Everything PoB uses comes across both ways: loadouts, tree jewels, weapon-set passives, configuration, and which skills, flasks and charms are switched on. What Doryani has no screen for yet, such as a build's notes, its custom modifiers and the buffs on PoB's Party tab, is kept as PoB wrote it and goes back out with the build. Export can also save a file for the game's own Build Planner.
 
 ## Good to know
 

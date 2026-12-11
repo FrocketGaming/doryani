@@ -76,6 +76,7 @@
     onset={(s) => app.itemOp(api.setWeaponSet(s))}
     onpick={pick}
     onhover={(h) => (hover = h)}
+    onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
   />
   {#if hover && app.view?.items[hover.item.id]}
     <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} idle={slotIdle(hover.spec.slot, app.view)} />

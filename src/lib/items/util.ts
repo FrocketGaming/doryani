@@ -104,18 +104,25 @@ function charmSource(room: SlotRoom, whose: Whose): string {
   return `${whose} gear gives ${charmCount(slots)}`;
 }
 
+/** Flask and charm slots: Path of Building counts what is in one only while it is switched on. */
+export const switchable = (slot: Slot) => slot === "LifeFlask" || slot === "ManaFlask" || charmNumber(slot) > 0;
+
+/** What a flask or charm switched off says. */
+export const SWITCHED_OFF = "Does nothing: it's switched off, so Path of Building leaves it out.";
+
 /** Why the item in `slot` counts for nothing, or undefined while it counts: the third ring with no
- *  passive to open it, or a charm Path of Building leaves out. Path of Building counts the first
+ *  passive to open it, a flask switched off, or a charm Path of Building leaves out. Path of Building counts the first
  *  charms that are switched on, in slot order, as many as the charm slots (at most three, and none
  *  in Charm 4 to 6): which ones is `charmsCounted`, so a charm past the gear's charm slots can
  *  still count when an earlier slot is empty. For a slot that holds an item. */
 export function slotIdle(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
   if (!room) return undefined;
   if (slot === "Ring3") return room.ring3Open ? undefined : RING3_IDLE;
+  if (slot === "LifeFlask" || slot === "ManaFlask") return room.build.gear.active?.includes(slot) ? undefined : SWITCHED_OFF;
   const n = charmNumber(slot);
   if (!n || room.charmsCounted.includes(slot)) return undefined;
   if (n > 3) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
-  if (!room.build.gear.active?.includes(slot)) return "Does nothing: it's switched off, so Path of Building leaves it out.";
+  if (!room.build.gear.active?.includes(slot)) return SWITCHED_OFF;
   const slots = room.charmSlots;
   if (slots === 0) return `Does nothing: ${charmSource(room, whose)}.`;
   return `Does nothing: ${charmSource(room, whose)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;

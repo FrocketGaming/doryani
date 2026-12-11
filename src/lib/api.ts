@@ -90,6 +90,8 @@ export const api = {
   unsocketJewel: (node: number) => call<BuildView>("unsocket_jewel", { node }),
   setOtherSlot: (name: string, item: number | null) => call<BuildView>("set_other_slot", { name, item }),
   unequip: (slot: Slot) => call<BuildView>("unequip", { slot }),
+  /** Switch the flask or charm in `slot` on or off: Path of Building counts it only while it is on. */
+  setSlotActive: (slot: Slot, on: boolean) => call<BuildView>("set_slot_active", { slot, on }),
   deleteItem: (item: number) => call<BuildView>("delete_item", { item }),
   modPool: (item: number) => call<ModFamily[]>("mod_pool", { item }),
   /** The mods any item of a base can roll. */
