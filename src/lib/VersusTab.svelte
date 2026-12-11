@@ -9,7 +9,7 @@
   import { api, type ConfigOption, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
-  import { RING3_IDLE, itemArt, itemColor, slotLabel } from "./items/util";
+  import { itemArt, itemColor, slotIdle, slotLabel } from "./items/util";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
 
@@ -106,9 +106,9 @@
   $effect(() => {
     if (pinned) rightEl?.scrollTo({ top: 0, behavior: "smooth" });
   });
-  /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens. */
-  const idleIn = (side: "mine" | "theirs", slot: Slot) =>
-    slot === "Ring3" && !(side === "mine" ? me : them)?.ring3Open ? RING3_IDLE : undefined;
+  /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens,
+   *  or a charm past what that side's gear gives or Path of Building counts. */
+  const idleIn = (side: "mine" | "theirs", slot: Slot) => slotIdle(slot, side === "mine" ? me : them);
   /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   const hoverPair = $derived.by(() => {
     const h = hover;
@@ -299,14 +299,14 @@
         </button>
       </header>
       <div class="frames">
-        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0, ring3: me.ring3Open }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0, ring3: them.ring3Open }] as f (f.side)}
+        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0, room: me }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0, room: them }] as f (f.side)}
           <div class="frame-col" data-side={f.side}>
             <h4 class="label">{f.label}</h4>
             <GearFrame
               gear={f.gear}
               names={f.names}
               set={f.set}
-              ring3={f.ring3}
+              room={f.room}
               selected={pinned}
               sockets={app.showSockets}
               traced={hover ? [hover.slot] : []}

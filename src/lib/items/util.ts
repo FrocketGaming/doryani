@@ -32,9 +32,15 @@ const RECTS: Record<string, [number, number, number, number]> = {
   belt: [276, 392, 150, 86],
   boots: [446, 330, 150, 148],
   lifeFlask: [138, 492, 76, 128],
-  charm1: [242, 530, 64, 64],
-  charm2: [318, 530, 64, 64],
-  charm3: [394, 530, 64, 64],
+  // The charms, three across between the flasks, as the game's charm strip: one row, or two when
+  // the gear gives more than three charm slots (the game's 3 by 2 strip). The rows meet the
+  // flasks' top and bottom, so the first row stays put when the second comes and goes.
+  charm1: [248, 492, 60, 60],
+  charm2: [320, 492, 60, 60],
+  charm3: [392, 492, 60, 60],
+  charm4: [248, 560, 60, 60],
+  charm5: [320, 560, 60, 60],
+  charm6: [392, 560, 60, 60],
   manaFlask: [486, 492, 76, 128],
 };
 
@@ -53,6 +59,41 @@ export const FRAME_RATIO = `${FRAME.w} / ${FRAME.h}`;
 
 /** What a ring in the third ring slot says while no passive opens that slot. */
 export const RING3_IDLE = "Does nothing: no passive opens the third ring slot (the Ritualist's Unfurled Finger).";
+
+/** What decides which of a build's slots count: whether a passive opens the third ring slot, the
+ *  charm slots its gear and passives give (as the game counts them, up to six) and how many charms
+ *  Path of Building counts (up to three). A build's view and a compared build's both carry these. */
+export interface SlotRoom {
+  ring3Open: boolean;
+  charmSlots: number;
+  charmLimit: number;
+}
+
+/** A charm slot's place in the strip (1 to 6), or 0 for any other slot. */
+export const charmNumber = (slot: Slot) => (slot.startsWith("Charm") ? Number(slot.slice(5)) : 0);
+
+const charmCount = (n: number) => (n === 0 ? "no charm slots" : n === 1 ? "only one charm slot" : `only ${n} charm slots`);
+
+/** Why an item in `slot` counts for nothing, or undefined while it counts: the third ring with no
+ *  passive to open it, a charm past the charm slots the gear gives (the game locks those), or a
+ *  charm in Charm 4 to 6, which Path of Building doesn't count (it counts at most three). */
+export function slotIdle(slot: Slot, room: SlotRoom | null | undefined): string | undefined {
+  if (!room) return undefined;
+  if (slot === "Ring3") return room.ring3Open ? undefined : RING3_IDLE;
+  const n = charmNumber(slot);
+  if (!n) return undefined;
+  if (n > room.charmSlots) return `Does nothing: the gear and passives give ${charmCount(room.charmSlots)}.`;
+  if (n > room.charmLimit) return "Does nothing: Path of Building counts at most three charms, so it leaves out Charm 4 to 6.";
+  return undefined;
+}
+
+/** Whether an item can be put in `slot` now: the third ring only while a passive opens it, Charm 4
+ *  to 6 only while the gear gives that many charm slots (Charm 1 to 3 always, as in Path of Building). */
+export function slotOpen(slot: Slot, room: SlotRoom | null | undefined): boolean {
+  if (slot === "Ring3") return !!room?.ring3Open;
+  const n = charmNumber(slot);
+  return n <= 3 || n <= (room?.charmSlots ?? 0);
+}
 
 
 export const SLOTS: SlotSpec[] = [
@@ -73,6 +114,9 @@ export const SLOTS: SlotSpec[] = [
   { slot: "Charm1", label: "Charm 1", glyph: "charm", rect: pct(RECTS.charm1) },
   { slot: "Charm2", label: "Charm 2", glyph: "charm", rect: pct(RECTS.charm2) },
   { slot: "Charm3", label: "Charm 3", glyph: "charm", rect: pct(RECTS.charm3) },
+  { slot: "Charm4", label: "Charm 4", glyph: "charm", rect: pct(RECTS.charm4) },
+  { slot: "Charm5", label: "Charm 5", glyph: "charm", rect: pct(RECTS.charm5) },
+  { slot: "Charm6", label: "Charm 6", glyph: "charm", rect: pct(RECTS.charm6) },
   { slot: "ManaFlask", label: "Mana Flask", glyph: "manaflask", rect: pct(RECTS.manaFlask) },
 ];
 /** An item type as a player knows it: the game data's own name for traps is "TrapTool". */
@@ -99,7 +143,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Weapon": case "Weapon2": return WEAPONS.has(t);
     case "LifeFlask": return t === "Flask" && base.subType === "Life";
     case "ManaFlask": return t === "Flask" && base.subType === "Mana";
-    case "Charm1": case "Charm2": case "Charm3": return t === "Charm";
+    case "Charm1": case "Charm2": case "Charm3": case "Charm4": case "Charm5": case "Charm6": return t === "Charm";
   }
 }
 

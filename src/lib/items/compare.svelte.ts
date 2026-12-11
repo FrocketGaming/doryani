@@ -3,7 +3,7 @@
 // own "what if" (the one its item tooltips use), against the build as it is. Scratch: not saved.
 import { api, enginePreview, type Item, type ItemView, type Slot, type StatMeta } from "../api";
 import { app } from "../state.svelte";
-import { SLOTS, slotAccepts } from "./util";
+import { SLOTS, slotAccepts, slotOpen } from "./util";
 
 export type Values = Record<string, number>;
 export interface SlotResult { slot: Slot; values: Values | null; error?: string }
@@ -50,14 +50,13 @@ class CompareStore {
     this.entries = [];
   }
 
-  /** Slots the item could go in right now (only the active weapon set's hands, and the third ring
-   *  only while a passive opens it). */
+  /** Slots the item could go in right now (only the active weapon set's hands, the third ring only
+   *  while a passive opens it, and Charm 4 to 6 only while the gear gives that many charm slots). */
   slotsFor(item: Item): Slot[] {
     const base = app.itemData?.bases.find((b) => b.name === item.base);
     const set = app.view?.build.gear.weaponSet ?? 0;
-    const ring3 = !!app.view?.ring3Open;
     if (!base) return [];
-    return SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3) && slotAccepts(s.slot, base)).map((s) => s.slot);
+    return SLOTS.filter((s) => (s.set === undefined || s.set === set) && slotOpen(s.slot, app.view) && slotAccepts(s.slot, base)).map((s) => s.slot);
   }
 
   /** Recalculate everything if the build changed since the results were made. */

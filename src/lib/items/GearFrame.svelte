@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, SLOTS, SLOT_PICTURE, isSuggested, itemArt, itemColor, type SlotSpec } from "./util";
+  import { FRAME_RATIO, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotOpen, type SlotRoom, type SlotSpec } from "./util";
 
   let {
     gear,
@@ -13,7 +13,7 @@
     set = 0,
     selected = null,
     open,
-    ring3 = false,
+    room,
     traced = [],
     unmet = {},
     sockets = false,
@@ -29,9 +29,10 @@
     selected?: Slot | null;
     /** Whether the off hand of set I and II can hold anything, when the build's passives decide it. */
     open?: boolean[];
-    /** Whether a passive opens the third ring slot. Without it the slot is shown only while it
-     *  holds a ring (one that does nothing, as in Path of Building). */
-    ring3?: boolean;
+    /** Which slots count: the third ring and the charm slots. The third ring slot is shown while
+     *  a passive opens it, and the second row of charms while the gear gives more than three
+     *  charm slots; either is shown too while it holds an item (one that does nothing). */
+    room?: SlotRoom | null;
     traced?: Slot[];
     /** Unmet requirements by item id: marks the item. */
     unmet?: Record<string, string[]>;
@@ -44,8 +45,13 @@
     onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
   } = $props();
 
-  const ring3Shown = $derived(ring3 || gear?.slots.Ring3 !== undefined);
-  const shown = $derived(SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown)));
+  const ring3Shown = $derived(slotOpen("Ring3", room) || gear?.slots.Ring3 !== undefined);
+  // The charm strip's second row comes as a whole, as the game's 3 by 2 strip.
+  const row2 = ["Charm4", "Charm5", "Charm6"] as const;
+  const charmRow2Shown = $derived(row2.some((s) => slotOpen(s, room) || gear?.slots[s] !== undefined));
+  const shown = $derived(
+    SLOTS.filter((s) => (s.set === undefined || s.set === set) && (s.slot !== "Ring3" || ring3Shown) && (charmNumber(s.slot) < 4 || charmRow2Shown)),
+  );
   const itemIn = (s: Slot) => {
     const id = gear?.slots[s];
     return id !== undefined ? gear?.items[id] : undefined;
@@ -84,6 +90,7 @@
         {#if bart}<img src={bart.url} alt="" draggable="false" />{:else}<span class="glyph"><SlotGlyph glyph="weapon" /></span>{/if}
       </div>
     {:else}
+      {@const idle = slotIdle(spec.slot, room)}
       <button
         class="slot"
         data-slot={spec.slot}
@@ -91,15 +98,13 @@
         class:selected={selected === spec.slot}
         class:traced={traced.includes(spec.slot)}
         class:suggested={!!item && isSuggested(item)}
-        class:idle={spec.slot === "Ring3" && !ring3}
-        title={spec.slot === "Ring3" && !ring3
-          ? "No passive opens the third ring slot, so this ring does nothing"
-          : item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined}
+        class:idle={!!idle}
+        title={idle ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
         style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
-        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{spec.slot === 'Ring3' && !ring3 ? ', does nothing: no passive opens this slot' : ''}"
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{idle ? `. ${idle}` : ''}"
         aria-pressed={selected === spec.slot}
       >
         {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
@@ -160,7 +165,8 @@
   .slot.selected { border-color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ink-3); }
   .slot.blocked { cursor: not-allowed; border-style: dashed; }
   .slot.blocked img { opacity: 0.22; filter: grayscale(1); }
-  /* A ring left in the third ring slot with no passive to open it: there, but counting for nothing. */
+  /* A slot that counts for nothing: the third ring with no passive to open it, a charm slot past
+     the ones the gear gives (the game locks it) or one Path of Building doesn't count. */
   .slot.idle { border-style: dashed; }
   .slot.idle img, .slot.idle .glyph, .slot.idle .noart { opacity: 0.45; filter: grayscale(1); }
   .slot.traced { border-color: var(--amber); background: radial-gradient(ellipse at 50% 40%, var(--amber-wash), var(--ground) 80%); }
