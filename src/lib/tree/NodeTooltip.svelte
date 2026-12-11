@@ -429,6 +429,10 @@
             No points{#if was}, in place of {was}{/if}
           {/if}
         </span>
+        {#if p.notInSets}
+          <!-- With a weapon set chosen, a keystone or jewel socket goes on the main tree, its only place (#550, #551). -->
+          <span class="meta"><b>Main tree only</b>: {n.kind === "keystone" ? "keystones" : "jewel sockets"} can't go in a weapon set, so this goes on the main tree.</span>
+        {/if}
       {:else if n.ascendancy && !app.asc}
         <span class="meta">Choose the {n.ascendancy} ascendancy to allocate this.</span>
       {:else if n.unlock}
@@ -441,10 +445,6 @@
         {/if}
       {:else if app.grantedSockets.has(id)}
         <span class="meta">Allocated by an item, not by passive points.</span>
-      {:else if p.notInSets}
-        <!-- Where clicks allocate is a weapon set, which can't take this kind of passive (#538). -->
-        <span class="rose">Not in a weapon set</span>
-        <span class="meta">{n.kind === "keystone" ? "Keystones" : "Jewel sockets"} go on the main tree only: choose {MODES[0]} at the bottom left of the tree to allocate this.</span>
       {:else if p.reachIn != null}
         <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}
