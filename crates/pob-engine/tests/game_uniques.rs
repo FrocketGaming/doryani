@@ -19,7 +19,7 @@ fn game_unique_names() -> Vec<String> {
 fn new_uniques_are_in_path_of_buildings_unique_list() {
     let Some(engine) = engine() else { return };
     let names = game_unique_names();
-    assert!(names.len() >= 20, "{names:?}");
+    assert!(names.len() >= 7, "{names:?}");
     for name in &names {
         // Its base, rarity and every line, as PoB read them; lines PoB has no meaning for are counted.
         let got = engine
@@ -46,12 +46,11 @@ fn new_uniques_are_in_path_of_buildings_unique_list() {
 #[test]
 fn a_new_unique_reads_with_the_games_values() {
     let Some(engine) = engine() else { return };
-    // Hand of Weeping Black: poe2db's page shows one roll ("10 to 14"), the game's mod row the
-    // range PoB reads.
+    // Siegebreaker: poe2db's page shows one roll ("+84"), the game's mod row the range PoB reads.
     let got = engine
         .eval(
             r#"for _, item in pairs(main.uniqueDB.list) do
-              if item.title == "Hand of Weeping Black" then
+              if item.title == "Siegebreaker" then
                 local out = { item.baseName }
                 for _, l in ipairs(item.explicitModLines) do table.insert(out, l.line) end
                 return table.concat(out, "|")
@@ -60,8 +59,8 @@ fn a_new_unique_reads_with_the_games_values() {
             return "missing""#,
         )
         .unwrap();
-    assert!(got.starts_with("Rattling Sceptre|"), "{got}");
-    assert!(got.contains("Allies in your Presence deal (6-10) to (12-17) added Attack Physical Damage"), "{got}");
+    assert!(got.starts_with("Ornate Belt|"), "{got}");
+    assert!(got.contains("|+(60-100) to maximum Life|"), "{got}");
 }
 
 /// The build's attack with `args` made and put in its weapon slot: PoB's DPS and its reading of the weapon.
@@ -76,23 +75,23 @@ fn attack_with(engine: &Engine, cmd: &str, args: serde_json::Value) -> Option<(f
         .eval(
             r#"local w = build.itemsTab.items[build.itemsTab.slots["Weapon 1"].selItemId]
             local d = w.weaponData[1]
-            return (w.title or w.name) .. "|" .. w.base.name .. "|" .. (d.PhysicalMin or 0) .. "-" .. (d.PhysicalMax or 0) .. "|" .. (d.FireMin or 0) .. "-" .. (d.FireMax or 0)"#,
+            return (w.title or w.name) .. "|" .. w.base.name .. "|" .. (d.PhysicalMin or 0) .. "-" .. (d.PhysicalMax or 0) .. "|" .. (d.ChaosMin or 0) .. "-" .. (d.ChaosMax or 0)"#,
         )
         .unwrap();
     Some((result["output"]["TotalDPS"].as_f64().unwrap_or(0.0), weapon))
 }
 
 /// A new sword unique, made in the app and worn, changes the build's numbers as its game lines say:
-/// Oro's Sacrifice has no physical damage and adds (234-268) to (332-410) fire damage.
+/// Benevolence adds (73-157) to (271-367) chaos damage to its Commander Sword.
 #[test]
 fn a_new_sword_unique_equips_and_changes_the_numbers() {
     let Some(engine) = engine() else { return };
-    let Some((plain, plain_weapon)) = attack_with(&engine, "new_item", serde_json::json!({ "base": "Twilight Longsword", "rarity": "Normal", "slot": "Weapon" })) else { return };
-    assert!(plain_weapon.ends_with("|Twilight Longsword|48-101|0-0"), "{plain_weapon}");
-    let (oro, weapon) = attack_with(&engine, "new_unique", serde_json::json!({ "name": "Oro's Sacrifice", "slot": "Weapon" })).unwrap();
+    let Some((plain, plain_weapon)) = attack_with(&engine, "new_item", serde_json::json!({ "base": "Commander Sword", "rarity": "Normal", "slot": "Weapon" })) else { return };
+    assert!(plain_weapon.contains("|Commander Sword|") && plain_weapon.ends_with("|0-0"), "{plain_weapon}");
+    let (benevolence, weapon) = attack_with(&engine, "new_unique", serde_json::json!({ "name": "Benevolence", "slot": "Weapon" })).unwrap();
     let parts: Vec<&str> = weapon.split('|').collect();
-    assert_eq!(&parts[..3], ["Oro's Sacrifice", "Twilight Longsword", "0-0"], "{weapon}");
-    let fire: Vec<f64> = parts[3].split('-').map(|n| n.parse().unwrap()).collect();
-    assert!((234.0..=268.0).contains(&fire[0]) && (332.0..=410.0).contains(&fire[1]), "fire damage from the game's ranges: {weapon}");
-    assert!(plain > 0.0 && oro > plain, "Oro's Sacrifice ({oro}) out-damages a plain Twilight Longsword ({plain})");
+    assert_eq!(&parts[..2], ["Benevolence", "Commander Sword"], "{weapon}");
+    let chaos: Vec<f64> = parts[3].split('-').map(|n| n.parse().unwrap()).collect();
+    assert!((73.0..=157.0).contains(&chaos[0]) && (271.0..=367.0).contains(&chaos[1]), "chaos damage from the game's ranges: {weapon}");
+    assert!(plain > 0.0 && benevolence > plain, "Benevolence ({benevolence}) out-damages a plain Commander Sword ({plain})");
 }

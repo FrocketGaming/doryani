@@ -684,7 +684,7 @@ fn game_unique_names() -> Vec<String> {
 fn uniques_new_in_the_game_are_there_with_the_games_values() {
     let it = items();
     let names = game_unique_names();
-    assert!(names.len() >= 20, "{names:?}");
+    assert!(names.len() >= 7, "{names:?}");
     for name in &names {
         let u = it.data.uniques.iter().find(|u| &u.name == name).unwrap_or_else(|| panic!("{name} missing"));
         assert!(it.find_base_in(&u.base).is_some(), "{name}: base {} unknown", u.base);
@@ -695,11 +695,16 @@ fn uniques_new_in_the_game_are_there_with_the_games_values() {
     assert_eq!(kaom.base, "Monument Greaves");
     assert!(kaom.lines.iter().any(|l| l == "+(200-350) to maximum Life"), "{:?}", kaom.lines);
     assert!(kaom.implicits.iter().any(|l| l == "Grants Skill: Level (1-20) Mountain's Wake"), "{:?}", kaom.implicits);
-    // The game's range, where poe2db's page shows one roll ("10 to 14").
-    let hand = unique("Hand of Weeping Black");
-    assert!(hand.lines.iter().any(|l| l == "Allies in your Presence deal (6-10) to (12-17) added Attack Physical Damage"), "{:?}", hand.lines);
-    // A base poe2db misspells ("Acred Blade") is the app's own.
-    assert_eq!(unique("Hiltless").base, "Arced Blade");
+    // The game's range, where poe2db's page shows one roll ("+84"): of the rows of different ranges
+    // that word it, the one at the drop level Siegebreaker's other rows share.
+    let siege = unique("Siegebreaker");
+    assert!(siege.lines.iter().any(|l| l == "+(60-100) to maximum Life"), "{:?}", siege.lines);
+    // The game's wording, where poe2db's differs by a word ("lose Stealth").
+    let fidelio = unique("Fidelio");
+    assert!(fidelio.lines.iter().any(|l| l == "Surprise enemies in your Presence when you break Stealth"), "{:?}", fidelio.lines);
+    // A unique with a line no single game row gives stays out rather than show wrong numbers.
+    assert!(!names.iter().any(|n| n == "Oro's Sacrifice"), "{names:?}");
+    assert!(it.data.uniques.iter().all(|u| u.name != "Oro's Sacrifice"));
     // Upstream's own uniques stay as they are, each once.
     assert_eq!(it.data.uniques.iter().filter(|u| u.name == "Bramblejack").count(), 1);
 }

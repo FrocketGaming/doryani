@@ -9,8 +9,9 @@
 // ranges (mods: the Unique* rows). What they do not hold is which mods a unique has. That list is
 // taken from poe2db.tw's page for the unique, and only the list: each line there is matched to a
 // game mod row by its wording, and the numbers always come from the game row (poe2db shows one
-// roll, the game the range). A line that matches no row, or that matches rows of different ranges,
-// is left out and reported, never guessed.
+// roll, the game the range). Where rows of different ranges word a line, or poe2db words it a word
+// apart from the game, the rules below decide; a unique goes in only when every one of its lines is
+// matched, and the rest are reported with what is unresolved, never guessed.
 //
 // data/game-uniques.json keeps what came from poe2db (each unique's base and lines) and the mod row
 // each line was matched to, so nothing needs the network after it is fetched; this script rewrites
@@ -308,8 +309,42 @@ function forKind(found, stashType) {
   const local = fit.filter((f) => locality(f.m) === kind);
   return local.length ? local : fit;
 }
-const report = { matched: 0, baseImplicit: 0, flagged: [], skipped: [] };
-const written = [];
+const report = { matched: 0, baseImplicit: 0, decided: [], flagged: [], skipped: [], dropped: [] };
+
+// Lines on poe2db's pages that are not mods: a note on the art ("unique oros sacrifice frenzy art
+// variation [1]") and the slot the player fills with a desecrated modifier of their own choosing
+// ("[1 custom Desecrated Modifiers]"). The second is reported, the first dropped silently.
+const ART_NOTE = /\bart variation\b/i;
+const DESECRATED_SLOT = /^\[?\d+ custom desecrated modifiers?\]?$/i;
+// poe2db's page now and then keeps its own link markup in a line ("Adds 29 to 41 [Physical",
+// "Extra Lightning Damag]"): the brackets go, the words are matched loosely below.
+const unmark = (text) => text.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+
+/** Words of a line, numbers as #, a plural s dropped: for matching a line poe2db words a little
+ * differently from the game ("Spirit of Ngamahu" for "Spirits of Ngamahu", "lose" for "break"). */
+const words = (text) => template(unmark(text)).replace(/^grants skill: /, "grants skill ").split(" ").map((w) => w.replace(/s$/, ""));
+/** Words apart (a word one letter off, "damag" for "damage", is the same word). */
+function wordDistance(a, b) {
+  const same = (x, y) => x === y || (x.length > 4 && y.length > 4 && distance(x, y) <= 1);
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (same(a[i - 1], b[j - 1]) ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+// The game's rows Path of Building's own uniques use (usedByPob) and the rows the new uniques have
+// taken so far: a unique's mod rows are its own, so a row either has is not another unique's.
+const usedByNew = new Map(); // row id -> unique name
+// Rows of other kinds of item, never a unique's own: the boss reward weapons' sets (UniqueDomhan*,
+// each family one weapon's mods), Vaal mutations and corruption outcomes.
+const OTHER_ITEMS = /^(UniqueDomhan|UniqueMutatedVaal|Corruption)/;
+/** A row the unique may take where its wording alone does not decide: no other item's, not Path of
+ * Building's uniques', not another new unique's or one it has, and an implicit row only for an
+ * implicit line. */
+const free = (m, line) => !OTHER_ITEMS.test(m.id) && !usedByPob.has(m.id) && !usedByNew.has(m.id) && !(m.implicitOnly && !line.implicit);
+
+const states = [];
 for (const name of [...gameUniques.keys()].sort()) {
   const u = gameUniques.get(name);
   const entry = listed.get(name);
@@ -327,53 +362,172 @@ for (const name of [...gameUniques.keys()].sort()) {
   else delete entry.baseNote;
   const baseImplicits = appBases.get(base)?.implicits ?? [];
   const lines = entry.lines;
-  for (const l of lines) delete l.mod, delete l.flag, delete l.baseImplicit;
-  const implicit = [], granted = [], explicit = [];
-  let modLevel = 0;
+  for (const l of lines) delete l.mod, delete l.flag, delete l.baseImplicit, delete l.rule, delete l.notMod;
   const open = lines.map(() => true);
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    if (!open[i]) continue;
-    // The base's own implicit (worded the same, whatever its roll): the base brings it.
-    if (l.implicit && baseImplicits.some((b) => isBaseLine(b, l.text))) {
+  const picks = []; // { m, at, rule }
+  for (const [i, l] of lines.entries()) {
+    if (ART_NOTE.test(l.text)) {
+      l.notMod = "a note on the unique's art, not a mod";
+      open[i] = false;
+    } else if (DESECRATED_SLOT.test(l.text.trim())) {
+      l.notMod = "a slot for a desecrated modifier the player adds, not a mod of the unique";
+      open[i] = false;
+      report.dropped.push(`${name}: "${l.text}" (${l.notMod})`);
+    } else if (l.implicit && baseImplicits.some((b) => isBaseLine(b, unmark(l.text)))) {
+      // The base's own implicit (worded the same, whatever its roll): the base brings it.
       l.baseImplicit = true;
       open[i] = false;
       report.baseImplicit++;
-      continue;
     }
-    let found = forKind(candidates(lines, i, open), u.stashType);
-    if (found.length > 1) {
-      // A row none of Path of Building's uniques uses, then one that words the most of poe2db's lines.
+  }
+  states.push({ name, u, base, baseImplicits, lines, open, picks });
+}
+
+/** Takes row `m` for the unique, on poe2db's lines `at`, saying which rule decided it. */
+function pick(s, m, at, rule) {
+  for (const j of at) {
+    s.lines[j].mod = m.id;
+    s.lines[j].rule = rule;
+    s.open[j] = false;
+  }
+  s.picks.push({ m, at, rule });
+  usedByNew.set(m.id, s.name);
+  report.matched += at.length;
+}
+const wordingsOf = (found) => new Set(found.map((f) => f.m.lines.map((x) => x.text).join(" / ")));
+const lowestId = (found) => found.sort((x, y) => x.m.id.localeCompare(y.m.id, "en", { numeric: true }))[0];
+/** The rows that word poe2db's line `i` of unique `s`, its own kind's, with the rest of their lines placed. */
+const strictFor = (s, i) => {
+  const lines = s.lines.map((l) => ({ ...l, text: unmark(l.text) }));
+  return forKind(candidates(lines, i, s.open).filter((f) => !OTHER_ITEMS.test(f.m.id)), s.u.stashType);
+};
+
+// 1. A line one row words (or rows worded alike, the same ranges), preferring a row Path of
+//    Building's uniques do not use and the one that words the most lines.
+for (const s of states) {
+  for (let i = 0; i < s.lines.length; i++) {
+    if (!s.open[i]) continue;
+    const all = strictFor(s, i);
+    let found = all;
+    const why = [];
+    if (found.length > 1 && wordingsOf(found).size > 1) {
       const fresh = found.filter((f) => !usedByPob.has(f.m.id));
-      if (fresh.length) found = fresh;
+      if (fresh.length && fresh.length < found.length) (found = fresh), why.push("not used by Path of Building's uniques");
+    }
+    if (found.length > 1 && wordingsOf(found).size > 1) {
       const most = Math.max(...found.map((f) => f.m.lines.length));
-      found = found.filter((f) => f.m.lines.length === most);
+      const longest = found.filter((f) => f.m.lines.length === most);
+      if (longest.length < found.length) (found = longest), why.push("wording the most of poe2db's lines");
     }
-    const wordings = new Set(found.map((f) => f.m.lines.map((x) => x.text).join(" / ")));
-    if (found.length === 0 || wordings.size > 1) {
-      l.flag = found.length === 0 ? "no game mod words this line" : `game mods of different ranges word it: ${[...wordings].join(" | ")}`;
-      report.flagged.push(`${name}: "${l.text}" (${l.flag})`);
-      continue;
+    if (found.length && wordingsOf(found).size === 1) {
+      const { m, at } = lowestId(found);
+      const rule = why.length ? `the only wording left of the rows ${why.join(" and ")}` : found.length === 1 ? "the only game row that words it" : "game rows worded alike, the same ranges";
+      pick(s, m, at, rule);
     }
-    // Rows worded alike (the same ranges): any of them gives the same line.
-    const { m, at } = found.sort((x, y) => x.m.id.localeCompare(y.m.id, "en", { numeric: true }))[0];
-    for (const j of at) {
-      lines[j].mod = m.id;
-      open[j] = false;
+  }
+}
+
+// 2. Rows of different ranges word it: each unique has mod rows of its own, so a row Path of
+//    Building's uniques, another new unique or another kind of item use is not this one's, and the
+//    rolled value poe2db shows has to be in the row's range (candidates() already holds to that). One
+//    row left decides it; else the one at the drop level the unique's other rows share. Again while
+//    that frees more.
+for (let changed = true; changed; ) {
+  changed = false;
+  for (const s of states) {
+    for (let i = 0; i < s.lines.length; i++) {
+      if (!s.open[i]) continue;
+      const found = strictFor(s, i).filter((f) => free(f.m, s.lines[i]));
+      if (!found.length) continue;
+      if (wordingsOf(found).size === 1) {
+        const { m, at } = lowestId(found);
+        pick(s, m, at, "the only row no other unique uses whose range holds poe2db's value");
+        changed = true;
+        continue;
+      }
+      // A unique's own rows share its drop level, where that is above 1 (Siegebreaker's are 63).
+      const levels = new Set(s.picks.map((p) => p.m.row.Level ?? 1).filter((l) => l > 1));
+      if (levels.size !== 1) continue;
+      const [level] = levels;
+      const atLevel = found.filter((f) => (f.m.row.Level ?? 1) === level);
+      if (atLevel.length && wordingsOf(atLevel).size === 1) {
+        const { m, at } = lowestId(atLevel);
+        pick(s, m, at, `the only unused row whose range holds poe2db's value at the drop level the unique's other rows share (${level})`);
+        changed = true;
+      }
     }
-    report.matched += at.length;
+  }
+}
+
+// 3. No row words it as poe2db does: a row no other unique uses, worded a word apart ("Spirit" for
+//    "Spirits", "lose Stealth" for "break Stealth", a word poe2db's markup cut short), its own kind's.
+//    A row whose range holds poe2db's value first; the game's wording and numbers are written.
+for (const s of states) {
+  for (let i = 0; i < s.lines.length; i++) {
+    if (!s.open[i]) continue;
+    if (strictFor(s, i).length) continue; // worded by rows of different ranges: not a wording drift
+    const shown = words(s.lines[i].text);
+    let found = [];
+    for (const m of pool) {
+      if (!free(m, s.lines[i])) continue;
+      for (const [k, x] of m.lines.entries()) {
+        const d = wordDistance(shown, words(x.text));
+        if (d > 1) continue;
+        // The mod's other lines must be on poe2db too, worded as the game words them.
+        const rest = { ...m, lines: m.lines.filter((_, j) => j !== k), templates: m.templates.filter((_, j) => j !== k) };
+        const open = s.open.map((o, j) => o && j !== i);
+        const others = rest.lines.length ? place(rest, s.lines.map((l) => ({ ...l, text: unmark(l.text) })), open) : [];
+        if (!others) continue;
+        const at = [...others];
+        at.splice(k, 0, i);
+        const fitsValue = x.grant || fits(values(unmark(s.lines[i].text)), values(x.text));
+        found.push({ m, at, d, fitsValue });
+      }
+    }
+    found = forKind(found, s.u.stashType);
+    if (!found.length) continue;
+    const best = Math.min(...found.map((f) => f.d));
+    found = found.filter((f) => f.d === best);
+    const fitting = found.filter((f) => f.fitsValue);
+    const chosen = fitting.length ? fitting : found;
+    if (wordingsOf(chosen).size === 1) {
+      const { m, at } = lowestId(chosen);
+      pick(s, m, at, `worded a word apart from the game's row${fitting.length ? "" : " (poe2db's value outside its range: the game's range is written)"}`);
+    }
+  }
+}
+
+const written = [];
+for (const s of states) {
+  const { name, u, base, baseImplicits, lines, open, picks } = s;
+  const unresolved = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!open[i]) continue;
+    const found = strictFor(s, i);
+    lines[i].flag = found.length ? `game rows of different ranges word it: ${[...wordingsOf(found)].join(" | ")}` : "no game row words it";
+    unresolved.push(`"${lines[i].text}" (${lines[i].flag})`);
+  }
+  for (const p of picks) if (!/^the only game row|^game rows worded alike/.test(p.rule)) report.decided.push(`${name}: "${p.at.map((j) => lines[j].text).join(" / ")}" -> ${p.m.id} ${p.m.lines.map((x) => x.text).join(" / ")} (${p.rule})`);
+  if (unresolved.length) {
+    report.flagged.push(`${name}: not written, ${unresolved.length} line(s) unresolved:\n${unresolved.map((x) => `      ${x}`).join("\n")}`);
+    continue;
+  }
+  if (!picks.length) {
+    report.skipped.push(`${name}: none of the lines poe2db shows for it matched a mod of its own`);
+    continue;
+  }
+  const implicit = [], granted = [], explicit = [];
+  let modLevel = 0;
+  for (const { m, at } of picks) {
     modLevel = Math.max(modLevel, Math.floor((m.row.Level ?? 0) * 0.8));
     const prefix = m.row.IsUnscalable ? "{unscalable}" : "";
     for (const [k, x] of m.lines.entries()) {
       if (x.grant) granted.push(x.text);
-      else (lines[at[k]].implicit ? implicit : explicit).push({ text: prefix + x.text.trim(), order: x.order, at: explicit.length });
+      else (lines[at[k]].implicit ? implicit : explicit).push({ text: prefix + x.text.trim(), order: x.order, at: at[k] });
     }
   }
-  if (!granted.length && !implicit.length && !explicit.length) {
-    report.skipped.push(`${name}: none of the lines poe2db shows for it matched a mod of its own`);
-    continue;
-  }
   explicit.sort((a, b) => a.order - b.order || a.at - b.at);
+  implicit.sort((a, b) => a.at - b.at);
   const implicits = [...granted, ...baseImplicits, ...implicit.map((x) => x.text)];
   const block = [name, base];
   const baseLevel = appBases.get(base)?.req?.level ?? 0;
@@ -387,7 +541,7 @@ for (const name of [...gameUniques.keys()].sort()) {
 list.note =
   "Written by scripts/game-uniques.mjs. Uniques the game has and Path of Building lacks: each unique's base and lines as poe2db.tw shows them " +
   "(the list of which mods it has, which the game files do not hold) and the game mod row each line was matched to. The numbers written to " +
-  "data/game-uniques.lua come from those game rows, not from here. A line with a flag matched no single row and was left out.";
+  "data/game-uniques.lua come from those game rows, not from here. Each matched line names the rule that decided it; a unique with a line flagged (no single row) is not written.";
 list.uniques = [...listed.values()].filter((u) => gameUniques.has(u.name)).sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(listFile, `${JSON.stringify(list, null, 1)}\n`);
 
@@ -411,6 +565,9 @@ const lua = [
 writeFileSync(out, lua);
 
 console.log(`Wrote ${out}: ${written.length} uniques Path of Building lacks (of ${gameUniques.size} the game has and it doesn't).`);
-console.log(`Lines: ${report.matched} matched to a game mod, ${report.baseImplicit} the base's own implicit, ${report.flagged.length} left out.`);
-if (report.flagged.length) console.log(`Left out, no single game mod (${report.flagged.length}):\n${report.flagged.map((s) => `  - ${s}`).join("\n")}`);
-if (report.skipped.length) console.log(`Uniques not written (${report.skipped.length}):\n${report.skipped.map((s) => `  - ${s}`).join("\n")}`);
+console.log(`Lines: ${report.matched} matched to a game mod, ${report.baseImplicit} the base's own implicit.`);
+const listOut = (title, items) => items.length && console.log(`${title} (${items.length}):\n${items.map((s) => `  - ${s}`).join("\n")}`);
+listOut("Decided by more than the wording", report.decided);
+listOut("Not mod lines, left off", report.dropped);
+listOut("Uniques left out, a line unresolved", report.flagged);
+listOut("Uniques not written", report.skipped);

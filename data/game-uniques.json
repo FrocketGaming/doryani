@@ -8,37 +8,42 @@
     {
      "text": "250% increased Armour",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (150-300)% increased Armour | (200-300)% increased Armour"
+     "flag": "game rows of different ranges word it: (200-300)% increased Armour | (150-300)% increased Armour"
     },
     {
      "text": "50% increased Critical Hit Chance",
      "implicit": false,
-     "mod": "UniqueCriticalStrikeChance2"
+     "mod": "UniqueCriticalStrikeChance2",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "+15 to all Attributes",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(10-20) to all Attributes | +(15-25) to all Attributes | +(10-15) to all Attributes | +15 to all Attributes"
+     "flag": "game rows of different ranges word it: +(10-20) to all Attributes | +(10-15) to all Attributes | +(15-25) to all Attributes"
     },
     {
      "text": "Every Rage also grants 2 to 3 Added Physical Damage to Melee Attacks",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueRageAlsoGrantsAddedPhysicalDamage1",
+     "rule": "worded a word apart from the game's row (poe2db's value outside its range: the game's range is written)"
     },
     {
      "text": "Every Rage also grants 1% increased Damage Taken",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueRageAlsoGrantsIncreasedDamageTaken1",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "Every Rage also grants 1 Life gained per enemy killed",
      "implicit": false,
-     "mod": "UniqueRageAlsoGrantsLifeOnKill1"
+     "mod": "UniqueRageAlsoGrantsLifeOnKill1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Extra gore",
      "implicit": false,
-     "mod": "UniqueDestroyEnemiesOnKillingBlow1"
+     "mod": "UniqueDestroyEnemiesOnKillingBlow1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Goliath Greathelm"
@@ -57,7 +62,8 @@
     {
      "text": "Grants Skill: Level 15 Fangs of Agnar",
      "implicit": true,
-     "mod": "UniqueFangsOfAgnarSkill1"
+     "mod": "UniqueFangsOfAgnarSkill1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Leeches (8-12)% of Physical Damage as Life",
@@ -67,32 +73,37 @@
     {
      "text": "Hits with this Weapon have (2-4) to (5-7) Added Cold Damage per Player Level",
      "implicit": false,
-     "mod": "UniqueColdDamagePerPlayerLevel1"
+     "mod": "UniqueColdDamagePerPlayerLevel1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+5% to Critical Hit Chance",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(4-7)% to Critical Hit Chance | +(3-5)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +5% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+     "flag": "game rows of different ranges word it: +(3-5)% to Critical Hit Chance | +5% to Critical Hit Chance | +(3-6)% to Critical Hit Chance | +(4-6)% to Critical Hit Chance | +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
     },
     {
      "text": "+(10-20)% to Critical Damage Bonus",
      "implicit": false,
-     "mod": "UniqueLocalCriticalMultiplier4"
+     "mod": "UniqueLocalCriticalMultiplier4",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Hits with this Weapon Penetrate 50% Cold Resistance against Frozen Enemies",
      "implicit": false,
-     "mod": "UniqueColdPenetrationVsFrozen1"
+     "mod": "UniqueColdPenetrationVsFrozen1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "(50-100)% increased Immobilisation Buildup",
      "implicit": false,
-     "mod": "UniqueImmobilisationBuildup1"
+     "mod": "UniqueImmobilisationBuildup1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Life Leech recovers based on your Cold damage as well as Physical damage",
      "implicit": false,
-     "mod": "UniqueDomhanGeonorEndgame7"
+     "mod": "UniqueLifeLeechAlsoBasedOnColdDamage1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Vampiric Longsword"
@@ -110,37 +121,42 @@
     {
      "text": "149% increased Physical Damage",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (125-150)% increased Physical Damage | (130-180)% increased Physical Damage | (120-200)% increased Physical Damage"
+     "flag": "game rows of different ranges word it: (100-150)% increased Physical Damage | (120-160)% increased Physical Damage | (140-180)% increased Physical Damage | (125-150)% increased Physical Damage | (130-180)% increased Physical Damage | (120-200)% increased Physical Damage"
     },
     {
      "text": "+1 to Level of all Melee Skills",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(1-2) to Level of all Melee Skills | +(1-3) to Level of all Melee Skills"
+     "flag": "game rows of different ranges word it: +(1-2) to Level of all Melee Skills | +(1-3) to Level of all Melee Skills"
     },
     {
      "text": "50% increased Stun Buildup",
      "implicit": false,
-     "mod": "UniqueStunDamageIncrease3"
+     "mod": "UniqueStunDamageIncrease3",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "Strike skills which create Bells are Ancestrally Boosted",
      "implicit": false,
-     "mod": "UniqueBellSkillsAreAncestrallyBoosted1"
+     "mod": "UniqueBellSkillsAreAncestrallyBoosted1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Skills which create Bells have +2 to Limit",
      "implicit": false,
-     "mod": "UniqueBellSkillLimit1"
+     "mod": "UniqueBellSkillLimit1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Bells you create are Immune to Elemental Ailments",
      "implicit": false,
-     "mod": "UniqueBellsAreImmuneToElementalAilments1"
+     "mod": "UniqueBellsAreImmuneToElementalAilments1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Hits with this weapon do not count towards the number of Hits Bells take to destroy",
      "implicit": false,
-     "mod": "UniqueHitsWithThisWeaponDoNotDecreaseBellCount1"
+     "mod": "UniqueHitsWithThisWeaponDoNotDecreaseBellCount1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Barrier Quarterstaff"
@@ -164,32 +180,37 @@
     {
      "text": "Grants Skill: Level 11 Spirit of Ngamahu",
      "implicit": true,
-     "flag": "no game mod words this line"
+     "mod": "UniqueSummonSpiritOfNgamahu1",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "Gain 50% of Damage as Extra Fire Damage",
      "implicit": false,
-     "flag": "game mods of different ranges word it: Gain (40-50)% of Damage as Extra Fire Damage | Gain 50% of Damage as Extra Fire Damage"
+     "flag": "game rows of different ranges word it: Gain (40-60)% of Damage as Extra Fire Damage | Gain (30-50)% of Damage as Extra Fire Damage | Gain (40-50)% of Damage as Extra Fire Damage | Gain 50% of Damage as Extra Fire Damage"
     },
     {
      "text": "The next (2-3) Fire Spells you cast after gaining a Fire Infusion are Ancestrally Boosted",
      "implicit": false,
-     "mod": "UniqueBoostXFireSpellsOnCollectingFireInfusion1"
+     "mod": "UniqueBoostXFireSpellsOnCollectingFireInfusion1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Ancestral Boost has (15-25)% increased effect on your skills per summoned Spirit of Ngamahu",
      "implicit": false,
-     "mod": "UniqueAncestralBoostEffectPerAncestralSpirit1"
+     "mod": "UniqueAncestralBoostEffectPerAncestralSpirit1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+1 to maximum Fire Infusions",
      "implicit": false,
-     "mod": "UniqueMaximumFireInfusions1"
+     "mod": "UniqueMaximumFireInfusions1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "118% increased Fire Damage",
      "implicit": false,
-     "mod": "UniqueFireDamageOnWeapon1"
+     "mod": "UniqueFireDamageOnWeapon1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Searing Wand"
@@ -208,7 +229,8 @@
     {
      "text": "Grants Skill: Level 14 Batwing Brume",
      "implicit": true,
-     "mod": "UniqueBatwingBrumeSkill1"
+     "mod": "UniqueBatwingBrumeSkill1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Projectile Attacks Chain an additional time",
@@ -218,32 +240,37 @@
     {
      "text": "(200-300)% increased Physical Damage",
      "implicit": false,
-     "mod": "UniqueLocalIncreasedPhysicalDamagePercent1"
+     "mod": "UniqueLocalIncreasedPhysicalDamagePercent1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "+(5-7)% to Critical Hit Chance",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(4-7)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+     "flag": "game rows of different ranges word it: +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
     },
     {
      "text": "Hits with this Weapon Impale 5 times",
      "implicit": false,
-     "mod": "UniqueLocalHitsInflictXImpales1"
+     "mod": "UniqueLocalHitsInflictXImpales1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Extracting Impales causes you to recover 1% of Extracted damage as life over 4 seconds",
      "implicit": false,
-     "mod": "UniqueRecoverPercentOfExtractedDamageAsLife1"
+     "mod": "UniqueRecoverPercentOfExtractedDamageAsLife1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Targets you have Extracted Impale from cannot ever recover life",
      "implicit": false,
-     "mod": "UniqueExtractingImpalePreventsTargetLifeRecovery1"
+     "mod": "UniqueExtractingImpalePreventsTargetLifeRecovery1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Projectiles from Spells Chain +1 times",
      "implicit": false,
-     "mod": "UniqueLoreweaveSnakepit2"
+     "mod": "UniqueLoreweaveSnakepit2",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Winged Dagger"
@@ -256,27 +283,32 @@
     {
      "text": "Rallies for (10-12)% of Weapon Damage",
      "implicit": true,
-     "mod": "SwordImplictRallyAura1"
+     "mod": "SwordImplictRallyAura1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "+10.74% to Critical Hit Chance",
      "implicit": false,
-     "mod": "UniqueLocalCriticalStrikeChance19"
+     "mod": "UniqueLocalCriticalStrikeChance19",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Adds 144 to 295 Chaos damage",
      "implicit": false,
-     "mod": "UniqueLocalChaosDamage3"
+     "mod": "UniqueLocalChaosDamage3",
+     "rule": "the only game row that words it"
     },
     {
      "text": "212% increased Magnitude of Ignite inflicted with this weapon",
      "implicit": false,
-     "mod": "UniqueHitsWithWeaponIgniteMagnitude1"
+     "mod": "UniqueHitsWithWeaponIgniteMagnitude1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Chaos Incarnate",
      "implicit": false,
-     "mod": "UniqueKeeperOfTheFlame1"
+     "mod": "UniqueKeeperOfTheFlame1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Commander Sword"
@@ -289,22 +321,25 @@
     {
      "text": "Adds (4-6) to (7-10) Physical Damage",
      "implicit": false,
-     "mod": "UniqueLocalAddedPhysicalDamage1"
+     "mod": "UniqueLocalAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "10% increased Attack Speed",
      "implicit": false,
-     "flag": "game mods of different ranges word it: 10% increased Attack Speed | (7-16)% increased Attack Speed | (10-15)% increased Attack Speed | (8-12)% increased Attack Speed | (10-20)% increased Attack Speed | (10-14)% increased Attack Speed"
+     "flag": "game rows of different ranges word it: 10% increased Attack Speed | (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (6-10)% increased Attack Speed | (8-14)% increased Attack Speed | (5-10)% increased Attack Speed | (8-12)% increased Attack Speed"
     },
     {
      "text": "Lose 3 Mana per enemy killed",
      "implicit": false,
-     "mod": "UniqueManaGainedFromEnemyDeath1"
+     "mod": "UniqueManaGainedFromEnemyDeath1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "100% increased Attack Damage while not on Low Mana",
      "implicit": false,
-     "mod": "UniqueAttackDamageNotOnLowMana1"
+     "mod": "UniqueAttackDamageNotOnLowMana1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Shortsword"
@@ -371,42 +406,48 @@
     {
      "text": "Grants Skill: Level 8 Siege of Sands",
      "implicit": true,
-     "mod": "UniqueGrantsSiegeOfSands1"
+     "mod": "UniqueGrantsSiegeOfSands1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "25% increased Melee Strike Range with this weapon",
      "implicit": true,
-     "flag": "game mods of different ranges word it: 25% increased Melee Strike Range with this weapon | (20-40)% increased Melee Strike Range with this weapon"
+     "mod": "MaceImplicitWeaponRange1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Gain Sand-Ingrained after using a Skill from Ready Stance",
      "implicit": false,
-     "mod": "UniqueGainCoatedInSandOnReadiedSkillUse1"
+     "mod": "UniqueGainCoatedInSandOnReadiedSkillUse1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Adds 29 to 41 [Physical",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueLocalAddedPhysicalDamage30",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "+239 to [Accuracy",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueLocalIncreasedAccuracy9",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "Hits [ArmourBreak",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "flag": "no game row words it"
     },
     {
      "text": "14% increased [Attack] Speed",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (10-16)% increased Attack Speed | (14-22)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (13-18)% increased Attack Speed | (13-23)% increased Attack Speed | (11-18)% increased Attack Speed"
     },
     {
      "text": "23% increased Area of Effect",
      "implicit": false,
-     "mod": "UniqueAreaOfEffect3"
+     "mod": "UniqueAreaOfEffect3",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     }
    ],
    "resolvedBase": "Sickle Sword"
@@ -431,32 +472,38 @@
     {
      "text": "Grants Skill: Level 18 Curtain Call",
      "implicit": false,
-     "mod": "UniqueCurtainCall1"
+     "mod": "UniqueCurtainCall1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "116% increased Evasion and Energy Shield",
      "implicit": false,
-     "mod": "UniqueLocalIncreasedEvasionAndEnergyShield22"
+     "mod": "UniqueLocalIncreasedEvasionAndEnergyShield22",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "+17 to Dexterity and Intelligence",
      "implicit": false,
-     "mod": "UniqueDexterityAndIntelligence2"
+     "mod": "UniqueDexterityAndIntelligence1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Chance to Deflect Hits is Lucky if Stealth has broken Recently",
      "implicit": false,
-     "mod": "UniqueLuckyDeflectionIfBrokenStealthRecently1"
+     "mod": "UniqueLuckyDeflectionIfBrokenStealthRecently1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Surprise enemies in your Presence when you lose Stealth",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueSurpriseEnemiesOnStealthLost1",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "Trigger Curtain Call when your Marks Activate",
      "implicit": false,
-     "mod": "UniqueCurtainCall1"
+     "mod": "UniqueCurtainCall1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Shaded Mask"
@@ -493,37 +540,43 @@
     {
      "text": "Grants Skill: Skeletal Warrior",
      "implicit": true,
-     "flag": "no game mod words this line"
+     "flag": "no game row words it"
     },
     {
      "text": "Has No Spirit",
      "implicit": false,
-     "mod": "UniqueNoLocalSpirit1"
+     "mod": "UniqueNoLocalSpirit1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Allies in your Presence deal 10 to 14 added Attack Physical Damage",
      "implicit": false,
-     "mod": "UniqueNearbyAlliesAddedPhysicalDamage1"
+     "mod": "UniqueNearbyAlliesAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Raise Zombie does not Consume a Corpse or Power Charge",
      "implicit": false,
-     "mod": "UniqueRaisedZombiesUseNoCorpsesOrCharges1"
+     "mod": "UniqueRaisedZombiesUseNoCorpsesOrCharges1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Take Physical Damage equal to 20% of your maximum Life plus maximum Energy Shield when you Raise a Zombie",
      "implicit": false,
-     "mod": "UniqueTakePhysicalDamageOnRaisingZombies1"
+     "mod": "UniqueTakePhysicalDamageOnRaisingZombies1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Raised Zombies are always empowered",
      "implicit": false,
-     "mod": "UniqueRaisedZombiesAlwaysEmpowered1"
+     "mod": "UniqueRaisedZombiesAlwaysEmpowered1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Raised Zombies have infinite Duration",
      "implicit": false,
-     "mod": "UniqueRaisedZombiesInfiniteDuration1"
+     "mod": "UniqueRaisedZombiesInfiniteDuration1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Rattling Sceptre"
@@ -536,32 +589,35 @@
     {
      "text": "99% increased Physical Damage",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (80-120)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
+     "flag": "game rows of different ranges word it: (80-120)% increased Physical Damage | (70-100)% increased Physical Damage | (90-120)% increased Physical Damage | (80-100)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
     },
     {
      "text": "12% increased Attack Speed",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (7-16)% increased Attack Speed | (12-18)% increased Attack Speed | (10-15)% increased Attack Speed | (8-12)% increased Attack Speed | (10-20)% increased Attack Speed | (11-18)% increased Attack Speed | (10-14)% increased Attack Speed | (12-20)% increased Attack Speed | (11-17)% increased Attack Speed"
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (8-12)% increased Attack Speed | (11-18)% increased Attack Speed"
     },
     {
      "text": "You are Blood-Soaked",
      "implicit": false,
-     "mod": "UniqueAlwaysCoatedInBlood1"
+     "mod": "UniqueAlwaysCoatedInBlood1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Skill that consume Blood-Soaked deal 4 to 8 Added Physical Damage per 10 Blood Loss you have",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "flag": "no game row words it"
     },
     {
      "text": "Take Physical Damage equal to 8% of your maximum Life when you use an Attack",
      "implicit": false,
-     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1"
+     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Physical damage taken this way causes Blood Loss",
      "implicit": false,
-     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1"
+     "mod": "UniqueTakeDamageEqualToPercentMaxLifeAsBloodLossOnAttack1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Arced Blade",
@@ -581,37 +637,44 @@
     {
      "text": "Grants Skill: Level 13 Mountain's Wake",
      "implicit": true,
-     "mod": "UniqueMountainsWake1"
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+(200-350) to maximum Life",
      "implicit": false,
-     "mod": "UniqueIncreasedLife60"
+     "mod": "UniqueIncreasedLife60",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Cannot be Knocked Back",
      "implicit": false,
-     "mod": "UniqueCannotBeKnockedBack1"
+     "mod": "UniqueCannotBeKnockedBack1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Cannot be Light Stunned",
      "implicit": false,
-     "mod": "UniqueCannotBeLightStunned2"
+     "mod": "UniqueCannotBeLightStunned1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Your speed is unaffected by Slows",
      "implicit": false,
-     "mod": "UniqueNoSlowPotency2"
+     "mod": "UniqueNoSlowPotency1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Gain 1 Crushing Pressure every 0.25 seconds while stationary, up to a maximum of 15",
      "implicit": false,
-     "mod": "UniqueMountainsWake1"
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Consume 1 Crushing Pressure to Trigger Mountain's Wake every 0.2 seconds while moving",
      "implicit": false,
-     "mod": "UniqueMountainsWake1"
+     "mod": "UniqueMountainsWake1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Monument Greaves"
@@ -643,27 +706,32 @@
     {
      "text": "10% increased Movement Speed",
      "implicit": false,
-     "mod": "UniqueMovementVelocity12"
+     "mod": "UniqueMovementVelocity12",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "+23 to Evasion Rating",
      "implicit": false,
-     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4"
+     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "+22 to maximum Energy Shield",
      "implicit": false,
-     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4"
+     "mod": "UniqueLocalBaseEvasionRatingAndEnergyShield4",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "+2 to Shade Limit",
      "implicit": false,
-     "mod": "UniqueMaximumShades1"
+     "mod": "UniqueMaximumShades1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "10% increased Movement Speed while in Stealth",
      "implicit": false,
-     "mod": "UniqueMovementSpeedWhileStealth1"
+     "mod": "UniqueMovementSpeedWhileStealth1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Frayed Shoes"
@@ -676,7 +744,8 @@
     {
      "text": "Grants Skill: Level 13 Infernal Step",
      "implicit": true,
-     "mod": "UniqueGrantsInfernalStep1"
+     "mod": "UniqueGrantsInfernalStep1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Bejewelled",
@@ -686,37 +755,42 @@
     {
      "text": "No Physical Damage",
      "implicit": false,
-     "mod": "UniqueLocalNoWeaponPhysicalDamage1"
+     "mod": "UniqueLocalNoWeaponPhysicalDamage1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Hits with this Weapon always Ignite targets that are on Full Life",
      "implicit": false,
-     "mod": "UniqueLocalIgniteOnFullLife1"
+     "mod": "UniqueLocalIgniteOnFullLife1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 12% of Damage as Extra Fire Damage per Sacrificial Flame",
      "implicit": false,
-     "mod": "UniqueDamageAsExtraFirePerSacrificialFlame1"
+     "mod": "UniqueDamageAsExtraFirePerSacrificialFlame1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 1 Frenzy Charge every 1 second while at maximum Sacrificial Flame",
      "implicit": false,
-     "mod": "UniqueFrenzyChargePerSecondAtMaximumSacrificialFlame1"
+     "mod": "UniqueFrenzyChargePerSecondAtMaximumSacrificialFlame1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "unique oros sacrifice frenzy art variation [1]",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "notMod": "a note on the unique's art, not a mod"
     },
     {
      "text": "Adds 250 to 343 Fire Damage",
      "implicit": false,
-     "mod": "UniqueLocalAddedFireDamage10"
+     "mod": "UniqueLocalAddedFireDamage10",
+     "rule": "the only game row that words it"
     },
     {
      "text": "21% increased Attack Speed",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (14-22)% increased Attack Speed | (13-23)% increased Attack Speed | (20-30)% increased Attack Speed | (18-24)% increased Attack Speed | (16-22)% increased Attack Speed | (20-28)% increased Attack Speed"
+     "flag": "game rows of different ranges word it: (15-30)% increased Attack Speed | (5-30)% increased Attack Speed | (20-30)% increased Attack Speed | (14-22)% increased Attack Speed | (12-22)% increased Attack Speed | (13-23)% increased Attack Speed"
     }
    ],
    "resolvedBase": "Twilight Longsword"
@@ -741,22 +815,25 @@
     {
      "text": "Adds (4-6) to (7-10) Physical Damage",
      "implicit": false,
-     "mod": "UniqueLocalAddedPhysicalDamage1"
+     "mod": "UniqueLocalAddedPhysicalDamage1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "10% increased Attack Speed",
      "implicit": false,
-     "flag": "game mods of different ranges word it: 10% increased Attack Speed | (7-16)% increased Attack Speed | (10-15)% increased Attack Speed | (8-12)% increased Attack Speed | (10-20)% increased Attack Speed | (10-14)% increased Attack Speed"
+     "flag": "game rows of different ranges word it: 10% increased Attack Speed | (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (6-10)% increased Attack Speed | (8-14)% increased Attack Speed | (5-10)% increased Attack Speed | (8-12)% increased Attack Speed"
     },
     {
      "text": "Gain 3 Life per enemy killed",
      "implicit": false,
-     "mod": "UniqueLifeGainedFromEnemyDeath1"
+     "mod": "UniqueLifeGainedFromEnemyDeath1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "100% increased Attack Damage while on Low Life",
      "implicit": false,
-     "mod": "UniqueAttackDamageOnLowLife1"
+     "mod": "UniqueAttackDamageOnLowLife1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Shortsword"
@@ -786,32 +863,37 @@
     {
      "text": "Strikes are Ancestrally Boosted, no more than once every 6 seconds",
      "implicit": true,
-     "mod": "SpearImplicitAncestralBoost1"
+     "mod": "SpearImplicitAncestralBoost1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Adds 121 to 237 Cold Damage",
      "implicit": false,
-     "flag": "game mods of different ranges word it: Adds (118-138) to (212-242) Cold Damage | Adds (112-131) to (220-245) Cold Damage"
+     "mod": "UniqueLocalAddedColdDamage10",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 25% of Damage as Extra Cold Damage against Frozen targets",
      "implicit": false,
-     "mod": "UniqueDamageAsExtraColdAgainstFrozenEnemies1"
+     "mod": "UniqueDamageAsExtraColdAgainstFrozenEnemies1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+5.88% to Critical Hit Chance",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(4-7)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
+     "flag": "game rows of different ranges word it: +(3-6)% to Critical Hit Chance | +(4-6)% to Critical Hit Chance | +(4-7)% to Critical Hit Chance | +(3-7)% to Critical Hit Chance | +(5-8)% to Critical Hit Chance | +(5-7)% to Critical Hit Chance | +(5-7.5)% to Critical Hit Chance"
     },
     {
      "text": "+26 to Dexterity",
      "implicit": false,
-     "mod": "UniqueDexterity35"
+     "mod": "UniqueDexterity35",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "246% increased Freeze Buildup inflicted on Parried targets",
      "implicit": false,
-     "mod": "UniqueFreezeBuildupAgainstParriedEnemies1"
+     "mod": "UniqueFreezeBuildupAgainstParriedEnemies1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Seaglass Spear"
@@ -870,32 +952,38 @@
     {
      "text": "Grants Skill: Level 14 Bunkerbuster",
      "implicit": false,
-     "mod": "UniqueGrantsSkillBunkerbuster1"
+     "mod": "UniqueGrantsSkillBunkerbuster1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+84 to maximum Life",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(60-100) to maximum Life | +(70-100) to maximum Life | +(75-125) to maximum Life | +(80-120) to maximum Life"
+     "mod": "UniqueIncreasedLife24",
+     "rule": "the only unused row whose range holds poe2db's value at the drop level the unique's other rows share (63)"
     },
     {
      "text": "+28 to Strength",
      "implicit": false,
-     "mod": "UniqueStrength21"
+     "mod": "UniqueStrength21",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "Minions have 25% increased maximum Life",
      "implicit": false,
-     "mod": "UniqueMinionLife1"
+     "mod": "UniqueMinionLife1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Minions Regenerate 1.2% of maximum Life per second",
      "implicit": false,
-     "mod": "UniqueMinionLifeRegeneration1"
+     "mod": "UniqueMinionLifeRegeneration1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "-1.5 seconds to Minion Revival timer when you cast Bunkerbuster",
      "implicit": false,
-     "mod": "UniqueMinionResummonTimeBunkerbuster1"
+     "mod": "UniqueMinionResummonTimeBunkerbuster1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Ornate Belt"
@@ -962,32 +1050,36 @@
     {
      "text": "230% increased Armour",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (150-300)% increased Armour | (200-300)% increased Armour"
+     "flag": "game rows of different ranges word it: (200-300)% increased Armour | (150-300)% increased Armour"
     },
     {
      "text": "+30 to Spirit",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +(30-50) to Spirit | +30 to Spirit"
+     "flag": "game rows of different ranges word it: +30 to Spirit | +(30-35) to Spirit | +(20-40) to Spirit | +(30-40) to Spirit | +(30-50) to Spirit | +(10-30) to Spirit"
     },
     {
      "text": "+43% to Fire and Cold Resistances",
      "implicit": false,
-     "mod": "UniqueFireAndColdResistance1"
+     "mod": "UniqueFireAndColdResistance1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 1 Leviathan Scale every 4 seconds",
      "implicit": false,
-     "mod": "UniqueGainLeviathanPlates1"
+     "mod": "UniqueGainLeviathanPlates1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 3 Leviathan Scales for each Endurance Charge you consume",
      "implicit": false,
-     "mod": "UniqueLeviathanPlateStacks1"
+     "mod": "UniqueLeviathanPlateStacks1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "You have no Lightning Resistance",
      "implicit": false,
-     "mod": "UniqueLightningResistanceDoesNotExist1"
+     "mod": "UniqueLightningResistanceDoesNotExist1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Chieftain Cuirass"
@@ -1012,32 +1104,38 @@
     {
      "text": "+125 to Ailment Threshold",
      "implicit": false,
-     "mod": "UniqueAilmentThreshold3"
+     "mod": "UniqueAilmentThreshold3",
+     "rule": "the only game row that words it"
     },
     {
      "text": "20% increased Experience gain",
      "implicit": false,
-     "mod": "UniqueExperienceIncrease2"
+     "mod": "UniqueExperienceIncrease2",
+     "rule": "the only game row that words it"
     },
     {
      "text": "1% reduced Experience gained per 5 Player levels",
      "implicit": false,
-     "mod": "UniqueExperiencePerLevel1"
+     "mod": "UniqueExperiencePerLevel1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Ignore all Movement Penalties from Armour",
      "implicit": false,
-     "mod": "UniqueNoMovementPenaltyFromArmor1"
+     "mod": "UniqueNoMovementPenaltyFromArmor1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "You cannot increase the Rarity of Items found",
      "implicit": false,
-     "mod": "UniqueNoItemRarity1"
+     "mod": "UniqueNoItemRarity1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Wayfarer",
      "implicit": false,
-     "mod": "UniqueWayfarer1"
+     "mod": "UniqueWayfarer1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Leather Vest"
@@ -1055,47 +1153,53 @@
     {
      "text": "Grants Skill: Level 19 Abyssal Pact",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "flag": "no game row words it"
     },
     {
      "text": "Grants Skill: Level 19 Lightless Stalker",
      "implicit": false,
-     "mod": "UniqueLightlessStalker1"
+     "mod": "UniqueLightlessStalker1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+133 to Spirit",
      "implicit": false,
-     "mod": "UniqueIncreasedSpirit13"
+     "mod": "UniqueIncreasedSpirit13",
+     "rule": "the only game row that words it"
     },
     {
      "text": "+1 to Level of all Minion Skills",
      "implicit": false,
-     "flag": "game mods of different ranges word it: +1 to Level of all Minion Skills | +(1-2) to Level of all Minion Skills"
+     "flag": "game rows of different ranges word it: +(1-2) to Level of all Minion Skills | +1 to Level of all Minion Skills"
     },
     {
      "text": "18% reduced Cast Speed",
      "implicit": false,
-     "mod": "UniqueIncreasedCastSpeed18"
+     "mod": "UniqueIncreasedCastSpeed18",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
     },
     {
      "text": "Minions deal 112% increased Damage",
      "implicit": false,
-     "mod": "UniqueMinionDamage2"
+     "mod": "UniqueMinionDamage2",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Minions explode on death, dealing 11% of their maximum",
      "implicit": false,
-     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1"
+     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "life as Physical Damage to enemies within 2 metres",
      "implicit": false,
-     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1"
+     "mod": "UniqueMinionsExplodeAsPercentPhysicalOnDeath1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "[1 custom Desecrated Modifiers]",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "notMod": "a slot for a desecrated modifier the player adds, not a mod of the unique"
     }
    ],
    "resolvedBase": "Rotwood Oar"
@@ -1126,47 +1230,54 @@
     {
      "text": "Grants Skill: Level 13 Perfect Squall",
      "implicit": true,
-     "mod": "UniquePerfectSquallSkill1"
+     "mod": "UniquePerfectSquallSkill1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Repeatable Attacks have (20-25)% chance to Repeat an additional time",
      "implicit": true,
-     "mod": "BowImplicitRepeatChance1"
+     "mod": "BowImplicitRepeatChance1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Hits with this weapon Penetrate infinite Lightning Resistance of Shocked monsters",
      "implicit": false,
-     "mod": "UniqueLocalHitsInfinitePenLightningRes1"
+     "mod": "UniqueLocalHitsInfinitePenLightningRes1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Hits with this weapon Penetrate infinite Cold Resistance of Chilled monsters",
      "implicit": false,
-     "mod": "UniqueLocalHitsInfinitePenColdRes1"
+     "mod": "UniqueLocalHitsInfinitePenColdRes1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "(30-50)% increased Magnitude of Non-Damaging Ailments you inflict",
      "implicit": false,
-     "mod": "UniqueAilmentMagnitude1"
+     "mod": "UniqueAilmentMagnitude1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Gain 30% of Damage as Extra Lightning Damag]",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueDamageGainedAsLightning2",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "Gain 30% of Damage as Extra Cold Damag]",
      "implicit": false,
-     "flag": "no game mod words this line"
+     "mod": "UniqueDamageGainedAsCold3",
+     "rule": "worded a word apart from the game's row"
     },
     {
      "text": "100% increased Physical Damage",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (80-120)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
+     "flag": "game rows of different ranges word it: (100-150)% increased Physical Damage | (80-120)% increased Physical Damage | (70-100)% increased Physical Damage | (90-120)% increased Physical Damage | (100-120)% increased Physical Damage | (80-100)% increased Physical Damage | (75-110)% increased Physical Damage | (90-130)% increased Physical Damage"
     },
     {
      "text": "12% increased Attack Speed",
      "implicit": false,
-     "flag": "game mods of different ranges word it: (7-16)% increased Attack Speed | (12-18)% increased Attack Speed | (10-15)% increased Attack Speed | (8-12)% increased Attack Speed | (10-20)% increased Attack Speed | (11-18)% increased Attack Speed | (10-14)% increased Attack Speed | (12-20)% increased Attack Speed | (11-17)% increased Attack Speed"
+     "flag": "game rows of different ranges word it: (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (7-13)% increased Attack Speed | (10-16)% increased Attack Speed | (8-14)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (8-12)% increased Attack Speed | (11-18)% increased Attack Speed"
     }
    ],
    "resolvedBase": "Double Limb Bow"
@@ -1179,17 +1290,20 @@
     {
      "text": "No Physical Damage",
      "implicit": false,
-     "mod": "UniqueLocalNoWeaponPhysicalDamage1"
+     "mod": "UniqueLocalNoWeaponPhysicalDamage1",
+     "rule": "game rows worded alike, the same ranges"
     },
     {
      "text": "Adds (8-10) to (15-18) Cold Damage",
      "implicit": false,
-     "mod": "UniqueLocalAddedColdDamage1"
+     "mod": "UniqueLocalAddedColdDamage1",
+     "rule": "the only game row that words it"
     },
     {
      "text": "Freezes targets with Opening Blows",
      "implicit": false,
-     "mod": "UniqueLocalFreezeOnFullLife1"
+     "mod": "UniqueLocalFreezeOnFullLife1",
+     "rule": "the only game row that words it"
     }
    ],
    "resolvedBase": "Glass Shank"
@@ -1201,5 +1315,5 @@
    "lines": []
   }
  ],
- "note": "Written by scripts/game-uniques.mjs. Uniques the game has and Path of Building lacks: each unique's base and lines as poe2db.tw shows them (the list of which mods it has, which the game files do not hold) and the game mod row each line was matched to. The numbers written to data/game-uniques.lua come from those game rows, not from here. A line with a flag matched no single row and was left out."
+ "note": "Written by scripts/game-uniques.mjs. Uniques the game has and Path of Building lacks: each unique's base and lines as poe2db.tw shows them (the list of which mods it has, which the game files do not hold) and the game mod row each line was matched to. The numbers written to data/game-uniques.lua come from those game rows, not from here. Each matched line names the rule that decided it; a unique with a line flagged (no single row) is not written."
 }
