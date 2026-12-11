@@ -102,7 +102,7 @@ The Skills tab shows each skill with its damage, cost, requirements and supports
 
 **Add skill** lists every gem, with filters for spells, attacks, Spirit, minions, gem color, uncut gem level and role (auras, heralds, curses and marks, and so on). It opens on only what your character's level and attributes let it use now, and says how many that leaves.
 
-The skills and supports the game has and Path of Building doesn't calculate yet (the 1.0 patch's Blade of Night, for one) are listed too, read from the game files and marked **Not calculated yet**: they go in a build and come out in its export, but add no numbers until Path of Building has them.
+The skills and supports the game has and Path of Building doesn't calculate yet (the 1.0 patch's Blade of Night, for one) are listed too, read from the game files and marked as not calculated yet: they go in a build and come out in its export, but add no numbers until Path of Building has them.
 
 **Add support** lists only the supports that work with the skill, with the one that adds the most damage first. It starts with the supports a character of your level can have found; one click shows the rest.
 
