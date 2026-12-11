@@ -310,14 +310,20 @@ fn keystones_and_jewel_sockets_stay_on_the_main_tree() {
         .min_by_key(|(_, l)| *l)
         .map(|(id, _)| id)
         .unwrap();
+    // With a weapon set chosen, the click puts it on the main tree, its only place (#551), and the
+    // preview says so (#538, #550).
     let mut b2 = b.clone();
-    assert!(b2.toggle_in(&t, key, 1).is_err(), "can't allocate a keystone or socket into a weapon set");
     let p = b2.preview_in(&t, key, 1);
-    assert!(!p.reachable);
-    // The tooltip says why, and where it can be taken from (#538).
-    assert!(p.not_in_sets, "{p:?}");
-    assert_eq!(p.reach_in, Some(0), "the main tree reaches it: {p:?}");
-    assert!(b2.toggle_in(&t, key, 0).is_ok());
+    assert!(p.reachable && p.not_in_sets && p.set == 0, "{p:?}");
+    assert_eq!(p.add, b.preview_in(&t, key, 0).add, "the same path as on the main tree");
+    b2.toggle_in(&t, key, 1).unwrap();
+    assert!(b2.allocated.contains(&key));
+    assert!(!b2.weapon_set_nodes.iter().any(|s| s.contains(&key)), "a keystone or socket is never a weapon-set passive");
+    let mut b3 = b.clone();
+    b3.toggle_in(&t, key, 0).unwrap();
+    assert_eq!(b2.allocated, b3.allocated, "as if allocated on the main tree");
+    // With the main tree chosen nothing is said.
+    assert!(!b.preview_in(&t, key, 0).not_in_sets);
 }
 
 /// A passive out of reach of the weapon set clicks allocate to, but in reach of another place,
