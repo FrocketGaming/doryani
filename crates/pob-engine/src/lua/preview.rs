@@ -82,7 +82,12 @@ return function(req)
   for _, s in ipairs(player) do if s.stat == "LootRarity" then hasRarity = true end end
   if not hasRarity then player[#player + 1] = { stat = "LootRarity", label = "Item Rarity", fmt = "+d%%" } end
   put(player, out, "s:", "c:")
-  local minion = (out.Minion and env and env.minion) and list(build.minionDisplayStats, env.minion) or {}
+  -- The minion's stats: also when the build's main skill now has no minion but the change makes
+  -- one main (a passive bringing back its minion skill, #534), and in the baseline's labels, so
+  -- that the change can be compared. With no minion to read flags from, stats tied to a kind of
+  -- skill are left out.
+  local minionActor = env and env.minion
+  local minion = (out.Minion or req.meta) and list(build.minionDisplayStats, minionActor) or {}
   if out.Minion then put(minion, out.Minion, "ms:", "mc:") end
   if req.meta then
     local meta = {}
