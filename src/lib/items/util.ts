@@ -3,7 +3,15 @@
 
 import type { Item, ItemArtRef, ItemBase, ItemData, Rarity, Slot } from "../api";
 
-export type Glyph = "weapon" | "offhand" | "helmet" | "body" | "gloves" | "boots" | "ring" | "amulet" | "belt" | "flask" | "charm";
+export type Glyph = "weapon" | "offhand" | "helmet" | "body" | "gloves" | "boots" | "ring" | "amulet" | "belt" | "flask" | "manaflask" | "charm";
+
+/** The game's own picture for an empty slot, cut from its inventory panel (public/items/slots, by
+ *  scripts/extract-item-art.mjs): the sword and shield is the game's for both hands. The game has
+ *  none for a charm slot, which keeps its drawn outline. */
+export const SLOT_PICTURE: Partial<Record<Glyph, string>> = {
+  weapon: "weapon", offhand: "weapon", helmet: "helmet", body: "body", gloves: "gloves", boots: "boots",
+  ring: "ring", amulet: "amulet", belt: "belt", flask: "lifeflask", manaflask: "manaflask",
+};
 
 /**
  * Slot rectangles in the in-game inventory, measured from the PoE2 character panel
@@ -65,7 +73,7 @@ export const SLOTS: SlotSpec[] = [
   { slot: "Charm1", label: "Charm 1", glyph: "charm", rect: pct(RECTS.charm1) },
   { slot: "Charm2", label: "Charm 2", glyph: "charm", rect: pct(RECTS.charm2) },
   { slot: "Charm3", label: "Charm 3", glyph: "charm", rect: pct(RECTS.charm3) },
-  { slot: "ManaFlask", label: "Mana Flask", glyph: "flask", rect: pct(RECTS.manaFlask) },
+  { slot: "ManaFlask", label: "Mana Flask", glyph: "manaflask", rect: pct(RECTS.manaFlask) },
 ];
 /** An item type as a player knows it: the game data's own name for traps is "TrapTool". */
 export const typeLabel = (t: string | undefined) => (t === "TrapTool" ? "Trap" : t ?? "");

@@ -34,7 +34,7 @@
   {:else if glyph === "belt"}
     <rect x="6" y="18" width="36" height="12" rx="2" />
     <rect x="20" y="16" width="8" height="16" rx="1" />
-  {:else if glyph === "flask"}
+  {:else if glyph === "flask" || glyph === "manaflask"}
     <path d="M20 6 H28 M21 6 V16 C15 19 13 25 13 30 C13 37 18 42 24 42 C30 42 35 37 35 30 C35 25 33 19 27 16 V6" />
     <path d="M15 30 H33" opacity=".6" />
   {:else if glyph === "charm"}
