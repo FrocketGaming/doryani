@@ -319,7 +319,7 @@
 
   {#if n.choices && n.choices.length > 1}
     <section class="choices">
-      <span class="label">One of these, the first unless another is picked</span>
+      <span class="label">Gives one of these, the one marked</span>
       {#each n.choices as c, i (c.effect)}
         <div class="option" class:taken={on && i === (choice ?? 0)}>
           <b>{c.name}</b>{#if i === (choice ?? 0)}<span class="chosen">&ensp;·&ensp;{on ? "taken" : "if taken"}</span>{/if}
