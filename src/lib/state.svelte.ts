@@ -1,7 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
+import { hiddenByChoice, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
@@ -480,8 +480,10 @@ class AppState {
     const asc = this.asc;
     // Every passive on the chart, the other ascendancies' in the ring around the tree too (#541):
     // your own tree's first, then those, so stepping through reaches yours before the ring.
+    // The warband passives the chart keeps out of sight aren't found either.
+    const hidden = hiddenByChoice(this.tree.nodes, this.allocated, this.view?.build.attributeChoices ?? {});
     const found = this.tree.nodes
-      .filter((n) => this.reachableIds.has(n.id))
+      .filter((n) => this.reachableIds.has(n.id) && !hidden.has(n.id))
       .filter((n) => {
         const v = nodeView(n, asc);
         return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
