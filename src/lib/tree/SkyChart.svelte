@@ -219,10 +219,22 @@
   const frameAsc = (n: TreeNode) => (app.asc && n.variants?.some((v) => v.ascendancy === app.asc) ? app.asc : n.ascendancy);
   /** The game's name for a passive's frame in a state: not taken, on the path, taken. */
   const frameName = (n: TreeNode, state: 0 | 1 | 2) =>
-    n.ascendancy ? `${frameAsc(n)}Frame${n.kind === "notable" ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`
+    n.ascendancy ? ascFrame(n, state)
     : n.kind === "notable" ? `NotableFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : n.kind === "keystone" ? `KeystoneFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state];
+  /** An ascendancy passive's frame: its ascendancy's own (0.5: WitchFrameLargeNormal; 1.0 keeps
+   *  one only for the Oracle, OracleFrameNotableUnallocated), else 1.0's shared one, a "choose
+   *  one" passive wearing the multi-choice frame. */
+  const ascFrame = (n: TreeNode, state: 0 | 1 | 2) => {
+    const asc = frameAsc(n), notable = n.kind === "notable";
+    const old = `${asc}Frame${notable ? "Large" : "Small"}${["Normal", "CanAllocate", "Allocated"][state]}`;
+    if (!art || art.socket(old)) return old;
+    const st = ["Unallocated", "CanAllocate", "Allocated"][state];
+    const own = `${asc}Frame${notable ? "Notable" : ""}${st}`;
+    if (art.socket(own)) return own;
+    return `AscendancyFrame${n.choices?.length ? "Multichoice" : notable ? "Notable" : "Normal"}${st}`;
+  };
   /** Whether this tree's art has the passives' frames (art converted before them has none). */
   const hasFrames = () => !!art?.socket("PSSkillFrame");
   /** A star's outer edge on screen: its frame's, once it has one, so marks ring the frame. */

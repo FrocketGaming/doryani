@@ -429,8 +429,11 @@ fn background_fname(name: &str) -> String {
 fn dimmed(img: &RgbaImage) -> RgbaImage {
     RgbaImage::from_fn(img.width(), img.height(), |x, y| {
         let [r, g, b, a] = img.get_pixel(x, y).0;
-        let l = ((0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) * 0.55) as u8;
-        image::Rgba([l, l, l, a])
+        // Darkened and partly grayed, keeping some of its color, as the game's own disabled icons
+        // do: fully gray, the zoomed-in tree lost the hue that tells its regions apart.
+        let l = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;
+        let c = |v: u8| ((l * 0.55 + v as f32 * 0.45) * 0.55) as u8;
+        image::Rgba([c(r), c(g), c(b), a])
     })
 }
 
