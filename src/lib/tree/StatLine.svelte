@@ -32,7 +32,8 @@
 
 <style>
   .term { text-decoration: underline dotted; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
-  button { all: unset; cursor: help; border-radius: 2px; }
-  button:hover, button:focus-visible { text-decoration-color: var(--gold); color: var(--gold); }
-  button:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
+  /* Reads as the text it is; on focus it takes the app's own ring (app.css), on hover the glossary's
+     gold underline, as a term elsewhere in the app does. */
+  button { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: help; }
+  button:hover { text-decoration-color: var(--gold); }
 </style>
