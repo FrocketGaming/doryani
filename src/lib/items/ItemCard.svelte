@@ -9,7 +9,7 @@
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
   import { itemSocket } from "./itemSockets";
-  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotLabel, slotOpen, statTemplate, typeLabel } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotLabel, slotOpen, statTemplate, switchable, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -64,6 +64,10 @@
   // A ring in a third ring slot no passive opens, or a charm in a slot that doesn't count, counts
   // for nothing, so it has no share of any total.
   const idle = $derived(slot ? slotIdle(slot, app.view) : undefined);
+  // A flask or charm in its slot: whether it is switched on (Path of Building counts it only then).
+  // The gear panel's corner switch is the quick toggle; this is its full-size equivalent.
+  const switchSlot = $derived(slot && switchable(slot) ? slot : null);
+  const switchedOn = $derived(!!switchSlot && !!app.view?.build.gear.active?.includes(switchSlot));
   function share(text: string): { pct: number; total: string } | null {
     if (idle) return null;
     const row = totals.get(statTemplate(text));
@@ -279,7 +283,12 @@
       {#if app.view?.calc.unmet[item.id]}
         <p class="unmet">Requirements not met: {app.view.calc.unmet[item.id].join("; ")}</p>
       {/if}
-      {#if idle}<p class="idle-note">{idle}</p>{/if}
+      {#if switchSlot}
+        <div class="switch-row">
+          <p class="idle-note">{idle ?? "Switched on: Path of Building counts it."}</p>
+          <button class="switch-btn" onclick={() => app.itemOp(api.setSlotActive(switchSlot, !switchedOn))}>{switchedOn ? "Switch off" : "Switch on"}</button>
+        </div>
+      {:else if idle}<p class="idle-note">{idle}</p>{/if}
       <div class="chips">
         <label class="chip"><span>Item level</span><input type="number" min="1" max="100" value={item.itemLevel} onchange={(e) => save({ ...item, itemLevel: num(e, 1, 100) })} /></label>
         <label class="chip"><span>Quality</span><input type="number" min="0" max="30" value={item.quality} onchange={(e) => save({ ...item, quality: num(e, 0, 30) })} /><span>%</span></label>
@@ -500,6 +509,15 @@
   .base { margin: 1px 0 0; color: var(--ink-2); }
   .unmet { margin: 6px 0 0; font-size: var(--t-sm); color: var(--rose); }
   .idle-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
+  /* A flask's or charm's on/off state with its full-size switch: a 26px button in a row. */
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+  .switch-row .idle-note { margin: 0; }
+  .switch-btn {
+    flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+    background: transparent; color: var(--ink-2); font: 600 var(--t-sm) var(--sans); cursor: pointer; white-space: nowrap;
+    transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+  }
+  .switch-btn:hover { background: var(--panel-2); color: var(--ink); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .chip {

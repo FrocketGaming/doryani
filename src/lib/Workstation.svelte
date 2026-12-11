@@ -174,6 +174,7 @@
         sockets={app.showSockets}
         onset={(s) => app.itemOp(api.setWeaponSet(s))}
         onpick={openSlot}
+        onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
         onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: slotIdle(h.spec.slot, app.view) } : h)}
       />
 

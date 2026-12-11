@@ -240,6 +240,7 @@
     transition: background 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
   }
   .switch:hover i { box-shadow: inset 0 0 0 1px var(--ink-3), 0 0 0 1px var(--ground); }
+  .switch:hover i::after { background: var(--ink-2); }
   .switch i::after {
     content: ""; position: absolute; top: 2px; left: 2px; width: 6px; height: 6px; border-radius: 50%;
     background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
