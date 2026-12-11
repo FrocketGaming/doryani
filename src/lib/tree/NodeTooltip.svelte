@@ -370,7 +370,7 @@
   {#if marked && (pinned || tight < 2)}
     <!-- How to read the underlined words, as the game does: Alt keeps the tooltip open (#568). -->
     <p class="keys">
-      {#if pinned}Point at an underlined term, or Tab to it, to read it. <kbd>Alt</kbd> or <kbd>Esc</kbd> closes.
+      {#if pinned}Point at or Tab to a term. <kbd>Alt</kbd> or <kbd>Esc</kbd> closes.
       {:else}Press <kbd>Alt</kbd> to read the underlined terms.{/if}
     </p>
   {/if}
