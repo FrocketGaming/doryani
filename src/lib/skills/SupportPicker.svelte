@@ -4,6 +4,7 @@
   import GemIcon from "./GemIcon.svelte";
   import { ArrowLeft, Plus, Search, X } from "@lucide/svelte";
   import { app } from "../state.svelte";
+  import { uncalculatedIn } from "./uncalculated";
   import { api, engineSupportPower, type SkillGroup } from "../api";
   import { gemText } from "./gemtext.svelte";
   import { statements } from "./gemlines";
@@ -57,7 +58,7 @@
   // Path of Building's wording of what each support does, for every support in the list.
   $effect(() => {
     if (socket || !ids) return;
-    void gemText.load(ids.map((id) => ({ id, level: 1 })));
+    void gemText.load(ids.filter((id) => app.gemById.get(id)?.calculated !== false).map((id) => ({ id, level: 1 })));
   });
 
   /** Path of Building's damage and mana cost with each candidate added to this skill, as fractions
@@ -97,9 +98,18 @@
   /** "+12%", "+3.5%", "−20%"; empty for rounding noise. */
   const pct = (v: number) => (Math.abs(v) < 0.005 || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)}%`);
 
+  /** The skill is one Path of Building doesn't have yet: there is nothing to rank supports by. */
+  const uncalc = $derived(uncalculatedIn(group));
+
   $effect(() => {
     if (socket || !app.view?.engine) {
       scoring = false;
+      return;
+    }
+    if (uncalc) {
+      scoring = false;
+      scores = null;
+      unranked = true;
       return;
     }
     if (!ids) return;
@@ -256,7 +266,8 @@
       </label>
     {/if}
     {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
-    {#if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
+    {#if !socket && unranked && uncalc}<span class="hint why">Not ranked: Path of Building doesn't calculate {uncalc.name} yet, so there is nothing to compare supports by.</span>
+    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
 
   <ul>
@@ -280,7 +291,8 @@
           </span>
           <button class="go" onclick={() => add(g.id)} aria-label="{socket ? 'Socket' : 'Add'} {g.name}"><Plus size={13} strokeWidth={2} />{socket ? "Socket" : "Add"}</button>
           <span class="desc"><Explained text={g.description} /></span>
-          {#each gemText.get(g.id, 1)?.sets ?? [] as s}
+          {#if g.calculated === false}<span class="uncalc">Path of Building doesn't calculate this support yet.</span>{/if}
+          {#each gemText.of(g, 1)?.sets ?? [] as s}
             {#each s.lines.flatMap(statements) as line}<span class="line">{line}</span>{/each}
           {/each}
         </div>
@@ -389,5 +401,6 @@
   .go:hover { background: var(--amber-wash); }
   .desc { grid-column: 2 / 4; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.45; }
   .line { grid-column: 2 / 4; font-size: var(--t-sm); line-height: 1.45; color: var(--r-magic); }
+  .uncalc { grid-column: 2 / 4; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-2); }
   .empty { padding: 14px 6px; color: var(--ink-2); }
 </style>

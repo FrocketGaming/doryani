@@ -8,6 +8,7 @@ import { api, enginePreview, engineSupportPower, type Slot } from "./api";
 import { slotLabel } from "./items/util";
 import { gemUnmet, skillUnmet, supportUnmet } from "./skills/requirements";
 import { supportSocketsAt, supportTierAt } from "./skills/tiers";
+import { uncalculatedIn } from "./skills/uncalculated";
 import { SUGGESTIONS_ON, skillScores, suggestions } from "./skills/suggest.svelte";
 
 export interface Finding {
@@ -207,7 +208,8 @@ class Checkup {
     const groups = v?.build.skills.groups ?? [];
     const index = groups.findIndex((g) => g.id === v?.mainSkill);
     const group = groups[index];
-    if (!v || !group?.enabled) return null;
+    // A main skill Path of Building doesn't have yet has no damage to suggest supports by.
+    if (!v || !group?.enabled || uncalculatedIn(group)) return null;
     const skill = gemName(group.active.gem);
     const mine = new Set(group.supports.map((s) => s.gem));
     // Supports no uncut gem makes (Lineage and rune supports) are rare finds: only ones the

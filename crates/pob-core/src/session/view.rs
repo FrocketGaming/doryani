@@ -203,27 +203,67 @@ impl<'a> Session<'a> {
             let sets_by_group = crate::pob::sets_by_group(&e.result);
             spirit_sets = crate::pob::spirit_sets(&e.result);
             lineage_limit = e.result["lineage"]["limit"].as_f64().map(|n| n.round().max(0.0) as u32);
+            // Spirit PoB can't count: the game's figure for its skills PoB doesn't have yet, and
+            // what such supports add to the skills it does.
+            let mut spirit_beyond = 0u32;
+            // The same, by the weapon set each skill is used in.
+            let mut beyond_sets = [0u32; 2];
+            let mut add_beyond = |n: u32, sets: crate::skills::SkillSets| {
+                spirit_beyond += n;
+                if sets.set1 {
+                    beyond_sets[0] += n;
+                }
+                if sets.set2 {
+                    beyond_sets[1] += n;
+                }
+            };
             for (i, (g, v)) in self.build.skills.groups.iter().zip(skills.iter_mut()).enumerate() {
+                if !self.gems.gem(&g.active.gem).is_none_or(|d| d.calculated) {
+                    // A skill PoB doesn't have yet keeps the game's own cost and Spirit.
+                    if g.enabled {
+                        add_beyond(v.spirit, v.sets);
+                    }
+                    continue;
+                }
                 // The weapon sets as PoB settled them, when it means this very skill.
                 if let Some((_, sets)) = sets_by_group.get(&i).filter(|(skill, _)| *skill == g.active.gem) {
                     v.sets = *sets;
                 }
                 if g.enabled {
-                    v.spirit = by_group.get(&i).copied().unwrap_or(0);
+                    // The cost and reservation multipliers of its supports PoB doesn't have yet,
+                    // which PoB's figures leave out.
+                    let (mut mana_mult, mut res_mult) = (1.0_f64, 1.0_f64);
+                    for (s, ok) in g.supports.iter().zip(&v.support_ok) {
+                        let Some(d) = self.gems.gem(&s.gem).filter(|d| !d.calculated && *ok) else { continue };
+                        if let Some(l) = d.levels.get((s.level.max(1) as usize - 1).min(d.levels.len().saturating_sub(1))) {
+                            mana_mult *= 1.0 + l.mana_mult as f64 / 100.0;
+                            res_mult *= 1.0 + l.reservation_mult as f64 / 100.0;
+                        }
+                    }
+                    let pob_spirit = by_group.get(&i).copied().unwrap_or(0);
+                    v.spirit = (pob_spirit as f64 * res_mult).round() as u32;
+                    add_beyond(v.spirit.saturating_sub(pob_spirit), v.sets);
                     // Only when PoB costed this very skill at this position.
                     if let Some((_, mana, per_second)) = mana_by_group.get(&i).filter(|(skill, _, _)| *skill == g.active.gem) {
-                        v.mana_cost = (*mana > 0).then_some(*mana);
-                        v.mana_per_second = *per_second;
+                        v.mana_cost = (*mana > 0).then_some(((*mana as f64) * mana_mult).round() as u32);
+                        v.mana_per_second = per_second.map(|p| p * mana_mult);
                     }
+                }
+            }
+            if let Some(sets) = spirit_sets.as_mut() {
+                for (s, n) in sets.iter_mut().zip(beyond_sets) {
+                    s.reserved += n;
                 }
             }
             // PoB's reservation (its reservation rules, supports and efficiency): Spirit minus what's left.
             let o = &e.result["output"];
             if let (Some(total), Some(left)) = (o["Spirit"].as_f64(), o["SpiritUnreserved"].as_f64()) {
-                spirit_reserved = (total - left).round().max(0.0) as u32;
+                spirit_reserved = (total - left).round().max(0.0) as u32 + spirit_beyond;
             }
             calc = crate::pob::calc_output(&e.result, &self.build, self.tree, self.gems, calc);
-            if let Some(m) = main_skill {
+            // A skill Path of Building doesn't know has no figure of PoB's to take: it keeps its
+            // "not calculated" note.
+            if let Some(m) = main_skill.filter(|m| self.main_calculated(*m)) {
                 if let Some(d) = crate::pob::main_damage(&e.result, m, &self.build, self.tree, self.gems) {
                     match damage.iter_mut().find(|x| x.group == m) {
                         Some(slot) => *slot = d,
@@ -301,7 +341,7 @@ impl<'a> Session<'a> {
     }
 
     fn engine_xml_with(&self, main: Option<u32>) -> String {
-        crate::export::export_xml(&self.build, self.tree, main)
+        engine_xml_of(&self.build, self.tree, self.gems, main)
     }
 
     pub(super) fn main_skill(build: &Build, damage: &[DamageOutput]) -> Option<u32> {
@@ -315,6 +355,12 @@ impl<'a> Session<'a> {
             .zip(damage)
             .find(|(g, d)| g.enabled && d.kind != "None" && d.dps > 0.0)
             .map(|(g, _)| g.id)
+    }
+
+    /// Whether Path of Building can calculate the skill group `id` shows as its main one (its own
+    /// skill, or the socketed one its mainActiveSkill names).
+    fn main_calculated(&self, id: u32) -> bool {
+        main_calculated(&self.build, self.gems, id)
     }
 
     /// Headline numbers for the current build (used by the parity check against PoB).
@@ -353,4 +399,27 @@ impl<'a> Session<'a> {
     pub(super) fn view_json(&self) -> Result<String, String> {
         serde_json::to_string(&self.view()).map_err(err)
     }
+}
+
+/// Whether Path of Building can calculate the skill group `id` of `build` shows as its main one
+/// (its own skill, or the socketed one its mainActiveSkill names).
+pub(crate) fn main_calculated(build: &Build, gems: &crate::skills::Gems, id: u32) -> bool {
+    let Some(g) = build.skills.groups.iter().find(|g| g.id == id) else { return true };
+    gems.gem(&g.main_slot().gem).is_none_or(|d| d.calculated)
+}
+
+/// Marks an engine build whose main skill Path of Building can't calculate: it would fall back
+/// to an unarmed Punch (or another skill of the group), so the engine reports no damage for it
+/// (HELPERS' `doryaniUncalculated`). An XML comment, which PoB's reader drops.
+pub const UNCALCULATED_MARK: &str = "<!-- doryani: main skill not calculated -->";
+
+/// The build as the engine calculates it: each group's main skill counted as PoB counts it, and
+/// the mark above when its main skill is one PoB doesn't have yet.
+pub(crate) fn engine_xml_of(build: &Build, tree: &crate::tree::Tree, gems: &crate::skills::Gems, main: Option<u32>) -> String {
+    let mut xml = crate::export::export_xml_for(build, tree, main, gems);
+    if main.is_some_and(|m| !main_calculated(build, gems, m)) {
+        xml.push_str(UNCALCULATED_MARK);
+        xml.push('\n');
+    }
+    xml
 }

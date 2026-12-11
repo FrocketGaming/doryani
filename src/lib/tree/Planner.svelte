@@ -6,6 +6,7 @@
   import { planner, type PlanStep, type PlanSwap } from "./plan.svelte";
   import KeystoneMark from "./KeystoneMark.svelte";
   import { POWER_STATS as STATS, scopeOf, filterOf, pickWords } from "./heatscope";
+  import { uncalculatedMain } from "../skills/uncalculated";
 
   /** The main skill's damage: "Damage" is the build's own kind (Hit DPS, Minion DPS, Combined DPS, Full DPS). */
   const mainDamage = () => app.view?.damage.find((d) => d.group === app.view?.mainSkill);
@@ -277,7 +278,9 @@
         {/if}
       {/if}
       <p class="note">
-        {#if swapping && !p.swaps.length && p.ended !== "stopped"}
+        {#if !taken.length && p.ended !== "stopped" && p.options.stat === "Damage" && uncalculatedMain()}
+          Path of Building doesn't calculate {uncalculatedMain()?.name} yet, so passives can't be ranked by its damage.
+        {:else if swapping && !p.swaps.length && p.ended !== "stopped"}
           No swap {p.options.filter ? `among passives mentioning “${p.options.filter}” ` : ""}raises {p.options.label.toLowerCase()}: by this measure, those points are already well spent.
         {:else if swapping && p.ended === "nothing"}
           Stopped after {plural(p.swaps.length, "swap")}: no other swap raises {p.options.label.toLowerCase()}.

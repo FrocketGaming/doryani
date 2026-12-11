@@ -75,7 +75,8 @@
 
   // Path of Building's wording of what this skill's supports (and socketed skills) do.
   $effect(() => {
-    void gemText.load([group.active, ...group.supports, ...(group.socketed ?? [])].map((s) => ({ id: s.gem, level: s.level })));
+    const known = [group.active, ...group.supports, ...(group.socketed ?? [])].filter((s) => app.gemById.get(s.gem)?.calculated !== false);
+    void gemText.load(known.map((s) => ({ id: s.gem, level: s.level })));
   });
 
   /** A cost per second: one decimal, or none when it is whole. */
@@ -91,7 +92,7 @@
        the skill's card is beside it, so the header's controls would only push the list down. -->
   {#if !picking || beside}
   <header class="band">
-    <div class="gem" aria-hidden="true">{#if app.itemData?.art?.gems?.[gem?.name ?? ""]}<GemIcon {gem} size={48} />{:else}<i></i>{/if}</div>
+    <div class="gem" aria-hidden="true">{#if app.itemData?.art?.gems?.[gem?.name ?? ""] || (app.itemData?.art && gem?.art)}<GemIcon {gem} size={48} />{:else}<i></i>{/if}</div>
     <div class="ident">
       <div class="meta-row">
         <span class="chip type">{gem?.gemType}</span>
@@ -129,7 +130,12 @@
     <SupportPicker {group} socket={picking === "socket"} onclose={() => (picking = false)} />
   {:else}
     <section class="figures">
-      {#if dmg && dmg.kind !== "None" && pobMainOnly}
+      {#if gem?.calculated === false}
+        <div class="fig">
+          <span class="label">Damage</span>
+          <small class="why">Path of Building doesn't calculate {gem.name} yet, so there is no damage figure for it. Its costs and requirements are the game's own.</small>
+        </div>
+      {:else if dmg && dmg.kind !== "None" && pobMainOnly}
         <div class="fig">
           <span class="label">Damage</span>
           <small class="why">Path of Building works out the main skill's damage. Make this the main skill to see its numbers.</small>
@@ -210,7 +216,8 @@
           <div class="sbody">
             <span class="sname" style:color="var(--g-{sg?.color ?? 0})">{sg?.name ?? s.gem}</span>
             <span class="sdesc">{brief(sg?.description ?? "")}</span>
-            {#each gemText.get(s.gem, s.level)?.sets ?? [] as set}
+            {#if sg?.calculated === false}<span class="snote">Path of Building doesn't calculate this support yet.</span>{/if}
+            {#each gemText.of(sg, s.level)?.sets ?? [] as set}
               {#each set.lines.flatMap(statements) as line}<span class="sline">{line}</span>{/each}
             {/each}
             {#if !view.supportOk[i]}<span class="swarn">Can't support {gem?.name}{#if socketed.length} or the skills socketed in it{/if}: it has no effect here.</span>{/if}
@@ -319,6 +326,7 @@
   .sdesc { font-size: var(--t-sm); color: var(--ink-2); }
   .sline { font-size: var(--t-sm); line-height: 1.45; color: var(--r-magic); }
   .swarn { font-size: var(--t-xs); color: var(--rose); }
+  .snote { font-size: var(--t-xs); color: var(--ink-2); }
   .mults { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; }
   .rm { width: 30px; height: 28px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
   .rm:hover { color: var(--rose); background: var(--rose-wash); }

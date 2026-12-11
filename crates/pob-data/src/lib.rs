@@ -521,6 +521,8 @@ pub fn write_bundle(out: &Path, bundle_src: &Path) -> Result<Vec<String>> {
     code += "];\n\n";
     code += "pub const ITEMS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/items.json\"));\n";
     code += "pub const SKILLS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/skills.json\"));\n";
+    code += "/// The gems the game has and Path of Building didn't (scripts/game-gems.mjs): a sync adds them\n/// to the gems it extracts.\n";
+    code += "pub const GAME_GEMS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/game-gems.json\"));\n";
     std::fs::write(bundle_src.join("generated.rs"), code)?;
     Ok(versions)
 }
