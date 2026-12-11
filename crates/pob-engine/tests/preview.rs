@@ -359,15 +359,14 @@ fn the_heat_map_scores_a_passive_s_main_skill_with_it() {
     assert!(off["regroup"]["mainGroup"].is_u64(), "{off}");
     let mut entry = off["regroup"].clone();
     entry["remove"] = off["nodes"].clone();
-    // The tree planner's scores carry no `regroup`: PoB's own "what if" then picks the skill that
-    // follows, as it did before (it isn't left on the first group of the list).
-    let r = engine.power(&xml, &json!({ "stat": "Damage", "entries": [entry, { "remove": off["nodes"] }] })).unwrap();
+    // The tree planner's scores leave the skill list as it is (`keepSkills`), as PoB's "what if" does.
+    let r = engine.power(&xml, &json!({ "stat": "Damage", "entries": [entry, { "remove": off["nodes"], "keepSkills": true }] })).unwrap();
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
     let real = damage(&engine, &s);
-    let (score, plain) = (r["values"][0].as_f64().unwrap(), r["values"][1].as_f64().unwrap());
-    eprintln!("damage {base}, taken off: scored {score} (with no regroup {plain}), after the click {real}");
+    let (score, kept) = (r["values"][0].as_f64().unwrap(), r["values"][1].as_f64().unwrap());
+    eprintln!("damage {base}, taken off: scored {score} (skill list kept {kept}), after the click {real}");
     assert!(close(score, real), "scored {score} vs {real}");
-    assert!(close(plain, real), "with no regroup {plain} vs {real}");
+    assert!(close(kept, base), "with keepSkills the main skill stays: {kept} vs {base}");
     assert!(!close(score, base), "taking the main skill away changes the damage");
 
     // Taking it again.
