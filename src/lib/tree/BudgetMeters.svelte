@@ -32,9 +32,12 @@
         {@render meter("Passives", pts.main, pts.maxMain, pending.main)}
         {@render meter("Ascendancy", pts.ascendancy, pts.maxAscendancy, pending.asc)}
         <!-- Weapon-set passives: shown once there are any, or while allocating into a set. -->
-        {#if pts.weaponSet[0] || pts.weaponSet[1] || app.allocMode}
+        {#if pts.weaponSet.some(Boolean) || app.allocMode}
           {@render meter("Set I", pts.weaponSet[0], pts.maxWeaponSet, pending.set1, "ws s1")}
           {@render meter("Set II", pts.weaponSet[1], pts.maxWeaponSet, pending.set2, "ws s2")}
+          {#if app.weaponSets > 2 || pts.weaponSet[2]}
+            {@render meter("Set III", pts.weaponSet[2] ?? 0, pts.maxWeaponSet, pending.set3, "ws s3")}
+          {/if}
         {/if}
       {/if}
     </div>
@@ -57,6 +60,8 @@
   .meter.ws { width: 86px; }
   .meter.s1 .fill { background: var(--set1); }
   .meter.s2 .fill { background: var(--set2); }
+  .meter.s3 .fill { background: var(--set3); }
   .meter.s1 .label { color: var(--set1); }
   .meter.s2 .label { color: var(--set2); }
+  .meter.s3 .label { color: var(--set3); }
 </style>

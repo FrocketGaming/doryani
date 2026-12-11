@@ -8,6 +8,7 @@
   import { gemText, showGemTip, hideGemTip } from "./gemtext.svelte";
   import { statements } from "./gemlines";
   import { skillUnmet } from "./requirements";
+  import { SET_NAMES, setsOn } from "../weaponSets";
 
   /** `picking`: which picker is open. `beside`: the picker is shown by the tab, in a column
    *  of its own (very wide windows), so the skill stays here. */
@@ -31,24 +32,27 @@
     return m ? (app.tree?.nodes.find((n) => n.id === Number(m[1]))?.name ?? "a passive") : null;
   });
 
-  // Weapon sets: a skill is used with set I, set II or both.
-  const sets = $derived(view.sets ?? { set1: true, set2: true, locked: false, forcedBoth: false });
+  // Weapon sets: a skill is used with any of the build's sets (I and II, and III where a passive
+  // gives it), at least one.
+  const sets = $derived(view.sets ?? { set1: true, set2: true, set3: true, locked: false, forcedBoth: false });
   const setsFixed = $derived(sets.locked || sets.forcedBoth);
-  const setTitle = (n: 1 | 2) => {
-    const name = n === 1 ? "I" : "II";
+  const on = $derived(setsOn(sets, app.weaponSets));
+  const onlyOne = (i: number) => on[i] && on.filter(Boolean).length === 1;
+  const setTitle = (i: number) => {
+    const name = SET_NAMES[i];
     if (sets.locked) return `A weapon grants this skill, so it belongs to that weapon's set.`;
-    if (sets.forcedBoth) return "This skill reserves in both weapon sets whichever it is used with.";
-    const on = n === 1 ? sets.set1 : sets.set2;
-    const other = n === 1 ? sets.set2 : sets.set1;
-    if (on && !other) return `Used with weapon set ${name} only: calculated with that set's weapons and passives, whichever set is switched on. A skill needs at least one set.`;
-    return on
-      ? `Used with weapon set ${name}. Turn off to use it only with the other set.`
-      : `Not used with weapon set ${name}. Turn on to use it with both.`;
+    if (sets.forcedBoth) return "This skill reserves in every weapon set whichever it is used with.";
+    if (onlyOne(i)) return `Used with weapon set ${name} only: calculated with that set's weapons and passives, whichever set is switched on. A skill needs at least one set.`;
+    return on[i]
+      ? `Used with weapon set ${name}. Turn off to stop using it with that set.`
+      : `Not used with weapon set ${name}. Turn on to use it with that set too.`;
   };
-  function toggleSet(n: 1 | 2) {
-    const next = { set1: n === 1 ? !sets.set1 : sets.set1, set2: n === 2 ? !sets.set2 : sets.set2 };
-    if (!next.set1 && !next.set2) return; // at least one
-    app.skillOp(api.setSkillSets(group.id, next.set1, next.set2));
+  function toggleSet(i: number) {
+    const next = on.map((v, j) => (j === i ? !v : v));
+    if (!next.some(Boolean)) return; // at least one
+    // With two sets, set III follows Path of Building's rule: used there only with both others.
+    const [set1, set2, set3 = set1 && set2] = next;
+    app.skillOp(api.setSkillSets(group.id, set1, set2, set3));
   }
 
   const gem = $derived(app.gemById.get(group.active.gem));
@@ -118,8 +122,9 @@
         {/if}
         <label class="chip toggle" class:on={group.enabled}><input type="checkbox" checked={group.enabled} onchange={() => app.skillOp(api.toggleSkill(group.id))} /><span>{group.enabled ? "Enabled" : "Disabled"}</span></label>
         <span class="sets" role="group" aria-label="Weapon sets">
-          <button class="chip set" class:on={sets.set1} aria-pressed={sets.set1} disabled={setsFixed || (sets.set1 && !sets.set2)} title={setTitle(1)} onclick={() => toggleSet(1)}>Set I</button>
-          <button class="chip set" class:on={sets.set2} aria-pressed={sets.set2} disabled={setsFixed || (sets.set2 && !sets.set1)} title={setTitle(2)} onclick={() => toggleSet(2)}>Set II</button>
+          {#each on as isOn, i}
+            <button class="chip set" class:on={isOn} aria-pressed={isOn} disabled={setsFixed || onlyOne(i)} title={setTitle(i)} onclick={() => toggleSet(i)}>Set {SET_NAMES[i]}</button>
+          {/each}
         </span>
       </div>
     </div>

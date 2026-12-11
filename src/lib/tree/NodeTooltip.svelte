@@ -5,6 +5,7 @@
   import { availableTo, nodeView, type NodeKind } from "../api";
   import { compare, pobChanges } from "../items/compare.svelte";
   import StatLine from "./StatLine.svelte";
+  import { SET_NAMES } from "../weaponSets";
 
   let {
     id, x, y, W, H, awayX = 0, awayY = 0, pinned = false, onpointerenter, onpointerleave,
@@ -26,7 +27,7 @@
     ascendancyStart: "Ascendancy start",
   };
   /** Where clicks allocate, as the switch at the bottom left of the tree names it. */
-  const MODES = ["Main", "Set I", "Set II"];
+  const MODES = ["Main", "Set I", "Set II", "Set III"];
 
   // Measured live, so the clamp follows content that arrives with the preview.
   let tw = $state(320), th = $state(160);
@@ -201,13 +202,14 @@
       return `${k} ${kind} point${k === 1 ? "" : "s"}${over}`;
     };
     const pts = app.view?.points;
-    const [w1, w2] = pts?.weaponSet ?? [0, 0];
+    const [w1, w2, w3 = 0] = pts?.weaponSet ?? [0, 0, 0];
     const ws = pts?.maxWeaponSet ?? Infinity;
     const parts = [
       n(-d.main, "passive", pts?.main ?? 0, pts?.maxMain ?? Infinity),
       n(-d.asc, "ascendancy", pts?.ascendancy ?? 0, pts?.maxAscendancy ?? Infinity),
       n(-d.set1, "Set I", w1, ws),
       n(-d.set2, "Set II", w2, ws),
+      n(-d.set3, "Set III", w3, ws),
     ].filter(Boolean);
     const back = parts.length ? `refunds ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts.at(-1)}` : "refunds no points";
     const deps = p.remove.length - 1;
@@ -365,7 +367,7 @@
     {/if}
     <div class="titles">
       <h3 class:on={on && !jewelName} style:color={jewel && jewelName ? RARITY[jewel.rarity] : undefined}>{jewelName ?? v.name}</h3>
-      {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{availableTo(n, app.asc) ? (app.asc ?? n.ascendancy) : n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {app.weaponSetOf.get(id) === 1 ? "I" : "II"}</span>{/if}</span>{/if}
+      {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{availableTo(n, app.asc) ? (app.asc ?? n.ascendancy) : n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {SET_NAMES[(app.weaponSetOf.get(id) ?? 1) - 1]}</span>{/if}</span>{/if}
     </div>
   </header>
 
@@ -495,7 +497,7 @@
       {/if}
     </section>
   {:else if otherSet && p?.reachable && !on}
-    <p class="hint">Joins weapon set {p.set === 1 ? "I" : "II"}, which isn't in use: swap sets on the Items tab to see what it changes.</p>
+    <p class="hint">Joins weapon set {SET_NAMES[(p.set ?? 1) - 1]}, which isn't in use: swap sets on the Items tab to see what it changes.</p>
   {/if}
 
   {#if !on && n.kind !== "jewelSocket" && app.grantedNodes.has(id)}
@@ -628,4 +630,5 @@
   .jewel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
   .ws.s1 { color: var(--set1); }
   .ws.s2 { color: var(--set2); }
+  .ws.s3 { color: var(--set3); }
 </style>

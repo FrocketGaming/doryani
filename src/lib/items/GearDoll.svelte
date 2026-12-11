@@ -67,6 +67,7 @@
     {gear}
     {names}
     {set}
+    sets={app.weaponSets}
     selected={targetSlot}
     open={app.view?.offhandOpen}
     room={app.view}

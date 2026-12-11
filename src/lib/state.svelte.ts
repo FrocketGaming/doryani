@@ -80,6 +80,8 @@ class AppState {
     // Another build opens with the tree's clicks going to the main tree: a weapon set picked in
     // the last one would put the new build's passives into a set unnoticed (#525).
     if (v && this._view && v.buildId !== this._view.buildId) this.allocMode = 0;
+    // Set III goes when the passive that gives it is taken off: clicks go back to the main tree.
+    if (v && this.allocMode > (v.points.weaponSets ?? 2)) this.allocMode = 0;
     this.latest = v;
     if (v?.engine) this.lastEngine = v;
     this._view = v && !v.engine && this.engineState !== "off" ? holdEngine(v, this.lastEngine) : v;
@@ -398,18 +400,21 @@ class AppState {
   focusTick = $state(0);
 
   allocated = $derived(new Set(this.view?.build.allocated ?? []));
-  /** Where clicks allocate: the main tree, or weapon set I or II. */
+  /** Where clicks allocate: the main tree, or weapon set I, II or III. */
   allocMode = $state<AllocMode>(0);
-  /** Your weapon-set passives: id → 1 (set I) or 2 (set II). */
+  /** How many weapon sets the build has: 2, or 3 once a passive gives one (Manifold Master). */
+  weaponSets = $derived(this.view?.points.weaponSets ?? 2);
+  /** Your weapon-set passives: id → 1 (set I), 2 (set II) or 3 (set III). */
   weaponSetOf = $derived.by(() => {
-    const m = new Map<number, 1 | 2>();
-    const [a, b] = this.view?.build.weaponSetNodes ?? [[], []];
-    for (const id of a) m.set(id, 1);
-    for (const id of b) m.set(id, 2);
+    const m = new Map<number, 1 | 2 | 3>();
+    (this.view?.build.weaponSetNodes ?? []).forEach((ids, i) => {
+      for (const id of ids) m.set(id, (i + 1) as 1 | 2 | 3);
+    });
     return m;
   });
 
   setAllocMode(mode: AllocMode) {
+    mode = Math.min(mode, this.weaponSets) as AllocMode;
     if (mode === this.allocMode) return;
     this.allocMode = mode;
     // What a click would do changes with the mode.
@@ -425,16 +430,17 @@ class AppState {
     if (!c) return null;
     const theirs = new Set(c.allocated);
     const mine = this.allocated;
-    // Their weapon-set passives: id → 1 (set I) or 2 (set II).
-    const theirSet = new Map<number, 1 | 2>();
-    for (const id of c.weaponSetNodes?.[0] ?? []) theirSet.set(id, 1);
-    for (const id of c.weaponSetNodes?.[1] ?? []) theirSet.set(id, 2);
-    const setOf = (m: Map<number, 1 | 2>, id: number) => m.get(id) ?? 0;
+    // Their weapon-set passives: id → 1 (set I), 2 (set II) or 3 (set III).
+    const theirSet = new Map<number, 1 | 2 | 3>();
+    (c.weaponSetNodes ?? []).forEach((ids, i) => {
+      for (const id of ids) theirSet.set(id, (i + 1) as 1 | 2 | 3);
+    });
+    const setOf = (m: Map<number, 1 | 2 | 3>, id: number) => m.get(id) ?? 0;
     return {
       theirs,
       theirSet,
       both: [...mine].filter((id) => theirs.has(id)),
-      /** In both builds, but in a different set (main tree, set I, set II). */
+      /** In both builds, but in a different set (main tree, set I, II or III). */
       otherSet: [...mine].filter((id) => theirs.has(id) && setOf(this.weaponSetOf, id) !== setOf(theirSet, id)),
       onlyMine: [...mine].filter((id) => !theirs.has(id)),
       onlyTheirs: [...theirs].filter((id) => !mine.has(id)),
@@ -1105,7 +1111,7 @@ class AppState {
       const after = "item" in r ? r.view : r;
       const notes: string[] = [];
       // A two-handed weapon can push the offhand out; say so rather than let it vanish.
-      for (const [off, weap] of [["Offhand", "Weapon"], ["Offhand2", "Weapon2"]] as const) {
+      for (const [off, weap] of [["Offhand", "Weapon"], ["Offhand2", "Weapon2"], ["Offhand3", "Weapon3"]] as const) {
         const was = offBefore[off];
         if (was !== undefined && after.build.gear.slots[off] === undefined && after.build.gear.slots[weap] !== offBefore[weap]) {
           const name = after.items[was]?.name ?? "Your offhand";

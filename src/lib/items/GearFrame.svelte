@@ -11,6 +11,7 @@
     gear,
     names = {},
     set = 0,
+    sets = 2,
     selected = null,
     open,
     room,
@@ -26,10 +27,12 @@
     gear: Gear | undefined;
     /** Display names by item id (for items without a picture). */
     names?: Record<string, string | undefined>;
-    /** Weapon set shown (0 or 1). */
+    /** Weapon set shown (0, 1 or 2). */
     set?: number;
+    /** How many weapon sets the build has: 2, or 3 with a passive that gives one. */
+    sets?: number;
     selected?: Slot | null;
-    /** Whether the off hand of set I and II can hold anything, when the build's passives decide it. */
+    /** Whether the off hand of each weapon set can hold anything, when the build's passives decide it. */
     open?: boolean[];
     /** Which slots count: the third ring and the charm slots. The third ring slot is shown while
      *  a passive opens it, and the second row of charms while the gear gives more than three
@@ -65,9 +68,9 @@
 
   /** A two-handed weapon (other than a bow, which takes a quiver) blocks its offhand slot. */
   function blockedBy(slot: Slot): Item | undefined {
-    const weaponSlot = slot === "Offhand" ? "Weapon" : slot === "Offhand2" ? "Weapon2" : null;
+    const weaponSlot = slot === "Offhand" ? "Weapon" : slot === "Offhand2" ? "Weapon2" : slot === "Offhand3" ? "Weapon3" : null;
     if (!weaponSlot) return undefined;
-    if (open?.[slot === "Offhand" ? 0 : 1]) return undefined;
+    if (open?.[slot === "Offhand" ? 0 : slot === "Offhand2" ? 1 : 2]) return undefined;
     const w = itemIn(weaponSlot);
     const base = w ? app.itemData?.bases.find((b) => b.name === w.base) : undefined;
     return base && base.tags.includes("twohand") && base.itemType !== "Bow" ? w : undefined;
@@ -79,8 +82,8 @@
     <!-- Weapon set tabs sit over both weapon columns, as in game. -->
     {#each ["left", "right"] as side}
       <div class="sets {side}" role="tablist" aria-label="Weapon set">
-        {#each [0, 1] as s}
-          <button role="tab" aria-selected={set === s} class:on={set === s} onclick={() => onset(s)}>{s === 0 ? "I" : "II"}</button>
+        {#each [0, 1, 2].slice(0, Math.max(sets, set + 1)) as s}
+          <button role="tab" aria-selected={set === s} class:on={set === s} onclick={() => onset(s)}>{["I", "II", "III"][s]}</button>
         {/each}
       </div>
     {/each}

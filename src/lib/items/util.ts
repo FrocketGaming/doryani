@@ -51,7 +51,7 @@ export interface SlotSpec {
   label: string;
   glyph: Glyph;
   rect: string; // CSS left/top/width/height in %
-  set?: 0 | 1;
+  set?: 0 | 1 | 2;
 }
 
 const pct = (r: [number, number, number, number]) =>
@@ -163,6 +163,8 @@ export const SLOTS: SlotSpec[] = [
   { slot: "Offhand", label: "Offhand", glyph: "offhand", rect: pct(RECTS.offhand), set: 0 },
   { slot: "Weapon2", label: "Weapon (II)", glyph: "weapon", rect: pct(RECTS.weapon), set: 1 },
   { slot: "Offhand2", label: "Offhand (II)", glyph: "offhand", rect: pct(RECTS.offhand), set: 1 },
+  { slot: "Weapon3", label: "Weapon (III)", glyph: "weapon", rect: pct(RECTS.weapon), set: 2 },
+  { slot: "Offhand3", label: "Offhand (III)", glyph: "offhand", rect: pct(RECTS.offhand), set: 2 },
   { slot: "Helmet", label: "Helmet", glyph: "helmet", rect: pct(RECTS.helmet) },
   { slot: "Amulet", label: "Amulet", glyph: "amulet", rect: pct(RECTS.amulet) },
   { slot: "BodyArmour", label: "Body Armour", glyph: "body", rect: pct(RECTS.body) },
@@ -201,8 +203,8 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Amulet": return t === "Amulet";
     case "Ring1": case "Ring2": case "Ring3": return t === "Ring";
     case "Belt": return t === "Belt";
-    case "Offhand": case "Offhand2": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
-    case "Weapon": case "Weapon2": return WEAPONS.has(t);
+    case "Offhand": case "Offhand2": case "Offhand3": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
+    case "Weapon": case "Weapon2": case "Weapon3": return WEAPONS.has(t);
     case "LifeFlask": return t === "Flask" && base.subType === "Life";
     case "ManaFlask": return t === "Flask" && base.subType === "Mana";
     case "Charm1": case "Charm2": case "Charm3": case "Charm4": case "Charm5": case "Charm6": return t === "Charm";

@@ -14,6 +14,7 @@
   const WIDE = 2000;
   import { showGemTip, hideGemTip } from "./gemtext.svelte";
   import { onBuildOpen } from "../buildopen.svelte";
+  import { SET_NAMES, setsLabel } from "../weaponSets";
 
   let adding = $state(false);
   let list = $state<HTMLUListElement>();
@@ -92,15 +93,15 @@
   const views = $derived(app.view?.skills ?? []);
   const spirit = $derived(app.view?.calc.stats.Spirit?.value ?? 0);
   const reserved = $derived(app.view?.spiritReserved ?? 0);
-  /** Spirit per weapon set, shown when the two sets differ (a sceptre in one, a skill tied to one). */
+  /** Spirit per weapon set, shown when the sets differ (a sceptre in one, a skill tied to one). */
   const spiritSets = $derived.by(() => {
     const s = app.view?.spiritSets;
-    return s && (s[0].total !== s[1].total || s[0].reserved !== s[1].reserved) ? s : null;
+    return s && s.some((x) => x.total !== s[0].total || x.reserved !== s[0].reserved) ? s : null;
   });
   const overSpirit = $derived(spiritSets ? spiritSets.some((s) => s.reserved > s.total) : reserved > spirit);
   /** Attributes the support gems need together and the character lacks. */
   const supportShort = $derived(app.view ? supportUnmet(app.view) : []);
-  const setOnly = (v: GroupView | undefined) => (v?.sets && v.sets.set1 !== v.sets.set2 ? (v.sets.set1 ? "Set I" : "Set II") : "");
+  const setOnly = (v: GroupView | undefined) => setsLabel(v?.sets, app.weaponSets);
   /** Sidebar order: the main skill first, then alphabetical by gem name. Each row keeps its
    *  index into `groups`, since `views` is parallel to it. */
   const rows = $derived(
@@ -137,11 +138,11 @@
         {#each spiritSets as s, i}
           <div class="set" class:over={s.reserved > s.total}>
             <div class="nums">
-              <span class="label">Spirit · Set {i ? "II" : "I"}</span>
+              <span class="label">Spirit · Set {SET_NAMES[i]}</span>
               <span><b>{s.reserved}</b> / {s.total} reserved</span>
             </div>
             <div class="bar" aria-hidden="true"><i style:transform="scaleX({s.total ? Math.min(1, s.reserved / s.total) : s.reserved ? 1 : 0})"></i></div>
-            {#if s.reserved > s.total}<p class="warn">Over by {s.reserved - s.total} in set {i ? "II" : "I"}: persistent skills beyond your Spirit won't stay active.</p>{/if}
+            {#if s.reserved > s.total}<p class="warn">Over by {s.reserved - s.total} in set {SET_NAMES[i]}: persistent skills beyond your Spirit won't stay active.</p>{/if}
           </div>
         {/each}
       {:else}
