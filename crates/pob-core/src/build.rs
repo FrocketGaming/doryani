@@ -479,7 +479,14 @@ impl Build {
                 return false;
             }
         }
-        true
+        // A warband's passive only once Lessons in War is taken as that warband; a placeholder never.
+        match tree.gate(n.id) {
+            Some(crate::tree::Gate::Placeholder) => false,
+            Some(crate::tree::Gate::Member { choice, variant }) => {
+                self.allocated.contains(&choice) && self.attribute_choices.get(&choice).copied().unwrap_or(0) == variant
+            }
+            None => true,
+        }
     }
 
     /// Shortest set of unallocated nodes (ending at `target`) that would connect it to the main tree.

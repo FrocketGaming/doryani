@@ -268,6 +268,28 @@ fn variant_passives_are_their_first_variant_until_another_is_picked() {
 {xml}");
 }
 
+/// The Master at Arms's warband spots hold a placeholder and each warband's passive: only the
+/// passives of the warband Lessons in War became can be taken, and the placeholders never.
+#[test]
+fn only_the_chosen_warbands_passives_can_be_taken() {
+    let t = tree();
+    let mut b = Build::new(&t, "Duelist").unwrap();
+    b.set_class(&t, "Duelist", Some("Master at Arms")).unwrap();
+    b.level = 100;
+    let id = |name: &str| t.data.nodes.iter().find(|n| n.name == name).unwrap_or_else(|| panic!("{name}")).id;
+    let (lessons, placeholder, redblade, mutewind) = (id("Lessons in War"), id("Warband: Training"), id("Heat Mirage"), id("Avalanche"));
+    assert!(b.path_to(&t, placeholder).is_none(), "a placeholder is never taken");
+    assert!(b.path_to(&t, redblade).is_none(), "no warband until Lessons in War is taken");
+    b.toggle(&t, lessons).unwrap();
+    assert_eq!(b.path_to(&t, redblade), Some(vec![redblade]), "taken, it is Redblade: its passives are open");
+    assert!(b.path_to(&t, mutewind).is_none(), "another warband's passives stay closed");
+    assert!(b.path_to(&t, placeholder).is_none());
+    assert!(b.paths_all(&t, 0).iter().all(|(n, _)| *n != mutewind && *n != placeholder), "nor are they offered");
+    b.choose_attribute(&t, lessons, 1).unwrap();
+    assert_eq!(b.path_to(&t, mutewind), Some(vec![mutewind]), "picked Mutewind, its passives open instead");
+    assert!(b.path_to(&t, redblade).is_none());
+}
+
 // ---- Weapon-set passives -------------------------------------------------------------------
 
 /// Notables reachable in `set` with paths of at least 3 new nodes, nearest first.

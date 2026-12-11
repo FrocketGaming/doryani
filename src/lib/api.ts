@@ -151,6 +151,39 @@ export function nodeView(n: TreeNode, asc: string | null, choice?: number) {
   };
 }
 
+/** Passives a 1.0 choose-one passive keeps out of sight (#566). The Master at Arms's warbands put
+ *  each warband's passives (named in their icons: MasterAtArmsRedblade1…) and a "Select a Warband"
+ *  placeholder in the same spots, linked to Lessons in War: as in the game, the placeholders show
+ *  until it is taken, then only the warband it became (the pick, else the first). Allocated ones
+ *  always show. */
+export function hiddenByChoice(nodes: TreeNode[], allocated: Set<number>, picks: Record<string, number>): Set<number> {
+  const hidden = new Set<number>();
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const c of nodes) {
+    if (!c.choices || c.choices.length < 2) continue;
+    const linked = new Set(c.edges.map((e) => e.to));
+    for (const n of nodes) if (n.edges.some((e) => e.to === c.id)) linked.add(n.id);
+    const names = c.choices.map((v) => v.name.toLowerCase());
+    const members = new Map<number, number>();
+    for (const id of linked) {
+      const n = byId.get(id);
+      const file = n?.icon?.split("/").pop()?.toLowerCase() ?? "";
+      const i = names.findIndex((v) => v && file.includes(v));
+      if (n && n.ascendancy === c.ascendancy && i >= 0) members.set(id, i);
+    }
+    if (!members.size) continue;
+    const spots = [...members.keys()].map((id) => byId.get(id)!);
+    const taken = allocated.has(c.id);
+    const pick = picks[c.id] ?? 0;
+    for (const [id, i] of members) if (!(taken && i === pick)) hidden.add(id);
+    if (taken)
+      for (const n of nodes)
+        if (n.ascendancy === c.ascendancy && n.id !== c.id && !members.has(n.id) && spots.some((m) => Math.hypot(m.x - n.x, m.y - n.y) < 4)) hidden.add(n.id);
+  }
+  for (const id of allocated) hidden.delete(id);
+  return hidden;
+}
+
 export function availableTo(n: TreeNode, asc: string | null): boolean {
   if (!n.ascendancy) return true;
   return n.ascendancy === asc || !!n.variants?.some((v) => v.ascendancy === asc);

@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
-  import { availableTo, nodeView, type NodeKind, type TreeNode } from "../api";
+  import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
   import TreeCompare from "./TreeCompare.svelte";
   import { TreeArt } from "../art";
@@ -100,7 +100,13 @@
   let artFor: unknown = null;
   let mainBounds = { x0: -1, y0: -1, x1: 1, y1: 1 };
 
+  /** Passives a choose-one passive keeps out of sight (the warbands not chosen), as a key so the
+   *  geometry is rebuilt only when it changes, not on every click. */
+  const choiceKey = $derived(app.tree ? [...hiddenByChoice(app.tree.nodes, app.allocated, app.view?.build.attributeChoices ?? {})].sort().join(",") : "");
+  let choiceHidden = new Set<number>();
+
   function rebuild() {
+    choiceHidden = new Set(choiceKey ? choiceKey.split(",").map(Number) : []);
     const t = app.tree;
     if (!t) return;
     const asc = app.asc;
@@ -116,6 +122,7 @@
     stars = t.nodes
       // Sockets an item allocates (Voices' Sinister sockets, Zarokh's Gift) connect to nothing and
       // show only while granted, as in game. An anointed notable is lit like an allocated one.
+      .filter((n) => !choiceHidden.has(n.id))
       .filter((n) => outer.has(n.id) || (availableTo(n, asc) && (app.reachableIds.has(n.id) || app.grantedNodes.has(n.id))))
       .map((n) => (n.ascendancy && !outer.has(n.id) && (dx || dy) ? { ...n, x: n.x + dx, y: n.y + dy } : n));
     const outerNames = new Set(t.nodes.filter((n) => outer.has(n.id)).map((n) => n.ascendancy!));
@@ -1087,6 +1094,7 @@
   $effect(() => {
     app.tree;
     app.asc;
+    choiceKey;
     rebuild();
     if (!framed && app.tree && W) {
       framed = true;
