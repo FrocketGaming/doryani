@@ -46,7 +46,6 @@ export const api = {
   chooseAttribute: (nodes: number[], choice: number) =>
     call<BuildView>("choose_attribute", { nodes, choice }),
   setMeta: (name: string, level: number) => call<BuildView>("set_meta", { name, level }),
-  /** Let the level follow the passive tree, or hold it where it is. */
   reset: () => call<BuildView>("reset_tree"),
   /** Add an empty build on the newest tree to the build list and open it. */
   newBuild: () => call<BuildView>("new_build"),
