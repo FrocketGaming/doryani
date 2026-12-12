@@ -9,7 +9,7 @@
 
 <p class="note" class:short>
   {#if short}Set III isn't used: no passive gives it.{:else}Set III isn't given by any passive now: its passives and items are kept but not used.{/if}
-  {#if app.set3Giver}<button class="link" onclick={() => app.showSet3Giver()}>Take {app.set3Giver.name} again</button>, or{:else}Take the passive again, or{/if}
+  {#if app.set3Giver}<button class="link" onclick={() => app.takeSet3Giver()}>Take {app.set3Giver.name} again</button>, or{:else}Take the passive again, or{/if}
   <button class="link" onclick={() => app.clearSet3()}>clear set III</button>{#if !short}&nbsp;(its passives and its weapons){/if}.
 </p>
 
