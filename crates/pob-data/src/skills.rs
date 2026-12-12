@@ -235,6 +235,7 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<SkillData> {
         out.push(GemDef {
             id: effect_id,
             name: g.get::<Option<String>>("name")?.unwrap_or_default(),
+            game_id: g.get::<Option<String>>("gameId")?.unwrap_or_default(),
             support,
             gem_type: g.get::<Option<String>>("gemType")?.unwrap_or_default(),
             tags,

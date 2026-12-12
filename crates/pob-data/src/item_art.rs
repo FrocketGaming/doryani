@@ -1,13 +1,14 @@
 //! Item art from the player's own PoE2 install.
 //!
 //! `scripts/extract-item-art.mjs` uses poe_data_tools to dump the game tables
-//! (baseitemtypes, itemvisualidentity, uniquestashlayout) as JSON and the gear art as PNG
+//! (baseitemtypes, itemvisualidentity, uniquestashlayout, words) as JSON and the gear art as PNG
 //! into a dump folder. This step joins them to our bases/uniques, resizes to a fixed size
 //! per inventory cell, and writes WebP files plus an index into ItemData.
 
 use anyhow::{Context, Result};
 use image::imageops;
 use pob_core::items::{ArtRef, ItemArt, ItemData};
+use pob_core::skills::GemDef;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -32,8 +33,8 @@ fn slug(dds: &str) -> String {
         .replace(['/', ' '], "-")
 }
 
-/// `gems`: every gem's name, matched to the game's gem items (both are named after the gem).
-pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Path) -> Result<()> {
+/// `gems`: every gem, matched to the game's gem item by its game id, else by name.
+pub fn convert(items: &mut ItemData, gems: &[GemDef], dump: &Path, web_root: &Path) -> Result<()> {
     let visuals: HashMap<String, String> = table(dump, "itemvisualidentity")?
         .iter()
         .filter_map(|r| Some((r.get("Id")?.as_str()?.to_owned(), r.get("DDSFile")?.as_str()?.to_owned())))
@@ -54,6 +55,17 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
             id_art.insert(id.to_lowercase(), (dds.clone(), w, h));
         }
     }
+    // A unique's stash row names it by its word, whose Text can be an old or internal name: the name
+    // the game shows, and Path of Building uses, is the word's Text2 ("Brynabas" shows as
+    // "Byrnabas", "The Immortan" as "The Road Warrior"). Indexed by both.
+    let shown: HashMap<String, String> = table(dump, "words")?
+        .iter()
+        .filter_map(|w| {
+            let text = w.get("Text")?.as_str()?;
+            let text2 = w.get("Text2").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty())?;
+            Some((text.to_owned(), text2.to_owned()))
+        })
+        .collect();
     let mut unique_art: HashMap<String, String> = HashMap::new();
     for r in table(dump, "uniquestashlayout")? {
         if r.get("IsAlternateArt").and_then(Value::as_bool).unwrap_or(false) {
@@ -61,6 +73,9 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
         }
         let (Some(name), Some(vid)) = (id_of(&r, "WordsKey"), id_of(&r, "ItemVisualIdentityKey")) else { continue };
         if let Some(dds) = visuals.get(&vid) {
+            if let Some(shown) = shown.get(&name) {
+                unique_art.entry(shown.clone()).or_insert(dds.clone());
+            }
             unique_art.entry(name).or_insert(dds.clone());
         }
     }
@@ -112,10 +127,13 @@ pub fn convert(items: &mut ItemData, gems: &[String], dump: &Path, web_root: &Pa
             }
         }
     }
-    for name in gems {
-        if let Some((dds, w, h)) = base_art.get(name) {
+    // By the game's id first: the game names some gem items apart from Path of Building
+    // ("Ambrosia I" for its "Ambrosia"). A gem from the game files (scripts/game-gems.mjs) brings
+    // its own picture, from its own item, and needs none here.
+    for g in gems.iter().filter(|g| g.art.is_none()) {
+        if let Some((dds, w, h)) = id_art.get(&g.game_id.to_lowercase()).or_else(|| base_art.get(&g.name)) {
             if let Some(file) = emit(dds, *w, *h)? {
-                art.gems.insert(name.clone(), ArtRef { file, w: *w, h: *h });
+                art.gems.insert(g.name.clone(), ArtRef { file, w: *w, h: *h });
             }
         }
     }

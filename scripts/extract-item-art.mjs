@@ -42,7 +42,7 @@ if (slotsOnly) {
 console.log("Dumping item tables…");
 tool("dump-tables", "--mode", "json", `${dump}/tables`,
   "data/balance/baseitemtypes.datc64", "data/balance/itemvisualidentity.datc64",
-  "data/balance/uniquestashlayout.datc64");
+  "data/balance/uniquestashlayout.datc64", "data/balance/words.datc64");
 
 console.log("Dumping gear art…");
 const folders = ["armours", "weapons", "offhand", "rings", "amulets", "flasks", "belts", "quivers", "charms", "jewels", "gems", "currency"];

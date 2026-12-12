@@ -726,3 +726,25 @@ fn every_new_unique_has_a_picture() {
     let missing: Vec<String> = game_unique_names().into_iter().filter(|n| !art.uniques.contains_key(n)).collect();
     assert!(missing.is_empty(), "{} new uniques have no picture: {missing:?}", missing.len());
 }
+
+/// Every gem a player can socket has a picture: one of Path of Building's from the item art, found
+/// by the game's own id for the gem item where the game names it apart ("Ambrosia I" for
+/// "Ambrosia", #599), or a gem from the game files its own (scripts/game-gems.mjs).
+#[test]
+fn every_gem_has_a_picture() {
+    let it = items();
+    let art = it.data.art.as_ref().expect("an art index");
+    let gems = pob_core::skills::Gems::from_json(pob_bundle::SKILLS_JSON).expect("skills json");
+    let missing: Vec<&str> = gems.data.gems.iter().filter(|g| !g.granted && !art.gems.contains_key(&g.name) && g.art.is_none()).map(|g| g.name.as_str()).collect();
+    assert!(missing.is_empty(), "{} gems have no picture: {missing:?}", missing.len());
+}
+
+/// Every unique has a picture, those Path of Building names as the game shows them where the
+/// game's stash row names them otherwise ("Byrnabas", the stash's "Brynabas", #588).
+#[test]
+fn every_unique_has_a_picture() {
+    let it = items();
+    let art = it.data.art.as_ref().expect("an art index");
+    let missing: Vec<&str> = it.data.uniques.iter().filter(|u| !art.uniques.contains_key(&u.name)).map(|u| u.name.as_str()).collect();
+    assert!(missing.is_empty(), "{} uniques have no picture: {missing:?}", missing.len());
+}
