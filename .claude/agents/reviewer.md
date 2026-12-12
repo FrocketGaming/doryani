@@ -97,12 +97,22 @@ claim in it is true of the repository, and say that no tests were run and why. T
 runs on the pull request:
 
 ```sh
-cargo test --workspace --exclude doryani
+cargo test --workspace --exclude doryani --exclude pob-engine
 npm run wasm
 node scripts/proof.test.mjs
 npm run check
 npm run build
 ```
+
+and, when the pull request touches `crates/`, `src-tauri/`, `data/`, `parity/builds/` or
+`examples/`, the Engine workflow runs the tests that need Path of Building, on Linux against the
+commit in `data/pob-upstream.txt`:
+
+```sh
+cargo test --release -p pob-engine -p doryani --no-fail-fast
+```
+
+Read its log (`gh pr checks`, `gh run view --log`) for what it ran.
 
 Run the ones the diff can affect, and say which you left to CI and why:
 
@@ -113,7 +123,8 @@ Run the ones the diff can affect, and say which you left to CI and why:
 - anything under `scripts/`: `node --check` on the script and a run of what changed in it
   (`node scripts/proof.test.mjs` for `scripts/proof.mjs`); the package or build configuration at
   the root: all five;
-- anything under `src-tauri/`: `cargo test --release -p doryani`, which CI leaves out;
+- anything under `src-tauri/`: `cargo test --release -p doryani` (or leave it to the Engine
+  workflow, and say so);
 - a change of documentation, an agent definition or commit messages only: none.
 
 When in doubt whether a command is affected, run it.
@@ -124,8 +135,10 @@ On this machine:
   variable `NoDefaultCurrentDirectoryInExePath` removed and only work in release:
   `env -u NoDefaultCurrentDirectoryInExePath cargo test --release -p pob-engine`. Without both, the
   failure is the machine's, not the change's.
-- `pob-engine`'s tests need Path of Building checked out at `../PathOfBuilding-PoE2` and skip
-  themselves without it. A skipped test is not a passed test: say which ones did not run.
+- `pob-engine`'s tests need Path of Building checked out at `../PathOfBuilding-PoE2`. Without it
+  (or a file they read, such as `parity/roundtrip/`), they skip and print `SKIPPED <test>: ...`;
+  with `DORYANI_POB` set, or in CI, they fail instead. A skipped test is not a passed test: say
+  which ones did not run.
 - A running `npm run dev` holds `target/release/pob-engine-server.exe` open and makes the engine
   tests fail to build. If one is running, report it; do not stop processes you did not start.
 - `npm run parity` rewrites the tracked files in `parity/golden/` using whatever commit the PoB
