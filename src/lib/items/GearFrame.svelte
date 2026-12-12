@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, butItDoesNothing, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
+  import { FRAME_RATIO, butItDoesNothing, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotIdleNote, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
 
   let {
     gear,
@@ -97,6 +97,7 @@
       </div>
     {:else}
       {@const idle = item ? slotIdle(spec.slot, room, whose) : undefined}
+      {@const note = item ? slotIdleNote(spec.slot, room, whose) : undefined}
       {@const locked = item ? undefined : slotLocked(spec.slot, room, whose)}
       {@const picture = locked ? LOCKED_CHARM_PICTURE : SLOT_PICTURE[spec.glyph]}
       <button
@@ -108,12 +109,12 @@
         class:suggested={!!item && isSuggested(item)}
         class:idle={!!idle}
         class:locked={!!locked}
-        title={idle ?? locked ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
+        title={note ?? locked ?? (item && isSuggested(item) ? "Suggested by the guided start: what to look for, not gear you own" : undefined)}
         style:--rc={item ? itemColor(item) : undefined}
         onclick={() => onpick?.(spec.slot)}
         onmouseenter={(e) => onhover?.(item ? { spec, item, rect: e.currentTarget.getBoundingClientRect() } : null)}
         onmouseleave={() => onhover?.(null)}
-        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{idle || locked ? `. ${idle ?? locked}` : ''}"
+        aria-label="{spec.label}: {item ? names[item.id] : 'empty'}{note || locked ? `. ${note ?? locked}` : ''}"
         aria-pressed={selected === spec.slot}
       >
         {#if item && unmet[item.id]?.length}<span class="unmet" title="Requirements not met"></span>{/if}
