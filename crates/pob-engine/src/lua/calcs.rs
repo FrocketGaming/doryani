@@ -92,9 +92,12 @@ return function()
         end
         sec.subsections[#sec.subsections + 1] = s
       end
-      sections[#sections + 1] = sec
+      -- A main skill PoB has no data for: its offence sections would be Punch's (see
+      -- doryaniUncalculated), so only the character's own go out.
+      if not (doryaniUncalculated and sec.kind == "OFFENCE") then sections[#sections + 1] = sec end
     end
   end
+  if doryaniUncalculated then return { sections = sections, uncalculated = true } end
   local skill = actor.mainSkill and actor.mainSkill.activeEffect and actor.mainSkill.activeEffect.grantedEffect
   return { sections = sections, skill = skill and skill.name or nil }
 end

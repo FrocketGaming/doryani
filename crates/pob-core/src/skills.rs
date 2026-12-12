@@ -157,6 +157,23 @@ pub struct GemDef {
     pub cast_time: Option<f64>,
     #[serde(default)]
     pub stat_set: StatSet,
+    /// False for a gem the game has and Path of Building doesn't yet (scripts/game-gems.mjs adds
+    /// them from the game files): its data is the game's own, but nothing calculates it. Doryani's
+    /// estimate leaves it out and the app says so where its damage would be.
+    #[serde(default = "yes", skip_serializing_if = "Clone::clone")]
+    pub calculated: bool,
+    /// Such a gem's stat lines in the game's own words, for the app (its parts, each with its
+    /// lines at every level). Path of Building's gems get theirs from the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_text: Option<serde_json::Value>,
+    /// Such a gem's picture: a file in the item art folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
+    /// For a skill Path of Building has: its types as the game has them now, which the game's
+    /// supports (the ones above) are matched against. Path of Building's types are older: the
+    /// game's 1.0 supports ask for types ("Hit") its skills don't have yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub game_types: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -167,6 +184,60 @@ pub struct SkillData {
     /// Upstream's global stat → modifier map (Data/SkillStatMap.lua).
     #[serde(default)]
     pub stat_map: std::collections::BTreeMap<String, StatMapEntry>,
+}
+
+/// data/game-gems.json: the gems the game has and Path of Building didn't, when
+/// scripts/game-gems.mjs last read the game.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct GameGems {
+    #[serde(default)]
+    pub gems: Vec<GemDef>,
+    /// The game's types of every skill, by skill id (see `GemDef::game_types`).
+    #[serde(default, rename = "skillTypes")]
+    pub skill_types: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl SkillData {
+    /// Adds the game's gems that Path of Building doesn't have, after taking out any added
+    /// before; returns how many went in. Path of Building's own gems always win: a game gem is
+    /// left out when Path of Building has its skill id, or (one a player picks) a gem of the same
+    /// kind and name. A granted skill is found by its name (the passive or item line that grants
+    /// it), so one goes in only where no other skill has that name. The order stays pob-data's:
+    /// skills, then supports, each by name.
+    pub fn add_game_gems(&mut self, game: &[GemDef]) -> usize {
+        self.add_game(&GameGems { gems: game.to_vec(), skill_types: Default::default() })
+    }
+
+    /// The same, with the game's types for Path of Building's skills (`GemDef::game_types`).
+    pub fn add_game(&mut self, game: &GameGems) -> usize {
+        let game_types = &game.skill_types;
+        let game = &game.gems[..];
+        self.gems.retain(|g| g.calculated);
+        for g in &mut self.gems {
+            g.game_types = if g.support { vec![] } else { game_types.get(&g.id).cloned().unwrap_or_default() };
+        }
+        let ids: BTreeSet<&str> = self.gems.iter().map(|g| g.id.as_str()).collect();
+        let picked: BTreeSet<(bool, &str)> = self.gems.iter().filter(|g| !g.granted).map(|g| (g.support, g.name.as_str())).collect();
+        let socketable: Vec<GemDef> = game.iter().filter(|g| !g.granted && !ids.contains(g.id.as_str()) && !picked.contains(&(g.support, g.name.as_str()))).cloned().collect();
+        let names: BTreeSet<&str> = self.gems.iter().chain(&socketable).map(|g| g.name.as_str()).collect();
+        // Two granted skills of one name (Byrnabas's Storm Caster comes as a cold and a lightning
+        // skill) would be one line on the item, found by its name: the first keeps the name.
+        let mut seen = BTreeSet::new();
+        let granted: Vec<GemDef> = game.iter().filter(|g| g.granted && !ids.contains(g.id.as_str()) && !names.contains(g.name.as_str()) && seen.insert(g.name.as_str())).cloned().collect();
+        let added = socketable.len() + granted.len();
+        self.gems.extend(socketable);
+        self.gems.extend(granted);
+        self.gems.sort_by(|a, b| a.support.cmp(&b.support).then(a.name.cmp(&b.name)).then(a.id.cmp(&b.id)));
+        added
+    }
+
+    /// The same, from data/game-gems.json's text (nothing added when it doesn't read).
+    pub fn add_game_gems_json(&mut self, json: &str) -> usize {
+        match serde_json::from_str::<GameGems>(json) {
+            Ok(g) => self.add_game(&g),
+            Err(_) => 0,
+        }
+    }
 }
 
 pub struct Gems {
@@ -233,16 +304,24 @@ pub struct GrantedTypes {
 pub struct SkillTypes {
     pub own: BTreeSet<String>,
     pub minion: BTreeSet<String>,
+    /// The game's own types for a skill Path of Building has (`GemDef::game_types`): what the
+    /// game's supports Path of Building doesn't have yet are matched against, with `own`.
+    pub game: BTreeSet<String>,
 }
 
 impl SkillTypes {
     pub fn of(gem: &GemDef) -> Self {
-        Self { own: gem.types.iter().cloned().collect(), minion: gem.minion_types.iter().cloned().collect() }
+        Self { own: gem.types.iter().cloned().collect(), minion: gem.minion_types.iter().cloned().collect(), game: gem.game_types.iter().cloned().collect() }
     }
 }
 
-/// Whether `support` can support a skill with `types`.
+/// Whether `support` can support a skill with `types`. A support from the game files is matched
+/// as the game matches it: against the game's types of the skill too.
 pub fn can_support(support: &GemDef, types: &SkillTypes) -> bool {
+    if !support.calculated && !types.game.is_empty() {
+        let both = SkillTypes { own: types.own.union(&types.game).cloned().collect(), minion: types.minion.clone(), game: BTreeSet::new() };
+        return rule_matches(&support.require_types, &support.exclude_types, support.ignore_minion_types, &both);
+    }
     rule_matches(&support.require_types, &support.exclude_types, support.ignore_minion_types, types)
 }
 
@@ -601,8 +680,8 @@ impl Skills {
     /// then the other skills those gems grant.
     pub fn types_of(&self, gems: &Gems, group: u32) -> Result<Vec<SkillTypes>, SkillError> {
         let g = self.groups.iter().find(|g| g.id == group).ok_or(SkillError::NoGroup(group))?;
-        let mut types = effective_types(gems, g);
-        types.extend(also_types(gems, g));
+        let mut types = effective_types(gems, g, None);
+        types.extend(also_types(gems, g, None));
         Ok(types)
     }
 }
@@ -611,6 +690,31 @@ impl SkillGroup {
     /// The group's active skills: its own, then the socketed ones.
     pub fn actives(&self) -> impl Iterator<Item = &GemSlot> {
         std::iter::once(&self.active).chain(&self.socketed)
+    }
+    /// Which of the group's active skills is main (1-based: its own, then the socketed ones),
+    /// as Doryani keeps it in PoB's `mainActiveSkill`.
+    pub fn main_active(&self) -> usize {
+        self.pob.get("mainActiveSkill").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1)
+    }
+    /// The gem of the group's main skill.
+    pub fn main_slot(&self) -> &GemSlot {
+        self.actives().nth(self.main_active() - 1).unwrap_or(&self.active)
+    }
+    /// Doryani's place `at` (1-based, among the group's active skills) as Path of Building
+    /// counts it: its list leaves out the gems it has no data for (the game's gems it doesn't
+    /// have yet), so a socketed skill after one moves up. None when the skill there is one of those.
+    pub fn pob_place(&self, gems: &Gems, at: usize) -> Option<usize> {
+        let known = |s: &GemSlot| gems.gem(&s.gem).is_some_and(|d| d.calculated);
+        let slot = self.actives().nth(at.max(1) - 1)?;
+        known(slot).then(|| self.actives().take(at.max(1)).filter(|s| known(s)).count())
+    }
+    /// The reverse: Path of Building's place `at` among the skills it knows, as Doryani's place.
+    pub fn doryani_place(&self, gems: &Gems, at: usize) -> usize {
+        let known: Vec<usize> = self.actives().enumerate().filter(|(_, s)| gems.gem(&s.gem).is_some_and(|d| d.calculated)).map(|(i, _)| i + 1).collect();
+        if known.len() == self.actives().count() {
+            return at;
+        }
+        known.get(at.max(1) - 1).or(known.last()).copied().unwrap_or(1)
     }
     /// Support sockets in use: supports and socketed skills share them.
     pub fn sockets_used(&self) -> usize {
@@ -644,11 +748,13 @@ impl SkillGroup {
 }
 
 /// Every support rule in a group: its support gems, and the support half of any meta gem in it.
-fn group_rules(gems: &Gems, g: &SkillGroup) -> Vec<TypeRule> {
+fn group_rules(gems: &Gems, g: &SkillGroup, skip: Option<usize>) -> Vec<TypeRule> {
     let mut rules: Vec<TypeRule> = g
         .supports
         .iter()
-        .filter_map(|s| gems.gem(&s.gem))
+        .enumerate()
+        .filter(|(i, _)| Some(*i) != skip)
+        .filter_map(|(_, s)| gems.gem(&s.gem))
         .map(|s| TypeRule { add_types: s.add_types.clone(), require_types: s.require_types.clone(), exclude_types: s.exclude_types.clone(), ignore_minion_types: s.ignore_minion_types })
         .collect();
     rules.extend(g.actives().filter_map(|a| gems.gem(&a.gem)?.inbuilt_support.clone()));
@@ -672,18 +778,18 @@ fn with_added(mut types: SkillTypes, rules: &[TypeRule]) -> SkillTypes {
 }
 
 /// The types of each of the group's skills: its own, then the socketed ones.
-fn effective_types(gems: &Gems, g: &SkillGroup) -> Vec<SkillTypes> {
-    let rules = group_rules(gems, g);
+fn effective_types(gems: &Gems, g: &SkillGroup, skip: Option<usize>) -> Vec<SkillTypes> {
+    let rules = group_rules(gems, g, skip);
     g.actives().map(|a| with_added(gems.gem(&a.gem).map(SkillTypes::of).unwrap_or_default(), &rules)).collect()
 }
 
 /// The types of the other skills the group's gems grant (see `GemDef::also`).
-fn also_types(gems: &Gems, g: &SkillGroup) -> Vec<SkillTypes> {
-    let rules = group_rules(gems, g);
+fn also_types(gems: &Gems, g: &SkillGroup, skip: Option<usize>) -> Vec<SkillTypes> {
+    let rules = group_rules(gems, g, skip);
     g.actives()
         .filter_map(|a| gems.gem(&a.gem))
         .flat_map(|d| &d.also)
-        .map(|t| with_added(SkillTypes { own: t.types.iter().cloned().collect(), minion: t.minion_types.iter().cloned().collect() }, &rules))
+        .map(|t| with_added(SkillTypes { own: t.types.iter().cloned().collect(), minion: t.minion_types.iter().cloned().collect(), game: BTreeSet::new() }, &rules))
         .collect()
 }
 
@@ -697,8 +803,7 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
         .groups
         .iter()
         .map(|g| {
-            let all_types = effective_types(gems, g);
-            let also = also_types(gems, g);
+            let all_types = effective_types(gems, g, None);
             let types = all_types.first().map(|t| t.own.clone()).unwrap_or_default();
             let active = gems.gem(&g.active.gem);
             let lvl = active.and_then(|a| level_of(a, g.active.level));
@@ -720,11 +825,15 @@ pub fn group_views(gems: &Gems, skills: &Skills) -> Vec<GroupView> {
                     }
                 }
             }
-            for s in &g.supports {
+            for (i, s) in g.supports.iter().enumerate() {
                 let def = gems.gem(&s.gem);
                 // A support works if it takes any of the group's skills (in a meta gem's group,
                 // usually the socketed spells rather than the meta gem), or another skill one of
-                // its gems grants (the gale Wind Dancer releases).
+                // its gems grants (the gale Wind Dancer releases). With the types the other
+                // supports add, not its own: Blade Eruption adds the type it excludes, so that
+                // no second one takes the skill, as the support picker offers it.
+                let all_types = effective_types(gems, g, Some(i));
+                let also = also_types(gems, g, Some(i));
                 let applies = def.is_some_and(|d| all_types.iter().any(|t| can_support(d, t)));
                 support_ok.push(applies || def.is_some_and(|d| also.iter().any(|t| can_support(d, t))));
                 if let Some(sl) = def.and_then(|d| level_of(d, s.level)) {

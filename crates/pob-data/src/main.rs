@@ -92,7 +92,12 @@ fn main() -> Result<()> {
 
     // Items and gems are only ever "current" upstream: one copy, tagged with the latest tree version.
     let mut item_data = extract_items(&lua, &src, &latest)?;
-    let skill_data = extract_skills(&src, &latest)?;
+    let mut skill_data = extract_skills(&src, &latest)?;
+    // The gems the game has and Path of Building doesn't yet (scripts/game-gems.mjs), on top.
+    if let Ok(game) = std::fs::read_to_string(out.join("game-gems.json")) {
+        let n = skill_data.add_game_gems_json(&game);
+        println!("  game gems: {n} that Path of Building doesn't have yet, from game-gems.json");
+    }
     // Item art from a game dump made by scripts/extract-item-art.mjs (your own PoE2 install).
     // Defaults to .cache/poe2-dump. Without a dump, the index already in items.json is kept (the
     // pictures it points at are committed in public/items), so a plain `npm run extract` never

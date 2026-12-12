@@ -4,9 +4,12 @@
   // sources). Values with a breakdown are underlined; hover to look, click to pin.
   import { Pin, X } from "@lucide/svelte";
   import { app } from "./state.svelte";
+  import { uncalculatedMain } from "./skills/uncalculated";
   import { engineCalcs, nodeView, type CalcsCell, type CalcsData, type CalcsMod, type CalcsSection } from "./api";
 
   let data = $state<CalcsData | null>(null);
+  /** The main skill is one Path of Building doesn't have yet (the engine leaves its offence out). */
+  const uncalc = $derived(uncalculatedMain());
   let error = $state<string | null>(null);
   let loading = $state(false);
   let fetchedFor = "";
@@ -146,8 +149,12 @@
   <div class="main">
     <header class="top">
       <div>
-        <h2>Calculations{#if data?.skill}{" "}<span>· {data.skill}</span>{/if}</h2>
-        <p class="lead">Path of Building's calculations for your main skill. Underlined values have a breakdown: hover to see what they're made of, click to keep it open.</p>
+        <h2>Calculations{#if data?.skill}{" "}<span>· {data.skill}</span>{:else if data?.uncalculated && uncalc}{" "}<span>· {uncalc.name}</span>{/if}</h2>
+        {#if data?.uncalculated}
+          <p class="lead">Path of Building doesn't calculate {uncalc?.name ?? "this skill"} yet, so its damage isn't shown here. Your character's own figures are Path of Building's. Underlined values have a breakdown: hover to see what they're made of, click to keep it open.</p>
+        {:else}
+          <p class="lead">Path of Building's calculations for your main skill. Underlined values have a breakdown: hover to see what they're made of, click to keep it open.</p>
+        {/if}
       </div>
       {#if loading}<span class="busy">Updating…</span>{/if}
     </header>

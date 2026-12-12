@@ -29,7 +29,7 @@ impl<'a> Session<'a> {
             "charmSlots": b.charm_slots(tree),
             "charmLimit": b.charm_limit(tree),
             "charmsCounted": b.charms_counted(tree),
-            "xml": crate::export::export_xml(b, tree, main),
+            "xml": super::view::engine_xml_of(b, tree, self.gems, main),
         }))
     }
 
@@ -95,7 +95,7 @@ impl<'a> Session<'a> {
             // A Path of Building code (and its XML) for the current build.
             "export_code" => {
                 let main = Self::main_skill(&self.build, &calculate_all(self.tree, Some(self.items), self.gems, &self.build));
-                let xml = crate::export::export_xml(&self.build, self.tree, main);
+                let xml = crate::export::export_xml_for(&self.build, self.tree, main, self.gems);
                 read(json!({ "code": crate::export::encode_code(&xml), "xml": xml }).to_string())
             }
             "export_build" => read(serde_json::to_string(&self.save()).map_err(err)?),

@@ -6,6 +6,7 @@
   import { app, type PowerGain, type PowerLoss } from "../state.svelte";
   import KeystoneMark from "./KeystoneMark.svelte";
   import { POWER_STATS as STATS, scopeOf, filterOf, pickWords } from "./heatscope";
+  import { uncalculatedMain } from "../skills/uncalculated";
 
   /** The main skill's damage: "Damage" is the build's own kind (Hit DPS, Minion DPS, Combined DPS, Full DPS). */
   const mainDamage = () => app.view?.damage.find((d) => d.group === app.view?.mainSkill);
@@ -181,6 +182,8 @@
       {#if list.length > SHOWN}
         <button class="all" onclick={() => (all = !all)}>{all ? "Show fewer" : `Show all ${list.length}`}</button>
       {/if}
+    {:else if !p.running && p.stat === "Damage" && uncalculatedMain()}
+      <p class="note">Path of Building doesn't calculate {uncalculatedMain()?.name} yet, so passives can't be ranked by its damage.</p>
     {:else if !p.running}
       <p class="note">{app.heatFilter ? `No passive mentioning “${app.heatFilter}” adds to ${p.label.toLowerCase()}.` : `No passive you can reach adds to ${p.label.toLowerCase()}.`}</p>
     {/if}

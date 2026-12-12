@@ -45,7 +45,8 @@ export type CalcsPart =
 export interface CalcsCell { text: string; breakdown?: CalcsPart[] }
 export interface CalcsRow { label?: string; cells: CalcsCell[] }
 export interface CalcsSection { id: string; group: number; wide: boolean; kind: string; subsections: { label: string; extra?: string; rows: CalcsRow[] }[] }
-export interface CalcsData { skill?: string; sections: CalcsSection[] }
+/** `uncalculated`: the main skill is one Path of Building has no data for, and its offence sections are left out. */
+export interface CalcsData { skill?: string; sections: CalcsSection[]; uncalculated?: boolean }
 
 export async function engineCalcs(xml: string): Promise<CalcsData> {
   if (inTauri) {

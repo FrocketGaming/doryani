@@ -128,8 +128,9 @@ pub fn convert(items: &mut ItemData, gems: &[GemDef], dump: &Path, web_root: &Pa
         }
     }
     // By the game's id first: the game names some gem items apart from Path of Building
-    // ("Ambrosia I" for its "Ambrosia").
-    for g in gems {
+    // ("Ambrosia I" for its "Ambrosia"). A gem from the game files (scripts/game-gems.mjs) brings
+    // its own picture, from its own item, and needs none here.
+    for g in gems.iter().filter(|g| g.art.is_none()) {
         if let Some((dds, w, h)) = id_art.get(&g.game_id.to_lowercase()).or_else(|| base_art.get(&g.name)) {
             if let Some(file) = emit(dds, *w, *h)? {
                 art.gems.insert(g.name.clone(), ArtRef { file, w: *w, h: *h });
