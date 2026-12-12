@@ -944,14 +944,22 @@
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   let clicks = 0;
   const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
-  /** Wait, a frame at a time, until `done` or `ms` have passed; true if it came. */
-  function waitFor(done: () => boolean, ms: number): Promise<boolean> {
+  /** Check `settled` every 40 ms until it gives an answer (not undefined), or give `late` after
+   *  `ms`. */
+  function settle<T>(settled: () => T | undefined, ms: number, late: T): Promise<T> {
     const end = performance.now() + ms;
     return new Promise((resolve) => {
-      const step = () => (done() ? resolve(true) : performance.now() > end ? resolve(false) : requestAnimationFrame(step));
+      const step = () => {
+        const v = settled();
+        if (v !== undefined) resolve(v);
+        else if (performance.now() >= end) resolve(late);
+        else setTimeout(step, 40);
+      };
       step();
     });
   }
+  /** Is passive `id`'s tooltip on screen, saying "Not enough points"? */
+  const tipSaysShort = (id: number) => app.tipShort === id && (pin ? pin.id === id : app.hover === id && mouse.inside && !menu);
   /** A click that would take the hovered passive past a points budget (the tooltip's "Not enough
    *  points", the meter over): it allocates nothing, so say why at once, in the tooltip's words,
    *  rather than leave it to the core's refusal (#562). The click is priced by the preview of the
@@ -966,15 +974,25 @@
       const got = await api.preview(id, app.allocMode).catch(() => null);
       p = got && { ...got, node: id };
     }
-    if (!p?.reachable || !p.add.includes(id)) return false;
+    // Out of reach: the tooltip says so, and the click does nothing, as a slow one does.
+    if (p && !p.reachable) return true;
+    if (!p || !p.add.includes(id)) return false;
     const short = shortfall(p);
     if (!short.length) return false;
-    // The tooltip says why under "Not enough points": flash that line rather than stack a message
-    // over it. After a quick click the tooltip is still on its way, so give it a moment to come.
-    // With no tooltip saying so, the message says it.
-    const tipComing = app.hover === id && mouse.inside;
-    if (app.tipShort === id || (tipComing && (await waitFor(() => app.tipShort === id, 800)))) app.shortFlash++;
-    else app.fail(shortMessage(nodeView(n, app.who).name, short));
+    // A refused click never ends in silence (#562): it ends in a flash of the tooltip's "Not enough
+    // points" footer, on screen for this passive, or in the message. After a quick click the
+    // tooltip is still on its way, so it gets a moment to come; once the pointer is off this
+    // passive (or on another), no tooltip of it is coming and the message goes up at once.
+    const say = () => app.fail(shortMessage(nodeView(n, app.who).name, short));
+    const shown = await settle(() => (tipSaysShort(id) ? true : app.hover !== id || !mouse.inside ? false : undefined), 800, false);
+    if (!shown) {
+      say();
+      return true;
+    }
+    app.shortFlash++;
+    // The tooltip went before its flash could be read (the pointer moved straight off): say it.
+    const stayed = await settle(() => (tipSaysShort(id) ? undefined : false), 300, true);
+    if (!stayed) say();
     return true;
   }
   /** Ask before allocating attribute passive `id`: the pick allocates it. */
@@ -1100,7 +1118,7 @@
     const id = drag && !drag.moved ? app.hover : null;
     drag = null;
     // An unreachable star, or another ascendancy's: the tooltip already says why, so a click does nothing.
-    if (id === null || outer.has(id) || app.preview?.reachable === false) return;
+    if (id === null || outer.has(id) || (app.preview?.node === id && app.preview.reachable === false)) return;
     const { x, y } = mouse;
     if (!app.allocated.has(id) && isAttribute(id)) {
       await askThenTake(id, x, y);
