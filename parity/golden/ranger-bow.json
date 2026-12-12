@@ -1834,12 +1834,6 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "EnergyShield",
           "source": "Tree:15975",
           "type": "INC",
           "value": 12
@@ -1849,6 +1843,12 @@
           "source": "Tree:33366",
           "type": "INC",
           "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         }
       ],
       "Evasion": [
@@ -1860,9 +1860,15 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:56493",
+          "source": "Tree:10944",
           "type": "INC",
-          "value": 30
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:15975",
+          "type": "INC",
+          "value": 12
         },
         {
           "name": "Evasion",
@@ -1872,27 +1878,9 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:10944",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "Evasion",
           "source": "Tree:29843",
           "type": "INC",
           "value": 10
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
         },
         {
           "name": "Evasion",
@@ -1905,6 +1893,18 @@
           "source": "Tree:35987",
           "type": "INC",
           "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:56493",
+          "type": "INC",
+          "value": 30
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         }
       ]
     },
@@ -1950,6 +1950,12 @@
         },
         {
           "name": "Dex",
+          "source": "Tree:35987",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "Dex",
           "source": "Tree:48198",
           "type": "BASE",
           "value": 5
@@ -1959,12 +1965,6 @@
           "source": "Tree:49220",
           "type": "BASE",
           "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:35987",
-          "type": "BASE",
-          "value": 10
         }
       ],
       "EnergyShield": [
@@ -1973,12 +1973,6 @@
           "source": "Tree:10944",
           "type": "INC",
           "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
         },
         {
           "name": "EnergyShield",
@@ -1991,6 +1985,12 @@
           "source": "Tree:33366",
           "type": "INC",
           "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         }
       ],
       "Evasion": [
@@ -2002,9 +2002,15 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:56493",
+          "source": "Tree:10944",
           "type": "INC",
-          "value": 30
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:15975",
+          "type": "INC",
+          "value": 12
         },
         {
           "name": "Evasion",
@@ -2014,27 +2020,9 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:10944",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "Evasion",
           "source": "Tree:29843",
           "type": "INC",
           "value": 10
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
         },
         {
           "name": "Evasion",
@@ -2047,6 +2035,18 @@
           "source": "Tree:35987",
           "type": "INC",
           "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:56493",
+          "type": "INC",
+          "value": 30
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         }
       ],
       "FireResist": [
@@ -2058,15 +2058,15 @@
         },
         {
           "name": "FireResist",
-          "source": "Quest:Act 3: Jiquani's Machinarium",
-          "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "FireResist",
           "source": "Item:3:ranger-bow Test, Biostatic Ring",
           "type": "BASE",
           "value": 25
+        },
+        {
+          "name": "FireResist",
+          "source": "Quest:Act 3: Jiquani's Machinarium",
+          "type": "BASE",
+          "value": 10
         }
       ],
       "Int": [
@@ -2078,15 +2078,15 @@
         },
         {
           "name": "Int",
-          "source": "Tree:4544",
-          "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "Int",
           "source": "Tree:22115",
           "type": "BASE",
           "value": 8
+        },
+        {
+          "name": "Int",
+          "source": "Tree:4544",
+          "type": "BASE",
+          "value": 10
         },
         {
           "name": "Int",
@@ -2110,15 +2110,15 @@
         },
         {
           "name": "Life",
-          "source": "Quest:Act 1: Ogham Manor",
-          "type": "BASE",
-          "value": 20
-        },
-        {
-          "name": "Life",
           "source": "Item:2:ranger-bow Test, Runeforged Polished Bracers",
           "type": "BASE",
           "value": 40
+        },
+        {
+          "name": "Life",
+          "source": "Quest:Act 1: Ogham Manor",
+          "type": "BASE",
+          "value": 20
         },
         {
           "name": "Life",
@@ -2212,15 +2212,15 @@
         },
         {
           "name": "Accuracy",
-          "source": "Tree:19104",
-          "type": "BASE",
-          "value": 30
-        },
-        {
-          "name": "Accuracy",
           "source": "Dexterity",
           "type": "BASE",
           "value": 600
+        },
+        {
+          "name": "Accuracy",
+          "source": "Tree:19104",
+          "type": "BASE",
+          "value": 30
         },
         {
           "name": "Accuracy",
@@ -2274,9 +2274,15 @@
       "Damage": [
         {
           "name": "Damage",
-          "source": "Tree:42781",
+          "source": "Tree:20916",
           "type": "INC",
-          "value": 15
+          "value": 24
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:22795",
+          "type": "INC",
+          "value": 10
         },
         {
           "name": "Damage",
@@ -2292,31 +2298,25 @@
         },
         {
           "name": "Damage",
+          "source": "Tree:42781",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Damage",
           "source": "Tree:46782",
           "type": "INC",
           "value": 10
         },
         {
           "name": "Damage",
-          "source": "Tree:56651",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "Damage",
-          "source": "Tree:22795",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "Damage",
-          "source": "Tree:20916",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "Damage",
           "source": "Tree:53698",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:56651",
           "type": "INC",
           "value": 10
         }
@@ -2360,36 +2360,6 @@
       "Speed": [
         {
           "name": "Speed",
-          "source": "Tree:3987",
-          "type": "INC",
-          "value": 4
-        },
-        {
-          "name": "Speed",
-          "source": "Tree:56493",
-          "type": "INC",
-          "value": 6
-        },
-        {
-          "name": "Speed",
-          "source": "Tree:28992",
-          "type": "INC",
-          "value": 8
-        },
-        {
-          "name": "Speed",
-          "source": "Tree:43877",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "Speed",
-          "source": "Tree:34233",
-          "type": "INC",
-          "value": 5
-        },
-        {
-          "name": "Speed",
           "source": "Tree:14725",
           "type": "INC",
           "value": 3
@@ -2408,9 +2378,15 @@
         },
         {
           "name": "Speed",
-          "source": "Tree:49220",
+          "source": "Tree:28992",
           "type": "INC",
           "value": 8
+        },
+        {
+          "name": "Speed",
+          "source": "Tree:34233",
+          "type": "INC",
+          "value": 5
         },
         {
           "name": "Speed",
@@ -2420,9 +2396,33 @@
         },
         {
           "name": "Speed",
+          "source": "Tree:3987",
+          "type": "INC",
+          "value": 4
+        },
+        {
+          "name": "Speed",
+          "source": "Tree:43877",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "Speed",
+          "source": "Tree:49220",
+          "type": "INC",
+          "value": 8
+        },
+        {
+          "name": "Speed",
           "source": "Tree:51522",
           "type": "INC",
           "value": 3
+        },
+        {
+          "name": "Speed",
+          "source": "Tree:56493",
+          "type": "INC",
+          "value": 6
         }
       ]
     }

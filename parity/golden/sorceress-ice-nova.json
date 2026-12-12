@@ -1959,33 +1959,15 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:2254",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:6715",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "EnergyShield",
           "source": "Tree:116",
           "type": "INC",
           "value": 18
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:41372",
+          "source": "Tree:2254",
           "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:9642",
-          "type": "INC",
-          "value": 28
+          "value": 30
         },
         {
           "name": "EnergyShield",
@@ -1995,15 +1977,33 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:62436",
+          "source": "Tree:41372",
           "type": "INC",
-          "value": 15
+          "value": 10
         },
         {
           "name": "EnergyShield",
           "source": "Tree:48030",
           "type": "INC",
           "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62436",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:6715",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:9642",
+          "type": "INC",
+          "value": 28
         }
       ],
       "Evasion": [
@@ -2025,15 +2025,15 @@
         },
         {
           "name": "ColdResist",
-          "source": "Quest:Act 1: Clearfell",
-          "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "ColdResist",
           "source": "Item:2:sorceress-ice-nova Test, Runeforged Ancestral Tiara",
           "type": "BASE",
           "value": 25
+        },
+        {
+          "name": "ColdResist",
+          "source": "Quest:Act 1: Clearfell",
+          "type": "BASE",
+          "value": 10
         }
       ],
       "Dex": [
@@ -2059,33 +2059,15 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:2254",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:6715",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "EnergyShield",
           "source": "Tree:116",
           "type": "INC",
           "value": 18
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:41372",
+          "source": "Tree:2254",
           "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:9642",
-          "type": "INC",
-          "value": 28
+          "value": 30
         },
         {
           "name": "EnergyShield",
@@ -2095,15 +2077,33 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:62436",
+          "source": "Tree:41372",
           "type": "INC",
-          "value": 15
+          "value": 10
         },
         {
           "name": "EnergyShield",
           "source": "Tree:48030",
           "type": "INC",
           "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62436",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:6715",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:9642",
+          "type": "INC",
+          "value": 28
         }
       ],
       "Evasion": [
@@ -2143,13 +2143,13 @@
         },
         {
           "name": "Int",
-          "source": "Tree:51184",
+          "source": "Tree:2254",
           "type": "BASE",
           "value": 10
         },
         {
           "name": "Int",
-          "source": "Tree:2254",
+          "source": "Tree:51184",
           "type": "BASE",
           "value": 10
         },
@@ -2209,6 +2209,12 @@
         },
         {
           "name": "Mana",
+          "source": "Intelligence",
+          "type": "BASE",
+          "value": 138
+        },
+        {
+          "name": "Mana",
           "source": "Item:1:sorceress-ice-nova Test, Aegis Quarterstaff",
           "type": "BASE",
           "value": 60
@@ -2224,12 +2230,6 @@
           "source": "Tree:61027",
           "type": "BASE",
           "value": 20
-        },
-        {
-          "name": "Mana",
-          "source": "Intelligence",
-          "type": "BASE",
-          "value": 138
         },
         {
           "name": "Mana",
@@ -2305,15 +2305,9 @@
         },
         {
           "name": "CritChance",
-          "source": "Tree:65413",
+          "source": "Tree:22290",
           "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:5501",
-          "type": "INC",
-          "value": 15
+          "value": 10
         },
         {
           "name": "CritChance",
@@ -2323,9 +2317,15 @@
         },
         {
           "name": "CritChance",
-          "source": "Tree:22290",
+          "source": "Tree:40760",
           "type": "INC",
           "value": 10
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:5501",
+          "type": "INC",
+          "value": 15
         },
         {
           "name": "CritChance",
@@ -2335,9 +2335,9 @@
         },
         {
           "name": "CritChance",
-          "source": "Tree:40760",
+          "source": "Tree:65413",
           "type": "INC",
-          "value": 10
+          "value": 12
         }
       ],
       "CritMultiplier": [
@@ -2349,12 +2349,6 @@
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:5501",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "CritMultiplier",
           "source": "Tree:21779",
           "type": "INC",
           "value": 15
@@ -2362,6 +2356,12 @@
         {
           "name": "CritMultiplier",
           "source": "Tree:48821",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:5501",
           "type": "INC",
           "value": 15
         }
@@ -2383,13 +2383,19 @@
       "ElementalDamage": [
         {
           "name": "ElementalDamage",
-          "source": "Tree:3823",
+          "source": "Tree:16367",
           "type": "INC",
-          "value": 20
+          "value": 10
         },
         {
           "name": "ElementalDamage",
-          "source": "Tree:16367",
+          "source": "Tree:22314",
+          "type": "INC",
+          "value": 8
+        },
+        {
+          "name": "ElementalDamage",
+          "source": "Tree:22821",
           "type": "INC",
           "value": 10
         },
@@ -2401,13 +2407,13 @@
         },
         {
           "name": "ElementalDamage",
-          "source": "Tree:22821",
+          "source": "Tree:3823",
           "type": "INC",
-          "value": 10
+          "value": 20
         },
         {
           "name": "ElementalDamage",
-          "source": "Tree:60741",
+          "source": "Tree:38338",
           "type": "INC",
           "value": 10
         },
@@ -2419,29 +2425,23 @@
         },
         {
           "name": "ElementalDamage",
-          "source": "Tree:38338",
+          "source": "Tree:60741",
           "type": "INC",
           "value": 10
-        },
-        {
-          "name": "ElementalDamage",
-          "source": "Tree:22314",
-          "type": "INC",
-          "value": 8
         }
       ],
       "PhysicalDamage": [
         {
           "name": "PhysicalDamage",
-          "source": "Tree:34520",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "PhysicalDamage",
           "source": "Tree:15443",
           "type": "INC",
           "value": 20
+        },
+        {
+          "name": "PhysicalDamage",
+          "source": "Tree:34520",
+          "type": "INC",
+          "value": 10
         },
         {
           "name": "PhysicalDamage",
@@ -2453,15 +2453,15 @@
       "Speed": [
         {
           "name": "Speed",
-          "source": "Item:1:sorceress-ice-nova Test, Aegis Quarterstaff",
+          "source": "Arcane Surge",
           "type": "INC",
-          "value": 20
+          "value": 15
         },
         {
           "name": "Speed",
-          "source": "Tree:47307",
+          "source": "Item:1:sorceress-ice-nova Test, Aegis Quarterstaff",
           "type": "INC",
-          "value": 3
+          "value": 20
         },
         {
           "name": "Speed",
@@ -2477,9 +2477,9 @@
         },
         {
           "name": "Speed",
-          "source": "Arcane Surge",
+          "source": "Tree:47307",
           "type": "INC",
-          "value": 15
+          "value": 3
         }
       ]
     }
