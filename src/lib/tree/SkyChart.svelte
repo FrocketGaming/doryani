@@ -585,34 +585,27 @@
               ctx.fill();
             }
           }
+        } else if (stat) {
+          // Drawn after the game's art, below.
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to
           // show a hole, they stay dots).
           ctx.strokeStyle = traced || on || onlyTheirs ? fill : C.ink2;
-          // With a stat picked, the ring thins so the stat's color inside it carries the star.
-          ctx.lineWidth = stat ? Math.max(0.8, r * 0.18) : Math.max(1, r * 0.3);
+          ctx.lineWidth = Math.max(1, r * 0.3);
           ctx.beginPath();
           ctx.arc(x, y, r - ctx.lineWidth / 2, 0, Math.PI * 2);
           ctx.stroke();
-          if (stat) {
-            // The hole filled in the stat's color, a hair of sky between it and the taken ring.
-            ctx.fillStyle = stat;
-            ctx.beginPath();
-            ctx.arc(x, y, Math.max(0.8, r - ctx.lineWidth - Math.max(0.4, r * 0.08)), 0, Math.PI * 2);
-            ctx.fill();
-          }
         } else {
           // A passive not taken keeps its icon's color as a dot, as Path of Building shows its
           // colors zoomed out (#553); taken, traced or the compared build's, the dot says so.
-          ctx.fillStyle = stat ?? (traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(iconOf(n)) ?? C.ink));
+          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(iconOf(n)) ?? C.ink);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
           // Among colored stars, a color alone doesn't pick out the compared build's passives or
           // a weapon set's (blue among the cold stars, violet among the chaos ones): they also
-          // wear a ring in that color, as their frames do zoomed in. So does a taken attribute
-          // too small for its open ring: a dot in its stat's color, the ring saying it is taken.
-          if (!traced && (onlyTheirs || (on && mySet.get(n.id)) || stat)) {
+          // wear a ring in that color, as their frames do zoomed in.
+          if (!traced && (onlyTheirs || (on && mySet.get(n.id)))) {
             ctx.strokeStyle = fill;
             ctx.lineWidth = Math.max(1, r * 0.35);
             ctx.beginPath();
@@ -657,6 +650,23 @@
         ctx.beginPath();
         // One rim for every passive: a notable and a keystone are told by their size and name.
         ctx.arc(x, y, r + ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (stat && dotA > 0) {
+        // A taken attribute with a stat picked: a disc in the stat's color inside a thin ring in
+        // the taken color, never smaller than the passives' dots around it zoomed far out. It
+        // stays at full strength over the art fading in, until the art has taken over (#614).
+        ctx.globalAlpha = dimF;
+        const lw = Math.max(0.8, r * 0.18);
+        const f = Math.max(r - lw, 1.6);
+        ctx.fillStyle = stat;
+        ctx.beginPath();
+        ctx.arc(x, y, f, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.arc(x, y, f + lw / 2, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
