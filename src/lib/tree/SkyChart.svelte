@@ -86,9 +86,10 @@
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
   /** Color of the compared build's passive by its set. */
   const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
-  /** The game's attribute colors (app.css --g-1, --g-2, --g-3 in the dark theme: the gems' own),
-   *  for a taken attribute passive by the stat picked for it (#614). */
-  const STAT: Record<string, string> = { Strength: "#d68f84", Dexterity: "#8fc48b", Intelligence: "#8fabf0" };
+  /** Path of Building's attribute colors (Data/Global.lua: STRENGTH, DEXTERITY and INTELLIGENCE are
+   *  its Marauder, Ranger and Witch colors), for a taken attribute passive by the stat picked for
+   *  it (#614). */
+  const STAT: Record<string, string> = { Strength: "#e05030", Dexterity: "#70ff70", Intelligence: "#7070ff" };
   /** The color of the stat picked for a taken attribute passive; null with none picked yet. */
   const statColor = (n: TreeNode): string | null => {
     const pick = app.view?.build.attributeChoices[n.id];
