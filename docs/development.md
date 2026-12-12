@@ -83,6 +83,8 @@ Keeping PoB current is `npm run update-data`, as for the rest of the game data.
 1. **Round trip** (`parity/roundtrip/`): each build is imported into Doryani and exported again, and PoB must calculate the export exactly as it did the original, every one of its ~700 outputs. This is what makes Doryani's numbers PoB's: anything Doryani's build model lost would show up here.
 2. **What the app shows** (`parity/REPORT.md`): the headline numbers as the Character panel displays them, against PoB's.
 
+It exits 1 when either check finds a difference, so a script can tell (`pob-parity compare` and `roundtrip compare` do the same on their own; an error exits 2).
+
 Current state: all builds round-trip with no differences, and 98 of 98 headline numbers match, including a level 100 Flicker Strike Martial Artist (1,016,031 hit DPS, Chaos Inoculation, radius jewels, Kalandra's Touch, Mageblood). Add any PoB build XML to `parity/builds/` to include it; `npm run parity -- --seed` regenerates the built-in test builds.
 
 A third check reads the builds themselves, not their numbers, so it also sees a loss that moves no number (notes, for example). `cargo test -p pob-core --test nothing_lost` imports and exports every build in `parity/builds/` and `examples/` and fails on any attribute or piece of text of the original that the export lacks. What is left out on purpose is listed in the test, each entry with its reason.

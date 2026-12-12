@@ -431,8 +431,14 @@ fn main() {
         "compare" => compare(),
         _ => Err("usage: pob-parity seed | compare".into()),
     };
+    // A comparison that finds a difference answers false: exit 1, so a script (npm run parity,
+    // npm run update-data) can tell it from a match (#643). An error exits 2.
     match result {
-        Ok(_) => {}
+        Ok(true) => {}
+        Ok(false) => {
+            eprintln!("Doryani and Path of Building don't agree on every number: see above.");
+            std::process::exit(1);
+        }
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(2);
