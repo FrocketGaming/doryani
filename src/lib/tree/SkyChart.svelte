@@ -86,6 +86,16 @@
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
   /** Color of the compared build's passive by its set. */
   const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
+  /** Path of Building's attribute colors (Data/Global.lua: STRENGTH, DEXTERITY and INTELLIGENCE are
+   *  its Marauder, Ranger and Witch colors), for a taken attribute passive by the stat picked for
+   *  it (#614). */
+  const STAT: Record<string, string> = { Strength: "#e05030", Dexterity: "#70ff70", Intelligence: "#7070ff" };
+  /** The color of the stat picked for a taken attribute passive; null with none picked yet. */
+  const statColor = (n: TreeNode): string | null => {
+    const pick = app.view?.build.attributeChoices[n.id];
+    const opt = pick !== undefined ? n.options?.[pick] : undefined;
+    return opt ? (STAT[opt.name] ?? null) : null;
+  };
   /** Item rarity colors (app.css --r-*), for jewels drawn in their sockets. */
   const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
 
@@ -491,6 +501,9 @@
       // Traced (a hovered stat line's sources): the star itself turns amber, no marks around it.
       const traced = trace.has(n.id);
       const fill = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? mineColor(mySet.get(n.id)) : onlyTheirs ? theirColor(theirSet?.get(n.id)) : C.ink;
+      // A taken attribute passive's picked stat (Strength red, Dexterity green, Intelligence blue),
+      // drawn inside its taken ring; traced or marked by a plan, that mark wins (#614).
+      const stat = n.kind === "attribute" && on && !traced && !traceOut.has(n.id) ? statColor(n) : null;
 
       if (dotA > 0) {
         ctx.globalAlpha = (on || traced || onlyTheirs ? 1 : m.alpha) * dimF * dotA;
@@ -573,6 +586,8 @@
               ctx.fill();
             }
           }
+        } else if (stat) {
+          // Drawn after the game's art, below.
         } else if (n.kind === "attribute" && r >= 1.8) {
           // Attributes are open circles, so the passives among them stand out (too small to
           // show a hole, they stay dots).
@@ -636,6 +651,23 @@
         ctx.beginPath();
         // One rim for every passive: a notable and a keystone are told by their size and name.
         ctx.arc(x, y, r + ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (stat && dotA > 0) {
+        // A taken attribute with a stat picked: a disc in the stat's color inside a thin ring in
+        // the taken color, never smaller than the passives' dots around it zoomed far out. It
+        // stays at full strength over the art fading in, until the art has taken over (#614).
+        ctx.globalAlpha = dimF;
+        const lw = Math.max(0.8, r * 0.18);
+        const f = Math.max(r - lw, 1.6);
+        ctx.fillStyle = stat;
+        ctx.beginPath();
+        ctx.arc(x, y, f, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.arc(x, y, f + lw / 2, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
