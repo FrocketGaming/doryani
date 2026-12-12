@@ -278,7 +278,7 @@
 
   // The footer says "Not enough points": tell the chart, so a refused click flashes this line
   // instead of stacking a message over the tooltip (#562).
-  const saysShort = $derived(!(n.ascendancy && !availableTo(n, app.asc)) && !isRoot && !!p && !on && p.reachable && !!cost && cost.over > 0);
+  const saysShort = $derived(!(n.ascendancy && !availableTo(n, app.asc)) && !isRoot && !!p && p.node === id && !on && p.reachable && !!cost && cost.over > 0);
   $effect(() => {
     if (!saysShort) return;
     app.tipShort = id;

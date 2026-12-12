@@ -4,7 +4,7 @@
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { glossary } from "../glossary.svelte";
-  import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
+  import { api, availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
   import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
@@ -944,25 +944,42 @@
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   let clicks = 0;
   const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
+  /** Wait, a frame at a time, until `done` or `ms` have passed; true if it came. */
+  function waitFor(done: () => boolean, ms: number): Promise<boolean> {
+    const end = performance.now() + ms;
+    return new Promise((resolve) => {
+      const step = () => (done() ? resolve(true) : performance.now() > end ? resolve(false) : requestAnimationFrame(step));
+      step();
+    });
+  }
   /** A click that would take the hovered passive past a points budget (the tooltip's "Not enough
    *  points", the meter over): it allocates nothing, so say why at once, in the tooltip's words,
-   *  rather than leave it to the core's refusal (#562). Only the preview of the passive clicked
-   *  counts: with one still on its way, the core's own refusal is the word. True when refused. */
-  function refuseShort(id: number): boolean {
-    const p = app.preview;
+   *  rather than leave it to the core's refusal (#562). The click is priced by the preview of the
+   *  passive clicked, never another's: a quick click, made before that preview is in, asks for it
+   *  first, so it is refused as a slow one is (and a click the core would allow goes through).
+   *  True when refused. */
+  async function refuseShort(id: number): Promise<boolean> {
     const n = app.byId.get(id);
-    if (!p?.reachable || !n || p.node !== id || !p.add.includes(id)) return false;
+    if (!n) return false;
+    let p = app.preview?.node === id ? app.preview : null;
+    if (!p) {
+      const got = await api.preview(id, app.allocMode).catch(() => null);
+      p = got && { ...got, node: id };
+    }
+    if (!p?.reachable || !p.add.includes(id)) return false;
     const short = shortfall(p);
     if (!short.length) return false;
-    // The tooltip already says why under "Not enough points": flash that line rather than stack a
-    // message over it. With no tooltip saying so, the message says it.
-    if (app.tipShort === id) app.shortFlash++;
+    // The tooltip says why under "Not enough points": flash that line rather than stack a message
+    // over it. After a quick click the tooltip is still on its way, so give it a moment to come.
+    // With no tooltip saying so, the message says it.
+    const tipComing = app.hover === id && mouse.inside;
+    if (app.tipShort === id || (tipComing && (await waitFor(() => app.tipShort === id, 800)))) app.shortFlash++;
     else app.fail(shortMessage(nodeView(n, app.who).name, short));
     return true;
   }
   /** Ask before allocating attribute passive `id`: the pick allocates it. */
-  function askThenTake(id: number, x: number, y: number) {
-    if (refuseShort(id)) return;
+  async function askThenTake(id: number, x: number, y: number) {
+    if (await refuseShort(id)) return;
     // The previewed path, when it is this passive's (the preview trails the pointer by a moment).
     const path = app.preview?.add.includes(id) ? app.preview.add : [id];
     // With too few points for it (as the tooltip counts them) there is nothing to ask: the
@@ -1086,10 +1103,10 @@
     if (id === null || outer.has(id) || app.preview?.reachable === false) return;
     const { x, y } = mouse;
     if (!app.allocated.has(id) && isAttribute(id)) {
-      askThenTake(id, x, y);
+      await askThenTake(id, x, y);
       return;
     }
-    if (!app.allocated.has(id) && refuseShort(id)) return;
+    if (!app.allocated.has(id) && (await refuseShort(id))) return;
     const click = ++clicks;
     const before = app.allocated;
     await app.toggle(id);
@@ -1137,7 +1154,7 @@
     }
     if (!n || !n.options?.length || outer.has(n.id)) menu = null;
     else if (app.allocated.has(n.id)) menu = { id: n.id, x, y, nodes: [n.id], take: false };
-    else if (n.id === app.hover && app.preview?.reachable !== false) askThenTake(n.id, x, y);
+    else if (n.id === app.hover && app.preview?.reachable !== false) void askThenTake(n.id, x, y);
     else menu = null;
   }
 
