@@ -86,6 +86,15 @@
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
   /** Color of the compared build's passive by its set. */
   const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
+  /** The game's attribute colors (app.css --g-1, --g-2, --g-3 in the dark theme: the gems' own),
+   *  for a taken attribute passive by the stat picked for it (#614). */
+  const STAT: Record<string, string> = { Strength: "#d68f84", Dexterity: "#8fc48b", Intelligence: "#8fabf0" };
+  /** The color of the stat picked for a taken attribute passive; null with none picked yet. */
+  const statColor = (n: TreeNode): string | null => {
+    const pick = app.view?.build.attributeChoices[n.id];
+    const opt = pick !== undefined ? n.options?.[pick] : undefined;
+    return opt ? (STAT[opt.name] ?? null) : null;
+  };
   /** Item rarity colors (app.css --r-*), for jewels drawn in their sockets. */
   const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
 
@@ -491,6 +500,9 @@
       // Traced (a hovered stat line's sources): the star itself turns amber, no marks around it.
       const traced = trace.has(n.id);
       const fill = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? mineColor(mySet.get(n.id)) : onlyTheirs ? theirColor(theirSet?.get(n.id)) : C.ink;
+      // A taken attribute passive's picked stat (Strength red, Dexterity green, Intelligence blue),
+      // drawn inside its taken ring; traced or marked by a plan, that mark wins (#614).
+      const stat = n.kind === "attribute" && on && !traced && !traceOut.has(n.id) ? statColor(n) : null;
 
       if (dotA > 0) {
         ctx.globalAlpha = (on || traced || onlyTheirs ? 1 : m.alpha) * dimF * dotA;
@@ -577,21 +589,30 @@
           // Attributes are open circles, so the passives among them stand out (too small to
           // show a hole, they stay dots).
           ctx.strokeStyle = traced || on || onlyTheirs ? fill : C.ink2;
-          ctx.lineWidth = Math.max(1, r * 0.3);
+          // With a stat picked, the ring thins so the stat's color inside it carries the star.
+          ctx.lineWidth = stat ? Math.max(0.8, r * 0.18) : Math.max(1, r * 0.3);
           ctx.beginPath();
           ctx.arc(x, y, r - ctx.lineWidth / 2, 0, Math.PI * 2);
           ctx.stroke();
+          if (stat) {
+            // The hole filled in the stat's color, a hair of sky between it and the taken ring.
+            ctx.fillStyle = stat;
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(0.8, r - ctx.lineWidth - Math.max(0.4, r * 0.08)), 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else {
           // A passive not taken keeps its icon's color as a dot, as Path of Building shows its
           // colors zoomed out (#553); taken, traced or the compared build's, the dot says so.
-          ctx.fillStyle = traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(iconOf(n)) ?? C.ink);
+          ctx.fillStyle = stat ?? (traced || on || onlyTheirs ? fill : n.kind === "attribute" ? C.ink2 : (art?.iconTint(iconOf(n)) ?? C.ink));
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
           // Among colored stars, a color alone doesn't pick out the compared build's passives or
           // a weapon set's (blue among the cold stars, violet among the chaos ones): they also
-          // wear a ring in that color, as their frames do zoomed in.
-          if (!traced && (onlyTheirs || (on && mySet.get(n.id)))) {
+          // wear a ring in that color, as their frames do zoomed in. So does a taken attribute
+          // too small for its open ring: a dot in its stat's color, the ring saying it is taken.
+          if (!traced && (onlyTheirs || (on && mySet.get(n.id)) || stat)) {
             ctx.strokeStyle = fill;
             ctx.lineWidth = Math.max(1, r * 0.35);
             ctx.beginPath();
