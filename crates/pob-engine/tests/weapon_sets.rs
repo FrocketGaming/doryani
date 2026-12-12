@@ -51,7 +51,7 @@ fn a_skill_uses_the_weapon_set_it_is_tied_to() {
         .data
         .gems
         .iter()
-        .find(|g| !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
+        .find(|g| g.calculated && !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
         .expect("a mace attack")
         .id
         .clone();
