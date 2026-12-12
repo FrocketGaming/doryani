@@ -327,6 +327,9 @@
     return (g && app.gemById.get(g.active.gem)?.name) || "your main skill";
   });
 
+  /** A set III passive kept while no passive gives set III: it counts for nothing now (#628), so
+   *  taking it off loses nothing either (#634). */
+  const keptHere = $derived(app.set3Kept && app.weaponSets < 3 && app.weaponSetOf.get(id) === 3);
   // Whole-path grants: the click buys every node on the path, not just the target.
   const pathDeltas = $derived(
     p && p.add.length > 1 ? [...app.previewDelta.add.values()] : p && p.remove.length > 1 ? [...app.previewDelta.remove.values()] : [],
@@ -370,7 +373,7 @@
       {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{availableTo(n, app.asc) ? (app.asc ?? n.ascendancy) : n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {SET_NAMES[(app.weaponSetOf.get(id) ?? 1) - 1]}</span>{/if}</span>{/if}
     </div>
   </header>
-  {#if app.set3Kept && app.weaponSets < 3 && app.weaponSetOf.get(id) === 3}
+  {#if keptHere}
     <p class="kept">Not used: no passive gives weapon set III now, so this passive counts for nothing until one does. It still costs its points.</p>
   {/if}
 
@@ -454,7 +457,8 @@
     <p class="power loss">{powerText(-lossHere.loss, lossHere.becomes)}<span>{" if removed"}{lossHere.nodes.length > 1 ? `, with ${lossHere.nodes.length - 1} that ${lossHere.nodes.length === 2 ? "depends" : "depend"} on it` : ""}{becomesText(lossHere.becomes)}</span></p>
   {/if}
 
-  {#if pathDeltas.length}
+  <!-- A kept set III passive's stats don't count, so removing it loses none: no list of losses. -->
+  {#if pathDeltas.length && !(on && keptHere)}
     <section class="path" class:loss={on}>
       <span class="label">{on ? `Removing all ${p!.remove.length} passives loses` : `The whole path (${p!.add.length} passives) grants`}</span>
       <ul>
