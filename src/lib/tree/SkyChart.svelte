@@ -946,14 +946,18 @@
   const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
   /** A click that would take the hovered passive past a points budget (the tooltip's "Not enough
    *  points", the meter over): it allocates nothing, so say why at once, in the tooltip's words,
-   *  rather than leave it to the core's refusal (#562). True when it is refused. */
+   *  rather than leave it to the core's refusal (#562). Only the preview of the passive clicked
+   *  counts: with one still on its way, the core's own refusal is the word. True when refused. */
   function refuseShort(id: number): boolean {
     const p = app.preview;
     const n = app.byId.get(id);
-    if (!p?.reachable || !n || !p.add.includes(id)) return false;
+    if (!p?.reachable || !n || p.node !== id || !p.add.includes(id)) return false;
     const short = shortfall(p);
     if (!short.length) return false;
-    app.fail(shortMessage(nodeView(n, app.who).name, short));
+    // The tooltip already says why under "Not enough points": flash that line rather than stack a
+    // message over it. With no tooltip saying so, the message says it.
+    if (app.tipShort === id) app.shortFlash++;
+    else app.fail(shortMessage(nodeView(n, app.who).name, short));
     return true;
   }
   /** Ask before allocating attribute passive `id`: the pick allocates it. */

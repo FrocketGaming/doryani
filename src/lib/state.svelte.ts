@@ -158,6 +158,11 @@ class AppState {
   /** Star under the cursor, and what clicking it would do. */
   hover = $state<number | null>(null);
   preview = $state.raw<Preview | null>(null);
+  /** The passive the tooltip on screen says there aren't enough points for (its "Not enough
+   *  points" footer), so a refused click on it points there rather than at a second message (#562). */
+  tipShort = $state<number | null>(null);
+  /** Counts refused clicks on `tipShort`: each one flashes the tooltip's footer. */
+  shortFlash = $state(0);
   /** Stars traced from the stat index (signature interaction). */
   trace = $state.raw<number[]>([]);
   /** Traced stars that a plan would take out: drawn crossed out in rose, not amber. */
@@ -582,8 +587,10 @@ class AppState {
       this.preview = null;
       return;
     }
-    const p = await api.preview(id, this.allocMode).catch(() => null);
+    const got = await api.preview(id, this.allocMode).catch(() => null);
     if (seq !== this.hoverSeq) return;
+    // Which passive the preview is for, so a click prices the passive it lands on, not the last one.
+    const p = got && { ...got, node: id };
     if (!p || !this.view?.engine) {
       this.preview = p;
       return;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pointsDelta, shortfall } from "./points";
+  import { pointsDelta, shortfall, shortWhy } from "./points";
   import { app } from "../state.svelte";
   import { glossary, termsIn, PASSIVE_TERMS } from "../glossary.svelte";
   import { availableTo, nodeView, type NodeKind } from "../api";
@@ -248,9 +248,8 @@
       // With a weapon set chosen, a keystone or socket still takes main tree points: say so, or
       // "3 left" reads as the set's own points beside its meter.
       const mainTree = first.kind === "passive" && p.notInSets;
-      why = left < 0 ? `${path} for this path and the ${-left} you are already over`
-        : left > 0 ? `it needs ${path} and you have only ${mainTree ? pointsOf(left, "main tree") : left} left`
-        : mainTree ? "you have no main tree points left" : "you have none left";
+      const max = first.kind === "passive" ? pts.maxMain : pts.maxAscendancy;
+      why = shortWhy({ kind: first.kind, need: path, left, max }, mainTree ? "main tree" : first.kind);
     } else if (second) {
       const has = shortOf.map((s) => s.left > 0 ? `have only ${pointsOf(s.left, s.kind)} left` : s.left === 0 ? `have no ${s.kind} points left` : `are already ${pointsOf(-s.left, s.kind)} over`);
       // "have only 1 passive point left and no ascendancy points left": the verb is said once.
@@ -268,12 +267,36 @@
       // click is refused, and the footer says so as it does for passive points (#562).
       const set = shortfall(p).find((s) => s.kind.startsWith("Set"));
       if (set) {
+        // What to free counts how far the set is already over too (5 taken of 3: a 1-point passive needs 3).
         const over = set.need - set.left;
-        const why = set.left > 0 ? `it needs ${set.need} and you have only ${pointsOf(set.left, set.kind)} left` : `you have no ${set.kind} points left`;
-        return { main, asc, over, free: pointsOf(over, set.kind), why, levelHelps: false };
+        // A set with no points yet at this level has nothing to free: the why says where they come from.
+        return { main, asc, over, free: set.max === 0 ? "" : pointsOf(over, set.kind), why: shortWhy(set), levelHelps: false };
       }
     }
     return { main, asc, over: Math.max(overMain, overAsc, 0), free, why, levelHelps };
+  });
+
+  // The footer says "Not enough points": tell the chart, so a refused click flashes this line
+  // instead of stacking a message over the tooltip (#562).
+  const saysShort = $derived(!(n.ascendancy && !availableTo(n, app.asc)) && !isRoot && !!p && !on && p.reachable && !!cost && cost.over > 0);
+  $effect(() => {
+    if (!saysShort) return;
+    app.tipShort = id;
+    return () => {
+      if (app.tipShort === id) app.tipShort = null;
+    };
+  });
+  // Each refused click washes the footer in rose for a moment: the reason is already there.
+  let flashing = $state(false);
+  let flashSeen = app.shortFlash;
+  $effect(() => {
+    const tick = app.shortFlash;
+    if (tick === flashSeen) return;
+    flashSeen = tick;
+    flashing = false;
+    requestAnimationFrame(() => (flashing = true));
+    const t = setTimeout(() => (flashing = false), 300);
+    return () => clearTimeout(t);
   });
 
   // What the click would change, as Path of Building's own node tooltips list it: every stat in
@@ -485,7 +508,7 @@
       <span class="meta">A{"AEIOU".includes(n.ascendancy[0]) ? "n" : ""} {n.ascendancy} passive{cls ? ` (${cls})` : ""}. To take it, choose {cls && cls !== app.view?.build.class ? `${cls} as your class, then ${n.ascendancy}` : n.ascendancy} as your ascendancy.</span>
     </footer>
   {:else if !isRoot && p}
-    <footer>
+    <footer class:refused={flashing && saysShort}>
       {#if on}
         <span class="rose">Click to remove</span>
         <!-- The count of passives taken out with it is said once: here only where no section above says it. -->
@@ -495,7 +518,7 @@
       {:else if p.reachable && cost && cost.over > 0}
         <span class="rose">Not enough points</span>
         <span class="meta">
-          Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it: {cost.why}.
+          {#if cost.free}Free {cost.free}{cost.levelHelps ? ", or raise your level," : ""} to take it: {cost.why}.{:else}{cost.why[0].toUpperCase()}{cost.why.slice(1)}.{/if}
         </span>
         {#if p.notInSets}
           <!-- The weapon set's own points may be free: say which points this takes (#555). -->
@@ -590,6 +613,9 @@
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
     margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); font-size: var(--t-sm);
   }
+  /* A refused click: a brief rose wash over the footer that already says why (#562). */
+  footer.refused { background: var(--rose-wash); box-shadow: 0 0 0 4px var(--rose-wash); border-radius: 3px; }
+  footer { transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
   .meta { color: var(--ink-2); }
   .power { margin: 8px 0 0; font-weight: 600; color: var(--gold); font-size: var(--t-sm); }
   .power.loss { color: var(--rose); }
