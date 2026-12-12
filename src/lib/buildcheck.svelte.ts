@@ -44,7 +44,7 @@ const gemName = (id: string) => app.gemById.get(id)?.name ?? id;
  *  are, not a fault. */
 function spiritInUse(v: NonNullable<typeof app.view>): { total: number; reserved: number } {
   const sets = v.spiritSets;
-  return sets ? sets[v.build.gear.weaponSet === 1 ? 1 : 0] : { total: v.calc.stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
+  return sets?.[v.build.gear.weaponSet ?? 0] ?? sets?.[0] ?? { total: v.calc.stats.Spirit?.value ?? 0, reserved: v.spiritReserved };
 }
 
 function goSkill(id: number) {
@@ -60,7 +60,8 @@ export function findings(): Finding[] {
   const stats = v.calc.stats;
   const groups = v.build.skills.groups;
   const gear = v.build.gear;
-  const weapon: Slot = gear.weaponSet === 1 ? "Weapon2" : "Weapon";
+  const weapon: Slot = (["Weapon", "Weapon2", "Weapon3"] as const)[gear.weaponSet] ?? "Weapon";
+  const offhand: Slot = (["Offhand", "Offhand2", "Offhand3"] as const)[gear.weaponSet] ?? "Offhand";
 
   // Problems: things that don't work as they are.
   const attrs = [stats.Str?.value ?? 0, stats.Dex?.value ?? 0, stats.Int?.value ?? 0];
@@ -86,7 +87,7 @@ export function findings(): Finding[] {
   });
   // The third ring slot is expected filled only while a passive opens it.
   const worn: Slot[] = v.ring3Open ? [...WORN, "Ring3"] : WORN;
-  for (const slot of [weapon, gear.weaponSet === 1 ? "Offhand2" : "Offhand", ...worn] as Slot[]) {
+  for (const slot of [weapon, offhand, ...worn] as Slot[]) {
     const id = gear.slots[slot];
     const unmet = id === undefined ? undefined : v.calc.unmet[id];
     if (id === undefined || !unmet?.length) continue;

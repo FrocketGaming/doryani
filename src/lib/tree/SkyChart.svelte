@@ -4,10 +4,11 @@
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { glossary } from "../glossary.svelte";
-  import { api, availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
+  import { api, availableTo, hiddenByChoice, nodeView, type AllocMode, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
   import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
+  import { SET3_KEPT } from "../weaponSets";
   import { TreeArt } from "../art";
 
   let host: HTMLDivElement;
@@ -80,12 +81,12 @@
   const C = {
     ink: "#ececee", ink2: "#b9b9c0", ink3: "#93939c", rule: "#232327",
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
-    set1: "#b48cf2", set2: "#3fcab4", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a",
+    set1: "#b48cf2", set2: "#3fcab4", set3: "#7fe07a", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#9ee6f0",
   };
   /** Color of your allocated passive by set (main tree gold, weapon sets their own). */
-  const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : C.gold);
+  const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : set === 3 ? C.set3 : C.gold);
   /** Color of the compared build's passive by its set. */
-  const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : C.theirs);
+  const theirColor = (set: number | undefined) => (set === 1 ? C.theirsSet1 : set === 2 ? C.theirsSet2 : set === 3 ? C.theirsSet3 : C.theirs);
   /** Path of Building's attribute colors (Data/Global.lua: STRENGTH, DEXTERITY and INTELLIGENCE are
    *  its Marauder, Ranger and Witch colors), for a taken attribute passive by the stat picked for
    *  it (#614). */
@@ -345,7 +346,7 @@
     const theirSet = app.treeDiff?.theirSet;
     const mySet = app.weaponSetOf;
     // A connection takes the set of whichever end is a weapon-set passive.
-    const segSet = (m: Map<number, 1 | 2> | undefined, s: Seg) => m?.get(s.a) ?? m?.get(s.b) ?? 0;
+    const segSet = (m: Map<number, 1 | 2 | 3> | undefined, s: Seg) => m?.get(s.a) ?? m?.get(s.b) ?? 0;
     const trace = new Set(app.trace);
     const traceOut = new Set(app.traceOut);
     // "Get more" open on a stat line, or PoB's power heat map: passives that would add to the
@@ -420,8 +421,8 @@
     // Connections, batched by state. While tracing, everything but the figure recedes.
     const base = new Path2D(), amber = new Path2D(), rose = new Path2D();
     // Yours by set (main, I, II) and theirs by set, so each weapon set reads as its own path.
-    const mine = [new Path2D(), new Path2D(), new Path2D()];
-    const other = [new Path2D(), new Path2D(), new Path2D()];
+    const mine = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const other = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     const faint = new Path2D();
     for (const s of segs) {
       const aIn = alloc.has(s.a), bIn = alloc.has(s.b);
@@ -444,7 +445,14 @@
     ctx.strokeStyle = "rgba(147,147,156,0.15)";
     ctx.stroke(faint);
     ctx.lineWidth = lw * 2.2;
-    other.forEach((p, i) => { ctx.strokeStyle = theirColor(i); ctx.stroke(p); });
+    // The compared build's weapon-set connections are dashed, so whose they are doesn't rest on
+    // color alone.
+    other.forEach((p, i) => {
+      ctx.strokeStyle = theirColor(i);
+      ctx.setLineDash(i > 0 ? [4, 3] : []);
+      ctx.stroke(p);
+    });
+    ctx.setLineDash([]);
     ctx.lineWidth = lw * 2.6;
     mine.forEach((p, i) => { ctx.strokeStyle = mineColor(i); ctx.stroke(p); });
     ctx.globalAlpha = 1;
@@ -1173,14 +1181,15 @@
   }
   function onWheel(e: WheelEvent) {
     e.preventDefault();
-    // Alt + wheel steps the allocation mode (main tree, weapon set I, weapon set II), as in PoB.
+    // Alt + wheel steps the allocation mode (main tree, weapon set I, II, and III where the build
+    // has it), as in PoB.
     if (e.altKey) {
       // Alt went down to switch where clicks allocate, not to read a tooltip: the pin its press made
       // goes, so the next click is a click on the tree again. Alt pins only as it goes down, so
       // holding it on through more turns of the wheel doesn't pin again.
       unpin();
-      const next = Math.max(0, Math.min(2, app.allocMode + (e.deltaY < 0 ? 1 : -1)));
-      app.setAllocMode(next as 0 | 1 | 2);
+      const next = Math.max(0, Math.min(app.weaponSets, app.allocMode + (e.deltaY < 0 ? 1 : -1)));
+      app.setAllocMode(next as AllocMode);
       return;
     }
     const r = canvas.getBoundingClientRect();
@@ -1315,10 +1324,13 @@
   {/if}
 
   <!-- The chart's controls: where clicks allocate, and the graticule. -->
-  <div class="ctl" bind:this={ctl}>
+  <div class="ctl" class:kept={app.set3Kept} bind:this={ctl}>
+    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a note. -->
+    {#if app.set3Kept}<p class="kept-note">{SET3_KEPT}</p>{/if}
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
-      {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }] as o}
-        <button role="radio" aria-checked={app.allocMode === o.m} class="mode m{o.m}" class:on={app.allocMode === o.m} onclick={() => app.setAllocMode(o.m as 0 | 1 | 2)}>{o.label}</button>
+      {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }, { m: 3, label: "Set III" }].slice(0, app.set3Kept ? 4 : app.weaponSets + 1) as o}
+        {@const idle = o.m > app.weaponSets}
+        <button role="radio" aria-checked={app.allocMode === o.m} aria-disabled={idle || undefined} class="mode m{o.m}" class:idle class:on={app.allocMode === o.m} title={idle ? SET3_KEPT : undefined} onclick={() => { if (!idle) app.setAllocMode(o.m as AllocMode); }}>{o.label}</button>
       {/each}
     </div>
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
@@ -1355,9 +1367,15 @@
     transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
   }
   .mode:hover { color: var(--ink); }
+  /* Set III with no passive giving it: shown, not usable. */
+  .mode.idle, .mode.idle:hover { color: var(--ink-3); cursor: not-allowed; }
+  .mode.idle:not(:focus-visible) { outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
+  .ctl.kept { flex-wrap: wrap; max-width: 330px; }
+  .kept-note { flex-basis: 100%; margin: 2px 4px 4px; color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; text-wrap: pretty; }
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
   .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
   .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }
+  .mode.on.m3 { background: color-mix(in srgb, var(--set3) 20%, transparent); color: var(--set3); }
 
   .zoom {
     position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px;

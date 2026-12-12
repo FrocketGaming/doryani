@@ -22,8 +22,12 @@ pub struct Points {
     pub max_ascendancy: u32,
     /// The passive points at level 100, the most raising the level can give.
     pub cap_main: u32,
-    /// Weapon-set passives in set I and set II, and how many a set can have.
-    pub weapon_set: [u32; 2],
+    /// Weapon-set passives in sets I, II and III, how many sets the build can use (two, or three
+    /// while a passive gives one), whether set III holds passives or items no passive gives it
+    /// (kept, not used), and how many passives a set can have.
+    pub weapon_set: [u32; crate::build::WEAPON_SETS],
+    pub weapon_sets: usize,
+    pub set3_kept: bool,
     pub max_weapon_set: u32,
 }
 
@@ -61,7 +65,7 @@ pub struct BuildView {
     pub build: Build,
     /// Whether the off hand of weapon set I and II can hold anything: not beside a two-handed
     /// weapon, unless a passive lets it (Giant's Blood).
-    pub offhand_open: [bool; 2],
+    pub offhand_open: [bool; 3],
     /// Whether a passive opens the third ring slot (Ring 3), so the Items tab shows it.
     pub ring3_open: bool,
     /// The charm slots the character's gear and passives give, as the game counts them (up to
@@ -85,7 +89,7 @@ pub struct BuildView {
     /// Spirit and what is reserved of it in weapon set I and in set II, from PoB: the sets'
     /// weapons can give different spirit, and a skill tied to one set reserves only there.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub spirit_sets: Option<[crate::pob::SpiritSet; 2]>,
+    pub spirit_sets: Option<Vec<crate::pob::SpiritSet>>,
     /// How many skills may hold a copy of the same Lineage support, from PoB (1 unless something
     /// allows more). None without PoB's engine.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -289,7 +293,7 @@ impl<'a> Session<'a> {
         let history = self.histories.get(&self.index.active);
         let undo_what = history.and_then(|h| h.undo.last()).map(|s| s.what);
         let redo_what = history.and_then(|h| h.redo.last()).map(|s| s.what);
-        let offhand_open = [crate::items::Slot::Weapon, crate::items::Slot::Weapon2].map(|w| self.build.gear.offhand_open(self.items, w, self.build.hands(self.tree, w.weapon_set().unwrap_or(0))));
+        let offhand_open = [crate::items::Slot::Weapon, crate::items::Slot::Weapon2, crate::items::Slot::Weapon3].map(|w| self.build.gear.offhand_open(self.items, w, self.build.hands(self.tree, w.weapon_set().unwrap_or(0))));
         BuildView {
             build,
             offhand_open,
@@ -306,6 +310,8 @@ impl<'a> Session<'a> {
                 max_ascendancy: MAX_ASCENDANCY_POINTS,
                 cap_main: self.build.cap_main(),
                 weapon_set: self.build.weapon_set_used(),
+                weapon_sets: self.build.weapon_set_count(self.tree),
+                set3_kept: self.build.set3_kept(self.tree),
                 max_weapon_set: self.build.weapon_set_limit(),
             },
             stats: summarize(self.tree, Some(self.items), &self.build),

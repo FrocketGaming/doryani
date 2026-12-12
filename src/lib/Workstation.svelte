@@ -12,6 +12,7 @@
   import GemIcon from "./skills/GemIcon.svelte";
   import { gemTip, showGemTip, hideGemTip } from "./skills/gemtext.svelte";
   import type { GemDef } from "./api";
+  import { setsLabel } from "./weaponSets";
 
   /** Sockets a skill has for supports and socketed skills. */
   const SOCKETS = 5;
@@ -128,8 +129,8 @@
   /** Short enough to sit beside the skill's name: 137,303 as 137.3K. */
   const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-  /** "Set I" or "Set II" for a skill used with one weapon set only. */
-  const setOnly = (v: GroupView | undefined) => (v?.sets && v.sets.set1 !== v.sets.set2 ? (v.sets.set1 ? "Set I" : "Set II") : "");
+  /** "Set I" or "Sets I and III" for a skill not used with every weapon set. */
+  const setOnly = (v: GroupView | undefined) => setsLabel(v?.sets, app.weaponSets);
 
   function openSkill(id: number) {
     hideGemTip();
@@ -167,12 +168,15 @@
       <GearFrame
         {gear}
         {names}
-        set={gear?.weaponSet ?? 0}
+        set={app.gearSet}
         room={app.view}
+        sets={app.weaponSets}
+        kept={app.set3Kept}
+        open={app.view?.offhandOpen}
         traced={app.traceSlots}
         unmet={app.view?.calc.unmet ?? {}}
         sockets={app.showSockets}
-        onset={(s) => app.itemOp(api.setWeaponSet(s))}
+        onset={(s) => app.pickWeaponSet(s)}
         onpick={openSlot}
         onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
         onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: slotIdleNote(h.spec.slot, app.view) } : h)}

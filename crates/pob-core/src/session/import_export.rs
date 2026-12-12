@@ -24,7 +24,7 @@ impl<'a> Session<'a> {
             "items": items,
             "skills": group_views(self.gems, &b.skills),
             "mainSkill": main,
-            "points": { "main": points, "ascendancy": ascendancy },
+            "points": { "main": points, "ascendancy": ascendancy, "weaponSets": b.weapon_set_count(tree) },
             "ring3Open": b.ring3_open(tree),
             "charmSlots": b.charm_slots(tree),
             "charmLimit": b.charm_limit(tree),

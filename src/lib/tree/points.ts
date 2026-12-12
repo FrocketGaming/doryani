@@ -6,9 +6,10 @@ const NOT_IN_SETS: NodeKind[] = ["keystone", "jewelSocket", "classStart", "ascen
 
 /** How a click that adds `add` (into weapon set `set`, 0 for the main tree) and removes `remove`
  *  would move each points meter, counted as Path of Building counts points: a choice node's
- *  options are free, ascendancy passives have their own points, and a passive in set I pairs with
- *  one in set II for a single passive point (upstream Build.lua: PointsUsed - min(set I, set II)),
- *  so taking out a set passive can free a set point and no passive point. A path added into a set
+ *  options are free, ascendancy passives have their own points, and one passive point buys a
+ *  passive in each weapon set, so the sets cost what the largest uses (upstream Build.lua:
+ *  PointsUsed - (sum of the sets - the largest)): taking out a set passive can free a set point
+ *  and no passive point. A path added into a set
  *  leaves on the main tree what can't join one (jewel sockets, keystones, ascendancy passives:
  *  pob-core's `Build::set_eligible`), and set passives it runs through (`promote`) join the main
  *  tree (#433). */
@@ -22,15 +23,18 @@ export function pointsDelta(add: readonly number[], remove: readonly number[], s
     return !!n && !n.ascendancy && !NOT_IN_SETS.includes(n.kind);
   };
   const joining = (s: number) => (set === s ? add.filter(eligible).length : 0);
-  const set1 = joining(1) - inSet(remove, 1) - inSet(promote, 1);
-  const set2 = joining(2) - inSet(remove, 2) - inSet(promote, 2);
-  const [w1, w2] = app.view?.points.weaponSet ?? [0, 0];
-  const paired = Math.min(w1 + set1, w2 + set2) - Math.min(w1, w2);
+  const delta = (s: number) => joining(s) - inSet(remove, s) - inSet(promote, s);
+  const [set1, set2, set3] = [delta(1), delta(2), delta(3)];
+  const was = app.view?.points.weaponSet ?? [0, 0, 0];
+  const now = [was[0] + set1, was[1] + set2, (was[2] ?? 0) + set3];
+  const shared = (w: number[]) => w.reduce((a, b) => a + b, 0) - Math.max(...w);
+  const paired = shared(now) - shared(was);
   return {
     main: count(add, false) - count(remove, false) - paired,
     asc: count(add, true) - count(remove, true),
     set1,
     set2,
+    set3,
   };
 }
 

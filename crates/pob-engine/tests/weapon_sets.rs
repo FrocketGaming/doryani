@@ -60,7 +60,7 @@ fn a_skill_uses_the_weapon_set_it_is_tied_to() {
 
     // For both sets: it follows the weapon swap.
     let v = view(&engine, &mut s);
-    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "locked": false, "forcedBoth": false }));
+    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false }));
     let with_weak = dps(&v);
     s.call("set_weapon_set", &json!({ "set": 1 })).unwrap();
     let with_strong = dps(&view(&engine, &mut s));
@@ -138,4 +138,44 @@ fn spirit_is_reported_for_each_weapon_set() {
         }
     }
     assert!(moved, "no skill tried could be tied to one set");
+}
+
+/// The Master at Arms's Manifold Master gives a third weapon set: a skill tied to it is worked
+/// out with set III's weapon whichever set is switched on, and spirit is reported for set III.
+#[test]
+fn a_skill_tied_to_set_three_uses_its_weapon() {
+    let Some(engine) = engine() else { return };
+    let mut s = session();
+    s.call("set_meta", &json!({ "name": "Sets", "level": 100 })).unwrap();
+    s.call("set_class", &json!({ "class": "Duelist", "ascendancy": "Master at Arms" })).unwrap();
+    let manifold = s.tree.data.nodes.iter().find(|n| n.name == "Manifold Master").expect("Manifold Master").id;
+    s.call("toggle_node", &json!({ "node": manifold })).unwrap();
+    assert_eq!(s.build.weapon_set_count(s.tree), 3);
+    let (weak, strong) = bases(&s, "Two Hand Mace");
+    equip(&mut s, &weak, "Weapon");
+    equip(&mut s, &strong, "Weapon3");
+    let gem = s
+        .gems
+        .data
+        .gems
+        .iter()
+        .find(|g| g.calculated && !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
+        .expect("a mace attack")
+        .id
+        .clone();
+    let added: Value = serde_json::from_str(&s.call("add_skill", &json!({ "gem": gem })).unwrap().json).unwrap();
+    let group = added["view"]["build"]["skills"]["groups"][0]["id"].as_u64().unwrap();
+
+    let with_weak = dps(&view(&engine, &mut s));
+    s.call("set_weapon_set", &json!({ "set": 2 })).unwrap();
+    let v = view(&engine, &mut s);
+    let with_strong = dps(&v);
+    assert!(with_weak > 0.0 && with_strong > with_weak * 1.2, "set I {with_weak}, set III {with_strong}");
+    assert_eq!(v["spiritSets"].as_array().map(Vec::len), Some(3), "spirit for each of three sets");
+
+    s.call("set_skill_sets", &json!({ "group": group, "set1": false, "set2": false, "set3": true })).unwrap();
+    s.call("set_weapon_set", &json!({ "set": 0 })).unwrap();
+    let v = view(&engine, &mut s);
+    assert_eq!(v["skills"][0]["sets"]["set3"], true);
+    assert!((dps(&v) - with_strong).abs() <= with_strong * 1e-9, "set I on: {} vs {with_strong}", dps(&v));
 }

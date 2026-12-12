@@ -212,7 +212,7 @@ impl<'a> Session<'a> {
                 changed(self)
             }
             "toggle_node" => {
-                // `set`: allocate on the main tree (0, the default) or in weapon set I (1) or II (2).
+                // `set`: allocate on the main tree (0, the default) or in weapon set I (1), II (2) or III (3, with a passive that gives it).
                 // `attribute`: Str/Dex/Int (option index) for the attribute passives the click allocates.
                 let set = arg::<Option<u8>>(args, "set")?.unwrap_or(0);
                 let node: NodeId = arg(args, "node")?;

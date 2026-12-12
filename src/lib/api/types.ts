@@ -72,7 +72,7 @@ export interface TreeData {
 }
 
 export type Slot =
-  | "Weapon" | "Offhand" | "Weapon2" | "Offhand2" | "Helmet" | "BodyArmour" | "Gloves"
+  | "Weapon" | "Offhand" | "Weapon2" | "Offhand2" | "Weapon3" | "Offhand3" | "Helmet" | "BodyArmour" | "Gloves"
   | "Boots" | "Amulet" | "Ring1" | "Ring2" | "Ring3" | "Belt"
   | "LifeFlask" | "ManaFlask" | "Charm1" | "Charm2" | "Charm3" | "Charm4" | "Charm5" | "Charm6";
 export type Rarity = "Normal" | "Magic" | "Rare" | "Unique";
@@ -221,6 +221,8 @@ export interface GroupView {
 export interface SkillSets {
   set1: boolean;
   set2: boolean;
+  /** Weapon set III, which the Master at Arms's Manifold Master gives. */
+  set3: boolean;
   /** Granted by a weapon: it belongs to that weapon's set. */
   locked: boolean;
   /** Reserves in both sets whatever is chosen. */
@@ -243,8 +245,8 @@ export interface Build {
   martyrPoint?: boolean;
   treeVersion: string;
   mainGroup?: number;
-  /** Weapon-set passives: set I, set II (absent when there are none). */
-  weaponSetNodes?: [number[], number[]];
+  /** Weapon-set passives: set I, set II, set III (absent when there are none). */
+  weaponSetNodes?: number[][];
 }
 
 /** Someone else's build loaded to compare against (never saved or changed). */
@@ -256,8 +258,8 @@ export interface PeekedBuild {
   ascendancy: string | null;
   treeVersion: string;
   allocated: number[];
-  /** Weapon-set passives: set I, set II. */
-  weaponSetNodes?: [number[], number[]];
+  /** Weapon-set passives: set I, set II, set III. */
+  weaponSetNodes?: number[][];
 }
 
 export interface VersusView {
@@ -265,7 +267,7 @@ export interface VersusView {
   items: Record<string, ItemView>;
   skills: GroupView[];
   mainSkill: number | null;
-  points: { main: number; ascendancy: number };
+  points: { main: number; ascendancy: number; weaponSets: number };
   /** Whether a passive opens their third ring slot (Ring 3). */
   ring3Open: boolean;
   /** Their charm slots, as the game counts them (up to six), and how many charms Path of Building counts (up to three). */
@@ -345,7 +347,7 @@ export interface LoadoutsView {
 export interface BuildView {
   build: Build;
   /** Whether the off hand of weapon set I and II can hold anything (not beside a two-handed weapon, unless a passive lets it). */
-  offhandOpen: [boolean, boolean];
+  offhandOpen: boolean[];
   /** Whether a passive opens the third ring slot (Ring 3). */
   ring3Open: boolean;
   /** The charm slots the gear and passives give, as the game counts them (up to six), and how many charms Path of Building counts (up to three). */
@@ -361,8 +363,12 @@ export interface BuildView {
     maxAscendancy: number;
     /** The passive points at level 100, the most raising the level can give. */
     capMain: number;
-    /** Weapon-set passives in set I and set II, and how many a set can have. */
-    weaponSet: [number, number];
+    /** Weapon-set passives in sets I, II and III, and how many a set can have. */
+    weaponSet: [number, number, number];
+    /** How many weapon sets the build can use: 2, or 3 while a passive gives one (Manifold Master). */
+    weaponSets: number;
+    /** Set III holds passives or items while no passive gives it: kept, but not used. */
+    set3Kept: boolean;
     maxWeaponSet: number;
   };
   stats: StatGroup[];
@@ -373,8 +379,9 @@ export interface BuildView {
    *  that color in an enabled skill. */
   supportReq: [number, number, number];
   spiritReserved: number;
-  /** Spirit and what is reserved of it in weapon set I and in set II (with PoB's engine). */
-  spiritSets?: [{ total: number; reserved: number }, { total: number; reserved: number }];
+  /** Spirit and what is reserved of it in each weapon set, I, II (and III where the build has
+   *  it), with PoB's engine. */
+  spiritSets?: { total: number; reserved: number }[];
   /** How many skills may hold a copy of the same Lineage support (with PoB's engine). */
   lineageLimit?: number;
   damage: DamageOutput[];
@@ -468,7 +475,7 @@ export interface Preview {
 export type Regroup = Pick<Preview, "mainGroup" | "bring" | "mainBring" | "mainSkill">;
 
 /** Where clicks allocate passives: 0 = main tree, 1 or 2 = weapon set I or II. */
-export type AllocMode = 0 | 1 | 2;
+export type AllocMode = 0 | 1 | 2 | 3;
 
 /** A passive you could take that grants a stat line ("Get more" on the stat index). */
 export interface MoreCandidate {

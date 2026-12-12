@@ -12,6 +12,7 @@ export function spareJewels(gear: Gear, isJewel: (id: number) => boolean, itemSo
  *  sockets are named after it ("Gloves Jewel Socket 1"). The same names as pob-core's `pob_slot`. */
 const POB_SLOT: Partial<Record<Slot, string>> = {
   Weapon: "Weapon 1", Offhand: "Weapon 2", Weapon2: "Weapon 1 Swap", Offhand2: "Weapon 2 Swap",
+  Weapon3: "Weapon 1 Set 3", Offhand3: "Weapon 2 Set 3",
   Helmet: "Helmet", BodyArmour: "Body Armour", Gloves: "Gloves", Boots: "Boots", Amulet: "Amulet",
   Ring1: "Ring 1", Ring2: "Ring 2", Ring3: "Ring 3", Belt: "Belt",
 };
@@ -68,6 +69,7 @@ export function itemSocketList(gear: Gear): { name: string; item: number | null 
 /** What a player calls the item in each slot, and whether the word is plural ("the gloves you wear have"). */
 const SLOT_NOUN: Partial<Record<Slot, [string, boolean]>> = {
   Weapon: ["weapon", false], Offhand: ["offhand", false], Weapon2: ["weapon", false], Offhand2: ["offhand", false],
+  Weapon3: ["weapon", false], Offhand3: ["offhand", false],
   Helmet: ["helmet", false], BodyArmour: ["body armour", false], Gloves: ["gloves", true], Boots: ["boots", true],
   Amulet: ["amulet", false], Ring1: ["ring", false], Ring2: ["ring", false], Ring3: ["third ring", false], Belt: ["belt", false],
 };
@@ -82,10 +84,10 @@ export function idleReason(gear: Gear, name: string, jewel: number, ring3Open = 
   if (!at) return `Doryani has no ${name.replace(/ Jewel Socket \d+$/, "")} slot, so it does nothing`;
   if (at.slot === "Ring3" && !ring3Open) return "no passive opens the third ring slot, so it does nothing";
   const worn = gear.slots[at.slot];
-  const set = at.slot === "Weapon" || at.slot === "Offhand" ? 0 : at.slot === "Weapon2" || at.slot === "Offhand2" ? 1 : null;
+  const set = at.slot === "Weapon" || at.slot === "Offhand" ? 0 : at.slot === "Weapon2" || at.slot === "Offhand2" ? 1 : at.slot === "Weapon3" || at.slot === "Offhand3" ? 2 : null;
   const [noun, plural] = SLOT_NOUN[at.slot] ?? ["item", false];
   if (worn === undefined) return `no ${noun} ${plural ? "are" : "is"} worn, so it does nothing`;
-  if (set !== null && set !== gear.weaponSet) return `weapon set ${set === 0 ? "I" : "II"} isn't in use, so it does nothing`;
+  if (set !== null && set !== gear.weaponSet) return `weapon set ${["I", "II", "III"][set]} isn't in use, so it does nothing`;
   const has = gear.items[worn]?.jewelSockets ?? 0;
   if (has < at.n) {
     const sockets = has === 0 ? "no jewel socket" : `only ${has} jewel socket${has === 1 ? "" : "s"}`;

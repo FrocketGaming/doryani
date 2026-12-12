@@ -173,13 +173,15 @@ impl<'a> Session<'a> {
     /// Moves an off-hand item that can't be held with its weapon to "not equipped": a save from
     /// before a rule, or a passive given back that was what allowed it (Giant's Blood).
     fn settle_hands(&mut self) {
-        for w in [Slot::Weapon, Slot::Weapon2] {
+        for w in [Slot::Weapon, Slot::Weapon2, Slot::Weapon3] {
             let hands = self.build.hands(self.tree, w.weapon_set().unwrap_or(0));
             self.build.gear.resolve_hands(self.items, w, hands);
         }
     }
 
     pub(super) fn touch(&mut self) {
+        // A loadout or import can leave set III in use with no passive giving it.
+        self.build.fit_weapon_set(self.tree);
         self.settle_hands();
         self.build.gear.prune_active();
         let t = self.index.tick();

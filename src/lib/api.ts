@@ -106,8 +106,8 @@ export const api = {
   /** `active`: which of the group's skills is main (0 = its own, 1… = socketed); omitted: unchanged. */
   setMainGroup: (group: number, active?: number) => call<BuildView>("set_main_group", { group, active: active ?? null }),
   toggleSkill: (group: number) => call<BuildView>("toggle_skill", { group }),
-  /** The weapon sets a skill is used with: set I, set II or both (never neither). */
-  setSkillSets: (group: number, set1: boolean, set2: boolean) => call<BuildView>("set_skill_sets", { group, set1, set2 }),
+  /** The weapon sets a skill is used with: any of sets I, II and III (never none). */
+  setSkillSets: (group: number, set1: boolean, set2: boolean, set3: boolean) => call<BuildView>("set_skill_sets", { group, set1, set2, set3 }),
   setGem: (group: number, support: number | null, level: number, quality: number, socketed: number | null = null) =>
     call<BuildView>("set_gem", { group, support, level, quality, socketed }),
   addSocketed: (group: number, gem: string) => call<BuildView>("add_socketed", { group, gem }),

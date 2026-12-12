@@ -154,7 +154,7 @@ fn single_setup_exports_as_before() {
     b.toggle(&t, notable(&t, &b)).unwrap();
     let xml = export_xml(&b, &t, None);
     assert!(xml.contains(r#"<Tree activeSpec="1">"#) && xml.matches("<Spec ").count() == 1);
-    assert!(xml.contains(r#"<ItemSet id="1" useSecondWeaponSet="false">"#), "no title without loadouts: {xml}");
+    assert!(xml.contains(r#"<ItemSet id="1" weaponSet="1" useSecondWeaponSet="false">"#), "no title without loadouts: {xml}");
     let (b2, _) = import_xml(&xml, &[(pob_bundle::LATEST_TREE, &t)], pob_bundle::LATEST_TREE, &it, &g).unwrap();
     assert!(b2.loadouts.is_empty());
 }

@@ -28,8 +28,8 @@ pub struct TreePart {
     pub allocated: BTreeSet<NodeId>,
     #[serde(default)]
     pub attribute_choices: BTreeMap<NodeId, usize>,
-    #[serde(default)]
-    pub weapon_set_nodes: [BTreeSet<NodeId>; 2],
+    #[serde(default, deserialize_with = "crate::build::weapon_set_nodes_de")]
+    pub weapon_set_nodes: [BTreeSet<NodeId>; crate::build::WEAPON_SETS],
     #[serde(default)]
     pub tree_sockets: BTreeMap<u32, u32>,
     /// The character level this tree is planned for, and whether it follows the tree. None in

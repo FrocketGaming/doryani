@@ -185,14 +185,14 @@
       {#if gameData.status}
         <!-- Desktop app: the label opens the Game data panel, and flags a newer Path of Building. -->
         <button class="ver data" onclick={() => (gameData.open = true)} title="Doryani and game data: versions, and updates">
-          Passive tree {app.view.treeVersion.replace("_", ".")}
-          {#if gameData.status.syncing}<span class="flag">Syncing…</span>
-          {:else if gameData.status.next}<span class="flag">Restart to update</span>
-          {:else if appUpdate.flagged}<span class="flag">Doryani {appUpdate.found?.version} is out</span>
-          {:else if gameData.flagged}<span class="flag">PoB update available</span>{/if}
+          <span class="words">Passive tree</span> {app.view.treeVersion.replace("_", ".")}
+          {#if gameData.status.syncing}<span class="flag" title="Syncing…"><span class="words">Syncing…</span></span>
+          {:else if gameData.status.next}<span class="flag" title="Restart to update"><span class="words">Restart to update</span></span>
+          {:else if appUpdate.flagged}<span class="flag" title="Doryani {appUpdate.found?.version} is out"><span class="words">Doryani {appUpdate.found?.version} is out</span></span>
+          {:else if gameData.flagged}<span class="flag" title="PoB update available"><span class="words">PoB update available</span></span>{/if}
         </button>
       {:else}
-        <span class="ver">Passive tree {app.view.treeVersion.replace("_", ".")}</span>
+        <span class="ver" title="Passive tree {app.view.treeVersion.replace('_', '.')}"><span class="words">Passive tree</span> {app.view.treeVersion.replace("_", ".")}</span>
       {/if}
     {/if}
   </nav>
@@ -273,10 +273,20 @@
   .tabs {
     display: flex; align-items: stretch; gap: 4px; height: 38px; padding: 0 12px;
     background: var(--panel); border-bottom: 1px solid var(--rule);
+    container: tabs / inline-size;
+  }
+  /* With weapon set III's meter, a narrow window keeps the tabs and meters on one line: the
+     tree version's label and its flag's words go, leaving the number and the flag's dot (the
+     button's tooltip and the Game data panel say the rest). */
+  @container tabs (max-width: 1400px) {
+    .tabs:has(:global(.meter.s3)) .ver .words {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
   }
   .tab {
     position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px;
     border: 0; background: none; color: var(--ink-2); font-weight: 600; font-size: var(--t-md); cursor: pointer;
+    white-space: nowrap;
   }
   .tab:hover:not(:disabled) { color: var(--ink); }
   .tab.active { color: var(--ink); }

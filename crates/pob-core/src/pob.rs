@@ -105,8 +105,8 @@ pub fn sets_by_group(result: &Value) -> std::collections::BTreeMap<usize, (Strin
     for r in result["groupSets"].as_array().into_iter().flatten() {
         if let (Some(g), Some(skill)) = (r["group"].as_u64(), r["skill"].as_str()) {
             let on = |k: &str| r[k].as_bool().unwrap_or(false);
-            let sets = crate::skills::SkillSets { set1: on("set1"), set2: on("set2"), locked: on("locked"), forced_both: on("forcedBoth") };
-            if sets.set1 || sets.set2 {
+            let sets = crate::skills::SkillSets { set1: on("set1"), set2: on("set2"), set3: on("set3"), locked: on("locked"), forced_both: on("forcedBoth") };
+            if sets.set1 || sets.set2 || sets.set3 {
                 m.insert((g as usize).saturating_sub(1), (skill.to_owned(), sets));
             }
         }
@@ -122,14 +122,17 @@ pub struct SpiritSet {
     pub reserved: u32,
 }
 
-/// Spirit in weapon set I and II as PoB works each out. None when PoB didn't report both.
-pub fn spirit_sets(result: &Value) -> Option<[SpiritSet; 2]> {
+/// Spirit in each weapon set (I, II, and III where the build has it) as PoB works each out.
+/// None when PoB didn't report at least sets I and II.
+pub fn spirit_sets(result: &Value) -> Option<Vec<SpiritSet>> {
     let one = |v: &Value| {
         let (total, left) = (v["total"].as_f64()?, v["left"].as_f64()?);
         Some(SpiritSet { total: total.round().max(0.0) as u32, reserved: (total - left).round().max(0.0) as u32 })
     };
     let sets = result["spiritSets"].as_array()?;
-    Some([one(sets.first()?)?, one(sets.get(1)?)?])
+    let mut out = vec![one(sets.first()?)?, one(sets.get(1)?)?];
+    out.extend(sets.get(2).and_then(one));
+    Some(out)
 }
 
 /// Mana PoB says each skill group's own skill costs, by group position (0-based, build order),

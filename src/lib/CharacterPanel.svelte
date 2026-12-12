@@ -6,6 +6,7 @@
   import Planner from "./tree/Planner.svelte";
   import Checkup from "./Checkup.svelte";
   import { uncalculatedMain } from "./skills/uncalculated";
+  import { setsLabel } from "./weaponSets";
 
   const GROUPS: { title: string; stats: [string, string][] }[] = [
     { title: "Pools", stats: [["Life", "Life"], ["Mana", "Mana"], ["EnergyShield", "Energy Shield"], ["Spirit", "Spirit"]] },
@@ -23,7 +24,8 @@
   const mainSet = $derived.by(() => {
     const i = app.view?.build.skills.groups.findIndex((g) => g.id === app.view?.mainSkill) ?? -1;
     const s = i < 0 ? undefined : app.view?.skills[i]?.sets;
-    return s && s.set1 !== s.set2 ? ` · Set ${s.set1 ? "I" : "II"}` : "";
+    const label = setsLabel(s, app.weaponSets);
+    return label ? ` · ${label}` : "";
   });
   /** The main skill is switched off on the Skills tab. Path of Building calculates its main skill
    *  whether or not it is enabled, so the figure is still PoB's: what the skill would deal. */

@@ -14,6 +14,10 @@ pub enum Slot {
     /// Weapon set II (weapon swap).
     Weapon2,
     Offhand2,
+    /// Weapon set III, which a passive gives (the Master at Arms's Manifold Master): Path of
+    /// Building's "Weapon 1 Set 3" and "Weapon 2 Set 3".
+    Weapon3,
+    Offhand3,
     Helmet,
     BodyArmour,
     Gloves,
@@ -38,18 +42,19 @@ pub enum Slot {
 }
 
 impl Slot {
-    pub const ALL: [Slot; 21] = [
+    pub const ALL: [Slot; 23] = [
         Slot::Weapon, Slot::Offhand, Slot::Helmet, Slot::BodyArmour, Slot::Gloves,
         Slot::Boots, Slot::Amulet, Slot::Ring1, Slot::Ring2, Slot::Ring3, Slot::Belt,
         Slot::LifeFlask, Slot::ManaFlask, Slot::Charm1, Slot::Charm2, Slot::Charm3, Slot::Charm4, Slot::Charm5, Slot::Charm6,
-        Slot::Weapon2, Slot::Offhand2,
+        Slot::Weapon2, Slot::Offhand2, Slot::Weapon3, Slot::Offhand3,
     ];
 
-    /// Weapon-set II slots only count while set II is active.
+    /// A weapon set's slots only count while that set is active (0 = I, 1 = II, 2 = III).
     pub fn weapon_set(self) -> Option<u8> {
         match self {
             Slot::Weapon | Slot::Offhand => Some(0),
             Slot::Weapon2 | Slot::Offhand2 => Some(1),
+            Slot::Weapon3 | Slot::Offhand3 => Some(2),
             _ => None,
         }
     }
@@ -69,6 +74,8 @@ impl Slot {
             Slot::Offhand => "Offhand",
             Slot::Weapon2 => "Weapon (set II)",
             Slot::Offhand2 => "Offhand (set II)",
+            Slot::Weapon3 => "Weapon (set III)",
+            Slot::Offhand3 => "Offhand (set III)",
             Slot::LifeFlask => "Life Flask",
             Slot::ManaFlask => "Mana Flask",
             Slot::Charm1 => "Charm 1",
@@ -96,8 +103,8 @@ impl Slot {
             Slot::LifeFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Life"),
             Slot::ManaFlask => item_type == "Flask" && base.sub_type.as_deref() == Some("Mana"),
             Slot::Charm1 | Slot::Charm2 | Slot::Charm3 | Slot::Charm4 | Slot::Charm5 | Slot::Charm6 => item_type == "Charm",
-            Slot::Offhand2 => Slot::Offhand.accepts(base),
-            Slot::Weapon2 => Slot::Weapon.accepts(base),
+            Slot::Offhand2 | Slot::Offhand3 => Slot::Offhand.accepts(base),
+            Slot::Weapon2 | Slot::Weapon3 => Slot::Weapon.accepts(base),
             Slot::Helmet => item_type == "Helmet",
             Slot::BodyArmour => item_type == "Body Armour",
             Slot::Gloves => item_type == "Gloves",
@@ -153,7 +160,7 @@ pub struct Gear {
     pub items: BTreeMap<u32, Item>,
     pub slots: BTreeMap<Slot, u32>,
     pub next_id: u32,
-    /// Active weapon set: 0 = I, 1 = II.
+    /// Active weapon set: 0 = I, 1 = II, 2 = III.
     #[serde(default)]
     pub weapon_set: u8,
     /// Jewels in passive tree sockets: socket node id → item id.
@@ -200,11 +207,12 @@ impl Gear {
     pub fn default_slot(&self, items: &Items, item: &Item) -> Option<Slot> {
         let base = items.base(&item.base)?;
         // Ring 3 is only there with the passive that opens it: an item is put there by choice.
-        let mut ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| *s != Slot::Ring3 && s.accepts(base)).collect();
+        // Weapon set III is only there with the passive that gives it: an item goes there by choice.
+        let mut ok: Vec<Slot> = Slot::ALL.into_iter().filter(|s| !matches!(s, Slot::Ring3 | Slot::Weapon3 | Slot::Offhand3) && s.accepts(base)).collect();
         // A sceptre fits either hand. Unasked, it goes where weapons go (upstream's primary slot
         // for it is Weapon 1), not into an off hand a two-handed weapon may be blocking.
         if ok.contains(&Slot::Weapon) {
-            ok.retain(|s| !matches!(s, Slot::Offhand | Slot::Offhand2));
+            ok.retain(|s| !matches!(s, Slot::Offhand | Slot::Offhand2 | Slot::Offhand3));
         }
         ok.iter().copied().find(|s| !self.slots.contains_key(s)).or(ok.first().copied())
     }
@@ -229,6 +237,8 @@ impl Gear {
             Slot::Offhand => Some(Slot::Weapon),
             Slot::Weapon2 => Some(Slot::Offhand2),
             Slot::Offhand2 => Some(Slot::Weapon2),
+            Slot::Weapon3 => Some(Slot::Offhand3),
+            Slot::Offhand3 => Some(Slot::Weapon3),
             _ => None,
         }
     }
@@ -283,7 +293,7 @@ impl Gear {
     /// Check that `base` (of a unique item or not) may go in `slot` given what the other hand holds.
     pub fn check_hands(&self, items: &Items, slot: Slot, base: &ItemBase, unique: bool, hands: Hands) -> Result<(), String> {
         let Some(other) = Self::partner(slot) else { return Ok(()) };
-        if matches!(slot, Slot::Offhand | Slot::Offhand2) {
+        if matches!(slot, Slot::Offhand | Slot::Offhand2 | Slot::Offhand3) {
             let weapon = self.slots.get(&other).and_then(|id| self.base_of(items, *id));
             return Self::hands_ok(weapon, base, unique, hands);
         }
@@ -305,7 +315,7 @@ impl Gear {
     /// After a weapon is equipped, move an offhand it can't be held with to "not equipped".
     /// Returns the unequipped item id.
     pub fn resolve_hands(&mut self, items: &Items, weapon_slot: Slot, hands: Hands) -> Option<u32> {
-        if !matches!(weapon_slot, Slot::Weapon | Slot::Weapon2) {
+        if !matches!(weapon_slot, Slot::Weapon | Slot::Weapon2 | Slot::Weapon3) {
             return None;
         }
         let off_slot = Self::partner(weapon_slot)?;

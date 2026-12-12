@@ -299,13 +299,14 @@
         </button>
       </header>
       <div class="frames">
-        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0, room: me }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0, room: them }] as f (f.side)}
+        {#each [{ side: "mine" as const, label: "Yours", gear: me.build.gear, names: myNames, set: mySet ?? me.build.gear.weaponSet ?? 0, sets: me.points.weaponSets, room: me }, { side: "theirs" as const, label: "Theirs", gear: them.build.gear, names: theirNames, set: theirSet ?? them.build.gear.weaponSet ?? 0, sets: them.points.weaponSets ?? 2, room: them }] as f (f.side)}
           <div class="frame-col" data-side={f.side}>
             <h4 class="label">{f.label}</h4>
             <GearFrame
               gear={f.gear}
               names={f.names}
               set={f.set}
+              sets={f.sets}
               room={f.room}
               whose={f.side === "mine" ? "your" : "their"}
               selected={pinned}

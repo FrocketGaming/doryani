@@ -190,7 +190,7 @@ return function(req)
     local values = {}
     for i, c in ipairs(req.candidates or {}) do
       local temp = {
-        label = "", enabled = true, set1 = main.set1, set2 = main.set2, mainActiveSkill = 1, mainActiveSkillCalcs = 1,
+        label = "", enabled = true, set1 = main.set1, set2 = main.set2, set3 = main.set3, mainActiveSkill = 1, mainActiveSkillCalcs = 1,
         includeInFullDPS = (req.fullDPS and c.own) and true or false,
         gemList = { { skillId = c.skillId, level = c.level or 1, quality = 0, enabled = true, count = 1, enableGlobal1 = true, enableGlobal2 = true } },
       }
