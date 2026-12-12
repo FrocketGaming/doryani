@@ -50,6 +50,7 @@ impl Base {
 pub fn what(cmd: &str) -> &'static str {
     match cmd {
         "toggle_node" | "choose_attribute" => "passive change",
+        "clear_set3" => "clearing weapon set III",
         "apply_plan" => "passive plan",
         "reset_tree" => "tree reset",
         "convert_tree" => "move to another passive tree",

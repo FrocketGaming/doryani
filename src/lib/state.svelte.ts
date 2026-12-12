@@ -427,6 +427,27 @@ class AppState {
     if (!this.viewKeptSet3) void this.itemOp(api.setWeaponSet(set));
   }
 
+  /** The passive that gives weapon set III to this build's ascendancy (the Master at Arms's
+   *  Manifold Master), or null for an ascendancy without one. */
+  set3Giver = $derived(
+    this.tree?.nodes.find((n) => n.stats.some((s) => /^gain an additional weapon set$/i.test(s)) && (!n.ascendancy || n.ascendancy === this.asc)) ?? null,
+  );
+
+  /** Fly the tree to the passive that gives set III, to take it again (#629). */
+  showSet3Giver() {
+    const n = this.set3Giver;
+    if (!n) return;
+    this.tab = "tree";
+    this.focus(n.id);
+  }
+
+  /** Empty a kept weapon set III, its passives and its weapons, in one step to undo (#629). */
+  async clearSet3() {
+    if (!(await this.itemOp(api.clearSet3()))) return;
+    this.viewKeptSet3 = false;
+    this.tell("Cleared weapon set III: its passives are off the tree and its weapons are in Not equipped.", { label: "Undo", run: () => this.undoStep() });
+  }
+
   setAllocMode(mode: AllocMode) {
     mode = Math.min(mode, this.weaponSets) as AllocMode;
     if (mode === this.allocMode) return;

@@ -7,6 +7,7 @@
   import SlotGlyph from "./SlotGlyph.svelte";
   import { FRAME_RATIO, butItDoesNothing, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotIdleNote, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
   import { SET3_KEPT } from "../weaponSets";
+  import Set3KeptNote from "../Set3KeptNote.svelte";
 
   let {
     gear,
@@ -174,7 +175,7 @@
   {/each}
 </div>
 {#if kept && onset}
-  <p class="kept-note">{SET3_KEPT}</p>
+  <div class="kept-note"><Set3KeptNote /></div>
 {/if}
 
 <style>
@@ -191,7 +192,7 @@
   .sets button.on { color: var(--ink); background: var(--panel-3); border-color: var(--ink-3); }
   /* Set III with no passive giving it: there to look at, dashed as an idle slot is. */
   .sets button.idle { border-style: dashed; }
-  .kept-note { margin: 10px 0 0; color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; text-wrap: pretty; }
+  .kept-note { margin: 10px 0 0; }
 
   .slot {
     position: absolute; display: grid; place-items: center; padding: 0;
