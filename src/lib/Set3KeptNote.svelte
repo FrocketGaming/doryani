@@ -1,14 +1,16 @@
 <script lang="ts">
   // The note shown while weapon set III holds passives or items that no passive gives any more:
-  // what that means, and the two ways out as links (#629). Shown by the tree's set switch and
-  // under the gear frame.
+  // what that means, and the two ways out as links (#629). Under the gear frame it is the whole
+  // sentence; beside the tree's set switch it is a short line, so it covers no passives (#630).
   import { app } from "./state.svelte";
+
+  let { short = false }: { short?: boolean } = $props();
 </script>
 
-<p class="note">
-  Set III isn't given by any passive now: its passives and items are kept but not used.
+<p class="note" class:short>
+  {#if short}Set III isn't used: no passive gives it.{:else}Set III isn't given by any passive now: its passives and items are kept but not used.{/if}
   {#if app.set3Giver}<button class="link" onclick={() => app.showSet3Giver()}>Take {app.set3Giver.name} again</button>, or{:else}Take the passive again, or{/if}
-  <button class="link" onclick={() => app.clearSet3()}>clear set III</button>&nbsp;(its passives and its weapons).
+  <button class="link" onclick={() => app.clearSet3()}>clear set III</button>{#if !short}&nbsp;(its passives and its weapons){/if}.
 </p>
 
 <style>

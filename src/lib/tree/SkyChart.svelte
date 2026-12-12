@@ -1348,9 +1348,7 @@
   {/if}
 
   <!-- The chart's controls: where clicks allocate, and the graticule. -->
-  <div class="ctl" class:kept={app.set3Kept} bind:this={ctl}>
-    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a note. -->
-    {#if app.set3Kept}<div class="kept-note"><Set3KeptNote /></div>{/if}
+  <div class="ctl" bind:this={ctl}>
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
       {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }, { m: 3, label: "Set III" }].slice(0, app.set3Kept ? 4 : app.weaponSets + 1) as o}
         {@const idle = o.m > app.weaponSets}
@@ -1360,6 +1358,9 @@
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
       <Grid3x3 size={15} strokeWidth={1.6} />
     </button>
+    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a
+         short note beside it rather than over the tree (#630). -->
+    {#if app.set3Kept}<div class="kept-note"><Set3KeptNote short /></div>{/if}
   </div>
 
   <TreeCompare />
@@ -1394,8 +1395,7 @@
   /* Set III with no passive giving it: shown, not usable. */
   .mode.idle, .mode.idle:hover { color: var(--ink-3); cursor: not-allowed; }
   .mode.idle:not(:focus-visible) { outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
-  .ctl.kept { flex-wrap: wrap; max-width: 330px; }
-  .kept-note { flex-basis: 100%; margin: 2px 4px 4px; }
+  .kept-note { max-width: 280px; margin: 0 4px 0 2px; }
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
   .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
   .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }
