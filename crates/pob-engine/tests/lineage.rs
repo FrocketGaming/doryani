@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 #[test]
 fn the_view_carries_pobs_lineage_limit_and_pob_warns_past_it() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

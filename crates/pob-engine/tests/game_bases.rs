@@ -8,11 +8,11 @@ use serde_json::{Value, json};
 
 fn engine() -> Option<Engine> {
     let up = default_upstream();
-    up.join("src/HeadlessWrapper.lua").exists().then(|| Engine::start(&up).expect("PoB starts"))
+    pob_engine::test_support::has_pob(&up).then(|| Engine::start(&up).expect("PoB starts"))
 }
 
 fn session(path: &str) -> Option<Session<'static>> {
-    let xml = std::fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).ok()?;
+    let xml = pob_engine::test_support::fixture(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).ok()?;
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
     s.call("import_build", &json!({ "code": xml })).unwrap();
     Some(s)

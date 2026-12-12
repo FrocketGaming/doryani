@@ -17,7 +17,7 @@ Paths are shortened:
 | `shell/` | `src-tauri/src/` | The desktop app: commands the frontend invokes, autosave, game data updates |
 | `ui/` | `src/lib/` | The Svelte frontend |
 | `core:name` | `crates/pob-core/tests/name.rs` | A test of the core |
-| `engine:name` | `crates/pob-engine/tests/name.rs` | A test of the engine (needs `../PathOfBuilding-PoE2`; skips itself without it) |
+| `engine:name` | `crates/pob-engine/tests/name.rs` | A test of the engine (needs `../PathOfBuilding-PoE2`; without it, skips itself and prints `SKIPPED`, or fails in CI or with `DORYANI_POB` set: `pob_engine::test_support`) |
 
 Things to know about the columns:
 

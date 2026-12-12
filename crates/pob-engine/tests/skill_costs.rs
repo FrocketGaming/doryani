@@ -8,11 +8,11 @@ use serde_json::{Value, json};
 
 #[test]
 fn every_skill_costs_what_pob_says_when_it_is_the_main_skill() {
-    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");
@@ -51,7 +51,7 @@ fn every_skill_costs_what_pob_says_when_it_is_the_main_skill() {
 #[test]
 fn a_skill_that_costs_per_second_shows_that_cost() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);

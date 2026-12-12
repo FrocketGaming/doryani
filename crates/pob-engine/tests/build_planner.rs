@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 fn a_build_exports_as_a_build_planner_file() {
     let up = default_upstream();
     let xml_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/monk-invoker-tempest-flurry.xml");
-    if !up.join("src/HeadlessWrapper.lua").exists() || !xml_path.exists() {
+    if !pob_engine::test_support::has_pob(&up) || !pob_engine::test_support::present(xml_path.exists(), &xml_path.display().to_string()) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

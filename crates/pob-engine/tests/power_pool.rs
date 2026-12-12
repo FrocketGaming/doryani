@@ -7,11 +7,11 @@ use serde_json::{Value, json};
 #[test]
 fn extra_engines_give_the_same_scores() {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let tree: Value = serde_json::from_str(&std::fs::read_to_string(format!("{manifest}/../../data/tree-0_5.json")).unwrap()).unwrap();
@@ -40,11 +40,11 @@ fn extra_engines_give_the_same_scores() {
 #[test]
 fn extra_engines_give_the_same_skill_scores() {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/sorceress-ice-nova.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/sorceress-ice-nova.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let skills: Value = serde_json::from_str(&std::fs::read_to_string(format!("{manifest}/../../data/skills.json")).unwrap()).unwrap();

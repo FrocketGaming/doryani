@@ -38,7 +38,7 @@ return tostring(n)
 #[test]
 fn loading_a_build_with_attribute_picks_again_holds_no_more() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

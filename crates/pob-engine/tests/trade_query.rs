@@ -6,12 +6,12 @@ use pob_engine::{Engine, default_upstream};
 use serde_json::{Value, json};
 
 fn start() -> Option<(Engine, String, String)> {
-    let xml = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")).ok()?;
+    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")).ok()?;
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return None;
     }
-    let stats = std::fs::read_to_string(up.join("src/Data/TradeSiteStats.lua")).ok()?;
+    let stats = pob_engine::test_support::fixture(up.join("src/Data/TradeSiteStats.lua")).ok()?;
     Some((Engine::start(&up).expect("PoB starts"), xml, stats))
 }
 
@@ -169,7 +169,6 @@ fn slots_it_cannot_weigh_say_so() {
 #[test]
 fn a_mod_level_limits_the_tiers_weighed() {
     let Some((engine, xml, _)) = start() else {
-        eprintln!("skipped: needs ../PathOfBuilding-PoE2 and parity/builds");
         return;
     };
     let gains = |reply: &Value| -> std::collections::BTreeMap<String, f64> {
@@ -204,7 +203,6 @@ fn a_mod_level_limits_the_tiers_weighed() {
 #[test]
 fn mod_words_limit_the_mods_weighed() {
     let Some((engine, xml, _)) = start() else {
-        eprintln!("skipped: needs ../PathOfBuilding-PoE2 and parity/builds");
         return;
     };
     let gains = |reply: &Value| -> std::collections::BTreeMap<String, (String, f64)> {

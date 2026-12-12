@@ -22,11 +22,11 @@ fn settled(v: Value) -> Value {
 #[test]
 fn the_main_result_and_the_costs_together_are_the_whole_result() {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

@@ -68,14 +68,17 @@ fn local_job<'a>(store: &'a Store, source: &'a Source, upstream: &Path, target: 
     }
 }
 
-/// The local PoB checkout, when it is there and at the commit the built-in data came from.
+/// The local PoB checkout, when it is there and at the commit the built-in data came from; the
+/// test is skipped, and says so, when it isn't (or fails, where it must be: see test_support).
 fn checkout() -> Option<(PathBuf, PobVersion)> {
+    use pob_engine::test_support::{has_pob, present};
     let upstream = pob_engine::default_upstream();
-    if !upstream.join("src/HeadlessWrapper.lua").exists() || !upstream.join(".git").exists() {
+    if !has_pob(&upstream) || !present(upstream.join(".git").exists(), "the Path of Building checkout's git history") {
         return None;
     }
     let version = PobVersion::read(&upstream);
-    include_str!("../../data/pob-upstream.txt").trim().starts_with(&version.commit).then_some((upstream, version))
+    let pinned = include_str!("../../data/pob-upstream.txt").trim();
+    present(pinned.starts_with(&version.commit), &format!("Path of Building at {pinned} (the checkout is at {})", version.commit)).then_some((upstream, version))
 }
 
 /// The whole sync against the local PoB checkout (no network), to the commit the built-in

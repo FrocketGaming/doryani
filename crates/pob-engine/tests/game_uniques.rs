@@ -6,7 +6,7 @@ use pob_engine::{Engine, default_upstream};
 
 fn engine() -> Option<Engine> {
     let up = default_upstream();
-    up.join("src/HeadlessWrapper.lua").exists().then(|| Engine::start(&up).expect("PoB starts"))
+    pob_engine::test_support::has_pob(&up).then(|| Engine::start(&up).expect("PoB starts"))
 }
 
 /// The names data/game-uniques.lua holds: the line after each `[[`.
@@ -66,7 +66,7 @@ fn a_new_unique_reads_with_the_games_values() {
 /// The build's attack with `args` made and put in its weapon slot: PoB's DPS and its reading of the weapon.
 fn attack_with(engine: &Engine, cmd: &str, args: serde_json::Value) -> Option<(f64, String)> {
     use pob_core::session::{Session, leak_game_data};
-    let xml = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/warrior-defences.xml")).ok()?;
+    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/warrior-defences.xml")).ok()?;
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
     s.call("import_build", &serde_json::json!({ "code": xml })).unwrap();
     s.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"));

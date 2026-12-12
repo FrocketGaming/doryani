@@ -7,11 +7,11 @@ use serde_json::json;
 
 #[test]
 fn trying_supports_leaves_the_build_unchanged() {
-    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");
@@ -32,13 +32,11 @@ fn trying_supports_leaves_the_build_unchanged() {
 /// score equals a full calculation of the build with the swap made.
 #[test]
 fn swapping_a_support_matches_the_build_with_the_swap_made() {
-    let Ok(code) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
-        eprintln!("skipped: no parity/builds/sorceress-ice-nova.xml");
+    let Ok(code) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
@@ -75,13 +73,11 @@ fn swapping_a_support_matches_the_build_with_the_swap_made() {
 /// Stormweaver example nothing else needs strength, so PoB's strength requirement is that total.
 #[test]
 fn support_gem_requirements_match_path_of_building() {
-    let Ok(code) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/sorceress-stormweaver-spark.xml")) else {
-        eprintln!("skipped: no examples/sorceress-stormweaver-spark.xml");
+    let Ok(code) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/sorceress-stormweaver-spark.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);

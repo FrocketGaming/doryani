@@ -25,8 +25,7 @@ fn build_xml(config: &str) -> String {
 #[test]
 fn pob_counts_the_custom_modifiers_of_an_exported_build() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let tree = Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();

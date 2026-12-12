@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 fn engine() -> Option<Engine> {
     let up = default_upstream();
-    up.join("src/HeadlessWrapper.lua").exists().then(|| Engine::start(&up).expect("PoB starts"))
+    pob_engine::test_support::has_pob(&up).then(|| Engine::start(&up).expect("PoB starts"))
 }
 
 fn session() -> Session<'static> {
