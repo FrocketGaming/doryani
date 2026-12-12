@@ -430,6 +430,8 @@ export interface ConfigOption {
 export interface Conversion { from: string; to: string; kept: number; dropped: [number, string][]; ascendancyDropped: boolean }
 
 export interface Preview {
+  /** The passive hovered for this preview (set by the app, not the core). */
+  node?: number;
   add: number[];
   remove: number[];
   reachable: boolean;

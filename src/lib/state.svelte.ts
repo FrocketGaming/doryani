@@ -1,7 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { hiddenByChoice, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
+import { hiddenByChoice, textHit, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
@@ -158,6 +158,11 @@ class AppState {
   /** Star under the cursor, and what clicking it would do. */
   hover = $state<number | null>(null);
   preview = $state.raw<Preview | null>(null);
+  /** The passive the tooltip on screen says there aren't enough points for (its "Not enough
+   *  points" footer), so a refused click on it points there rather than at a second message (#562). */
+  tipShort = $state<number | null>(null);
+  /** Counts refused clicks on `tipShort`: each one flashes the tooltip's footer. */
+  shortFlash = $state(0);
   /** Stars traced from the stat index (signature interaction). */
   trace = $state.raw<number[]>([]);
   /** Traced stars that a plan would take out: drawn crossed out in rose, not amber. */
@@ -476,22 +481,29 @@ class AppState {
     return ids;
   });
 
-  matches = $derived.by(() => {
+  /** The search's hits, and for a "choose one" passive found by one of its variants, that
+   *  variant's name (the chart labels the current hit with it). */
+  private searchHits = $derived.by(() => {
     const q = this.search.trim().toLowerCase();
-    if (q.length < 2 || !this.tree) return [] as number[];
+    const variants = new Map<number, string>();
+    if (q.length < 2 || !this.tree) return { ids: [] as number[], variants };
     const asc = this.asc;
+    const picks = this.view?.build.attributeChoices ?? {};
     // Every passive on the chart, the other ascendancies' in the ring around the tree too (#541):
     // your own tree's first, then those, so stepping through reaches yours before the ring.
     // The warband passives the chart keeps out of sight aren't found either.
-    const hidden = hiddenByChoice(this.tree.nodes, this.allocated, this.view?.build.attributeChoices ?? {});
+    const hidden = hiddenByChoice(this.tree.nodes, this.allocated, picks);
     const found = this.tree.nodes
       .filter((n) => this.reachableIds.has(n.id) && !hidden.has(n.id))
       .filter((n) => {
-        const v = nodeView(n, this.who);
-        return v.name.toLowerCase().includes(q) || v.stats.some((s) => s.toLowerCase().includes(q));
+        const hit = textHit(n, this.who, q, picks[n.id]);
+        if (hit?.variant) variants.set(n.id, hit.variant);
+        return hit !== null;
       });
-    return [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id);
+    return { ids: [...found.filter((n) => availableTo(n, asc)), ...found.filter((n) => !availableTo(n, asc))].map((n) => n.id), variants };
   });
+  matches = $derived(this.searchHits.ids);
+  matchVariants = $derived(this.searchHits.variants);
 
   /** What the hovered click (tree) or considered edit (items) would change, per stat template. */
   previewDelta = $derived.by(() => {
@@ -519,7 +531,9 @@ class AppState {
     }
   }
 
-  /** Show an error for four seconds; a newer one starts its own four, not what is left of the last. */
+  /** Show an error for at least four seconds, longer when it takes longer to read (a note's
+   *  reading time: a refused passive click says why in a sentence, #562); a newer one starts its
+   *  own time, not what is left of the last. */
   fail(e: unknown) {
     this.error = e instanceof Error ? e.message : String(e);
     this.timeError();
@@ -527,7 +541,7 @@ class AppState {
   private errorTimer: ReturnType<typeof setTimeout> | undefined;
   private timeError() {
     clearTimeout(this.errorTimer);
-    if (!this.messageHeld.size) this.errorTimer = setTimeout(() => (this.error = null), 4000);
+    if (!this.messageHeld.size) this.errorTimer = setTimeout(() => (this.error = null), Math.max(4000, noticeTime(this.error ?? "", false)));
   }
 
   /** Undo the last change to the open build (Ctrl+Z), or redo the last one undone (Ctrl+Y). */
@@ -573,8 +587,10 @@ class AppState {
       this.preview = null;
       return;
     }
-    const p = await api.preview(id, this.allocMode).catch(() => null);
+    const got = await api.preview(id, this.allocMode).catch(() => null);
     if (seq !== this.hoverSeq) return;
+    // Which passive the preview is for, so a click prices the passive it lands on, not the last one.
+    const p = got && { ...got, node: id };
     if (!p || !this.view?.engine) {
       this.preview = p;
       return;
@@ -705,8 +721,10 @@ class AppState {
       if (hit === undefined) {
         const n = this.byId.get(id);
         const v = n ? nodeView(n, who) : null;
-        // An attribute passive matches on the attribute it could be (Strength, Dexterity…).
-        const text = n && v ? [v.name, ...v.stats, ...(n.options ?? []).flatMap((o) => [o.name, ...o.stats])].join("\n").toLowerCase() : "";
+        // An attribute passive matches on the attribute it could be (Strength, Dexterity…), and a
+        // "choose one" passive on any variant it could become (#573).
+        const could = [...(n?.options ?? []), ...(n?.choices ?? [])].flatMap((o) => [o.name, ...o.stats]);
+        const text = n && v ? [v.name, ...v.stats, ...could].join("\n").toLowerCase() : "";
         hit = terms.some((t) => text.includes(t));
         cache.set(id, hit);
       }

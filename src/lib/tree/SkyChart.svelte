@@ -4,8 +4,9 @@
   import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { glossary } from "../glossary.svelte";
-  import { availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
+  import { api, availableTo, hiddenByChoice, nodeView, type NodeKind, type TreeNode } from "../api";
   import NodeTooltip from "./NodeTooltip.svelte";
+  import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
   import { TreeArt } from "../art";
 
@@ -881,10 +882,12 @@
     const overlaps = (b: number[], p: number[]) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1];
     for (const n of cands) {
       const big = n.kind === "keystone";
-      const name = nodeView(n, app.who).name;
+      const isCur = n.id === current;
+      // The current search hit, found by one of a "choose one" passive's variants, names it (#573).
+      const variant = isCur ? app.matchVariants.get(n.id) : undefined;
+      const name = variant ? `${nodeView(n, app.who).name} · ${variant}` : nodeView(n, app.who).name;
       ctx.font = `italic ${big ? 600 : 450} ${big ? 14 : 12}px ${serif}`;
       const w = ctx.measureText(name).width;
-      const isCur = n.id === current;
       const x = sx(n.x), y = sy(n.y) + edgeR(n) + (isCur ? 19 : 5);
       const box = [x - w / 2 - 3, y - 1, x + w / 2 + 3, y + (big ? 17 : 15)];
       if (!isCur && (placed.some((p) => overlaps(box, p)) || discs.some((d) => d[4] !== n.id && overlaps(box, d)))) continue;
@@ -941,8 +944,60 @@
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   let clicks = 0;
   const isAttribute = (id: number) => (app.byId.get(id)?.options?.length ?? 0) > 0;
+  /** Check `settled` every 40 ms until it gives an answer (not undefined), or give `late` after
+   *  `ms`. */
+  function settle<T>(settled: () => T | undefined, ms: number, late: T): Promise<T> {
+    const end = performance.now() + ms;
+    return new Promise((resolve) => {
+      const step = () => {
+        const v = settled();
+        if (v !== undefined) resolve(v);
+        else if (performance.now() >= end) resolve(late);
+        else setTimeout(step, 40);
+      };
+      step();
+    });
+  }
+  /** Is passive `id`'s tooltip on screen, saying "Not enough points"? */
+  const tipSaysShort = (id: number) => app.tipShort === id && (pin ? pin.id === id : app.hover === id && mouse.inside && !menu);
+  /** A click that would take the hovered passive past a points budget (the tooltip's "Not enough
+   *  points", the meter over): it allocates nothing, so say why at once, in the tooltip's words,
+   *  rather than leave it to the core's refusal (#562). The click is priced by the preview of the
+   *  passive clicked, never another's: a quick click, made before that preview is in, asks for it
+   *  first, so it is refused as a slow one is (and a click the core would allow goes through).
+   *  True when refused. */
+  async function refuseShort(id: number): Promise<boolean> {
+    const n = app.byId.get(id);
+    if (!n) return false;
+    let p = app.preview?.node === id ? app.preview : null;
+    if (!p) {
+      const got = await api.preview(id, app.allocMode).catch(() => null);
+      p = got && { ...got, node: id };
+    }
+    // Out of reach: the tooltip says so, and the click does nothing, as a slow one does.
+    if (p && !p.reachable) return true;
+    if (!p || !p.add.includes(id)) return false;
+    const short = shortfall(p);
+    if (!short.length) return false;
+    // A refused click never ends in silence (#562): it ends in a flash of the tooltip's "Not enough
+    // points" footer, on screen for this passive, or in the message. After a quick click the
+    // tooltip is still on its way, so it gets a moment to come; once the pointer is off this
+    // passive (or on another), no tooltip of it is coming and the message goes up at once.
+    const say = () => app.fail(shortMessage(nodeView(n, app.who).name, short));
+    const shown = await settle(() => (tipSaysShort(id) ? true : app.hover !== id || !mouse.inside ? false : undefined), 800, false);
+    if (!shown) {
+      say();
+      return true;
+    }
+    app.shortFlash++;
+    // The tooltip went before its flash could be read (the pointer moved straight off): say it.
+    const stayed = await settle(() => (tipSaysShort(id) ? undefined : false), 300, true);
+    if (!stayed) say();
+    return true;
+  }
   /** Ask before allocating attribute passive `id`: the pick allocates it. */
-  function askThenTake(id: number, x: number, y: number) {
+  async function askThenTake(id: number, x: number, y: number) {
+    if (await refuseShort(id)) return;
     // The previewed path, when it is this passive's (the preview trails the pointer by a moment).
     const path = app.preview?.add.includes(id) ? app.preview.add : [id];
     // With too few points for it (as the tooltip counts them) there is nothing to ask: the
@@ -1063,12 +1118,13 @@
     const id = drag && !drag.moved ? app.hover : null;
     drag = null;
     // An unreachable star, or another ascendancy's: the tooltip already says why, so a click does nothing.
-    if (id === null || outer.has(id) || app.preview?.reachable === false) return;
+    if (id === null || outer.has(id) || (app.preview?.node === id && app.preview.reachable === false)) return;
     const { x, y } = mouse;
     if (!app.allocated.has(id) && isAttribute(id)) {
-      askThenTake(id, x, y);
+      await askThenTake(id, x, y);
       return;
     }
+    if (!app.allocated.has(id) && (await refuseShort(id))) return;
     const click = ++clicks;
     const before = app.allocated;
     await app.toggle(id);
@@ -1116,7 +1172,7 @@
     }
     if (!n || !n.options?.length || outer.has(n.id)) menu = null;
     else if (app.allocated.has(n.id)) menu = { id: n.id, x, y, nodes: [n.id], take: false };
-    else if (n.id === app.hover && app.preview?.reachable !== false) askThenTake(n.id, x, y);
+    else if (n.id === app.hover && app.preview?.reachable !== false) void askThenTake(n.id, x, y);
     else menu = null;
   }
 

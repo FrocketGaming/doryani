@@ -1,5 +1,5 @@
 import { app } from "../state.svelte";
-import type { NodeKind } from "../api/types";
+import type { NodeKind, Preview } from "../api/types";
 
 /** Passives that stay on the main tree whichever set a click is for. */
 const NOT_IN_SETS: NodeKind[] = ["keystone", "jewelSocket", "classStart", "ascendancyStart"];
@@ -32,4 +32,47 @@ export function pointsDelta(add: readonly number[], remove: readonly number[], s
     set1,
     set2,
   };
+}
+
+/** One kind of points a click is short of: what it adds (`need`), what the build has left of that
+ *  kind (`left`, below 0 when the meter is already over) and the kind's budget (`max`). */
+export type Short = { kind: string; need: number; left: number; max: number };
+
+/** The points a previewed click is short of, kind by kind, as pob-core's `toggle_in` refuses it:
+ *  a kind is short only where the click adds points of it and takes it past its limit. */
+export function shortfall(p: Preview): Short[] {
+  const pts = app.view?.points;
+  if (!pts) return [];
+  const d = pointsDelta(p.add, p.remove, p.set ?? 0, p.promote ?? []);
+  const [w1, w2] = pts.weaponSet;
+  const kinds = [
+    { kind: "passive", need: d.main, used: pts.main, max: pts.maxMain },
+    { kind: "ascendancy", need: d.asc, used: pts.ascendancy, max: pts.maxAscendancy },
+    { kind: "Set I", need: d.set1, used: w1, max: pts.maxWeaponSet },
+    { kind: "Set II", need: d.set2, used: w2, max: pts.maxWeaponSet },
+  ];
+  return kinds.filter((k) => k.need > 0 && k.used + k.need > k.max).map((k) => ({ kind: k.kind, need: k.need, left: k.max - k.used, max: k.max }));
+}
+
+/** "6 passive points", with a no-break space so a wrapped line never ends on a bare number. */
+export const pointsOf = (n: number, kind: string) => `${n} ${kind} point${n === 1 ? "" : "s"}`;
+
+/** Why a click is short of one kind of points, as one clause with the unit once, beside what it
+ *  needs: the tooltip's footer and the refused click's message say it the same way (#562). A
+ *  weapon set with no points at all at this level says they haven't come yet, not that they are
+ *  spent. `unit` names the points where the kind alone would mislead ("main tree"). */
+export function shortWhy(s: Short, unit = s.kind): string {
+  const needs = `it needs ${pointsOf(s.need, unit)}`;
+  if (s.left > 0) return `${needs} and you have only ${s.left} left`;
+  if (s.left < 0) return `${needs} and you are already ${-s.left} over`;
+  if (s.max === 0 && s.kind.startsWith("Set")) return `${needs} and there are none yet at this level: they come from the campaign's passive point quests`;
+  return `${needs} and you have none left`;
+}
+
+/** What a refused click says: which points it is short of, in the words of the tooltip's
+ *  "Not enough points" footer (#562). */
+export function shortMessage(name: string, short: Short[]): string {
+  if (short.length === 1) return `Not enough points to take ${name}: ${shortWhy(short[0])}.`;
+  const each = short.map((s) => `${pointsOf(s.need, s.kind)} (${s.left > 0 ? `${s.left} left` : s.left < 0 ? `already ${-s.left} over` : "none left"})`);
+  return `Not enough points to take ${name}: it needs ${each.slice(0, -1).join(", ")} and ${each.at(-1)}.`;
 }
