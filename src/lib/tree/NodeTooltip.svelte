@@ -370,6 +370,9 @@
       {#if label || n.ascendancy || app.weaponSetOf.get(id)}<span class="label">{label}{#if n.ascendancy}{#if label}&ensp;·&ensp;{/if}{availableTo(n, app.asc) ? (app.asc ?? n.ascendancy) : n.ascendancy}{/if}{#if app.weaponSetOf.get(id)}{#if label || n.ascendancy}&ensp;·&ensp;{/if}<span class="ws s{app.weaponSetOf.get(id)}">Weapon set {SET_NAMES[(app.weaponSetOf.get(id) ?? 1) - 1]}</span>{/if}</span>{/if}
     </div>
   </header>
+  {#if app.set3Kept && app.weaponSets < 3 && app.weaponSetOf.get(id) === 3}
+    <p class="kept">Not used: no passive gives weapon set III now, so this passive counts for nothing until one does. It still costs its points.</p>
+  {/if}
 
   {#if v.stats.length}
     <ul>
@@ -588,6 +591,7 @@
   h3.on { color: var(--gold); }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; color: var(--ink); }
   .hint { margin: 8px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
+  .kept { margin: -3px 0 9px; color: var(--ink-2); font-size: var(--t-sm); }
   .choices { margin-top: 8px; display: grid; gap: 8px; }
   .choices .label { display: block; }
   .option b { font: italic 600 15px/1.25 var(--serif); color: var(--ink); }

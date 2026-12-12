@@ -9,6 +9,7 @@
   import { shortfall, shortMessage } from "./points";
   import TreeCompare from "./TreeCompare.svelte";
   import { SET3_KEPT } from "../weaponSets";
+  import Set3KeptNote from "../Set3KeptNote.svelte";
   import { TreeArt } from "../art";
 
   let host: HTMLDivElement;
@@ -83,6 +84,9 @@
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
     set1: "#b48cf2", set2: "#3fcab4", set3: "#7fe07a", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#9ee6f0",
   };
+  /** How strongly a set III passive is drawn while set III is kept with no passive giving it: as
+   *  faint as the gear panel's items that count for nothing. */
+  const KEPT_ALPHA = 0.45;
   /** Color of your allocated passive by set (main tree gold, weapon sets their own). */
   const mineColor = (set: number | undefined) => (set === 1 ? C.set1 : set === 2 ? C.set2 : set === 3 ? C.set3 : C.gold);
   /** Color of the compared build's passive by its set. */
@@ -345,6 +349,10 @@
     const theirs = app.treeDiff?.theirs ?? null;
     const theirSet = app.treeDiff?.theirSet;
     const mySet = app.weaponSetOf;
+    // Set III kept with no passive giving it: its passives count for nothing, so they are drawn as
+    // the app draws whatever counts for nothing (faint, dashed), not as live set III passives (#628).
+    const keptSet3 = app.set3Kept && app.weaponSets < 3;
+    const isKept = (id: number) => keptSet3 && mySet.get(id) === 3;
     // A connection takes the set of whichever end is a weapon-set passive.
     const segSet = (m: Map<number, 1 | 2 | 3> | undefined, s: Seg) => m?.get(s.a) ?? m?.get(s.b) ?? 0;
     const trace = new Set(app.trace);
@@ -454,7 +462,14 @@
     });
     ctx.setLineDash([]);
     ctx.lineWidth = lw * 2.6;
-    mine.forEach((p, i) => { ctx.strokeStyle = mineColor(i); ctx.stroke(p); });
+    mine.forEach((p, i) => {
+      const kept = keptSet3 && i === 3;
+      ctx.strokeStyle = mineColor(i);
+      ctx.globalAlpha = (dim ? 0.35 : 1) * (kept ? KEPT_ALPHA : 1);
+      ctx.setLineDash(kept ? [4, 3] : []);
+      ctx.stroke(p);
+    });
+    ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = C.amber;
     ctx.stroke(amber);
@@ -500,7 +515,8 @@
       if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
       const on = alloc.has(n.id) || app.grantedNodes.has(n.id);
       const m = MAG[n.kind];
-      const dimF = (dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1) * (outer.has(n.id) && n.id !== app.hover && !theirs?.has(n.id) ? 0.5 : 1);
+      const kept = isKept(n.id);
+      const dimF = (dim && !trace.has(n.id) && !heat.has(n.id) && !carry.has(n.id) ? 0.2 : 1) * (outer.has(n.id) && n.id !== app.hover && !theirs?.has(n.id) ? 0.5 : 1) * (kept && n.id !== app.hover ? KEPT_ALPHA : 1);
       const t = iconT(n, r);
       const onlyTheirs = !on && !!theirs?.has(n.id);
       const lit = on || onlyTheirs || add.has(n.id) || trace.has(n.id) || n.id === app.hover;
@@ -617,9 +633,11 @@
           if (!traced && (onlyTheirs || (on && mySet.get(n.id)))) {
             ctx.strokeStyle = fill;
             ctx.lineWidth = Math.max(1, r * 0.35);
+            ctx.setLineDash(kept ? [3, 2] : []);
             ctx.beginPath();
             ctx.arc(x, y, r + Math.max(1.5, r * 0.6), 0, Math.PI * 2);
             ctx.stroke();
+            ctx.setLineDash([]);
           }
         }
       }
@@ -631,7 +649,9 @@
         // The picture shrinks into its frame as the frame fades in, so the two land as PoB's.
         const ir = r * (1 + (fs.icon - 1) * t), fr = r * fs.frame;
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
+        if (kept) ctx.filter = "grayscale(1)";
         ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - ir, y - ir, ir * 2, ir * 2);
+        ctx.filter = "none";
         ctx.globalAlpha = dimF * t;
         ctx.drawImage(frame.src, frame.sx, frame.sy, frame.size, frame.size, x - fr, y - fr, fr * 2, fr * 2);
         // What the frame can't carry: a passive taken in a weapon set (its set's color), one only
@@ -644,13 +664,17 @@
         if (mark) {
           ctx.strokeStyle = mark;
           ctx.lineWidth = Math.max(2, r * 0.16);
+          ctx.setLineDash(kept ? [5, 4] : []);
           ctx.beginPath();
           ctx.arc(x, y, fr + ctx.lineWidth / 2, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.setLineDash([]);
         }
       } else if (sprite) {
         ctx.globalAlpha = (lit ? 1 : 0.9) * dimF * t;
+        if (kept) ctx.filter = "grayscale(1)";
         ctx.drawImage(sprite.src, sprite.sx, sprite.sy, sprite.size, sprite.size, x - r, y - r, r * 2, r * 2);
+        ctx.filter = "none";
         // Rim carries state: gold = yours, amber = on the preview path, blue = only the compared
         // build's, gray = available.
         const rim = traceOut.has(n.id) ? C.rose : traced ? C.amber : on ? fill : add.has(n.id) ? C.amber : remove.has(n.id) ? C.rose : onlyTheirs ? fill : "rgba(185,185,192,0.5)";
@@ -1324,9 +1348,7 @@
   {/if}
 
   <!-- The chart's controls: where clicks allocate, and the graticule. -->
-  <div class="ctl" class:kept={app.set3Kept} bind:this={ctl}>
-    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a note. -->
-    {#if app.set3Kept}<p class="kept-note">{SET3_KEPT}</p>{/if}
+  <div class="ctl" bind:this={ctl}>
     <div class="modes" role="radiogroup" aria-label="Allocate passives to" title="Where clicks allocate passives (Alt + scroll to switch)">
       {#each [{ m: 0, label: "Main" }, { m: 1, label: "Set I" }, { m: 2, label: "Set II" }, { m: 3, label: "Set III" }].slice(0, app.set3Kept ? 4 : app.weaponSets + 1) as o}
         {@const idle = o.m > app.weaponSets}
@@ -1336,6 +1358,9 @@
     <button class="icon" class:on={app.showGraticule} onclick={() => (app.showGraticule = !app.showGraticule)} aria-pressed={app.showGraticule} title="Toggle graticule">
       <Grid3x3 size={15} strokeWidth={1.6} />
     </button>
+    <!-- Set III holding passives or items no passive gives: its switch stays, unusable, with a
+         short note beside it rather than over the tree (#630). -->
+    {#if app.set3Kept}<div class="kept-note"><Set3KeptNote short /></div>{/if}
   </div>
 
   <TreeCompare />
@@ -1370,8 +1395,7 @@
   /* Set III with no passive giving it: shown, not usable. */
   .mode.idle, .mode.idle:hover { color: var(--ink-3); cursor: not-allowed; }
   .mode.idle:not(:focus-visible) { outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
-  .ctl.kept { flex-wrap: wrap; max-width: 330px; }
-  .kept-note { flex-basis: 100%; margin: 2px 4px 4px; color: var(--ink-2); font-size: var(--t-xs); line-height: 1.45; text-wrap: pretty; }
+  .kept-note { max-width: 280px; margin: 0 4px 0 2px; }
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
   .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
   .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }

@@ -12,7 +12,18 @@
   import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotIdleNote, slotLabel, slotOpen, statTemplate, switchable, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
-  let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
+  let {
+    item,
+    view,
+    prefer = null,
+    ontrade,
+  }: {
+    item: Item;
+    view: ItemView;
+    /** The gear slot the player picked before making or opening the item: its Equip comes first. */
+    prefer?: Slot | null;
+    ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void;
+  } = $props();
 
   let picking = $state<Affix | null>(null);
   let anointing = $state(false);
@@ -46,6 +57,9 @@
   const openSockets = $derived(isJewel && !jewelAt ? app.jewelSockets.filter((s) => s.item === null && s.allocated) : []);
   // The third ring slot is offered only while a passive opens it, Charm 4 to 6 only while the gear gives that many charm slots.
   const fits = $derived(base ? SLOTS.filter((s) => slotOpen(s.slot, app.view) && slotAccepts(s.slot, base)) : []);
+  /** The places an Equip button is offered for: the slot the player picked first (#631), then the
+   *  rest in the gear panel's order. */
+  const equipOrder = $derived([...fits.filter((s) => s.slot === prefer), ...fits.filter((s) => s.slot !== prefer)]);
   const art = $derived(itemArt(app.itemData, item));
   const isUnique = $derived(item.rarity === "Unique");
   // Amulets can be anointed with a notable: an enchant line, "Allocates <notable>".
@@ -322,8 +336,8 @@
             <Scale size={14} strokeWidth={1.8} />Compare
           </button>
         {/if}
-        <!-- A charm can go in any charm slot the gear gives (up to six); other items offer their first three places. -->
-        {#each glyph === "charm" ? fits : fits.slice(0, 3) as s}
+        <!-- A charm can go in any charm slot the gear gives (up to six); other items offer three places, the picked slot first. -->
+        {#each glyph === "charm" ? equipOrder : equipOrder.slice(0, 3) as s}
           <button onclick={() => app.itemOp(api.equip(item.id, s.slot))}>Equip {fits.length > 1 ? s.label : ""}</button>
         {/each}
       {/if}

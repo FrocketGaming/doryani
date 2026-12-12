@@ -122,6 +122,8 @@ export const api = {
   convertTree: (to?: string) => call<BuildView>("convert_tree", { to: to ?? null }),
   previewItem: (item: Item) => call<Record<string, number>>("preview_item", { item }),
   setWeaponSet: (set: number) => call<BuildView>("set_weapon_set", { set }),
+  /** Empty weapon set III: its passives taken off, its weapon and offhand out (one undo step). */
+  clearSet3: () => call<BuildView>("clear_set3"),
   /** Swap the prefix/suffix at `index` for another tier of its mod, rolled at `roll` (0..1). */
   setModTier: (item: number, index: number, modId: string, roll: number) => call<BuildView>("set_mod_tier", { item, index, modId, roll }),
   // Comparing items that aren't in the build.

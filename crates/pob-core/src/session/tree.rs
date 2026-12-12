@@ -211,6 +211,11 @@ impl<'a> Session<'a> {
                 self.build.set_class(t, &class, asc.as_deref()).map_err(err)?;
                 changed(self)
             }
+            // Empty weapon set III (its passives and its weapon and offhand): one step to undo.
+            "clear_set3" => {
+                self.build.clear_set3(t);
+                changed(self)
+            }
             "toggle_node" => {
                 // `set`: allocate on the main tree (0, the default) or in weapon set I (1), II (2) or III (3, with a passive that gives it).
                 // `attribute`: Str/Dex/Int (option index) for the attribute passives the click allocates.

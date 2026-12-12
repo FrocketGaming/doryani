@@ -260,7 +260,7 @@
         </button>
       </nav>
       {#key item.id}
-        <ItemCard {item} {view} ontrade={findUpgrades} />
+        <ItemCard {item} {view} prefer={targetJewel ? null : targetSlot} ontrade={findUpgrades} />
       {/key}
     {/if}
     <div class="items-list" hidden={showingCard && !wide}>
@@ -285,7 +285,7 @@
           <button class="back" onclick={back} title="Close this item (Esc)"><X size={14} strokeWidth={1.8} />Close</button>
         </nav>
         {#key item.id}
-          <ItemCard {item} {view} ontrade={findUpgrades} />
+          <ItemCard {item} {view} prefer={targetJewel ? null : targetSlot} ontrade={findUpgrades} />
         {/key}
       {:else}
         <p class="hint">Click an item in the gear panel, or create one on the left, and it opens here beside the list.</p>

@@ -336,6 +336,27 @@ impl Build {
         holds && !self.set3_open(tree)
     }
 
+    /// Empty weapon set III: take off its passives (with whatever hangs from them, as a click on
+    /// each would) and take its weapon and offhand out (they stay in the build, not equipped).
+    /// What a player does to be rid of a set III no passive gives any more, in one step.
+    pub fn clear_set3(&mut self, tree: &Tree) {
+        let set3: Vec<NodeId> = self.weapon_set_nodes[2].iter().copied().collect();
+        for target in set3 {
+            if self.allocated.contains(&target) {
+                for id in self.removal_set(tree, target) {
+                    self.allocated.remove(&id);
+                    self.attribute_choices.remove(&id);
+                }
+            }
+        }
+        self.weapon_set_nodes[2].clear();
+        self.gear.slots.remove(&crate::items::Slot::Weapon3);
+        self.gear.slots.remove(&crate::items::Slot::Offhand3);
+        self.tidy_sets(tree);
+        self.fit_weapon_set(tree);
+        self.fit_level(tree);
+    }
+
     /// With no passive giving weapon set III, the set in use falls back from III to I, so set
     /// III's passives and items stop counting (they stay where they are).
     pub fn fit_weapon_set(&mut self, tree: &Tree) {

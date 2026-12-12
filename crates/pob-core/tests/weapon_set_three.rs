@@ -169,3 +169,32 @@ fn a_two_set_build_is_untouched() {
     assert_eq!(b.weapon_set_count(&t), 2);
     assert!(!b.set3_kept(&t));
 }
+
+#[test]
+fn clearing_a_kept_set_three_takes_only_what_it_holds() {
+    let t = tree();
+    let it = Items::from_json(pob_bundle::ITEMS_JSON).unwrap();
+    let mut b = manifold_master(&t);
+    let manifold = t.data.nodes.iter().find(|n| n.name == "Manifold Master").unwrap().id;
+    let (c, _) = notable_in(&t, &b, 3, &[]);
+    b.toggle_in(&t, c, 3).unwrap();
+    let (d, _) = notable_in(&t, &b, 1, &[c]);
+    b.toggle_in(&t, d, 1).unwrap();
+    let base = it.data.bases.iter().find(|x| x.item_type == "Spear").expect("a spear");
+    let id = b.gear.alloc_id();
+    b.gear.items.insert(id, Item::new(id, base, Rarity::Normal));
+    b.gear.slots.insert(Slot::Weapon3, id);
+    b.toggle(&t, manifold).unwrap();
+    assert!(b.set3_kept(&t));
+    let set1 = b.weapon_set_nodes[0].clone();
+    let main: Vec<u32> = b.allocated.iter().copied().filter(|n| b.set_of(*n) == 0).collect();
+
+    b.clear_set3(&t);
+    assert!(!b.set3_kept(&t), "nothing is kept any more");
+    assert!(b.weapon_set_nodes[2].is_empty());
+    assert!(!b.allocated.contains(&c), "set III's passives are taken off");
+    assert_eq!(b.weapon_set_nodes[0], set1, "set I's passives stay");
+    assert!(main.iter().all(|n| b.allocated.contains(n)), "the main tree stays");
+    assert_eq!(b.gear.slots.get(&Slot::Weapon3), None, "set III's weapon is taken out");
+    assert!(b.gear.items.contains_key(&id), "the weapon stays in the build");
+}
