@@ -8,7 +8,7 @@
   import { api, type GroupView, type Item, type Slot } from "./api";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
-  import { itemArt, slotIdle } from "./items/util";
+  import { itemArt, slotIdleNote } from "./items/util";
   import GemIcon from "./skills/GemIcon.svelte";
   import { gemTip, showGemTip, hideGemTip } from "./skills/gemtext.svelte";
   import type { GemDef } from "./api";
@@ -175,7 +175,7 @@
         onset={(s) => app.itemOp(api.setWeaponSet(s))}
         onpick={openSlot}
         onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
-        onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: slotIdle(h.spec.slot, app.view) } : h)}
+        onhover={(h) => (hover = h && panelEl ? { item: h.item, rect: new DOMRect(h.rect.left, h.rect.top, panelEl.getBoundingClientRect().right - h.rect.left, h.rect.height), idle: slotIdleNote(h.spec.slot, app.view) } : h)}
       />
 
       {#if jewels.length}

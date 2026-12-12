@@ -6,7 +6,7 @@
   import JewelSockets from "./JewelSockets.svelte";
   import ItemTooltip from "./ItemTooltip.svelte";
   import { compare } from "./compare.svelte";
-  import { slotIdle, itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
+  import { slotIdleNote, itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
 
   let {
     targetSlot = $bindable(null),
@@ -79,7 +79,7 @@
     onswitch={(slot, on) => app.itemOp(api.setSlotActive(slot, on))}
   />
   {#if hover && app.view?.items[hover.item.id]}
-    <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} idle={slotIdle(hover.spec.slot, app.view)} />
+    <ItemTooltip item={hover.item} view={app.view.items[hover.item.id]} anchor={hover.rect} idle={slotIdleNote(hover.spec.slot, app.view)} />
   {/if}
 
   <div class="under">

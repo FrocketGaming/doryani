@@ -128,6 +128,19 @@ export function slotIdle(slot: Slot, room: SlotRoom | null | undefined, whose: W
   return `Does nothing: ${charmSource(room, whose)}, and the switched-on charms before it fill ${slots === 1 ? "it" : "them"}.`;
 }
 
+/** A slot's "Does nothing: …" as the words that follow "Switched on, " or "On, ": "but it does
+ *  nothing: …". */
+export const butItDoesNothing = (idle: string) => `but it ${idle.replace(/^Does/, "does")}`;
+
+/** Why the item in `slot` counts for nothing, as the item card and the hover card print it: as
+ *  `slotIdle`, but a flask or charm that is switched on and still left out says so ("Switched on,
+ *  but it does nothing: …"), to agree with its switch. Undefined while it counts. */
+export function slotIdleNote(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {
+  const idle = slotIdle(slot, room, whose);
+  if (!idle || !switchable(slot) || !room?.build.gear.active?.includes(slot)) return idle;
+  return `Switched on, ${butItDoesNothing(idle)}`;
+}
+
 /** Why an empty charm slot is locked, or undefined while it is open: the game locks the charm
  *  slots past the ones the gear gives (a belt's "Has 2 Charm Slots", "+1 Charm Slot" elsewhere). */
 export function slotLocked(slot: Slot, room: SlotRoom | null | undefined, whose: Whose = "your"): string | undefined {

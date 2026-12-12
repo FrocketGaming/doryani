@@ -9,7 +9,7 @@
   import Sockets from "./Sockets.svelte";
   import SlotGlyph from "./SlotGlyph.svelte";
   import { itemSocket } from "./itemSockets";
-  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotLabel, slotOpen, statTemplate, switchable, typeLabel } from "./util";
+  import { SLOTS, fill, isSuggested, itemArt, itemColor, rollAt, rollQuality, rolls, slotAccepts, slotIdle, slotIdleNote, slotLabel, slotOpen, statTemplate, switchable, typeLabel } from "./util";
 
   /** `ontrade`: search the trade site for upgrades to the slot or socket this item is in. */
   let { item, view, ontrade }: { item: Item; view: ItemView; ontrade?: (where: { slot: Slot } | { jewel: JewelTarget }) => void } = $props();
@@ -285,7 +285,7 @@
       {/if}
       {#if switchSlot}
         <div class="switch-row">
-          <p class="idle-note">{!idle ? "Switched on: Path of Building counts it." : switchedOn ? `Switched on, but it ${idle.replace(/^Does/, "does")}` : idle}</p>
+          <p class="idle-note">{idle ? slotIdleNote(switchSlot, app.view) : "Switched on: Path of Building counts it."}</p>
           <button class="switch-btn" onclick={() => app.itemOp(api.setSlotActive(switchSlot, !switchedOn))}>{switchedOn ? "Switch off" : "Switch on"}</button>
         </div>
       {:else if idle}<p class="idle-note">{idle}</p>{/if}

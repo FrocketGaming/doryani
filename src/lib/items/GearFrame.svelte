@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
+  import { FRAME_RATIO, butItDoesNothing, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
 
   let {
     gear,
@@ -151,8 +151,8 @@
             class:on
             role="switch"
             aria-checked={on}
-            aria-label="Count {names[item.id] ?? spec.label} ({spec.label}){on && idle ? `. On, but it ${idle.replace(/^Does/, 'does')}` : ''}"
-            title={on && idle ? `On, but it ${idle.replace(/^Does/, "does")} Click to switch it off.` : on ? "On: Path of Building counts it. Click to switch it off." : "Off: Path of Building leaves it out. Click to switch it on."}
+            aria-label="Count {names[item.id] ?? spec.label} ({spec.label}){on && idle ? `. On, ${butItDoesNothing(idle)}` : ''}"
+            title={on && idle ? `On, ${butItDoesNothing(idle)} Click to switch it off.` : on ? "On: Path of Building counts it. Click to switch it off." : "Off: Path of Building leaves it out. Click to switch it on."}
             onclick={() => onswitch(spec.slot, !on)}
           ><i></i></button>
         </span>

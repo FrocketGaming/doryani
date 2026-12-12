@@ -9,7 +9,7 @@
   import { api, type ConfigOption, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
-  import { itemArt, itemColor, slotIdle, slotLabel } from "./items/util";
+  import { itemArt, itemColor, slotIdleNote, slotLabel } from "./items/util";
   import GearFrame from "./items/GearFrame.svelte";
   import ItemTooltip from "./items/ItemTooltip.svelte";
 
@@ -108,7 +108,7 @@
   });
   /** Why the item in a side's slot counts for nothing, if it does: a third ring no passive opens,
    *  or a charm past what that side's gear gives or Path of Building counts. */
-  const idleIn = (side: "mine" | "theirs", slot: Slot) => slotIdle(slot, side === "mine" ? me : them, side === "mine" ? "your" : "their");
+  const idleIn = (side: "mine" | "theirs", slot: Slot) => slotIdleNote(slot, side === "mine" ? me : them, side === "mine" ? "your" : "their");
   /** Both sides' items in the hovered slot, each anchored to its own frame's slot. */
   const hoverPair = $derived.by(() => {
     const h = hover;
