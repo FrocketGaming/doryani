@@ -433,12 +433,20 @@ class AppState {
     this.tree?.nodes.find((n) => n.stats.some((s) => /^gain an additional weapon set$/i.test(s)) && (!n.ascendancy || n.ascendancy === this.asc)) ?? null,
   );
 
-  /** Fly the tree to the passive that gives set III, to take it again (#629). */
-  showSet3Giver() {
+  /** Take the passive that gives set III again, as its link says (#635): the tree opens on it, and
+   *  it is taken along its path as a click would take it. When it can't be (no ascendancy point
+   *  left), the message says why and the tree is on it to see. */
+  async takeSet3Giver() {
     const n = this.set3Giver;
     if (!n) return;
     this.tab = "tree";
     this.focus(n.id);
+    try {
+      this.view = await api.toggle(n.id, 0);
+      this.tell(`Took ${n.name} again: weapon set III is back, with what it held.`, { label: "Undo", run: () => this.undoStep() });
+    } catch (e) {
+      this.fail(e);
+    }
   }
 
   /** Empty a kept weapon set III, its passives and its weapons, in one step to undo (#629). */
