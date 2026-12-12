@@ -25,13 +25,13 @@ fn settled(v: Value) -> Value {
 fn a_build_answers_the_same_whatever_was_loaded_before_it() {
     let manifest = env!("CARGO_MANIFEST_DIR");
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let names = ["user-flicker", "sorceress-cast-on-crit", "sorceress-ice-nova", "ranger-bow", "warrior-defences", "witch-bare"];
     let mut builds = vec![];
     for name in names {
-        let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/{name}.xml")) else { return };
+        let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/{name}.xml")) else { return };
         // What an engine that has had no other build answers.
         let alone = settled(Engine::start(&up).expect("PoB starts").calculate(&xml).unwrap());
         builds.push((name, xml, alone));
@@ -58,12 +58,12 @@ fn a_build_answers_the_same_whatever_was_loaded_before_it() {
 fn a_load_starts_with_no_skills_kept_from_the_build_before() {
     let manifest = env!("CARGO_MANIFEST_DIR");
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let (Ok(first), Ok(second)) = (
-        std::fs::read_to_string(format!("{manifest}/../../parity/builds/user-flicker.xml")),
-        std::fs::read_to_string(format!("{manifest}/../../parity/builds/witch-bare.xml")),
+        pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/user-flicker.xml")),
+        pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/witch-bare.xml")),
     ) else {
         return;
     };

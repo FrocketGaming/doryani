@@ -11,11 +11,11 @@ const AMULET: &str = "Rarity: RARE\nViper Charm\nAbsent Amulet\nItem Level: 80\n
 
 #[test]
 fn anoint_scores_are_the_re_anointed_amulets_numbers() {
-    let Ok(xml) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

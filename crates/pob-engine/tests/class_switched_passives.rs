@@ -10,8 +10,7 @@ use pob_engine::{Engine, default_upstream};
 #[test]
 fn pob_takes_the_classs_version_of_a_switched_passive() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let tree = Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 mod engine;
 mod lua;
 mod pool;
+#[doc(hidden)]
+pub mod test_support;
 mod version;
 
 pub use engine::Engine;

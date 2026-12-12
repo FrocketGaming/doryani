@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 fn engine() -> Option<Engine> {
     let up = default_upstream();
-    up.join("src/HeadlessWrapper.lua").exists().then(|| Engine::start(&up).expect("PoB starts"))
+    pob_engine::test_support::has_pob(&up).then(|| Engine::start(&up).expect("PoB starts"))
 }
 
 fn session() -> Session<'static> {
@@ -51,7 +51,7 @@ fn a_skill_uses_the_weapon_set_it_is_tied_to() {
         .data
         .gems
         .iter()
-        .find(|g| !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
+        .find(|g| g.calculated && !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
         .expect("a mace attack")
         .id
         .clone();

@@ -24,7 +24,12 @@ permissions:
   contents: write
 
 jobs:
+  # The engine's and the desktop shell's tests, against Path of Building, before an installer is built.
+  tests:
+    uses: ./.github/workflows/engine.yml
+
   windows:
+    needs: tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5

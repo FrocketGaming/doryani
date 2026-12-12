@@ -15,13 +15,11 @@ fn ids(v: &Value) -> Vec<u64> {
 
 #[test]
 fn a_plans_score_is_the_build_after_taking_it() {
-    let Ok(source) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
-        eprintln!("skipped: no parity/builds/user-flicker.xml");
+    let Ok(source) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

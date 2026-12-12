@@ -35,7 +35,7 @@ fn the_release_number_comes_from_the_manifest() {
 #[test]
 fn a_checkout_is_read_from_git_and_its_manifest() {
     let up = default_upstream();
-    if !up.join("manifest.xml").exists() {
+    if !pob_engine::test_support::present(up.join("manifest.xml").exists(), &format!("the Path of Building checkout at {}", up.display())) {
         return;
     }
     let v = PobVersion::read(&up);

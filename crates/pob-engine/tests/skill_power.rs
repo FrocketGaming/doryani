@@ -6,12 +6,12 @@ use pob_engine::{Engine, default_upstream};
 use serde_json::{Value, json};
 
 fn build(name: &str) -> Option<String> {
-    std::fs::read_to_string(format!("{}/../../parity/builds/{name}", env!("CARGO_MANIFEST_DIR"))).ok()
+    pob_engine::test_support::fixture(format!("{}/../../parity/builds/{name}", env!("CARGO_MANIFEST_DIR"))).ok()
 }
 
 fn start() -> Option<Engine> {
     let up = default_upstream();
-    up.join("src/HeadlessWrapper.lua").exists().then(|| Engine::start(&up).expect("PoB starts"))
+    pob_engine::test_support::has_pob(&up).then(|| Engine::start(&up).expect("PoB starts"))
 }
 
 /// The socket groups PoB has, by identity: equal before and after means nothing was left behind.
@@ -24,7 +24,6 @@ fn close(a: f64, b: f64) -> bool {
 #[test]
 fn trying_skills_leaves_the_build_unchanged() {
     let (Some(xml), Some(engine)) = (build("sorceress-ice-nova.xml"), start()) else {
-        eprintln!("skipped: no parity build or upstream checkout");
         return;
     };
     let before = engine.calculate(&xml).unwrap();
@@ -54,7 +53,6 @@ fn trying_skills_leaves_the_build_unchanged() {
 #[test]
 fn a_skill_pob_fails_on_is_reported() {
     let (Some(xml), Some(engine)) = (build("sorceress-ice-nova.xml"), start()) else {
-        eprintln!("skipped: no parity build or upstream checkout");
         return;
     };
     engine.calculate(&xml).unwrap();
@@ -75,7 +73,6 @@ fn a_skill_pob_fails_on_is_reported() {
 fn a_score_matches_the_build_with_the_skill_added() {
     for fixture in ["sorceress-ice-nova.xml", "sorceress-cast-on-crit.xml"] {
         let (Some(code), Some(engine)) = (build(fixture), start()) else {
-            eprintln!("skipped: no parity build or upstream checkout");
             return;
         };
         let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
@@ -114,7 +111,6 @@ fn a_score_matches_the_build_with_the_skill_added() {
 #[test]
 fn a_curse_helps_and_a_minion_has_damage_of_its_own() {
     let (Some(xml), Some(engine)) = (build("sorceress-ice-nova.xml"), start()) else {
-        eprintln!("skipped: no parity build or upstream checkout");
         return;
     };
     let r = engine

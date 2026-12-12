@@ -1,0 +1,87 @@
+# Runs the tests that need Path of Building: the engine's (pob-engine) and the desktop shell's
+# (doryani), against Path of Building cloned at the commit the game data was extracted from
+# (data/pob-upstream.txt). With the checkout there and CI set, a test that finds it or one of its
+# files missing fails rather than skipping (pob_engine::test_support, #639).
+#
+# On pull requests and pushes that touch the Rust code or the game data, every night (Path of
+# Building's pinned commit doesn't move, but the runner and the toolchain do), by hand, and from
+# the Release workflow before it builds an installer.
+
+name: Engine
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "src-tauri/**"
+      - "data/**"
+      - "parity/builds/**"
+      - "examples/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "src-tauri/**"
+      - "data/**"
+      - "parity/builds/**"
+      - "examples/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/engine.yml"
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Path of Building at the pinned commit
+        run: |
+          rev=$(tr -d '[:space:]' < data/pob-upstream.txt)
+          dir="$RUNNER_TEMP/PathOfBuilding-PoE2"
+          git init -q "$dir"
+          git -C "$dir" remote add origin https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git
+          git -C "$dir" fetch -q --depth 1 origin "$rev"
+          git -C "$dir" checkout -q --detach FETCH_HEAD
+          echo "Path of Building $(git -C "$dir" rev-parse --short HEAD)"
+          echo "DORYANI_POB=$dir" >> "$GITHUB_ENV"
+
+      - name: The desktop shell's system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: engine
+
+      # The desktop shell won't compile without the files it bundles: Path of Building under
+      # src-tauri/pob, and a frontend in dist (its tests don't use the frontend, so an empty page).
+      - name: What the desktop shell bundles
+        run: |
+          node scripts/bundle-pob.mjs
+          mkdir -p dist
+          echo '<!doctype html><title>Doryani</title>' > dist/index.html
+
+      # The round-trip builds (parity/roundtrip, not in the repository) some engine tests read.
+      - name: Round-trip builds
+        run: cargo run --release -p pob-parity -- roundtrip
+
+      - name: Engine and desktop tests
+        run: cargo test --release -p pob-engine -p doryani --no-fail-fast

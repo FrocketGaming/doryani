@@ -14,7 +14,7 @@ fn call(s: &mut Session, cmd: &str, args: Value) -> Value {
 #[test]
 fn a_build_with_a_new_gem_calculates() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
@@ -44,7 +44,7 @@ fn a_build_with_a_new_gem_calculates() {
 #[test]
 fn nothing_of_punch_shows_and_the_games_costs_count() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");
@@ -100,7 +100,7 @@ fn nothing_of_punch_shows_and_the_games_costs_count() {
 #[test]
 fn a_new_spirit_skill_counts_in_its_own_weapon_set() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

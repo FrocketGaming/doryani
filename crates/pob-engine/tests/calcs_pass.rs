@@ -22,11 +22,11 @@ fn settled(v: Value) -> Value {
 #[test]
 fn leaving_the_calcs_pass_out_of_a_load_changes_no_answer() {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
+    let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/user-flicker.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");

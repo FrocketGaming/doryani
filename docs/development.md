@@ -11,6 +11,7 @@ npm install
 npm run tauri dev        # desktop app
 npm run dev              # in a browser at http://localhost:1420: pob-core as WebAssembly, plus PoB's engine as a local process
 cargo test -p pob-core   # rules and calculation tests against the real game data
+cargo test --release -p pob-engine -p doryani   # engine and desktop tests against Path of Building (CI's Engine workflow; a test skipped without it prints SKIPPED)
 npm run update-data      # pull upstream PoB, re-extract, test, and write data/UPDATE-REPORT.md
 npm run parity           # run real Path of Building on parity/builds and compare (parity/REPORT.md)
 npm run bundle-pob       # stage PoB's engine for the installer (src-tauri/pob; `-- --verify` checks it)

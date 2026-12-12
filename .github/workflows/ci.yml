@@ -1,6 +1,7 @@
-# Checks every push to main and every pull request: the Rust tests, the WebAssembly core,
-# the proof gallery script's check, and the frontend's types and build. The desktop shell (src-tauri) is built by the Release
-# workflow; tests that need a Path of Building checkout skip themselves when there is none.
+# Checks every push to main and every pull request: the Rust tests that need no Path of Building,
+# the WebAssembly core, the proof gallery script's check, and the frontend's types and build. The
+# engine's tests and the desktop shell's (src-tauri), which need Path of Building, run in the
+# Engine workflow.
 
 name: CI
 
@@ -32,7 +33,7 @@ jobs:
       - run: npm ci
 
       - name: Rust tests
-        run: cargo test --workspace --exclude doryani
+        run: cargo test --workspace --exclude doryani --exclude pob-engine
 
       - name: WebAssembly core (the frontend imports it)
         run: npm run wasm

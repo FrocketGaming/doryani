@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 use std::time::Instant;
 
 fn setup() -> Option<(Engine, String)> {
-    let xml = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/roundtrip/user-flicker.xml")).ok()?;
+    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/roundtrip/user-flicker.xml")).ok()?;
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return None;
     }
     Some((Engine::start(&up).expect("PoB starts"), xml))
@@ -64,7 +64,6 @@ fn num(v: &Value, k: &str) -> f64 {
 #[test]
 fn previews_match_full_calculations() {
     let Some((engine, xml)) = setup() else {
-        eprintln!("skipped: no upstream checkout or parity/roundtrip/user-flicker.xml");
         return;
     };
     let full = engine.calculate(&xml).unwrap();
@@ -197,13 +196,11 @@ fn calcs_tab_sections_and_breakdowns() {
 /// item taken off, and leaves the loaded build alone.
 #[test]
 fn an_emptied_slot_matches_the_build_without_the_item() {
-    let Ok(code) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
-        eprintln!("skipped: no parity/builds/sorceress-ice-nova.xml");
+    let Ok(code) = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")) else {
         return;
     };
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
@@ -241,8 +238,7 @@ fn an_emptied_slot_matches_the_build_without_the_item() {
 #[test]
 fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");
@@ -290,8 +286,7 @@ fn removing_a_passive_s_main_skill_previews_the_skill_that_follows() {
 /// as main skill, Barya of Kelari and Kelari's Deception taken: for #534 and #535.
 fn kelari_build() -> Option<(Engine, pob_core::session::Session<'static>)> {
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
-        eprintln!("skipped: no upstream checkout");
+    if !pob_engine::test_support::has_pob(&up) {
         return None;
     }
     let engine = Engine::start(&up).expect("PoB starts");

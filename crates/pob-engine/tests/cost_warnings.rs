@@ -51,7 +51,7 @@ fn answers(engine: &Engine, xml: &str, add: u64, remove: u64) -> Vec<(&'static s
 fn leaving_the_cost_warnings_out_of_a_calculation_changes_no_answer() {
     let manifest = env!("CARGO_MANIFEST_DIR");
     let up = default_upstream();
-    if !up.join("src/HeadlessWrapper.lua").exists() {
+    if !pob_engine::test_support::has_pob(&up) {
         return;
     }
     let engine = Engine::start(&up).expect("PoB starts");
@@ -60,7 +60,7 @@ fn leaving_the_cost_warnings_out_of_a_calculation_changes_no_answer() {
     let kept = r#"local n = 0 for _ in pairs(GlobalCache.cachedData.MAIN) do n = n + 1 end return tostring(n)"#;
     let mut fewer = 0;
     for name in ["user-flicker", "sorceress-cast-on-crit", "ranger-bow", "warrior-defences"] {
-        let Ok(xml) = std::fs::read_to_string(format!("{manifest}/../../parity/builds/{name}.xml")) else {
+        let Ok(xml) = pob_engine::test_support::fixture(format!("{manifest}/../../parity/builds/{name}.xml")) else {
             return;
         };
         says(r#"common.classes.CalcsTab.doryaniCostWarnings = nil return """#);
