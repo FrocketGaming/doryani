@@ -356,6 +356,22 @@ impl<'a> Session<'a> {
                 self.build.gear.items.insert(item.id, item);
                 changed(self)
             }
+            // Switch a flask or charm on or off: Path of Building counts it only while it is on.
+            "set_slot_active" => {
+                let (slot, on): (Slot, bool) = (arg(args, "slot")?, arg(args, "on")?);
+                if !slot.switchable() {
+                    return Err(format!("Only flasks and charms are switched on or off, not the {} slot.", slot.label()));
+                }
+                if !self.build.gear.slots.contains_key(&slot) {
+                    return Err(format!("The {} slot is empty: there is nothing to switch on.", slot.label()));
+                }
+                if on {
+                    self.build.gear.active.insert(slot);
+                } else {
+                    self.build.gear.active.remove(&slot);
+                }
+                changed(self)
+            }
             "set_weapon_set" => {
                 self.build.gear.weapon_set = arg::<u8>(args, "set")?.min(1);
                 changed(self)

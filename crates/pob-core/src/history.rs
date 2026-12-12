@@ -60,6 +60,7 @@ pub fn what(cmd: &str) -> &'static str {
         "switch_loadout" | "new_loadout" | "rename_loadout" | "delete_loadout" | "set_loadout_part" => "loadout change",
         "import_build" | "load_build" => "import",
         "equip" | "unequip" | "set_other_slot" | "set_weapon_set" => "equipment change",
+        "set_slot_active" => "flask or charm switch",
         "socket_jewel" | "unsocket_jewel" => "jewel change",
         _ => "item change",
     }

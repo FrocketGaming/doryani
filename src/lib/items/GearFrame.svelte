@@ -5,7 +5,7 @@
   import { app } from "../state.svelte";
   import type { Gear, Item, Slot } from "../api";
   import SlotGlyph from "./SlotGlyph.svelte";
-  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, type SlotRoom, type SlotSpec, type Whose } from "./util";
+  import { FRAME_RATIO, LOCKED_CHARM_PICTURE, SLOTS, SLOT_PICTURE, charmNumber, isSuggested, itemArt, itemColor, slotIdle, slotLocked, slotOpen, switchable, type SlotRoom, type SlotSpec, type Whose } from "./util";
 
   let {
     gear,
@@ -21,6 +21,7 @@
     onset,
     onpick,
     onhover,
+    onswitch,
   }: {
     gear: Gear | undefined;
     /** Display names by item id (for items without a picture). */
@@ -46,6 +47,8 @@
     onpick?: (slot: Slot) => void;
     /** Hovering a filled slot (null when the pointer leaves). */
     onhover?: (h: { spec: SlotSpec; item: Item; rect: DOMRect } | null) => void;
+    /** A flask's or charm's switch clicked; without it the switches aren't shown. */
+    onswitch?: (slot: Slot, on: boolean) => void;
   } = $props();
 
   const ring3Shown = $derived(slotOpen("Ring3", room) || gear?.slots.Ring3 !== undefined);
@@ -138,6 +141,22 @@
           </span>
         {/if}
       </button>
+      {#if item && onswitch && switchable(spec.slot)}
+        {@const on = !!gear?.active?.includes(spec.slot)}
+        <!-- Path of Building counts a flask or charm only while it is switched on (its activate
+             box). A sibling of the slot, not inside it: a button can't hold a button. -->
+        <span class="switch-place" style={spec.rect}>
+          <button
+            class="switch"
+            class:on
+            role="switch"
+            aria-checked={on}
+            aria-label="Count {names[item.id] ?? spec.label} ({spec.label}){on && idle ? `. On, but it ${idle.replace(/^Does/, 'does')}` : ''}"
+            title={on && idle ? `On, but it ${idle.replace(/^Does/, "does")} Click to switch it off.` : on ? "On: Path of Building counts it. Click to switch it off." : "Off: Path of Building leaves it out. Click to switch it on."}
+            onclick={() => onswitch(spec.slot, !on)}
+          ><i></i></button>
+        </span>
+      {/if}
     {/if}
   {/each}
 </div>
@@ -205,6 +224,30 @@
     position: absolute; top: 4px; right: 4px; z-index: 1; width: 8px; height: 8px; border-radius: 50%;
     background: var(--rose); box-shadow: 0 0 0 2px var(--ground);
   }
+
+  /* A flask's or charm's switch, in the slot's bottom right corner over the item: a charm cell
+     is barely 32px across, so it is a smaller form of the Skills tab's switch (18px by 10px), with
+     a ground ring so it reads over any art in either theme, in a 22px by 14px button: no bigger, so the middle of a 32px charm cell still opens the charm. */
+  .switch-place { position: absolute; pointer-events: none; z-index: 2; }
+  .switch {
+    position: absolute; right: 0; bottom: 0; display: grid; place-items: center;
+    /* Never past the middle of the cell, which opens the item: a cell shrinks with its panel. */
+    width: min(22px, 70%); height: min(14px, 44%); padding: 0; pointer-events: auto; cursor: pointer;
+    border: 0; border-radius: var(--r-sm); background: transparent;
+  }
+  .switch i {
+    position: relative; width: 18px; height: 10px; border-radius: 5px; background: var(--ground);
+    box-shadow: inset 0 0 0 1px var(--rule-strong), 0 0 0 1px var(--ground);
+    transition: background 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  }
+  .switch:hover i { box-shadow: inset 0 0 0 1px var(--ink-3), 0 0 0 1px var(--ground); }
+  .switch:hover i::after { background: var(--ink-2); }
+  .switch i::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ink-3); transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
+  }
+  .switch.on i { background: var(--gold-dim); box-shadow: inset 0 0 0 1px var(--gold), 0 0 0 1px var(--ground); }
+  .switch.on i::after { transform: translateX(8px); background: var(--gold); }
 
   /* Sockets over the item, as in game with Alt held: two columns filled row by row, so two
      sit left/right, a third goes bottom-left, and six make three rows of two. */

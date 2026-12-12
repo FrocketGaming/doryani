@@ -54,6 +54,15 @@ impl Slot {
         }
     }
 
+    /// Flask and charm slots: Path of Building counts what is in one only while it is switched
+    /// on (upstream ItemSlotControl's activate box).
+    pub fn switchable(self) -> bool {
+        matches!(
+            self,
+            Slot::LifeFlask | Slot::ManaFlask | Slot::Charm1 | Slot::Charm2 | Slot::Charm3 | Slot::Charm4 | Slot::Charm5 | Slot::Charm6
+        )
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Slot::Weapon => "Weapon",
@@ -177,6 +186,14 @@ impl Gear {
     pub fn alloc_id(&mut self) -> u32 {
         self.next_id += 1;
         self.next_id
+    }
+
+    /// Forget the switch of a flask or charm slot that holds nothing now. A switch belongs to its
+    /// slot, so an item put in a switched-on slot is on, as in Path of Building; but an empty slot
+    /// can't be switched there, and its switch isn't written out, so it is let go of here.
+    pub fn prune_active(&mut self) {
+        let slots = &self.slots;
+        self.active.retain(|s| slots.contains_key(s));
     }
 
     /// The first slot that accepts the item, preferring an empty one.
