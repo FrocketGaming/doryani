@@ -54,7 +54,10 @@ the desktop-only features, and is slower.
    of its data, with its debugging port on; the owner's own builds are never opened, and another
    checkout's run (or the owner's own Doryani) can be open meanwhile. It refuses while a run of
    this checkout is open ("A run is already open"): if so, stop and report, do not close it. In
-   your report, say which copy you used.
+   your report, say which copy you used. Start the app only this way: never `npm run dev`,
+   `npm run dev:ui`, Vite, the engine server or any other long-running command yourself, in a
+   background shell or not. `stop` ends only what `start` began, so anything else is left running
+   after you finish.
 3. **Always finish** with `node scripts/drive-app.mjs stop`, even when the run went wrong. It
    closes the app and deletes the run's copy of the data, so nothing you did to the build list
    survives. Read its last line: if it does not say the copy was deleted, say so at the top of your
