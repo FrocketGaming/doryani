@@ -109,7 +109,10 @@ the desktop-only features, and is slower.
 2. `node scripts/drive-app.mjs start` (the built app) or `start dev` (the development copy). It
    opens the app on a copy of the owner's data, and refuses while a run of this checkout is open
    (another checkout's run can be open meanwhile): if it refuses, stop and report, do not close
-   the other one. In your report, say which copy you used.
+   the other one. In your report, say which copy you used. Start the app only this way: never
+   `npm run dev`, `npm run dev:ui`, Vite, the engine server or any other long-running command
+   yourself, in a background shell or not. `stop` ends only what `start` began, so anything else
+   is left running after you finish.
 3. Import a character from `examples/` (click **Import**, click the box,
    `paste @examples/<file>.txt`, import) so the screens are full, not empty; for a case those don't
    reach (jewels in item sockets, a third ring), use one from `test-builds/`, whose README says what
