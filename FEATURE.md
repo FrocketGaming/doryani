@@ -228,7 +228,7 @@ Not features a player sees, but what keeps the features true. Details in [docs/d
 
 | Tool | What it does | Code |
 |---|---|---|
-| `npm run update-data` | Pulls upstream PoB, re-extracts trees, items and gems, runs the tests and writes a report of what changed. | `scripts/update-data.mjs`, `crates/pob-data/` |
+| `npm run update-data` | Pulls upstream PoB, re-extracts trees, items and gems, runs the tests, runs `npm run parity` (rewriting `parity/golden/` for the new data) and writes a report of what changed; fails when the tests or parity do. | `scripts/update-data.mjs`, `crates/pob-data/` |
 | `npm run parity` | Runs real PoB on the builds in `parity/builds/` and checks that Doryani's import and export change none of its outputs, and that the headline numbers match; exits 1 when they don't. | `scripts/parity.mjs`, `crates/pob-oracle/`, `crates/pob-parity/` |
 | `npm run bundle-pob` | Stages PoB's engine for the installer. | `scripts/bundle-pob.mjs` |
 | `npm run extract-art` | Refreshes item and gem pictures from a game install. | `scripts/extract-item-art.mjs` |
