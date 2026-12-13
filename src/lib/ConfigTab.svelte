@@ -44,7 +44,10 @@
     // The option's name alone, so it fits the list closed; what it gives is the line under the
     // label once it is picked. Options that share the choice's name (Goddess of Justice) go by it.
     const opt = i >= 0 ? q?.reward.options?.[i] : undefined;
-    return opt ? (opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ")) : it.label;
+    if (opt) return opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ");
+    // Path of Building's label, one stat a line (Qimah's last pillar): a list entry is one line,
+    // so its stats are joined as a campaign option's are (#662).
+    return it.label.split(/\s*\n\s*/).filter(Boolean).join(", ");
   }
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
   const sections = $derived.by(() => {
