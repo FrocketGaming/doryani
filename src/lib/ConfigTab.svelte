@@ -44,8 +44,15 @@
     // The option's name alone, so it fits the list closed; what it gives is the line under the
     // label once it is picked. Options that share the choice's name (Goddess of Justice) go by it.
     const opt = i >= 0 ? q?.reward.options?.[i] : undefined;
-    return opt ? (opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ")) : it.label;
+    if (opt) return opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ");
+    // Path of Building's label, one stat a line (Qimah's last pillar): a list entry is one line
+    // and must fit the list closed, so it is the first stat and a count of the rest; all of them
+    // are the line under the label once it is picked (#662).
+    const stats = statLines(it.label);
+    return stats.length > 1 ? `${stats[0]}, and ${stats.length - 1} more` : (stats[0] ?? it.label);
   }
+  /** Path of Building's list label, one stat a line. */
+  const statLines = (label: string) => label.split(/\s*\n\s*/).filter(Boolean);
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
   const sections = $derived.by(() => {
     const needle = q.trim().toLowerCase();
@@ -110,6 +117,9 @@
     if (!who) return null;
     if (o.type === "list") {
       const n = (o.list?.length ?? 1) - 1;
+      // Once a reward is picked, what it gives, every stat of it (#662).
+      const picked = listIndex(o) > 0 ? o.list?.[listIndex(o)] : undefined;
+      if (picked) return `${who} · ${statLines(picked.label).join(", ")}`;
       return n > 0 ? `${who} · one of ${n} rewards` : who;
     }
     return rest.length ? `${who} · ${rest.join(", ")}` : who;
@@ -168,7 +178,7 @@
           <h3 class="label">{sec.name}</h3>
           {#each sec.items as o (o.var)}
             {@const gives = sec.name === "Quest Rewards" ? questLine(o) : null}
-            <div class="opt" class:changed={changed(o)} title={gives ? undefined : (o.tooltip ?? undefined)}>
+            <div class="opt" class:changed={changed(o)} class:stacked={!!gives && o.type === "list"} title={gives ? undefined : (o.tooltip ?? undefined)}>
               {#if o.type === "check"}
                 <label class="check">
                   <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
@@ -177,7 +187,7 @@
               {:else}
                 <span class="text"><span class="olabel">{labelOf(o).replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 {#if o.type === "list"}
-                  <select class:quest={quests.has(o.var)} value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
+                  <select class:quest={quests.has(o.var) || o.var.startsWith("quest")} value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
                     {#each o.list ?? [] as it, i}<option value={i}>{entryOf(o, it)}</option>{/each}
                   </select>
                 {:else}
@@ -242,9 +252,21 @@
     max-width: 200px; height: 26px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
   }
-  /* A campaign choice's list holds the game's option names, the longest a stat line
-     ("30% increased Life Recovery from Flasks", Goddess of Justice's): room for it closed. */
-  select.quest { max-width: 280px; }
+  /* A quest's list holds the game's option names or stat lines, the longest "15% increased Global
+     Armour, Evasion and Energy Shield" (a Qimah pillar): room for them closed. */
+  select.quest { max-width: 380px; }
+  /* A quest list's reward line runs the row's full width under the label and the list, so a
+     long reward (Qimah's last pillar, seven stats) wraps in a few lines, not a narrow column. */
+  /* The list takes its whole width first and the label what is left (wrapping if it must); in a
+     narrow column (360px) the list shrinks to the row, cutting its closed text, and the reward
+     line under it says the whole reward. */
+  .opt.stacked { grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) 22px; }
+  .opt.stacked .text { display: contents; }
+  .opt.stacked .olabel { grid-column: 1; grid-row: 1; }
+  .opt.stacked select { min-width: 0; }
+  /* It sizes no column itself (inline-size containment): it wraps to the width the label and
+     the list leave the row. */
+  .opt.stacked .gives { grid-column: 1 / -1; grid-row: 2; margin-top: -6px; contain: inline-size; }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>

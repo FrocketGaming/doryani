@@ -11,7 +11,7 @@ export type NodeKind =
 
 export interface Edge { to: number; orbit: number }
 export interface AttrOption { name: string; stats: string[] }
-export interface Variant { ascendancy: string; name?: string; stats?: string[]; icon?: string }
+export interface Variant { ascendancy: string; name?: string; stats?: string[]; icon?: string; socketFrame?: [string, string, string] }
 export interface ArtRect { image: string; x: number; y: number; width: number; height: number }
 
 export interface TreeNode {
@@ -38,6 +38,9 @@ export interface TreeNode {
   choices?: ChoiceVariant[];
   /** The distilled emotions that anoint this notable onto an amulet; absent when it can't be. */
   recipe?: string[];
+  /** A passive that holds a jewel (the Lich's Crystalline Phylactery): the socket frame it is drawn
+   *  in, not taken / on the path / taken, in place of its kind's frame. */
+  socketFrame?: [string, string, string];
   edges: Edge[];
 }
 

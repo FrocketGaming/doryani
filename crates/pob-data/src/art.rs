@@ -72,7 +72,13 @@ fn sprite_rect(v: &serde_json::Value) -> Option<(u32, u32, u32, u32)> {
 
 /// A frame drawn round a passive (not a jewel socket's): the chart draws without these if it must.
 fn is_passive_frame(name: &str) -> bool {
-    name.contains("Frame") && !name.starts_with("JewelFrame")
+    (name.contains("Frame") && !name.starts_with("JewelFrame")) || is_passive_socket(name)
+}
+
+/// A passive's own jewel socket frame in the 0.4 and 0.5 sheets, named by its texture
+/// (`…/lichpassiveskillscreenjewelsocketactive.dds`): the Lich's Crystalline Phylactery's (#527).
+fn is_passive_socket(name: &str) -> bool {
+    name.contains("passiveskillscreenjewelsocket")
 }
 
 /// Where each frame and jewel sprite is: (sprite name, sheet file). The game's frames around the
@@ -85,7 +91,7 @@ fn socket_sprites(coords: &DdsCoords) -> Vec<(String, &str)> {
     let mut frames: Vec<(String, &str)> = coords
         .iter()
         .filter(|(k, _)| k.starts_with("group-background"))
-        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame")).map(move |n| (n.clone(), k.as_str())))
+        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame") || is_passive_socket(n)).map(move |n| (n.clone(), k.as_str())))
         .collect();
     frames.sort();
     frames.dedup_by(|a, b| a.0 == b.0);
@@ -243,8 +249,8 @@ pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: 
                 .find(|s| coords[lit[s]].contains_key(icon))
                 .expect("chosen above");
             let (x, y) = ((i as u32 % cols) * cell, (i as u32 / cols) * cell);
+            let mut lit_img: Option<RgbaImage> = None;
             for (sheet_files, target) in [(&lit, &mut lit_sheet), (&dim, &mut dim_sheet)] {
-                // Fall back to the lit art if a disabled variant doesn't exist.
                 let file = sheet_files
                     .get(&size)
                     .filter(|f| coords[**f].contains_key(icon))
@@ -256,6 +262,14 @@ pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: 
                 let mut img = arrays[file].layer(layer)?;
                 if img.width() != *cell {
                     img = imageops::resize(&img, *cell, *cell, imageops::FilterType::Lanczos3);
+                }
+                match &lit_img {
+                    None => lit_img = Some(img.clone()),
+                    // Disabled art that is the lit art, or none: made here, as for the 1.0 atlases.
+                    // Path of Building's 0.4 and 0.5 "disabled" sheets are copies of the lit ones,
+                    // so untaken passives were drawn as bright as taken ones (#524).
+                    Some(l) if *l == img => img = dimmed(l),
+                    Some(_) => {}
                 }
                 imageops::replace(target, &img, x as i64, y as i64);
             }
@@ -425,7 +439,8 @@ fn background_fname(name: &str) -> String {
     format!("bg-{}.webp", name.trim_start_matches("Classes").replace([' ', ':'], "-").to_lowercase())
 }
 
-/// Disabled art, which the atlases don't have: the icon grayed and darkened, as the game's is.
+/// Disabled art where there is none (the atlases have none; the 0.4 and 0.5 texture arrays'
+/// disabled sheets copy the lit ones): the icon grayed and darkened, as the game's is.
 fn dimmed(img: &RgbaImage) -> RgbaImage {
     RgbaImage::from_fn(img.width(), img.height(), |x, y| {
         let [r, g, b, a] = img.get_pixel(x, y).0;

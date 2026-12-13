@@ -319,7 +319,8 @@
    *  80, a keystone's 82 in 120, an ascendancy's small passive 37 in 80 and notable 54 in 100) over
    *  the star's own (MAG), so a frame sits among its neighbors as PoB draws it. */
   const frameScale = (n: TreeNode) =>
-    n.ascendancy ? (n.kind === "notable" ? { icon: 0.9, frame: 1.67 } : { icon: 0.88, frame: 1.9 })
+    socketFrame(n) ? { icon: 0.9, frame: 1.33 }
+    : n.ascendancy ? (n.kind === "notable" ? { icon: 0.9, frame: 1.67 } : { icon: 0.88, frame: 1.9 })
     : n.kind === "notable" ? { icon: 0.9, frame: 1.33 }
     : n.kind === "keystone" ? { icon: 0.93, frame: 1.36 }
     : { icon: 0.88, frame: 1.29 };
@@ -327,12 +328,20 @@
   /** Whose frame an ascendancy passive wears: the chosen ascendancy's where it is one of its
    *  variants (a Lich passive in an Abyssal Lich build wears the Abyssal Lich's, as in PoB). */
   const frameAsc = (n: TreeNode) => (app.asc && n.variants?.some((v) => v.ascendancy === app.asc) ? app.asc : n.ascendancy);
+  /** A passive's own socket frame, where this tree's art has it: the Lich's Crystalline
+   *  Phylactery holds a jewel and is drawn in a jewel socket's frame, the Abyssal Lich's in a
+   *  build of one, at PoB's size for it (80 across, a notable's frame's size) (#527). */
+  const socketFrame = (n: TreeNode) => {
+    const asc = frameAsc(n);
+    const f = n.variants?.find((v) => v.ascendancy === asc)?.socketFrame ?? n.socketFrame;
+    return f && art?.socket(f[0]) ? f : undefined;
+  };
   /** The game's name for a passive's frame in a state: not taken, on the path, taken. */
   const frameName = (n: TreeNode, state: 0 | 1 | 2) =>
-    n.ascendancy ? ascFrame(n, state)
+    socketFrame(n)?.[state] ?? (n.ascendancy ? ascFrame(n, state)
     : n.kind === "notable" ? `NotableFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
     : n.kind === "keystone" ? `KeystoneFrame${["Unallocated", "CanAllocate", "Allocated"][state]}`
-    : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state];
+    : ["PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive"][state]);
   /** A passive's icon on the chart. A 1.0 choose-one passive shows its own until taken, then the
    *  variant it became (the build's pick, else the first), as Path of Building draws it. */
   const iconOf = (n: TreeNode) =>

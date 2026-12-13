@@ -22,7 +22,7 @@ export const api = {
   engineItem: (item: Item) => call<{ slot: string | null; text: string; itemId: number }>("engine_item", { item }),
   setEngineResult: (xml: string, result: EngineResult) => call<BuildView>("set_engine_result", { xml, result }),
   setEngineCosts: (xml: string, costs: EngineResult) => call<BuildView>("set_engine_costs", { xml, costs }),
-  tree: () => call<TreeData>("get_tree"),
+  tree: () => call<TreeData>("get_tree").then(nameClassStarts),
   linkUrl: (link: string) => call<string>("link_url", { link }),
   fetchBuildCode,
   importPreview: (code: string) => call<ImportReport>("import_preview", { code }),
@@ -149,6 +149,18 @@ export type Who = { cls: string | null; asc: string | null };
 export function variantFor(n: TreeNode, who: Who) {
   const keyed = (key: string | null) => (key ? n.variants?.find((x) => x.ascendancy === key) : undefined);
   return keyed(who.cls) ?? keyed(who.asc);
+}
+
+/** A class start is named in the tree data by the PoE1 class that held it ("MARAUDER", "TEMPLAR",
+ *  "SIX" for the Shadow's): name it by the classes of this tree that start there, as the chart's
+ *  label does ("Shadow · Monk"), so the tooltip and search say the same (#650). */
+export function nameClassStarts(tree: TreeData): TreeData {
+  for (const n of tree.nodes) {
+    if (n.kind !== "classStart") continue;
+    const names = tree.classes.filter((c) => c.startNode === n.id).map((c) => c.name);
+    if (names.length) n.name = names.join(" · ");
+  }
+  return tree;
 }
 
 /** Name/stats/icon as they apply to the build's class and ascendancy (class-switched passives,

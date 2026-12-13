@@ -119,6 +119,9 @@
     const kw = glossary.keywords;
     return lines.some((l) => kw?.mark(l).some((p) => p.keyword) || termsIn(l).some((t) => PASSIVE_TERMS.has(t.id)));
   });
+  // The game marks a word for italics in its flavor text ("the ritual of the <i>{barya}"); the whole
+  // text is set in italics here already, so the word keeps only its letters (#499).
+  const plainFlavour = (t: string) => t.replace(/<\w+>\{([^}]*)\}/g, "$1");
   const on = $derived(app.allocated.has(id));
   // The kind under the name, unless the name already says it (every plain socket is "Jewel Socket").
   const kindLabel = $derived(v.name.toLowerCase() === KIND[n.kind].toLowerCase() ? "" : KIND[n.kind]);
@@ -449,7 +452,7 @@
     </p>
   {/if}
 
-  {#if n.flavour}<p class="flavour">{n.flavour}</p>{/if}
+  {#if n.flavour}<p class="flavour">{plainFlavour(n.flavour)}</p>{/if}
 
   {#if gainHere && gainHere.gain !== 0}
     <p class="power">{powerText(gainHere.gain, gainHere.becomes)}<span>{gainHere.points > 1 ? ` with the ${gainHere.points}-point path` : ""}{becomesText(gainHere.becomes)}, from Path of Building</span></p>

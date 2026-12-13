@@ -145,6 +145,17 @@ struct RawNode {
     /// Distilled emotions that anoint this notable.
     #[serde(default)]
     recipe: Vec<String>,
+    /// A passive that holds a jewel: its socket frame by state.
+    #[serde(default)]
+    contain_jewel_socket: bool,
+    node_overlay: Option<serde_json::Value>,
+}
+
+/// A `nodeOverlay` ({ unalloc, path, alloc }) as the frame names by state.
+fn overlay(v: Option<&serde_json::Value>) -> Option<[String; 3]> {
+    let v = v?;
+    let s = |k: &str| v.get(k).and_then(|s| s.as_str()).map(str::to_owned);
+    Some([s("unalloc")?, s("path")?, s("alloc")?])
 }
 
 /// Stat lines one to a line: the 1.0 tree puts some keystones' lines in one string, split on
@@ -186,7 +197,8 @@ fn attr_options(v: &Option<serde_json::Value>) -> Vec<AttrOption> {
 }
 
 /// Switchable nodes: `options` is a map keyed by ascendancy/class name.
-fn variants(v: &Option<serde_json::Value>) -> Vec<Variant> {
+/// `socket`: the passive holds a jewel, and each version's `nodeOverlay` is its socket frame.
+fn variants(v: &Option<serde_json::Value>, socket: bool) -> Vec<Variant> {
     let Some(serde_json::Value::Object(map)) = v else { return vec![] };
     let mut out: Vec<Variant> = map
         .iter()
@@ -201,6 +213,7 @@ fn variants(v: &Option<serde_json::Value>) -> Vec<Variant> {
                 a.iter().filter_map(|s| s.as_str()).flat_map(|s| s.split('\n')).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
             }),
             icon: o.get("icon").and_then(|s| s.as_str()).map(str::to_owned),
+            socket_frame: if socket { overlay(o.get("nodeOverlay")) } else { None },
         })
         .collect();
     out.sort_by(|a, b| a.ascendancy.cmp(&b.ascendancy));
@@ -282,11 +295,12 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
                 ascendancy: u.ascendancy.clone(),
                 nodes: u.nodes.clone(),
             }),
-            variants: variants(&n.options),
+            variants: variants(&n.options, n.contain_jewel_socket),
             choice: n.is_multiple_choice,
             choice_option: n.is_multiple_choice_option,
             recipe: n.recipe.clone(),
             choices: if n.is_multiple_choice_variant { choice_variants(&n.options) } else { vec![] },
+            socket_frame: if n.contain_jewel_socket { overlay(n.node_overlay.as_ref()) } else { None },
             edges: n
                 .connections
                 .iter()
@@ -307,7 +321,7 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
         let Some(replaced) = &a.replace else { continue };
         for n in nodes.iter_mut().filter(|n| n.ascendancy.as_deref() == Some(replaced.as_str())) {
             if !n.variants.iter().any(|v| v.ascendancy == a.id) {
-                n.variants.push(Variant { ascendancy: a.id.clone(), name: None, stats: None, icon: None });
+                n.variants.push(Variant { ascendancy: a.id.clone(), name: None, stats: None, icon: None, socket_frame: None });
             }
         }
     }
