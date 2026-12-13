@@ -1,0 +1,375 @@
+{
+ "source": "Path of Exile 2 game files",
+ "version": "1_0",
+ "rewards": [
+  {
+   "id": 17386,
+   "name": "Candlemass' Essence",
+   "x": 1022.23,
+   "y": -1267.47,
+   "act": 1,
+   "unlock": "Unlocked in Act 1",
+   "quest": "Find Candlemass in Ogham Manor",
+   "stats": [
+    "+20 to maximum Life"
+   ],
+   "icon": "a1candlemass.webp",
+   "iconOff": "a1candlemassunallocated.webp"
+  },
+  {
+   "id": 34570,
+   "name": "Head of the Winter Wolf",
+   "x": 583.59,
+   "y": -1512.56,
+   "act": 1,
+   "unlock": "Unlocked in Act 1",
+   "quest": "Find Beira in Clearfell",
+   "stats": [
+    "+10% to Cold Resistance"
+   ],
+   "icon": "a1wolfhead.webp",
+   "iconOff": "a1wolfheadunallocated.webp"
+  },
+  {
+   "id": 46213,
+   "name": "Gembloom Skull",
+   "x": 817.38,
+   "y": -1413.27,
+   "act": 1,
+   "unlock": "Unlocked in Act 1",
+   "quest": "Find the King in the Mists in Freythorn",
+   "stats": [
+    "+30 to Spirit"
+   ],
+   "icon": "a1skull.webp",
+   "iconOff": "a1skullunallocated.webp"
+  },
+  {
+   "id": 22820,
+   "name": "Clan Relics",
+   "x": 1607.27,
+   "y": -149.62,
+   "act": 2,
+   "unlock": "Unlocked in Act 2",
+   "quest": "Find the Kabala Clan Relic in Keth or Sun Clan Relic in the Bone Pits",
+   "options": [
+    {
+     "name": "Kabala Clan Relic",
+     "stats": [
+      "+1 Charm Slot",
+      "30% increased Charm Charges gained"
+     ],
+     "icon": "a2altarleft.webp"
+    },
+    {
+     "name": "Sun Clan Relic",
+     "stats": [
+      "30% increased Charm Effect Duration",
+      "+1 Charm Slot"
+     ],
+     "icon": "a2altarright.webp"
+    }
+   ],
+   "icon": "a2altar.webp",
+   "iconOff": "a2altarunallocated.webp"
+  },
+  {
+   "id": 49308,
+   "name": "Sisters of Garukhan",
+   "x": 1612.32,
+   "y": 117.86,
+   "act": 2,
+   "unlock": "Unlocked in Act 2",
+   "quest": "Find the Sisters of Garukhan shrine in the Spires of Deshar",
+   "stats": [
+    "+10% to Lightning Resistance"
+   ],
+   "icon": "a2shrine.webp",
+   "iconOff": "a2shrineunallocated.webp"
+  },
+  {
+   "id": 14354,
+   "name": "Gemrot Skull",
+   "x": 586.66,
+   "y": 1502.59,
+   "act": 3,
+   "unlock": "Unlocked in Act 3",
+   "quest": "Find Ignagduk in the Azak Bog",
+   "stats": [
+    "+30 to Spirit"
+   ],
+   "icon": "a3skull.webp",
+   "iconOff": "a3skullunallocated.webp"
+  },
+  {
+   "id": 49123,
+   "name": "The Flame Core",
+   "x": 814.33,
+   "y": 1392.07,
+   "act": 3,
+   "unlock": "Unlocked in Act 3",
+   "quest": "Find Blackjaw in Jiquani's Machinarium",
+   "stats": [
+    "+10% to Fire Resistance"
+   ],
+   "icon": "a3flamecore.webp",
+   "iconOff": "a3flamecoreunallocated.webp"
+  },
+  {
+   "id": 52660,
+   "name": "Venom Draught",
+   "x": 1029.72,
+   "y": 1257.45,
+   "act": 3,
+   "unlock": "Unlocked in Act 3",
+   "quest": "Find the source of the Orok poison in the Venom Crypts",
+   "options": [
+    {
+     "name": "Venom Draught of Stone",
+     "stats": [
+      "25% increased Stun Threshold"
+     ],
+     "icon": "a3potionred.webp"
+    },
+    {
+     "name": "Venom Draught of the Veil",
+     "stats": [
+      "30% increased Elemental Ailment Threshold"
+     ],
+     "icon": "a3potiongreen.webp"
+    },
+    {
+     "name": "Venom Draught of Clarity",
+     "stats": [
+      "25% increased Mana Regeneration Rate"
+     ],
+     "icon": "a3potionblue.webp"
+    }
+   ],
+   "icon": "a3potion.webp",
+   "iconOff": "a3potionunallocated.webp"
+  },
+  {
+   "id": 7855,
+   "name": "Tattoo of Ngamahu",
+   "x": -1175.11,
+   "y": 1120.83,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Complete Ngamahu's trial in the Halls of the Dead",
+   "options": [
+    {
+     "name": "Strength Tattoo of Ngamahu",
+     "stats": [
+      "+5 to Strength"
+     ],
+     "icon": "a4tattoostr.webp"
+    },
+    {
+     "name": "Fire Tattoo of Ngamahu",
+     "stats": [
+      "+5% to Fire Resistance"
+     ],
+     "icon": "a4tattoostr.webp"
+    }
+   ],
+   "icon": "a4tattoostr.webp",
+   "iconOff": "a4tattoostrunallocated.webp"
+  },
+  {
+   "id": 9654,
+   "name": "Eye of Hinekora",
+   "x": -716.2,
+   "y": 1450.93,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Find Navali in the Eye of Hinekora",
+   "stats": [
+    "5% increased maximum Mana"
+   ],
+   "icon": "a4hinekora.webp",
+   "iconOff": "a4hinekoraunallocated.webp"
+  },
+  {
+   "id": 30762,
+   "name": "Tattoo of Tawhoa",
+   "x": -880.41,
+   "y": 1357.35,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Complete Tawhoa's trial in the Halls of the Dead",
+   "options": [
+    {
+     "name": "Dexterity Tattoo of Tawhoa",
+     "stats": [
+      "+5 to Dexterity"
+     ],
+     "icon": "a4tattoodex.webp"
+    },
+    {
+     "name": "Lightning Tattoo of Tawhoa",
+     "stats": [
+      "+5% to Lightning Resistance"
+     ],
+     "icon": "a4tattoodex.webp"
+    }
+   ],
+   "icon": "a4tattoodex.webp",
+   "iconOff": "a4tattoodexunallocated.webp"
+  },
+  {
+   "id": 61559,
+   "name": "Tattoo of Tasalio",
+   "x": -1034.7,
+   "y": 1248.2,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Complete Tasalio's trial in the Halls of the Dead",
+   "options": [
+    {
+     "name": "Intelligence Tattoo of Tasalio",
+     "stats": [
+      "+5 to Intelligence"
+     ],
+     "icon": "a4tattooint.webp"
+    },
+    {
+     "name": "Cold Tattoo of Tasalio",
+     "stats": [
+      "+5% to Cold Resistance"
+     ],
+     "icon": "a4tattooint.webp"
+    }
+   ],
+   "icon": "a4tattooint.webp",
+   "iconOff": "a4tattoointunallocated.webp"
+  },
+  {
+   "id": 61963,
+   "name": "Karui Lesson",
+   "x": -541.87,
+   "y": 1523.95,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Hunt the Great White One on Whakapanu Island",
+   "options": [
+    {
+     "name": "Kaom's Lesson",
+     "stats": [
+      "30% increased Armour, Evasion and Energy Shield"
+     ],
+     "icon": "a4sharkfin.webp"
+    },
+    {
+     "name": "Rakiata's Lesson",
+     "stats": [
+      "+15% of Armour also applies to Elemental Damage",
+      "Gain Deflection Rating equal to 12% of Evasion Rating",
+      "12% faster start of Energy Shield Recharge"
+     ],
+     "icon": "a4sharkfin.webp"
+    }
+   ],
+   "icon": "a4sharkfin.webp",
+   "iconOff": "a4sharkfinunallocated.webp"
+  },
+  {
+   "id": 64768,
+   "name": "Goddess of Justice",
+   "x": -361.07,
+   "y": 1578.99,
+   "act": 4,
+   "unlock": "Unlocked in Act 4",
+   "quest": "Find the Goddess of Justice in Solitary Confinement",
+   "options": [
+    {
+     "name": "Goddess of Justice",
+     "stats": [
+      "30% increased Life Recovery from Flasks"
+     ],
+     "icon": "a4goddessright.webp"
+    },
+    {
+     "name": "Goddess of Justice",
+     "stats": [
+      "30% increased Mana Recovery from Flasks"
+     ],
+     "icon": "a4goddessleft.webp"
+    }
+   ],
+   "icon": "a4goddess.webp",
+   "iconOff": "a4goddessunallocated.webp"
+  },
+  {
+   "id": 48343,
+   "name": "Mysterious Vial",
+   "x": -1614.47,
+   "y": 111.38,
+   "act": 5,
+   "unlock": "Unlocked in Act 5",
+   "quest": "Clear the blockage in the Cisterns",
+   "stats": [
+    "5% increased maximum Life"
+   ],
+   "icon": "a5vial.webp",
+   "iconOff": "a5vialunallocated.webp"
+  },
+  {
+   "id": 55625,
+   "name": "Gemcrust Skull",
+   "x": -1616.71,
+   "y": -149.62,
+   "act": 5,
+   "unlock": "Unlocked in Act 5",
+   "quest": "Explore the Blighted Crypt",
+   "stats": [
+    "+40 to Spirit"
+   ],
+   "icon": "a5skull.webp",
+   "iconOff": "a5skullunallocated.webp"
+  },
+  {
+   "id": 7753,
+   "name": "Uhtred's Boon",
+   "x": -813.67,
+   "y": -1404.54,
+   "act": null,
+   "unlock": "Unlocked near the Ruins of Kingsmarch",
+   "quest": "Complete Expedition Remnant encounters",
+   "stats": [
+    "+10 to Spirit"
+   ],
+   "icon": "unknown.webp",
+   "iconOff": null
+  },
+  {
+   "id": 44745,
+   "name": "Vorana's Boon",
+   "x": -1018.34,
+   "y": -1251.36,
+   "act": null,
+   "unlock": "Unlocked near the Ruins of Kingsmarch",
+   "quest": "Complete Expedition Remnant encounters",
+   "stats": [
+    "+5% to all Elemental Resistances"
+   ],
+   "icon": "unknown.webp",
+   "iconOff": null
+  },
+  {
+   "id": 57906,
+   "name": "Medved's Boon",
+   "x": -590.27,
+   "y": -1514.71,
+   "act": null,
+   "unlock": "Unlocked near the Ruins of Kingsmarch",
+   "quest": "Complete Expedition Remnant encounters",
+   "stats": [
+    "5% increased maximum Life",
+    "5% increased maximum Mana"
+   ],
+   "icon": "unknown.webp",
+   "iconOff": null
+  }
+ ]
+}
