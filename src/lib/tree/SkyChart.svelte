@@ -11,6 +11,10 @@
   import { SET3_KEPT } from "../weaponSets";
   import Set3KeptNote from "../Set3KeptNote.svelte";
   import { TreeArt } from "../art";
+  import campaignJson from "../../../data/game-campaign.json";
+  import { linkReward, rewardState, settingValue, type CampaignData, type CampaignLink, type CampaignReward } from "./campaign";
+  import CampaignTooltip from "./CampaignTooltip.svelte";
+  import type { ConfigOption } from "../api";
 
   let host: HTMLDivElement;
   let ctl: HTMLDivElement;
@@ -103,6 +107,71 @@
   };
   /** Item rarity colors (app.css --r-*), for jewels drawn in their sockets. */
   const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
+
+  // The campaign reward passives around the portrait (#649): drawn from the game's data on the tree
+  // it is for, each read from and written to the Path of Building quest setting it is.
+  const CAMPAIGN = campaignJson as CampaignData;
+  /** Half the width a reward's picture is drawn at, in world units (its neighbors are ~260 apart). */
+  const CAMP_HALF = 95;
+  /** Path of Building's settings, the last it gave for this build: a change sends the build back to
+   *  it, and until it answers there are none, so the ring keeps reading the last ones meanwhile. */
+  let campKept = $state.raw<{ build: string; options: ConfigOption[] } | null>(null);
+  $effect(() => {
+    const v = app.view;
+    if (v?.engine) campKept = { build: v.buildId, options: v.configOptions };
+  });
+  const campSettings = $derived(campKept && campKept.build === app.view?.buildId ? campKept.options : []);
+  const campRewards = $derived(app.tree?.version === CAMPAIGN.version ? CAMPAIGN.rewards : []);
+  const campLinks = $derived(new Map(campRewards.map((r) => [r.id, linkReward(r, campSettings)] as const)));
+  const campReady = $derived(campSettings.length > 0);
+  let campHover = $state.raw<CampaignReward | null>(null);
+  /** The options of a campaign choice, opened by a click on it. */
+  let campMenu = $state.raw<{ reward: CampaignReward; link: CampaignLink; x: number; y: number } | null>(null);
+  const campIcons = new Map<string, HTMLImageElement | null>();
+  /** A reward's picture, loaded once (null until it has loaded, or if it can't). */
+  function campIcon(file: string | null): HTMLImageElement | null {
+    if (!file) return null;
+    if (!campIcons.has(file)) {
+      campIcons.set(file, null);
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => { campIcons.set(file, img); redraw(); };
+      img.src = `/tree/${CAMPAIGN.version}/campaign/${file}`;
+    }
+    return campIcons.get(file) ?? null;
+  }
+  /** The campaign reward under screen point (px, py). */
+  function campHit(px: number, py: number): CampaignReward | null {
+    const x = wx(px), y = wy(py);
+    const lim = Math.max(CAMP_HALF, 9 / cam.s);
+    let best: CampaignReward | null = null, bd = Infinity;
+    for (const r of campRewards) {
+      const d = Math.hypot(r.x - x, r.y - y);
+      if (d < lim && d < bd) { bd = d; best = r; }
+    }
+    return best;
+  }
+  /** A click on a campaign reward: a fixed one is counted or left out, a choice opens its options.
+   *  Without its setting (Path of Building has none, or isn't running) the tooltip says why. */
+  function campClick(r: CampaignReward, x: number, y: number) {
+    const link = campLinks.get(r.id);
+    if (!link) return;
+    if (r.options) {
+      campMenu = { reward: r, link, x, y };
+      return;
+    }
+    campSet(link, settingValue(link, !rewardState(link).taken));
+  }
+  /** Write a quest setting; its default clears it, as Path of Building stores only what you change. */
+  function campSet(link: CampaignLink, value: boolean | string | null) {
+    app.skillOp(api.setConfig(link.setting.var, value === link.setting.default ? null : value));
+  }
+  function campPick(pick: number | null) {
+    const m = campMenu;
+    if (!m) return;
+    campMenu = null;
+    campSet(m.link, settingValue(m.link, pick !== null, pick));
+  }
 
   type Seg =
     | { a: number; b: number; arc: false }
@@ -399,6 +468,45 @@
     if (cbg) drawArt(ascField?.image ?? cbg.image, cbg.x, cbg.y, cbg.width, ascField?.image ? 0.42 : 0.3);
     // The other ascendancies' portraits, fainter than the chosen one's: they are there to read.
     for (const f of outerFields) drawArt(f.image, f.x, f.y, f.r, 0.2);
+
+    // The campaign rewards around the portrait: a counted reward in its picture, one left out (or
+    // a choice with nothing picked) in its grey one, and one Path of Building doesn't count faint
+    // and ringed with a dashed line, as the app draws whatever counts for nothing.
+    for (const r of campRewards) {
+      const link = campLinks.get(r.id) ?? null;
+      const st = link ? rewardState(link) : null;
+      const half = Math.max(CAMP_HALF * cam.s, 3);
+      const px = sx(r.x), py = sy(r.y);
+      if (px + half < 0 || py + half < 0 || px - half > W || py - half > H) continue;
+      const lit = !link || !!st?.taken;
+      const file = lit ? (st?.picked != null ? (r.options?.[st.picked]?.icon ?? r.icon) : r.icon) : (r.iconOff ?? r.icon);
+      const img = campIcon(file);
+      ctx.globalAlpha = (link || !campReady ? 1 : 0.45) * (dim ? 0.5 : 1);
+      if (img && half > 6) ctx.drawImage(img, px - half, py - half, half * 2, half * 2);
+      else {
+        ctx.fillStyle = lit ? C.gold : C.ink3;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(half * 0.5, 1.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (campReady && !link && half > 6) {
+        ctx.strokeStyle = C.ink3;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(px, py, half * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (campHover === r && half > 6) {
+        ctx.strokeStyle = C.amber;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, half * 0.95, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
 
     // Graticule: right ascension spokes and declination circles around the tree's pole.
     if (app.showGraticule) {
@@ -1111,6 +1219,7 @@
       return;
     }
     menu = null;
+    campMenu = null;
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
   }
@@ -1124,6 +1233,7 @@
         cam.x = drag.cx - dx / cam.s;
         cam.y = drag.cy - dy / cam.s;
         app.setHover(null);
+        campHover = null;
         redraw();
         return;
       }
@@ -1134,7 +1244,10 @@
       if (!onTip && farFromPin(e.clientX, e.clientY)) unpin();
       return;
     }
-    app.setHover(hit(mouse.x, mouse.y)?.id ?? null);
+    const n = hit(mouse.x, mouse.y);
+    app.setHover(n?.id ?? null);
+    const c = n ? null : campHit(mouse.x, mouse.y);
+    if (c !== campHover) { campHover = c; redraw(); }
   }
   /** How far the pointer may stray from the held passive and its tooltip before the pin lets go. */
   const PIN_SLACK = 120;
@@ -1160,6 +1273,11 @@
       unpin();
       return;
     }
+    if (e.key === "Escape" && campMenu && !dialogOpen()) {
+      e.preventDefault();
+      campMenu = null;
+      return;
+    }
     if (e.key === "Escape" && menu && !dialogOpen()) {
       e.preventDefault();
       closeMenu();
@@ -1179,8 +1297,13 @@
     if (e.key === "Alt" && pin) e.preventDefault();
   }
   async function onUp() {
+    const camp = drag && !drag.moved ? campHover : null;
     const id = drag && !drag.moved ? app.hover : null;
     drag = null;
+    if (camp && id === null) {
+      campClick(camp, mouse.x, mouse.y);
+      return;
+    }
     // An unreachable star, or another ascendancy's: the tooltip already says why, so a click does nothing.
     if (id === null || outer.has(id) || (app.preview?.node === id && app.preview.reachable === false)) return;
     const { x, y } = mouse;
@@ -1199,6 +1322,7 @@
   }
   function onLeave() {
     mouse.inside = false;
+    campHover = null;
     if (pin) return;
     // While the menu asks about a path, the path stays previewed.
     if (!drag && !menu?.take) app.setHover(null);
@@ -1316,7 +1440,7 @@
 <div class="chart" bind:this={host}>
   <canvas
     bind:this={canvas}
-    class:pointing={app.hover !== null}
+    class:pointing={app.hover !== null || (campHover !== null && campLinks.get(campHover.id) != null)}
     onpointerdown={onDown}
     onpointermove={onMove}
     onpointerup={onUp}
@@ -1334,6 +1458,26 @@
     />
   {:else if app.hover !== null && mouse.inside && !menu}
     <NodeTooltip id={app.hover} x={mouse.x} y={mouse.y} {W} {H} awayX={away.x} awayY={away.y} />
+  {/if}
+
+  {#if campHover && mouse.inside && !campMenu && app.hover === null && !pin}
+    <CampaignTooltip reward={campHover} link={campLinks.get(campHover.id) ?? null} ready={campReady} x={mouse.x} y={mouse.y} {W} {H} />
+  {/if}
+
+  {#if campMenu}
+    {@const m = campMenu}
+    {@const now = rewardState(m.link).picked}
+    <div class="menu" style:left="{Math.max(4, Math.min(m.x + 12, W - 316))}px" style:top="{Math.max(4, Math.min(m.y - 8, H - 60 - 52 * ((m.reward.options?.length ?? 0) + 1)))}px" role="menu" aria-label={m.reward.name}>
+      <div class="label">{m.reward.name}</div>
+      {#each m.reward.options ?? [] as opt, i}
+        <!-- Options that share the choice's name (Goddess of Justice) are told apart by what they give. -->
+        {@const named = opt.name !== m.reward.name}
+        <button role="menuitemradio" aria-checked={now === i} class="camp" class:picked={now === i} onclick={() => campPick(i)}>
+          {#if named}<b>{opt.name}</b>{/if}<span class:lead={!named}>{opt.stats.join(" · ")}</span>
+        </button>
+      {/each}
+      <button role="menuitemradio" aria-checked={now === null} class="camp" class:picked={now === null} onclick={() => campPick(null)}><b>None</b><span>Not counted</span></button>
+    </div>
   {/if}
 
   {#if menu}
@@ -1426,4 +1570,11 @@
   .menu button span { color: var(--ink-3); }
   .menu button:hover { background: var(--panel-3); }
   .menu button.picked { color: var(--gold); }
+  .menu:has(.camp) { max-width: 300px; }
+  /* A campaign choice's options: the option's name, then what it gives. */
+  .menu button.camp { flex-direction: column; justify-content: flex-start; gap: 2px; }
+  .menu button.camp b { font-weight: 600; }
+  .menu button.camp span { font-size: var(--t-sm); }
+  .menu button.camp span.lead { color: var(--ink); font-size: inherit; }
+  .menu button.camp.picked span.lead { color: var(--gold); }
 </style>
