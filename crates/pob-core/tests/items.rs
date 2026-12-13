@@ -313,6 +313,43 @@ fn two_handed_weapons_block_the_offhand() {
     assert!(add(&mut s, "Quiver", "Offhand").is_err());
 }
 
+/// Two one-handed weapons are dual wielded, as in Path of Building: the off hand takes a
+/// one-handed weapon (not a spear, and not beside a wand or a sceptre), and keeps it through an
+/// export and an import (#673).
+#[test]
+fn a_one_handed_weapon_goes_in_the_off_hand_to_dual_wield() {
+    use pob_core::session::Session;
+    use serde_json::{Value, json};
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let it = data.items;
+    let mut s = Session::new(data, None);
+    let base = |ty: &str| it.data.bases.iter().find(|b| b.item_type == ty && !b.tags.iter().any(|x| x == "not_for_sale")).unwrap().name.clone();
+    let add = |s: &mut Session, ty: &str, slot: &str| s.call("new_item", &json!({"base": base(ty), "rarity": "Normal", "slot": slot}));
+
+    add(&mut s, "One Hand Sword", "Weapon").unwrap();
+    add(&mut s, "One Hand Sword", "Offhand").unwrap();
+    assert!(s.build.gear.slots.contains_key(&Slot::Offhand), "a second sword in the off hand");
+    for ty in ["One Hand Axe", "One Hand Mace", "Dagger", "Claw", "Flail"] {
+        add(&mut s, ty, "Offhand").unwrap_or_else(|e| panic!("{ty}: {e}"));
+    }
+    assert!(add(&mut s, "Spear", "Offhand").is_err(), "a spear isn't dual wielded");
+
+    // Exported and imported again, both weapons are still held.
+    add(&mut s, "One Hand Sword", "Offhand").unwrap();
+    let code = serde_json::from_str::<Value>(&s.call("export_code", &json!({})).unwrap().json).unwrap()["code"].as_str().unwrap().to_owned();
+    let report: Value = serde_json::from_str(&s.call("import_preview", &json!({ "code": code })).unwrap().json).unwrap();
+    assert!(!report.to_string().contains("doesn't fit"), "{report}");
+    s.call("import_build", &json!({ "code": code })).unwrap();
+    let off = s.build.gear.slots.get(&Slot::Offhand).and_then(|id| s.build.gear.items.get(id)).map(|i| i.base.clone());
+    assert_eq!(off, Some(base("One Hand Sword")));
+
+    // A wand in the main hand: the off-hand sword goes, and a sword is refused there.
+    add(&mut s, "Wand", "Weapon").unwrap();
+    assert!(!s.build.gear.slots.contains_key(&Slot::Offhand), "no sword beside a wand");
+    let err = add(&mut s, "One Hand Sword", "Offhand").err().unwrap();
+    assert!(err.contains("Wand"), "{err}");
+}
+
 #[test]
 fn a_sceptre_goes_in_the_off_hand_beside_a_one_handed_weapon() {
     use pob_core::session::Session;

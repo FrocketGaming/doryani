@@ -192,6 +192,9 @@ const WEAPONS = new Set([
   "Bow", "Crossbow", "Staff", "Wand", "Sceptre", "Spear", "Flail", "Dagger", "Claw", "Talisman", "Quarterstaff",
 ]);
 
+/** One-handed weapons the off hand can hold to dual wield (pob-core Slot::dual_wielded). */
+const DUAL_WIELDED = new Set(["One Hand Sword", "One Hand Axe", "One Hand Mace", "Dagger", "Claw", "Flail"]);
+
 /** Mirrors pob-core's Slot::accepts (the backend re-checks). */
 export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subType">): boolean {
   const t = base.itemType;
@@ -203,7 +206,7 @@ export function slotAccepts(slot: Slot, base: Pick<ItemBase, "itemType" | "subTy
     case "Amulet": return t === "Amulet";
     case "Ring1": case "Ring2": case "Ring3": return t === "Ring";
     case "Belt": return t === "Belt";
-    case "Offhand": case "Offhand2": case "Offhand3": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre";
+    case "Offhand": case "Offhand2": case "Offhand3": return t === "Shield" || t === "Focus" || t === "Quiver" || t === "Sceptre" || DUAL_WIELDED.has(t);
     case "Weapon": case "Weapon2": case "Weapon3": return WEAPONS.has(t);
     case "LifeFlask": return t === "Flask" && base.subType === "Life";
     case "ManaFlask": return t === "Flask" && base.subType === "Mana";
