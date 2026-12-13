@@ -179,6 +179,15 @@
     },
     {
       "default": 0,
+      "label": "Monster Power:",
+      "placeholder": 20,
+      "section": "Skill Options",
+      "tooltip": "Meta Skills gain Energy in proportion to the Power of the enemies involved.\nPower is assumed to be 20, the Power of a Unique enemy, but you can override it here.\n\tEach enemy's Power is its base Power multiplied by a rarity coefficient\n\tBase Power is usually between 0.5 and 3, depending on how strong the monster is\n\tThe rarity coefficient is 1, 2 or 5 for Normal, Magic or Rare enemies\n\tUnique enemies always have 20 Power\n\nThe total Power of a full pack is usually also around 15 to 20, but only if you hit every monster in it.",
+      "type": "count",
+      "var": "monsterPower"
+    },
+    {
+      "default": 0,
       "label": "# of Wind Dancer Stacks:",
       "section": "Skill Options",
       "type": "countAllowZero",
@@ -1256,16 +1265,16 @@
         "label": "Ignite DPS",
         "minion": false,
         "stat": "IgniteDPS",
-        "value": 15448.758977377873
+        "value": 16380.492543199343
       },
       {
         "label": "Total DPS inc. Ignite",
         "minion": false,
         "stat": "WithIgniteDPS",
-        "value": 1031479.8688651694
+        "value": 1032411.6024309908
       }
     ],
-    "value": 1031479.8688651694
+    "value": 1032411.6024309908
   },
   "groupSets": [
     {
@@ -1274,6 +1283,7 @@
       "locked": false,
       "set1": false,
       "set2": true,
+      "set3": true,
       "skill": "WyvernRendPlayer"
     },
     {
@@ -1282,6 +1292,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "HollowFocusPlayer"
     },
     {
@@ -1290,6 +1301,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "MetaHollowFormPlayer"
     },
     {
@@ -1298,6 +1310,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "TrinityPlayer"
     },
     {
@@ -1306,6 +1319,7 @@
       "locked": false,
       "set1": true,
       "set2": false,
+      "set3": true,
       "skill": "ShatteringPalmPlayer"
     },
     {
@@ -1314,6 +1328,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "GhostDancePlayer"
     },
     {
@@ -1322,6 +1337,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "WindDancerPlayer"
     },
     {
@@ -1330,6 +1346,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "HeraldOfIcePlayer"
     },
     {
@@ -1338,6 +1355,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "ChargeRegulationPlayer"
     },
     {
@@ -1346,6 +1364,7 @@
       "locked": false,
       "set1": true,
       "set2": false,
+      "set3": true,
       "skill": "ChargedStaffPlayer"
     },
     {
@@ -1354,6 +1373,7 @@
       "locked": false,
       "set1": true,
       "set2": false,
+      "set3": true,
       "skill": "FlickerStrikePlayer"
     },
     {
@@ -1362,6 +1382,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "ConvalescencePlayer"
     },
     {
@@ -1370,6 +1391,7 @@
       "locked": false,
       "set1": true,
       "set2": false,
+      "set3": true,
       "skill": "FallingThunderPlayer"
     },
     {
@@ -1378,6 +1400,7 @@
       "locked": false,
       "set1": true,
       "set2": true,
+      "set3": true,
       "skill": "TrinityPlayer"
     },
     {
@@ -1386,10 +1409,18 @@
       "locked": true,
       "set1": true,
       "set2": false,
+      "set3": false,
       "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "jewels": [
+    {
+      "item": 2,
+      "nodes": {},
+      "socket": 21984,
+      "x": 5516.294083110323,
+      "y": -9521.99
+    },
     {
       "inner": 0,
       "item": 3,
@@ -1475,13 +1506,6 @@
       "socket": 32763,
       "x": 10978.46,
       "y": -0.23999999999999488
-    },
-    {
-      "item": 2,
-      "nodes": {},
-      "socket": 21984,
-      "x": 5516.294083110323,
-      "y": -9521.99
     },
     {
       "item": 1,
@@ -1648,7 +1672,7 @@
     "ColdTotalPool": 10641,
     "ColdtakenFlat": 0,
     "CombinedAvg": 1016031.1098877914,
-    "CombinedDPS": 1031479.8688651694,
+    "CombinedDPS": 1032411.6024309908,
     "CompanionAllyDamageMitigation": 0,
     "ConfiguredDamageChance": 86.4,
     "ConfiguredEvadeChance": 73,
@@ -1680,7 +1704,7 @@
     "DexRequirementsOnWeapon 1": 104,
     "DpsMultiplier": 1,
     "DurationMod": 1,
-    "EHPSurvivalTime": 49.65642630303728,
+    "EHPSurvivalTime": 22.46362142280258,
     "ESCost": 0,
     "ESPerSecondCost": 0,
     "ESPercentPerSecondCost": 0,
@@ -1707,15 +1731,17 @@
     "EnemyMarkLimit": 1,
     "EnergyShield": 10640,
     "EnergyShieldDegen": 0,
-    "EnergyShieldLeechDuration": 0,
+    "EnergyShieldLeechAmountAvg": 0,
+    "EnergyShieldLeechAmountInstant": 0,
+    "EnergyShieldLeechAmountPerHit": 0,
+    "EnergyShieldLeechAmountTotal": 0,
+    "EnergyShieldLeechDuration": 1,
     "EnergyShieldLeechGainRate": 0,
-    "EnergyShieldLeechInstanceRate": 212.8,
     "EnergyShieldLeechInstances": 0,
-    "EnergyShieldLeechInstant": 0,
     "EnergyShieldLeechInstantProportion": 0,
-    "EnergyShieldLeechInstantRate": 0,
-    "EnergyShieldLeechPerHit": 0,
-    "EnergyShieldLeechRate": 0,
+    "EnergyShieldLeechRateInstant": 0,
+    "EnergyShieldLeechRateOverTime": 0,
+    "EnergyShieldLeechRateTotal": 0,
     "EnergyShieldOnAllArmourItems": 1336,
     "EnergyShieldOnBlock": 0,
     "EnergyShieldOnBody Armour": 479,
@@ -1789,6 +1815,7 @@
     "FlaskEffect": 0,
     "FreezeAvoidChance": 100,
     "FreezeBuildupAvg": 0.5039439097524318,
+    "FreezeDurationMod": 1,
     "FrenzyCharges": 3,
     "FrenzyChargesDuration": 29,
     "FrenzyChargesMax": 3,
@@ -1812,17 +1839,18 @@
     "HeavyStunBuildupAvg": 1.04284319072843,
     "HitChance": 100,
     "IgniteAvoidChance": 0,
-    "IgniteChance": 29.544195896385844,
-    "IgniteChancePerHit": 29.544195896385844,
-    "IgniteDPS": 15448.758977377873,
-    "IgniteDamage": 61795.03590951149,
+    "IgniteChance": 100,
+    "IgniteChancePerHit": 100,
+    "IgniteDPS": 16380.492543199343,
+    "IgniteDamage": 65521.97017279737,
     "IgniteDuration": 4,
     "IgniteEffMult": 0.5,
     "IgniteMagnitudeEffect": 1.08,
-    "IgniteRollAverage": 87.35367090777396,
-    "IgniteStackPotential": 6.90743300057501,
-    "IgniteStackPotentialPercent": 690.7433000575011,
+    "IgniteRollAverage": 95.89827727645611,
+    "IgniteStackPotential": 23.38,
+    "IgniteStackPotentialPercent": 2338,
     "IgniteStacksMax": 1,
+    "IgniteUnmitigatedDamage": 91004.67936,
     "ImpaleAvoidChance": 0,
     "ImpaleChance": 0,
     "InherentRageLoss": 10,
@@ -1843,15 +1871,17 @@
     "LifeFlaskChargeGen": 0,
     "LifeFlaskRecovery": 920,
     "LifeHitPool": 1,
-    "LifeLeechDuration": 0,
+    "LifeLeechAmountAvg": 0,
+    "LifeLeechAmountInstant": 0,
+    "LifeLeechAmountPerHit": 0,
+    "LifeLeechAmountTotal": 0,
+    "LifeLeechDuration": 1,
     "LifeLeechGainRate": 0,
-    "LifeLeechInstanceRate": 0.02,
     "LifeLeechInstances": 0,
-    "LifeLeechInstant": 0,
     "LifeLeechInstantProportion": 0,
-    "LifeLeechInstantRate": 0,
-    "LifeLeechPerHit": 0,
-    "LifeLeechRate": 0,
+    "LifeLeechRateInstant": 0,
+    "LifeLeechRateOverTime": 0,
+    "LifeLeechRateTotal": 0,
     "LifeOnBlock": 0,
     "LifeOnHit": 0,
     "LifeOnHitRate": 0,
@@ -1932,15 +1962,17 @@
     "ManaDegen": 0,
     "ManaFlask2MaxCharges": 75,
     "ManaFlaskChargeGen": 0,
-    "ManaLeechDuration": 0,
+    "ManaLeechAmountAvg": 0,
+    "ManaLeechAmountInstant": 0,
+    "ManaLeechAmountPerHit": 0,
+    "ManaLeechAmountTotal": 0,
+    "ManaLeechDuration": 1,
     "ManaLeechGainRate": 0,
-    "ManaLeechInstanceRate": 14.6,
     "ManaLeechInstances": 0,
-    "ManaLeechInstant": 0,
     "ManaLeechInstantProportion": 0,
-    "ManaLeechInstantRate": 0,
-    "ManaLeechPerHit": 0,
-    "ManaLeechRate": 0,
+    "ManaLeechRateInstant": 0,
+    "ManaLeechRateOverTime": 0,
+    "ManaLeechRateTotal": 0,
     "ManaOnBlock": 0,
     "ManaOnHit": 0,
     "ManaOnHitRate": 0,
@@ -1960,13 +1992,6 @@
     "ManaUncancellableReservation": 0,
     "ManaUnreserved": 730,
     "ManaUnreservedPercent": 100,
-    "MaxEnergyShieldLeechInstance": 1064,
-    "MaxEnergyShieldLeechRate": 1064,
-    "MaxLifeLeechInstance": 0.1,
-    "MaxLifeLeechRate": 0.2,
-    "MaxLifeLeechRatePercent": 20,
-    "MaxManaLeechInstance": 73,
-    "MaxManaLeechRate": 146,
     "MaxOffensiveWarcryEffect": 1,
     "MaximumChill": 50,
     "MaximumEnergyShield": 10640,
@@ -2080,7 +2105,7 @@
     "SelfStunChance": 35.45203024747937,
     "ShieldBlockChance": 0,
     "ShockAvoidChance": 0,
-    "ShockChance": 37.30404926861422,
+    "ShockChance": 18.65202463430711,
     "ShockDuration": 8,
     "ShockEffectMod": 1.08,
     "SilenceAvoidChance": 0,
@@ -2135,7 +2160,7 @@
     "TotalDPS": 1016031.1098877914,
     "TotalDot": 0,
     "TotalDotCalcSection": 0,
-    "TotalDotDPS": 15448.758977377873,
+    "TotalDotDPS": 16380.492543199343,
     "TotalDotInstance": 0,
     "TotalEHP": 114456.6438734637,
     "TotalNumberOfHits": 26.956345707363095,
@@ -2179,11 +2204,11 @@
     "WeaponSwapSpeed": 0,
     "WeaponSwapSpeedMod": 1,
     "WithBleedDPS": 1016031.1098877914,
-    "WithIgniteDPS": 1031479.8688651694,
+    "WithIgniteDPS": 1032411.6024309908,
     "WithPoisonDPS": 1016031.1098877914,
     "WitherEffectOnSelf": 100,
     "anyRecoup": 0,
-    "enemySkillTime": 1.8421052631578947,
+    "enemySkillTime": 0.8333333333333333,
     "preventedLifeLoss": 0,
     "preventedLifeLossBelowHalf": 0,
     "preventedLifeLossTotal": 0,
@@ -2235,15 +2260,15 @@
       "Armour": [
         {
           "name": "Armour",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "Armour",
           "source": "Item:18:Viper Charm, Absent Amulet",
           "type": "INC",
           "value": 25
+        },
+        {
+          "name": "Armour",
+          "source": "Quest:Act 4: Eye of Hinekora",
+          "type": "INC",
+          "value": 30
         },
         {
           "name": "Armour",
@@ -2261,12 +2286,6 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "EnergyShield",
           "source": "Item:10:Dragon Scar, Sapphire",
           "type": "INC",
           "value": 17
@@ -2276,12 +2295,6 @@
           "source": "Item:18:Viper Charm, Absent Amulet",
           "type": "INC",
           "value": 25
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Item:2:Maelstrom Lens, Sapphire",
-          "type": "INC",
-          "value": 10
         },
         {
           "name": "EnergyShield",
@@ -2297,91 +2310,31 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
+          "source": "Item:2:Maelstrom Lens, Sapphire",
           "type": "INC",
-          "value": 3
+          "value": 10
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:21336",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:52295",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:17367",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:2254",
+          "source": "Quest:Act 4: Eye of Hinekora",
           "type": "INC",
           "value": 30
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:49356",
+          "source": "Tree:12249",
           "type": "INC",
-          "value": 20
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:12761",
+          "type": "INC",
+          "value": 12
         },
         {
           "name": "EnergyShield",
           "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:18314",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:48030",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:56838",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:26034",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:42805",
           "type": "INC",
           "value": 12
         },
@@ -2393,73 +2346,31 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:60239",
+          "source": "Tree:17367",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:9642",
-          "type": "INC",
-          "value": 28
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:62841",
+          "source": "Tree:18314",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:12761",
+          "source": "Tree:21336",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:12249",
+          "source": "Tree:2254",
           "type": "INC",
-          "value": 12
+          "value": 30
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:58593",
+          "source": "Tree:26034",
           "type": "INC",
           "value": 12
         },
@@ -2468,12 +2379,6 @@
           "source": "Tree:29361",
           "type": "INC",
           "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
         },
         {
           "name": "EnergyShield",
@@ -2495,15 +2400,135 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:62436",
+          "source": "Tree:32763",
           "type": "INC",
-          "value": 15
+          "value": 3
         },
         {
           "name": "EnergyShield",
           "source": "Tree:32763",
           "type": "INC",
           "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:42805",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:48030",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:49356",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:52295",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:56838",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:58593",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:60239",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62436",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62841",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:9642",
+          "type": "INC",
+          "value": 28
         },
         {
           "name": "EnergyShield",
@@ -2521,97 +2546,19 @@
         },
         {
           "name": "Evasion",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "Evasion",
           "source": "Item:18:Viper Charm, Absent Amulet",
           "type": "INC",
           "value": 25
         },
         {
           "name": "Evasion",
-          "source": "Tree:21336",
+          "source": "Quest:Act 4: Eye of Hinekora",
           "type": "INC",
-          "value": 12
+          "value": 30
         },
         {
           "name": "Evasion",
-          "source": "Tree:52295",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:17367",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:49356",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:18314",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:56838",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:26034",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:53941",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:42805",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:17366",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:60239",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62841",
+          "source": "Tree:12249",
           "type": "INC",
           "value": 12
         },
@@ -2623,7 +2570,73 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:12249",
+          "source": "Tree:15975",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:17366",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:17367",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:18314",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:21336",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:26034",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:29361",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:42805",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:49356",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:52295",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:53941",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:56838",
           "type": "INC",
           "value": 12
         },
@@ -2635,9 +2648,21 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:29361",
+          "source": "Tree:60239",
           "type": "INC",
           "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62841",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         },
         {
           "name": "Evasion",
@@ -2657,15 +2682,15 @@
       "Armour": [
         {
           "name": "Armour",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "Armour",
           "source": "Item:18:Viper Charm, Absent Amulet",
           "type": "INC",
           "value": 25
+        },
+        {
+          "name": "Armour",
+          "source": "Quest:Act 4: Eye of Hinekora",
+          "type": "INC",
+          "value": 30
         },
         {
           "name": "Armour",
@@ -2691,18 +2716,6 @@
         },
         {
           "name": "ColdResist",
-          "source": "Quest:Act 1: Clearfell",
-          "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "ColdResist",
-          "source": "Quest:Act 4: Halls Of The Dead",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "ColdResist",
           "source": "Item:14:Blood Cloak, Sleek Jacket",
           "type": "BASE",
           "value": 45
@@ -2715,15 +2728,27 @@
         },
         {
           "name": "ColdResist",
-          "source": "Tree:49356",
+          "source": "Mageblood",
+          "type": "BASE",
+          "value": 84
+        },
+        {
+          "name": "ColdResist",
+          "source": "Quest:Act 1: Clearfell",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "ColdResist",
+          "source": "Quest:Act 4: Halls Of The Dead",
           "type": "BASE",
           "value": 5
         },
         {
           "name": "ColdResist",
-          "source": "Mageblood",
+          "source": "Tree:49356",
           "type": "BASE",
-          "value": 84
+          "value": 5
         }
       ],
       "Dex": [
@@ -2747,49 +2772,7 @@
         },
         {
           "name": "Dex",
-          "source": "Tree:47177",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:61601",
-          "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:8569",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:20437",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:49220",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:17088",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
           "source": "Tree:11604",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:57710",
           "type": "BASE",
           "value": 5
         },
@@ -2801,27 +2784,21 @@
         },
         {
           "name": "Dex",
-          "source": "Tree:48773",
+          "source": "Tree:14262",
           "type": "BASE",
           "value": 5
         },
         {
           "name": "Dex",
-          "source": "Tree:58329",
+          "source": "Tree:17088",
           "type": "BASE",
           "value": 5
         },
         {
           "name": "Dex",
-          "source": "Tree:7847",
+          "source": "Tree:20437",
           "type": "BASE",
-          "value": 11
-        },
-        {
-          "name": "Dex",
-          "source": "Tree:34623",
-          "type": "BASE",
-          "value": 6
+          "value": 5
         },
         {
           "name": "Dex",
@@ -2831,13 +2808,19 @@
         },
         {
           "name": "Dex",
-          "source": "Tree:51741",
+          "source": "Tree:31950",
           "type": "BASE",
           "value": 5
         },
         {
           "name": "Dex",
-          "source": "Tree:31950",
+          "source": "Tree:34623",
+          "type": "BASE",
+          "value": 6
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:47177",
           "type": "BASE",
           "value": 5
         },
@@ -2849,7 +2832,49 @@
         },
         {
           "name": "Dex",
-          "source": "Tree:14262",
+          "source": "Tree:48773",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:49220",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:51741",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:57710",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:58329",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:61601",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:7847",
+          "type": "BASE",
+          "value": 11
+        },
+        {
+          "name": "Dex",
+          "source": "Tree:8569",
           "type": "BASE",
           "value": 5
         }
@@ -2860,12 +2885,6 @@
           "source": "Tree:34324",
           "type": "BASE",
           "value": 132
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
         },
         {
           "name": "EnergyShield",
@@ -2881,12 +2900,6 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Item:2:Maelstrom Lens, Sapphire",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "EnergyShield",
           "source": "Item:1:Empyrean Cut, Sapphire",
           "type": "INC",
           "value": 20
@@ -2899,91 +2912,31 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
+          "source": "Item:2:Maelstrom Lens, Sapphire",
           "type": "INC",
-          "value": 3
+          "value": 10
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:21336",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:52295",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:17367",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:2254",
+          "source": "Quest:Act 4: Eye of Hinekora",
           "type": "INC",
           "value": 30
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:49356",
+          "source": "Tree:12249",
           "type": "INC",
-          "value": 20
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:12761",
+          "type": "INC",
+          "value": 12
         },
         {
           "name": "EnergyShield",
           "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:18314",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:48030",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:56838",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:26034",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:42805",
           "type": "INC",
           "value": 12
         },
@@ -2995,73 +2948,31 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:60239",
+          "source": "Tree:17367",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:9642",
-          "type": "INC",
-          "value": 28
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:62841",
+          "source": "Tree:18314",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:12761",
+          "source": "Tree:21336",
           "type": "INC",
           "value": 12
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:12249",
+          "source": "Tree:2254",
           "type": "INC",
-          "value": 12
+          "value": 30
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:58593",
+          "source": "Tree:26034",
           "type": "INC",
           "value": 12
         },
@@ -3070,12 +2981,6 @@
           "source": "Tree:29361",
           "type": "INC",
           "value": 12
-        },
-        {
-          "name": "EnergyShield",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 3
         },
         {
           "name": "EnergyShield",
@@ -3097,15 +3002,135 @@
         },
         {
           "name": "EnergyShield",
-          "source": "Tree:62436",
+          "source": "Tree:32763",
           "type": "INC",
-          "value": 15
+          "value": 3
         },
         {
           "name": "EnergyShield",
           "source": "Tree:32763",
           "type": "INC",
           "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 3
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:42805",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:48030",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:49356",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:52295",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:56838",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:58593",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:60239",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62436",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62841",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Tree:9642",
+          "type": "INC",
+          "value": 28
         },
         {
           "name": "EnergyShield",
@@ -3123,97 +3148,19 @@
         },
         {
           "name": "Evasion",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 30
-        },
-        {
-          "name": "Evasion",
           "source": "Item:18:Viper Charm, Absent Amulet",
           "type": "INC",
           "value": 25
         },
         {
           "name": "Evasion",
-          "source": "Tree:21336",
+          "source": "Quest:Act 4: Eye of Hinekora",
           "type": "INC",
-          "value": 12
+          "value": 30
         },
         {
           "name": "Evasion",
-          "source": "Tree:52295",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:17367",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:49356",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:15975",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:18314",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:56838",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:26034",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:53941",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:42805",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:17366",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:60239",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62984",
-          "type": "INC",
-          "value": 24
-        },
-        {
-          "name": "Evasion",
-          "source": "Tree:62841",
+          "source": "Tree:12249",
           "type": "INC",
           "value": 12
         },
@@ -3225,7 +3172,73 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:12249",
+          "source": "Tree:15975",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:17366",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:17367",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:18314",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:21336",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:26034",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:29361",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:42805",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:49356",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:52295",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:53941",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:56838",
           "type": "INC",
           "value": 12
         },
@@ -3237,9 +3250,21 @@
         },
         {
           "name": "Evasion",
-          "source": "Tree:29361",
+          "source": "Tree:60239",
           "type": "INC",
           "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62841",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Evasion",
+          "source": "Tree:62984",
+          "type": "INC",
+          "value": 24
         },
         {
           "name": "Evasion",
@@ -3263,21 +3288,9 @@
         },
         {
           "name": "FireResist",
-          "source": "Quest:Act 3: Jiquani's Machinarium",
+          "source": "Item:11:Torment Claw, Fists of Stone",
           "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "FireResist",
-          "source": "Quest:Act 4: Halls Of The Dead",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "FireResist",
-          "source": "Item:5:Gloom Salvation, Ancestral Tiara",
-          "type": "BASE",
-          "value": 39
+          "value": 37
         },
         {
           "name": "FireResist",
@@ -3287,9 +3300,21 @@
         },
         {
           "name": "FireResist",
-          "source": "Item:11:Torment Claw, Fists of Stone",
+          "source": "Item:5:Gloom Salvation, Ancestral Tiara",
           "type": "BASE",
-          "value": 37
+          "value": 39
+        },
+        {
+          "name": "FireResist",
+          "source": "Quest:Act 3: Jiquani's Machinarium",
+          "type": "BASE",
+          "value": 10
+        },
+        {
+          "name": "FireResist",
+          "source": "Quest:Act 4: Halls Of The Dead",
+          "type": "BASE",
+          "value": 5
         },
         {
           "name": "FireResist",
@@ -3319,7 +3344,25 @@
         },
         {
           "name": "Int",
-          "source": "Tree:56045",
+          "source": "Tree:14267",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:15775",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:16705",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:20437",
           "type": "BASE",
           "value": 5
         },
@@ -3331,33 +3374,9 @@
         },
         {
           "name": "Int",
-          "source": "Tree:15775",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
           "source": "Tree:2254",
           "type": "BASE",
           "value": 10
-        },
-        {
-          "name": "Int",
-          "source": "Tree:20437",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
-          "source": "Tree:49220",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
-          "source": "Tree:47976",
-          "type": "BASE",
-          "value": 5
         },
         {
           "name": "Int",
@@ -3373,31 +3392,13 @@
         },
         {
           "name": "Int",
-          "source": "Tree:8616",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
           "source": "Tree:39037",
           "type": "BASE",
           "value": 5
         },
         {
           "name": "Int",
-          "source": "Tree:61196",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
-          "source": "Tree:14267",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Int",
-          "source": "Tree:59538",
+          "source": "Tree:47976",
           "type": "BASE",
           "value": 5
         },
@@ -3409,7 +3410,31 @@
         },
         {
           "name": "Int",
-          "source": "Tree:16705",
+          "source": "Tree:49220",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:56045",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:59538",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:61196",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Int",
+          "source": "Tree:8616",
           "type": "BASE",
           "value": 5
         }
@@ -3423,15 +3448,15 @@
         },
         {
           "name": "Life",
-          "source": "Quest:Act 1: Ogham Manor",
-          "type": "BASE",
-          "value": 20
-        },
-        {
-          "name": "Life",
           "source": "Item:5:Gloom Salvation, Ancestral Tiara",
           "type": "BASE",
           "value": 41
+        },
+        {
+          "name": "Life",
+          "source": "Quest:Act 1: Ogham Manor",
+          "type": "BASE",
+          "value": 20
         },
         {
           "name": "Life",
@@ -3461,15 +3486,9 @@
         },
         {
           "name": "LightningResist",
-          "source": "Quest:Act 2: Spires of Deshar",
+          "source": "Item:13:Kalandra's Touch, Ring",
           "type": "BASE",
-          "value": 10
-        },
-        {
-          "name": "LightningResist",
-          "source": "Quest:Act 4: Halls Of The Dead",
-          "type": "BASE",
-          "value": 5
+          "value": 35
         },
         {
           "name": "LightningResist",
@@ -3479,15 +3498,21 @@
         },
         {
           "name": "LightningResist",
-          "source": "Item:13:Kalandra's Touch, Ring",
+          "source": "Item:6:Ghoul Spiral, Prismatic Ring",
           "type": "BASE",
           "value": 35
         },
         {
           "name": "LightningResist",
-          "source": "Item:6:Ghoul Spiral, Prismatic Ring",
+          "source": "Quest:Act 2: Spires of Deshar",
           "type": "BASE",
-          "value": 35
+          "value": 10
+        },
+        {
+          "name": "LightningResist",
+          "source": "Quest:Act 4: Halls Of The Dead",
+          "type": "BASE",
+          "value": 5
         },
         {
           "name": "LightningResist",
@@ -3525,6 +3550,12 @@
       "Spirit": [
         {
           "name": "Spirit",
+          "source": "Item:18:Viper Charm, Absent Amulet",
+          "type": "BASE",
+          "value": 50
+        },
+        {
+          "name": "Spirit",
           "source": "Quest:Act 1: Freythorn",
           "type": "BASE",
           "value": 30
@@ -3540,12 +3571,6 @@
           "source": "Quest:Interlude 3: Kriar Village",
           "type": "BASE",
           "value": 40
-        },
-        {
-          "name": "Spirit",
-          "source": "Item:18:Viper Charm, Absent Amulet",
-          "type": "BASE",
-          "value": 50
         }
       ],
       "Str": [
@@ -3557,7 +3582,13 @@
         },
         {
           "name": "Str",
-          "source": "Tree:61403",
+          "source": "Tree:13407",
+          "type": "BASE",
+          "value": 11
+        },
+        {
+          "name": "Str",
+          "source": "Tree:14446",
           "type": "BASE",
           "value": 5
         },
@@ -3569,13 +3600,7 @@
         },
         {
           "name": "Str",
-          "source": "Tree:57821",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Str",
-          "source": "Tree:14446",
+          "source": "Tree:31765",
           "type": "BASE",
           "value": 5
         },
@@ -3587,21 +3612,21 @@
         },
         {
           "name": "Str",
+          "source": "Tree:57821",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Str",
+          "source": "Tree:61403",
+          "type": "BASE",
+          "value": 5
+        },
+        {
+          "name": "Str",
           "source": "Tree:722",
           "type": "BASE",
           "value": 5
-        },
-        {
-          "name": "Str",
-          "source": "Tree:31765",
-          "type": "BASE",
-          "value": 5
-        },
-        {
-          "name": "Str",
-          "source": "Tree:13407",
-          "type": "BASE",
-          "value": 11
         }
       ]
     },
@@ -3641,12 +3666,6 @@
         },
         {
           "name": "CritChance",
-          "source": "Item:5:Gloom Salvation, Ancestral Tiara",
-          "type": "INC",
-          "value": 32
-        },
-        {
-          "name": "CritChance",
           "source": "Item:10:Dragon Scar, Sapphire",
           "type": "INC",
           "value": 14
@@ -3659,57 +3678,33 @@
         },
         {
           "name": "CritChance",
-          "source": "Item:2:Maelstrom Lens, Sapphire",
-          "type": "INC",
-          "value": 14
-        },
-        {
-          "name": "CritChance",
           "source": "Item:1:Empyrean Cut, Sapphire",
           "type": "INC",
           "value": 15
         },
         {
           "name": "CritChance",
-          "source": "Tree:4346",
+          "source": "Item:2:Maelstrom Lens, Sapphire",
           "type": "INC",
-          "value": 10
+          "value": 14
+        },
+        {
+          "name": "CritChance",
+          "source": "Item:5:Gloom Salvation, Ancestral Tiara",
+          "type": "INC",
+          "value": 32
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:13724",
+          "type": "INC",
+          "value": 15
         },
         {
           "name": "CritChance",
           "source": "Tree:31449",
           "type": "INC",
           "value": 10
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 8
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:61601",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:55088",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:4157",
-          "type": "INC",
-          "value": 10
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 8
         },
         {
           "name": "CritChance",
@@ -3737,9 +3732,9 @@
         },
         {
           "name": "CritChance",
-          "source": "Tree:38537",
+          "source": "Tree:32763",
           "type": "INC",
-          "value": 23
+          "value": 8
         },
         {
           "name": "CritChance",
@@ -3749,7 +3744,37 @@
         },
         {
           "name": "CritChance",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 8
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:32763",
+          "type": "INC",
+          "value": 8
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:38537",
+          "type": "INC",
+          "value": 23
+        },
+        {
+          "name": "CritChance",
           "source": "Tree:38541",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:4157",
+          "type": "INC",
+          "value": 10
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:4346",
           "type": "INC",
           "value": 10
         },
@@ -3758,6 +3783,12 @@
           "source": "Tree:54983",
           "type": "INC",
           "value": 12
+        },
+        {
+          "name": "CritChance",
+          "source": "Tree:55088",
+          "type": "INC",
+          "value": 10
         },
         {
           "name": "CritChance",
@@ -3773,27 +3804,21 @@
         },
         {
           "name": "CritChance",
-          "source": "Tree:13724",
+          "source": "Tree:61601",
           "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "CritChance",
-          "source": "Tree:32763",
-          "type": "INC",
-          "value": 8
-        },
-        {
-          "name": "CritChance",
-          "source": "Skill:FlickerStrikePlayer",
-          "type": "MORE",
-          "value": 32
+          "value": 20
         },
         {
           "name": "CritChance",
           "source": "Skill:ChargeRegulationPlayer",
           "type": "MORE",
           "value": 26
+        },
+        {
+          "name": "CritChance",
+          "source": "Skill:FlickerStrikePlayer",
+          "type": "MORE",
+          "value": 32
         }
       ],
       "CritMultiplier": [
@@ -3805,19 +3830,13 @@
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:34621",
+          "source": "Tree:13407",
           "type": "INC",
-          "value": 15
+          "value": 29
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:36231",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:535",
+          "source": "Tree:20024",
           "type": "INC",
           "value": 15
         },
@@ -3826,30 +3845,6 @@
           "source": "Tree:20677",
           "type": "INC",
           "value": 25
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:58198",
-          "type": "INC",
-          "value": 20
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:44223",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:6891",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:29959",
-          "type": "INC",
-          "value": 15
         },
         {
           "name": "CritMultiplier",
@@ -3865,27 +3860,9 @@
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:59694",
-          "type": "INC",
-          "value": 18
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:56265",
-          "type": "INC",
-          "value": 60
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:20024",
+          "source": "Tree:29959",
           "type": "INC",
           "value": 15
-        },
-        {
-          "name": "CritMultiplier",
-          "source": "Tree:3336",
-          "type": "INC",
-          "value": 20
         },
         {
           "name": "CritMultiplier",
@@ -3895,9 +3872,21 @@
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:52399",
+          "source": "Tree:3336",
           "type": "INC",
-          "value": 18
+          "value": 20
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:34621",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:36231",
+          "type": "INC",
+          "value": 20
         },
         {
           "name": "CritMultiplier",
@@ -3907,9 +3896,45 @@
         },
         {
           "name": "CritMultiplier",
-          "source": "Tree:13407",
+          "source": "Tree:44223",
           "type": "INC",
-          "value": 29
+          "value": 15
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:52399",
+          "type": "INC",
+          "value": 18
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:535",
+          "type": "INC",
+          "value": 15
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:56265",
+          "type": "INC",
+          "value": 60
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:58198",
+          "type": "INC",
+          "value": 20
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:59694",
+          "type": "INC",
+          "value": 18
+        },
+        {
+          "name": "CritMultiplier",
+          "source": "Tree:6891",
+          "type": "INC",
+          "value": 15
         }
       ],
       "Damage": [
@@ -3927,13 +3952,19 @@
         },
         {
           "name": "Damage",
-          "source": "Tree:27910",
+          "source": "Tree:13724",
           "type": "INC",
-          "value": 10
+          "value": 15
         },
         {
           "name": "Damage",
           "source": "Tree:17101",
+          "type": "INC",
+          "value": 12
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:17724",
           "type": "INC",
           "value": 12
         },
@@ -3945,9 +3976,9 @@
         },
         {
           "name": "Damage",
-          "source": "Tree:56453",
+          "source": "Tree:27910",
           "type": "INC",
-          "value": 40
+          "value": 10
         },
         {
           "name": "Damage",
@@ -3957,9 +3988,15 @@
         },
         {
           "name": "Damage",
-          "source": "Tree:38676",
+          "source": "Tree:3640",
           "type": "INC",
-          "value": 10
+          "value": 6
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:36931",
+          "type": "INC",
+          "value": 25
         },
         {
           "name": "Damage",
@@ -3969,9 +4006,15 @@
         },
         {
           "name": "Damage",
-          "source": "Tree:3640",
+          "source": "Tree:38676",
           "type": "INC",
-          "value": 6
+          "value": 10
+        },
+        {
+          "name": "Damage",
+          "source": "Tree:42750",
+          "type": "INC",
+          "value": 10
         },
         {
           "name": "Damage",
@@ -3987,27 +4030,9 @@
         },
         {
           "name": "Damage",
-          "source": "Tree:36931",
+          "source": "Tree:56453",
           "type": "INC",
-          "value": 25
-        },
-        {
-          "name": "Damage",
-          "source": "Tree:13724",
-          "type": "INC",
-          "value": 15
-        },
-        {
-          "name": "Damage",
-          "source": "Tree:17724",
-          "type": "INC",
-          "value": 12
-        },
-        {
-          "name": "Damage",
-          "source": "Tree:42750",
-          "type": "INC",
-          "value": 10
+          "value": 40
         },
         {
           "name": "Damage",
@@ -4019,15 +4044,15 @@
       "ElementalDamage": [
         {
           "name": "ElementalDamage",
-          "source": "Item:12:Pain Bane, Sinister Quarterstaff",
-          "type": "INC",
-          "value": 134
-        },
-        {
-          "name": "ElementalDamage",
           "source": "Item:10:Dragon Scar, Sapphire",
           "type": "INC",
           "value": 6
+        },
+        {
+          "name": "ElementalDamage",
+          "source": "Item:12:Pain Bane, Sinister Quarterstaff",
+          "type": "INC",
+          "value": 134
         },
         {
           "name": "ElementalDamage",
@@ -4045,13 +4070,13 @@
       "Speed": [
         {
           "name": "Speed",
-          "source": "Tree:42857",
+          "source": "Skill:ChargeRegulationPlayer",
           "type": "INC",
-          "value": 4
+          "value": 25
         },
         {
           "name": "Speed",
-          "source": "Tree:53280",
+          "source": "Tree:10364",
           "type": "INC",
           "value": 4
         },
@@ -4063,9 +4088,9 @@
         },
         {
           "name": "Speed",
-          "source": "Tree:49220",
+          "source": "Tree:42857",
           "type": "INC",
-          "value": 8
+          "value": 4
         },
         {
           "name": "Speed",
@@ -4075,33 +4100,33 @@
         },
         {
           "name": "Speed",
+          "source": "Tree:49220",
+          "type": "INC",
+          "value": 8
+        },
+        {
+          "name": "Speed",
+          "source": "Tree:53280",
+          "type": "INC",
+          "value": 4
+        },
+        {
+          "name": "Speed",
           "source": "Tree:65228",
           "type": "INC",
           "value": 4
         },
         {
           "name": "Speed",
-          "source": "Tree:10364",
-          "type": "INC",
-          "value": 4
-        },
-        {
-          "name": "Speed",
-          "source": "Skill:ChargeRegulationPlayer",
-          "type": "INC",
-          "value": 25
+          "source": "Skill:FlickerStrikePlayer",
+          "type": "MORE",
+          "value": 285
         },
         {
           "name": "Speed",
           "source": "Skill:SupportHitAndRunPlayer",
           "type": "MORE",
           "value": 40
-        },
-        {
-          "name": "Speed",
-          "source": "Skill:FlickerStrikePlayer",
-          "type": "MORE",
-          "value": 285
         }
       ]
     }
@@ -4116,6 +4141,6 @@
       "total": 150
     }
   ],
-  "upstreamCommit": "97b8e1d",
-  "upstreamVersion": "0.23.1 (97b8e1d, 2026-12-02)"
+  "upstreamCommit": "9a094f808",
+  "upstreamVersion": "0.25.0 (9a094f808, 2026-12-11)"
 }

@@ -88,9 +88,18 @@ return function(part)
     for _, stat in ipairs(stats) do
       local list = {}
       for _, t in ipairs({ "BASE", "INC", "MORE", "OVERRIDE" }) do
+        -- PoB's mod database keeps no set order, so each kind is sorted: the same build then
+        -- lists its modifiers the same way every run (#645).
+        local kind = {}
         for _, e in ipairs(db:Tabulate(t, cfg, stat) or {}) do
-          list[#list + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+          kind[#kind + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
         end
+        table.sort(kind, function(a, b)
+          if a.source ~= b.source then return a.source < b.source end
+          if a.name ~= b.name then return a.name < b.name end
+          return tostring(a.value) < tostring(b.value)
+        end)
+        for _, e in ipairs(kind) do list[#list + 1] = e end
       end
       if #list > 0 then r[stat] = list end
     end
@@ -139,6 +148,8 @@ return function(part)
       }
     end
   end
+  -- `pairs` above walks the sockets in no set order (#645).
+  table.sort(jewels, function(a, b) return a.socket < b.socket end)
   -- Spirit each active skill reserves (CalcDefence), with its socket group (1-based, build order).
   local reservations = {}
   if env and env.player then

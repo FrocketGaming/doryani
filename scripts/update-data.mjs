@@ -1,6 +1,6 @@
 // One command to bring Doryani's game data up to date with upstream Path of Building (PoE2).
 //
-//   npm run update-data              pull upstream, re-extract, test, report
+//   npm run update-data              pull upstream, re-extract, test, check parity, report
 //   npm run update-data -- --no-pull use the upstream checkout as it is
 //   npm run update-data -- --art     also re-dump item art from your game install (POE2_DIR)
 //   With POE2_DIR set, it also adds the item bases and uniques the game has and Path of Building
@@ -164,12 +164,23 @@ try {
 console.log("\n▸ Rebuilding the web build (wasm)…");
 run("npm", ["run", "-s", "wasm"]);
 
-md += `\n## Checks\n\n- pob-core tests: **${tests}**\n- Web build (wasm): rebuilt\n- Next: open the app and check the tree, a build on the old tree (banner), and a damage number you know.\n`;
+// Parity against the Path of Building just extracted from: it also writes parity/golden afresh,
+// so the goldens are committed with the data they come from (#644).
+console.log("\n▸ Checking against Path of Building (npm run parity), which rewrites parity/golden…");
+let parity = "passed";
+try {
+  execFileSync("npm", ["run", "-s", "parity"], { stdio: "inherit", shell: process.platform === "win32", env: { ...process.env, DORYANI_POB: upstream } });
+} catch {
+  parity = "FAILED";
+  md += `\n## Parity failed\n\nDoryani's numbers, or a build's round trip, don't match Path of Building's for a build in \`parity/builds\`: see \`parity/REPORT.md\` and the output above.\n`;
+}
+
+md += `\n## Checks\n\n- pob-core tests: **${tests}**\n- Web build (wasm): rebuilt\n- Parity with Path of Building: **${parity}** (\`parity/golden\` rewritten: commit it with the data)\n- Next: open the app and check the tree, a build on the old tree (banner), and a damage number you know.\n`;
 writeFileSync("data/UPDATE-REPORT.md", md);
 
 console.log(`\n${"─".repeat(60)}`);
 console.log(`Upstream: ${commits.length} data commit(s). Trees: ${newVersions.join(", ")}${newTrees.length ? ` (new: ${newTrees.join(", ")})` : ""}.`);
 console.log(`Passives ${fromV}→${toV}: +${d.added.length} −${d.removed.length} ~${d.changed.length}. Gems: +${gd.added.length} −${gd.removed.length} ~${gd.changed.length}.`);
 console.log(`Bases: +${bd.added.length} −${bd.removed.length}. Uniques: +${ud.added.length} −${ud.removed.length} ~${ud.changed.length}. Mods: +${md2.added.length} −${md2.removed.length} ~${md2.changed.length}.`);
-console.log(`Tests: ${tests}. Full report: data/UPDATE-REPORT.md`);
-process.exit(tests === "passed" ? 0 : 1);
+console.log(`Tests: ${tests}. Parity: ${parity}. Full report: data/UPDATE-REPORT.md`);
+process.exit(tests === "passed" && parity === "passed" ? 0 : 1);
