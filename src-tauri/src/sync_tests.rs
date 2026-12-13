@@ -201,8 +201,9 @@ fn a_set_another_doryani_made_is_read_again_at_start() {
     assert!(store.state().bad.contains(&id));
 }
 
-/// A tree whose source changed is extracted again, and keeps the art already here when PoB's
-/// textures for it are unchanged and hold everything it draws.
+/// Every tree whose source changed is extracted again, and keeps the art already here when
+/// PoB's textures for it are unchanged and hold everything it draws: the older trees as much as
+/// the newest (#653).
 #[test]
 fn a_changed_tree_is_extracted_again_and_keeps_its_art() {
     let Some((upstream, target)) = checkout() else { return };
@@ -210,23 +211,29 @@ fn a_changed_tree_is_extracted_again_and_keeps_its_art() {
     let source = Source::Local(upstream.clone());
     let stages: Arc<Mutex<Vec<String>>> = Arc::default();
     let mut job = local_job(&store, &source, &upstream, target, &stages);
-    // As if the newest tree had been extracted from an older tree.lua: its text differs (a
-    // marker the extractor wouldn't write), so the sync can't just copy it.
-    let latest = job.previous.texts.trees.last_mut().unwrap();
-    let before = latest.1.clone();
-    latest.1 = before.replacen('{', "{ ", 1);
-    // And that older PoB's tree.lua had another id.
-    let tree_lua = format!("src/TreeData/{}/tree.lua", latest.0);
-    job.previous.index.insert(tree_lua, "0000000000000000000000000000000000000000".into());
+    // As if every tree had been extracted from an older tree.lua: its text differs (a marker
+    // the extractor wouldn't write), so the sync can't just copy it, and that older PoB's
+    // tree.lua had another id.
+    let mut before = vec![];
+    for (version, text) in job.previous.texts.trees.iter_mut() {
+        before.push((version.clone(), text.clone()));
+        *text = text.replacen('{', "{ ", 1);
+        job.previous.index.insert(format!("src/TreeData/{version}/tree.lua"), "0000000000000000000000000000000000000000".into());
+    }
+    assert!(before.len() > 1, "more than one tree to extract again: {:?}", before.iter().map(|(v, _)| v).collect::<Vec<_>>());
 
     let id = run(&job).map_err(|f| f.message).expect("the sync goes through");
     let dir = store.set_dir(&id).unwrap();
     let stages = stages.lock().unwrap().clone();
-    assert!(stages.contains(&"download 1/1".to_owned()), "only tree.lua downloads: {stages:?}");
+    let downloads = format!("download {0}/{0}", before.len());
+    assert!(stages.contains(&downloads), "only each tree.lua downloads: {stages:?}");
     assert!(!stages.iter().any(|s| s.starts_with("art")), "no art downloads: {stages:?}");
     assert!(!dir.join("tree").exists());
     let texts = Texts::read(&dir).unwrap();
-    assert!(texts.trees.last().unwrap().1 == before, "the tree is extracted afresh, with the art it had");
+    assert_eq!(texts.trees.len(), before.len());
+    for ((version, after), (_, was)) in texts.trees.iter().zip(&before) {
+        assert!(after == was, "tree {version} is extracted afresh, with the art it had");
+    }
 }
 
 /// A PoB whose data the extractor can't read changes nothing.
