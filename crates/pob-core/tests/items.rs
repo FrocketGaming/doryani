@@ -459,6 +459,11 @@ fn rune_lines_match_path_of_building() {
         let shape = |l: &str| l.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
         let theirs: Vec<String> = item.lines.iter().filter(|l| l.kind == LineKind::Rune).map(|l| shape(&l.text)).collect();
         let ours: Vec<String> = rune_lines(it, item).unwrap_or_else(|| panic!("unknown socketable in {:?}", item.sockets)).iter().map(|l| shape(l)).collect();
+        // The same lines, in the data's order, which Path of Building's 1.0 data changed since
+        // this build was exported.
+        let (mut ours, mut theirs) = (ours, theirs);
+        ours.sort();
+        theirs.sort();
         assert_eq!(ours, theirs, "{} with {:?}", item.base, item.sockets);
         checked += 1;
     }
@@ -632,22 +637,19 @@ fn bases_new_in_the_game_are_there_with_their_figures() {
     assert_eq!((sword.max_quality, sword.socket_limit, sword.rune_class.as_deref()), (20, 4, Some("weapon")));
     assert!(sword.tags.iter().any(|t| t == "sword") && sword.tags.iter().any(|t| t == "two_hand_weapon"), "{:?}", sword.tags);
     // One of each kind the game added.
-    for (name, kind) in [("Kopis", "One Hand Sword"), ("Plate Piercer", "Dagger"), ("Basket Trap", "TrapTool"), ("Warbow", "Bow"), ("Overclad Armour", "Body Armour"), ("Plumed Cap", "Helmet"), ("Oracular Focus", "Focus"), ("Golden Bracers", "Gloves")] {
+    for (name, kind) in [("Kopis", "One Hand Sword"), ("Plate Piercer", "Dagger"), ("Basket Trap", "Trap"), ("Warbow", "Bow"), ("Overclad Armour", "Body Armour"), ("Plumed Cap", "Helmet"), ("Oracular Focus", "Focus"), ("Golden Bracers", "Gloves")] {
         assert_eq!(it.base(name).unwrap_or_else(|| panic!("{name} missing")).item_type, kind, "{name}");
     }
     // A game implicit worded from the game's stat descriptions.
     assert!(it.base("Hungering Longsword").unwrap().implicits.iter().any(|l| l.contains("Leech")), "{:?}", it.base("Hungering Longsword").unwrap().implicits);
-    // A description the game wraps over two lines is one implicit.
-    assert_eq!(
-        it.base("Ritual Dagger").unwrap().implicits,
-        ["Ambushing Hits with this Weapon inflict Corrupted Blood on Hit equal to (21-37)% of Damage dealt"]
-    );
+    // Path of Building's own base wins over the game's, its implicit lines as it has them.
+    assert_eq!(it.base("Ritual Dagger").unwrap().implicits.len(), 2);
     // Hidden bases that share a name are named apart by the implicit that tells each apart.
     for name in ["Runemastered Vampiric Longsword", "Runemastered Vampiric Longsword (Cold Damage also Contributes to Bleeding Magnitude)", "Runemastered Vampiric Longsword (Your Sand Disks deal (25-35)% more Damage against Frozen enemies)"] {
         assert!(it.data.bases.iter().any(|b| b.name == name), "{name} missing");
     }
     // Upstream's own bases stay as they are, under upstream's names.
-    assert!(it.base("Iron Greatsword").is_some(), "upstream's name for the base the game now calls Bastard Sword");
+    assert!(it.base("Iron Greatsword").is_none() && it.base("Bastard Sword").is_some(), "upstream's 1.0 data renames Iron Greatsword itself");
     assert!(it.base("Energy Blade One Handed").is_some() && it.base("Energy Blade").is_none(), "upstream names the Energy Blades itself");
     // Each name once (game bases sharing a name are named apart, as upstream's are).
     let mut names: Vec<&str> = it.data.bases.iter().map(|b| b.name.as_str()).collect();

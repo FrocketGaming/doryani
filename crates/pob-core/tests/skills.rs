@@ -93,9 +93,11 @@ fn gems_without_a_tier_can_still_be_picked() {
         assert_eq!(gem(name).tier, 0, "{name}");
         assert!(!gem(name).granted, "{name} is a gem you socket");
     }
-    for name in ["Raise Shield", "Bow Shot", "Parry"] {
+    for name in ["Raise Shield", "Bow Shot"] {
         assert!(gem(name).granted, "{name} comes with an item");
     }
+    // 1.0 made Parry a gem for daggers and swords; the buckler's Parry still comes with the item.
+    assert!(d.gems.gem("ParryPlayer").unwrap().granted, "the buckler's Parry comes with an item");
     assert!(d.gems.data.gems.iter().all(|g| !(g.support && g.granted)), "no support is granted by an item");
 }
 
@@ -165,7 +167,7 @@ fn a_minion_skill_takes_supports_for_its_minions_attacks() {
 fn a_support_for_a_gems_second_skill_works_in_its_group() {
     let d = data();
     let cases: [(&str, &[&str], &str); 3] = [
-        ("Wind Dancer", &["Magnified Area II", "Blind II", "Knockback"], "Spell Cascade"),
+        ("Wind Dancer", &["Magnified Area II", "Blinding Potency", "Knockback"], "Spell Cascade"),
         ("Blink", &["Cooldown Recovery II", "Rapid Casting II"], "Knockback"),
         ("Convalescence", &["Cooldown Recovery II", "Prolonged Duration II"], "Knockback"),
     ];
@@ -228,7 +230,7 @@ fn a_passive_that_grants_a_skill_adds_it() {
     // An exported character's Kelari, with a support, before the passive is taken.
     let r = s.call("add_skill", &json!({ "gem": kelari })).unwrap();
     let group = serde_json::from_str::<Value>(&r.json).unwrap()["group"].as_u64().unwrap();
-    s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Muster") })).unwrap();
+    s.call("add_support", &json!({ "group": group, "gem": id_of(&d, "Minion Mastery") })).unwrap();
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
     let got = groups(&mut s);
     assert_eq!(got.len(), 1, "taken over, not added again: {got:?}");
@@ -250,7 +252,7 @@ fn a_passive_s_skill_keeps_its_supports() {
     s.call("toggle_node", &json!({ "node": 13289 })).unwrap();
     let g = groups(&mut s)[0].clone();
     let id = g["id"].as_u64().unwrap();
-    s.call("add_support", &json!({ "group": id, "gem": id_of(&d, "Muster") })).unwrap();
+    s.call("add_support", &json!({ "group": id, "gem": id_of(&d, "Minion Mastery") })).unwrap();
     s.call("set_main_group", &json!({ "group": id })).unwrap();
 
     let e = s.call("remove_skill", &json!({ "group": id })).err().unwrap();

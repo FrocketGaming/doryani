@@ -27,7 +27,7 @@ fn gems_come_back_in_pobs_own_words() {
     let list = r.as_array().unwrap();
     assert_eq!(list.len(), 2, "an unknown gem is left out");
 
-    assert_eq!(list[0]["sets"][0]["lines"][0], "Supported Skills have 25% increased Attack Speed");
+    assert_eq!(list[0]["sets"][0]["lines"][0], "Supported Skills have 20% increased Attack Speed");
 
     let nova = &list[1];
     assert_eq!(nova["id"], "IceNovaPlayer");

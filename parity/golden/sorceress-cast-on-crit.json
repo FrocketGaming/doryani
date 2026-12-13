@@ -215,6 +215,14 @@
       "var": "buffChaoticMight"
     },
     {
+      "default": 0,
+      "label": "Guard:",
+      "section": "When In Combat",
+      "tooltip": "Guard absorbs damage from Hits before your Energy Shield and Life.\nEnter the amount of your current Guard buff.",
+      "type": "count",
+      "var": "guardAmount"
+    },
+    {
       "default": false,
       "label": "Do you have Adrenaline?",
       "section": "When In Combat",
@@ -1025,11 +1033,6 @@
       "group": 2,
       "mana": 38,
       "skill": "ElementalStormPlayer"
-    },
-    {
-      "group": 3,
-      "mana": 0,
-      "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "damage": {
@@ -1062,15 +1065,6 @@
       "set2": true,
       "set3": true,
       "skill": "ElementalStormPlayer"
-    },
-    {
-      "forcedBoth": false,
-      "group": 3,
-      "locked": true,
-      "set1": true,
-      "set2": false,
-      "set3": false,
-      "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "jewels": {},
@@ -1088,8 +1082,8 @@
     "AccuracyHitChance": 100,
     "AccuracyOnWeapon 1": 0,
     "ActionSpeedMod": 1,
-    "ActiveMineLimit": 15,
-    "ActiveTrapLimit": 15,
+    "ActiveMineLimit": 0,
+    "ActiveTrapLimit": 0,
     "AfflictionCharges": 0,
     "AfflictionChargesMax": 0,
     "AfflictionChargesMin": 0,
@@ -1153,6 +1147,7 @@
     "BrutalCharges": 0,
     "BrutalChargesMax": 0,
     "BrutalChargesMin": 0,
+    "CastRate": 1.6333333333333333,
     "ChallengerCharges": 0,
     "ChallengerChargesMax": 0,
     "ChaosAegis": 0,
@@ -1291,7 +1286,6 @@
     "CurseEffectOnSelf": 100,
     "DamageReductionMax": 90,
     "DamageTakenOnBlock": 0,
-    "Darkness": 0,
     "DebuffExpirationModifier": 100,
     "DebuffExpirationRate": 0,
     "DeflectChance": 0,
@@ -1337,7 +1331,6 @@
     "EnemyMarkLimit": 1,
     "EnemyStunDuration": 0.35,
     "EnemyStunThresholdMod": 1,
-    "EnergyPerSecond": 0.0474012,
     "EnergyShield": 338,
     "EnergyShieldDegen": 0,
     "EnergyShieldLeechActiveInstances": 0,
@@ -1665,7 +1658,7 @@
     "ManaOnHit": 0,
     "ManaOnHitRate": 0,
     "ManaOnKill": 24,
-    "ManaPerSecondCost": 0.024729230769230767,
+    "ManaPerSecondCost": 76.76666666666667,
     "ManaPercentCost": 0,
     "ManaPercentPerSecondCost": 0,
     "ManaRecoup": 0,
@@ -1682,7 +1675,6 @@
     "ManaUncancellableReservation": 0,
     "ManaUnreserved": 592,
     "ManaUnreservedPercent": 100,
-    "MaxEnergy": 90,
     "MaxOffensiveWarcryEffect": 1,
     "MaximumChill": 50,
     "MaximumEnergyShield": 338,
@@ -1702,6 +1694,7 @@
     "MovementSpeedMod": 1.03,
     "MovementSpeedWhileUsingSkill": 0.30900000000000005,
     "MovementSpeedWhileUsingSkillPercent": 30.000000000000004,
+    "Nightguard": 0,
     "NumberOfDamagingHits": 0.28149715353677396,
     "NumberOfMitigatedDamagingHits": 0.28149715353677396,
     "OffensiveWarcryEffect": 1,
@@ -1730,11 +1723,11 @@
     "PhysicalManaRecoup": 0,
     "PhysicalMax": 0,
     "PhysicalMaxBase": 0,
-    "PhysicalMaxOnWeapon 1": 97,
+    "PhysicalMaxOnWeapon 1": 104,
     "PhysicalMaximumHitTaken": 1702,
     "PhysicalMin": 0,
     "PhysicalMinBase": 0,
-    "PhysicalMinOnWeapon 1": 58,
+    "PhysicalMinOnWeapon 1": 63,
     "PhysicalMindOverMatter": 0,
     "PhysicalMoMHitPool": 1124,
     "PhysicalRecoupableDamageTaken": 979.475,
@@ -1794,7 +1787,7 @@
     "ReqStr": 75,
     "ReservationDPS": 0,
     "ReservationDpsMultiplier": 1,
-    "ReservedDarkness": 0,
+    "ReservedNightguard": 0,
     "SappedChance": 0,
     "ScaledDamageEffect": 1,
     "ScorchChance": 0,
@@ -1826,7 +1819,6 @@
     "SilenceAvoidChance": 0,
     "SiphoningCharges": 0,
     "SiphoningChargesMax": 0,
-    "SkillTriggerRate": 0.0005261538461538461,
     "SoulCost": 0,
     "SoulLinkMitigation": 0,
     "Spec:ArmourInc": 0,
@@ -1835,7 +1827,7 @@
     "Spec:LifeInc": 5,
     "Spec:ManaInc": -10,
     "SpectreAllyDamageMitigation": 0,
-    "Speed": 0.0005261538461538461,
+    "Speed": 1.6333333333333333,
     "SpellBlockChance": 0,
     "SpellBlockChanceMax": 50,
     "SpellBlockChanceOverCap": 0,
@@ -1869,7 +1861,7 @@
     "SurroundedRadiusMetres": 3,
     "TheoreticalMaxOffensiveWarcryEffect": 1,
     "TheoreticalOffensiveWarcryEffect": 1,
-    "Time": 1900.5847953216376,
+    "Time": 0.6122448979591837,
     "TotalAttr": 83,
     "TotalCharges": 0,
     "TotalDPS": 223.232615,
@@ -1903,11 +1895,10 @@
     "TotemLightningResistOverCap": 0,
     "TotemLightningResistTotal": 40,
     "Tribute": 0,
-    "TriggerTime": 1900.5847953216376,
     "TripleDamageChance": 0,
     "TripleDamageChanceOnCrit": 0,
     "TripleDamageEffect": 0,
-    "UnreservedDarkness": 0,
+    "UnreservedNightguard": 0,
     "UntypedNotHitChance": 0,
     "UtilityFlaskChargeGen": 0,
     "VaalArcticArmourLife": 0,
@@ -2532,6 +2523,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "9a094f808",
-  "upstreamVersion": "0.25.0 (9a094f808, 2026-12-11)"
+  "upstreamCommit": "868135ae4",
+  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
 }

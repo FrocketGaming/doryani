@@ -24,14 +24,13 @@ fn new_bases_are_in_path_of_buildings_data() {
     let got = engine
         .eval(
             r#"local b = data.getItemBase("Bastard Sword")
-            local old = data.getItemBase("Iron Greatsword")
             return b.type .. "|" .. b.weapon.PhysicalMin .. "-" .. b.weapon.PhysicalMax .. "|" .. b.weapon.AttackRateBase
-              .. "|" .. tostring(data.itemBases[b.id] == b) .. "|" .. tostring(old ~= nil and old.id ~= b.id)
+              .. "|" .. tostring(data.itemBases[b.id] == b)
               .. "|" .. #data.itemBasesByName["Montante"]"#,
         )
         .unwrap();
     // Montante: the game has two bases of that name, named apart as upstream names its own.
-    assert_eq!(got, "Two Hand Sword|12-22|1.25|true|true|2");
+    assert_eq!(got, "Two Hand Sword|12-22|1.25|true|2");
     // The base picker's lists hold them too.
     let listed = engine
         .eval(r#"for _, e in ipairs(data.itemBaseLists["Two Hand Sword"]) do if e.name == "Bastard Sword" then return "yes" end end return "no""#)
@@ -60,10 +59,6 @@ fn a_new_sword_deals_its_damage() {
     // Path of Building reads the sword's own figures: 12-22 physical at 1.25 attacks a second.
     assert_eq!(weapon, "Bastard Sword|12-22|1.25");
     assert!(dps > 0.0, "the sword's attack has damage");
-    // Against upstream's own base for the same game item (its 0.x figures, 13-23 at 1.35), the
-    // damage is in proportion to the figures: calculated the same way.
-    let (old, old_weapon) = attack_with(&engine, "Iron Greatsword").unwrap();
-    assert_eq!(old_weapon, "Iron Greatsword|13-23|1.35");
-    let expected = (12.0 + 22.0) * 1.25 / ((13.0 + 23.0) * 1.35);
-    assert!((dps / old - expected).abs() < 0.01, "{dps} vs {old}: expected a ratio of {expected}");
+    // (Iron Greatsword, upstream's 0.x base for the same game item, is Bastard Sword in its 1.0
+    // data, so there is no older figure left to compare with.)
 }

@@ -9,7 +9,8 @@ return {
 [[
 Benevolence
 Commander Sword
-Implicits: 1
+Implicits: 2
+Grants Skill: Parry
 Rallies for (10-12)% of Weapon Damage
 +(10-15)% to Critical Hit Chance
 Adds (73-157) to (271-367) Chaos damage

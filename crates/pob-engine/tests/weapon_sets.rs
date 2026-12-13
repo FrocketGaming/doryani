@@ -51,8 +51,8 @@ fn a_skill_uses_the_weapon_set_it_is_tied_to() {
         .data
         .gems
         .iter()
-        .find(|g| g.calculated && !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
-        .expect("a mace attack")
+        .find(|g| g.id == "BoneshatterPlayer")
+        .expect("Boneshatter, a mace attack")
         .id
         .clone();
     let added: Value = serde_json::from_str(&s.call("add_skill", &json!({ "gem": gem })).unwrap().json).unwrap();
@@ -159,8 +159,8 @@ fn a_skill_tied_to_set_three_uses_its_weapon() {
         .data
         .gems
         .iter()
-        .find(|g| g.calculated && !g.support && g.gem_type == "Attack" && g.weapon_req.as_deref().is_some_and(|w| w.contains("Mace")))
-        .expect("a mace attack")
+        .find(|g| g.id == "BoneshatterPlayer")
+        .expect("Boneshatter, a mace attack")
         .id
         .clone();
     let added: Value = serde_json::from_str(&s.call("add_skill", &json!({ "gem": gem })).unwrap().json).unwrap();

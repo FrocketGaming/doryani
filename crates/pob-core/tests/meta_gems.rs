@@ -97,7 +97,7 @@ fn only_meta_gems_take_socketed_skills_and_only_what_they_trigger() {
         s.add_support(&g, coc, &id(&g, name)).unwrap();
     }
     assert!(s.add_socketed(&g, coc, &id(&g, "Entangle")).is_ok());
-    assert!(s.add_support(&g, coc, &id(&g, "Lightning Penetration")).is_err(), "five sockets used");
+    assert!(s.add_support(&g, coc, &id(&g, "Elemental Penetration")).is_err(), "five sockets used");
 
     let nova = s.add_group(&g, &id(&g, "Ice Nova")).unwrap();
     assert!(s.add_socketed(&g, nova, &id(&g, "Thunderstorm")).is_err(), "Ice Nova isn't a meta gem");
