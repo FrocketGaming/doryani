@@ -257,9 +257,16 @@
   select.quest { max-width: 380px; }
   /* A quest list's reward line runs the row's full width under the label and the list, so a
      long reward (Qimah's last pillar, seven stats) wraps in a few lines, not a narrow column. */
+  /* The list takes its whole width first and the label what is left (wrapping if it must); in a
+     narrow column (360px) the list shrinks to the row, cutting its closed text, and the reward
+     line under it says the whole reward. */
+  .opt.stacked { grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) 22px; }
   .opt.stacked .text { display: contents; }
   .opt.stacked .olabel { grid-column: 1; grid-row: 1; }
-  .opt.stacked .gives { grid-column: 1 / -1; grid-row: 2; margin-top: -6px; }
+  .opt.stacked select { min-width: 0; }
+  /* It sizes no column itself (inline-size containment): it wraps to the width the label and
+     the list leave the row. */
+  .opt.stacked .gives { grid-column: 1 / -1; grid-row: 2; margin-top: -6px; contain: inline-size; }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>
