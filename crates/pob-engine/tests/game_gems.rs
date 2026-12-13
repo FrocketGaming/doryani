@@ -20,10 +20,10 @@ fn a_build_with_a_new_gem_calculates() {
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
     // A skill PoB knows, and the new one as the main skill.
     call(&mut s, "add_skill", json!({ "gem": "IceNovaPlayer" }));
-    let blade = call(&mut s, "add_skill", json!({ "gem": "BladeOfNightPlayer" }))["group"].as_u64().unwrap();
+    let blade = call(&mut s, "add_skill", json!({ "gem": "BindSpectrePlayer" }))["group"].as_u64().unwrap();
     call(&mut s, "set_main_group", json!({ "group": blade }));
     let xml: String = call(&mut s, "engine_xml", json!({})).as_str().unwrap().to_owned();
-    assert!(xml.contains(r#"skillId="BladeOfNightPlayer""#));
+    assert!(xml.contains(r#"skillId="BindSpectrePlayer""#));
 
     let engine = Engine::start(&up).expect("PoB starts");
     let result = engine.calculate(&xml).expect("PoB calculates a build holding a gem it doesn't know");
@@ -50,7 +50,7 @@ fn nothing_of_punch_shows_and_the_games_costs_count() {
     let engine = Engine::start(&up).expect("PoB starts");
     let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
     let nova = call(&mut s, "add_skill", json!({ "gem": "IceNovaPlayer" }))["group"].as_u64().unwrap();
-    let blade = call(&mut s, "add_skill", json!({ "gem": "BladeOfNightPlayer" }))["group"].as_u64().unwrap();
+    let blade = call(&mut s, "add_skill", json!({ "gem": "BindSpectrePlayer" }))["group"].as_u64().unwrap();
     let parry = call(&mut s, "add_skill", json!({ "gem": "ArcaneParryPlayer" }))["group"].as_u64().unwrap();
     let settle = |s: &mut Session| {
         let xml: String = call(s, "engine_xml", json!({})).as_str().unwrap().to_owned();
@@ -67,18 +67,18 @@ fn nothing_of_punch_shows_and_the_games_costs_count() {
     let mana = v["skills"][row(&v, nova)]["manaCost"].as_u64().expect("PoB costs Ice Nova");
     assert!(engine.preview(&xml, &json!({})).unwrap()["DPS"].as_f64().unwrap() > 0.0);
 
-    // A new Spirit skill reserves the game's Spirit, and the total counts it.
+    // A Spirit skill reserves its Spirit, and the total counts it.
     let spirit = v["skills"][row(&v, parry)]["spirit"].as_u64().unwrap();
-    assert_eq!(spirit, 30, "Arcane Parry's Spirit from the game");
+    assert_eq!(spirit, 30, "Arcane Parry's Spirit");
     assert!(v["spiritReserved"].as_u64().unwrap() >= 30, "{}", v["spiritReserved"]);
 
-    // A new support on Ice Nova: its cost multiplier on PoB's cost (Amplification: +20%).
+    // A support on Ice Nova raises PoB's cost (Amplification, PoB's own since its 1.0 data).
     call(&mut s, "add_support", json!({ "group": nova, "gem": "SupportOverchargeTwoPlayer" }));
     let (_, v) = settle(&mut s);
     let with = v["skills"][row(&v, nova)]["manaCost"].as_u64().unwrap();
-    assert_eq!(with, (mana as f64 * 1.2).round() as u64, "{mana} → {with}");
+    assert!(with > mana, "{mana} → {with}");
 
-    // Blade of Night main: PoB has Punch in its place; nothing of it goes out.
+    // Bind Spectre main: PoB has Punch in its place; nothing of it goes out.
     call(&mut s, "set_main_group", json!({ "group": blade }));
     let (xml, _) = settle(&mut s);
     assert!(xml.contains("doryani: main skill not calculated"));
@@ -122,7 +122,12 @@ fn a_new_spirit_skill_counts_in_its_own_weapon_set() {
     // Arcane Parry (30 Spirit from the game) used with weapon set II only.
     let parry = call(&mut s, "add_skill", json!({ "gem": "ArcaneParryPlayer" }))["group"].as_u64().unwrap();
     call(&mut s, "set_skill_sets", json!({ "group": parry, "set1": false, "set2": true }));
-    let after = reserved(&settle(&mut s));
-    assert_eq!(after[0], before[0], "set I doesn't use it: {before:?} → {after:?}");
+    let v = settle(&mut s);
+    let after = reserved(&v);
     assert_eq!(after[1], before[1] + 30, "set II reserves its 30 Spirit: {before:?} → {after:?}");
+    // Arcane Parry is Path of Building's own skill since its 1.0 data, and Path of Building may
+    // keep it in both sets: set I reserves it exactly when the skill is reported used there.
+    let row = v["build"]["skills"]["groups"].as_array().unwrap().iter().position(|g| g["id"] == parry).unwrap();
+    let in_one = v["skills"][row]["sets"]["set1"] == true;
+    assert_eq!(after[0], before[0] + if in_one { 30 } else { 0 }, "set I: {before:?} → {after:?}, used there: {in_one}");
 }

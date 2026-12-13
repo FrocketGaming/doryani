@@ -283,8 +283,7 @@
     {
      "text": "Rallies for (10-12)% of Weapon Damage",
      "implicit": true,
-     "mod": "SwordImplictRallyAura1",
-     "rule": "game rows worded alike, the same ranges"
+     "baseImplicit": true
     },
     {
      "text": "+10.74% to Critical Hit Chance",
@@ -412,8 +411,7 @@
     {
      "text": "25% increased Melee Strike Range with this weapon",
      "implicit": true,
-     "mod": "MaceImplicitWeaponRange1",
-     "rule": "game rows worded alike, the same ranges"
+     "baseImplicit": true
     },
     {
      "text": "Gain Sand-Ingrained after using a Skill from Ready Stance",
@@ -863,8 +861,7 @@
     {
      "text": "Strikes are Ancestrally Boosted, no more than once every 6 seconds",
      "implicit": true,
-     "mod": "SpearImplicitAncestralBoost1",
-     "rule": "the only game row that words it"
+     "baseImplicit": true
     },
     {
      "text": "Adds 121 to 237 Cold Damage",
@@ -1230,8 +1227,7 @@
     {
      "text": "Repeatable Attacks have (20-25)% chance to Repeat an additional time",
      "implicit": true,
-     "mod": "BowImplicitRepeatChance1",
-     "rule": "the only game row that words it"
+     "baseImplicit": true
     },
     {
      "text": "Hits with this weapon Penetrate infinite Lightning Resistance of Shocked monsters",

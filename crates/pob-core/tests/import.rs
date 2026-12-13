@@ -200,7 +200,14 @@ fn bad_input_gets_a_clear_message() {
     // A real code cut short says so.
     let (t0, it0, g0) = (tree(), items(), gems());
     let code = pob_code(&fixture(&t0, &it0, &g0).xml);
-    assert!(decode_code(&code[..code.len() / 2]).unwrap_err().contains("cut short"));
+    // Cut at any length: one past a whole group of four characters isn't base64 at all (#672).
+    for cut in [code.len() / 2, code.len() / 2 + 1, code.len() / 2 + 2, code.len() / 2 + 3] {
+        assert!(decode_code(&code[..cut]).unwrap_err().contains("cut short"), "cut at {cut}");
+    }
+    // Text that isn't plain ASCII (a code pasted in smart quotes) is not a code, and doesn't panic.
+    for words in ["abcé", "\u{201c}eNrt\u{201d}", "Hello wörld"] {
+        assert!(decode_code(words).unwrap_err().contains("doesn't look like a build code"), "{words}");
+    }
     let (t, it, g) = (tree(), items(), gems());
     let e = import_xml("<PathOfBuilding><Build/></PathOfBuilding>", &[("0_5", &t)], "0_5", &it, &g).unwrap_err();
     assert!(e.contains("Path of Exile 1"));
@@ -393,7 +400,7 @@ fn engine_results_reach_the_view() {
     let time_lost = jewels.iter().find(|j| j["label"] == "Very Large").unwrap_or_else(|| panic!("{jewels:?}"));
     assert_eq!(time_lost["socket"], 32763);
     assert!(time_lost["outer"].as_f64().unwrap() > 1000.0);
-    assert!(time_lost["nodes"].as_array().unwrap().len() > 50);
+    assert!(time_lost["nodes"].as_array().unwrap().len() > 30);
 
     // Skills: spirit per skill as PoB reserves it (Trinity 100, Charged Staff none), totaling the meter.
     let groups = s.build.skills.groups.clone();

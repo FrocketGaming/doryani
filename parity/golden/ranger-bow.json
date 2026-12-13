@@ -240,6 +240,14 @@
     },
     {
       "default": 0,
+      "label": "Guard:",
+      "section": "When In Combat",
+      "tooltip": "Guard absorbs damage from Hits before your Energy Shield and Life.\nEnter the amount of your current Guard buff.",
+      "type": "count",
+      "var": "guardAmount"
+    },
+    {
+      "default": 0,
       "label": "# of Tailwind Stacks:",
       "section": "When In Combat",
       "tooltip": "Tailwind grants the following, up to a base of 10 stacks:\n\t1% increased movement speed\n\t3% increased Skill Speed\n\t15% increased Evasion Rating",
@@ -1072,11 +1080,6 @@
       "group": 2,
       "mana": 0,
       "skill": "MetaMirageDeadeyePlayer"
-    },
-    {
-      "group": 3,
-      "mana": 0,
-      "skill": "MeleeBowPlayer"
     }
   ],
   "damage": {
@@ -1086,28 +1089,28 @@
         "label": "Hit DPS",
         "minion": false,
         "stat": "TotalDPS",
-        "value": 1073.0774496586723
+        "value": 1405.6797891165431
       },
       {
         "label": "Poison DPS",
         "minion": false,
         "stat": "PoisonDPS",
-        "value": 54.9009728570057
+        "value": 127.19880826791392
       },
       {
         "label": "Total DPS inc. Poison",
         "minion": false,
         "stat": "WithPoisonDPS",
-        "value": 1127.9784225156782
+        "value": 1532.878597384457
       },
       {
         "label": "Total DoT DPS",
         "minion": false,
         "stat": "TotalDotDPS",
-        "value": 54.9009728570057
+        "value": 127.19880826791392
       }
     ],
-    "value": 1127.9784225156782
+    "value": 1532.878597384457
   },
   "groupSets": [
     {
@@ -1127,15 +1130,6 @@
       "set2": true,
       "set3": true,
       "skill": "MetaMirageDeadeyePlayer"
-    },
-    {
-      "forcedBoth": false,
-      "group": 3,
-      "locked": true,
-      "set1": true,
-      "set2": false,
-      "set3": false,
-      "skill": "MeleeBowPlayer"
     }
   ],
   "jewels": {},
@@ -1152,8 +1146,8 @@
     "AccuracyHitChance": 98,
     "AccuracyOnWeapon 1": 0,
     "ActionSpeedMod": 1,
-    "ActiveMineLimit": 15,
-    "ActiveTrapLimit": 15,
+    "ActiveMineLimit": 0,
+    "ActiveTrapLimit": 0,
     "AfflictionCharges": 0,
     "AfflictionChargesMax": 0,
     "AfflictionChargesMin": 0,
@@ -1169,9 +1163,9 @@
     "AttackDodgeChance": 0,
     "AttackDodgeChanceOverCap": 0,
     "AttackTakenHitMult": 1,
-    "AverageBurstDamage": 572.1798048750001,
+    "AverageBurstDamage": 674.5751939324999,
     "AverageBurstHits": 1,
-    "AverageDamage": 572.1798048750001,
+    "AverageDamage": 674.5751939324999,
     "AverageEvadeChance": 2,
     "AverageNotHitChance": 2,
     "AvoidAllDamageFromHitsChance": 0,
@@ -1238,7 +1232,7 @@
     "ChaosResistTakenHitMulti": 1,
     "ChaosResistTotal": 0,
     "ChaosSpellTakenHitMult": 1,
-    "ChaosStoredCombinedAvg": 436.58856,
+    "ChaosStoredCombinedAvg": 396.6115785,
     "ChaosTakenDamage": 391.6742,
     "ChaosTakenDotMult": 1,
     "ChaosTakenHit": 391.6742,
@@ -1279,7 +1273,7 @@
     "ColdResistTakenHitMulti": 1.5,
     "ColdResistTotal": -50,
     "ColdSpellTakenHitMult": 1,
-    "ColdStoredCombinedAvg": 127.33833,
+    "ColdStoredCombinedAvg": 253.6786575,
     "ColdTakenDamage": 979.1855,
     "ColdTakenDotMult": 1.5,
     "ColdTakenHit": 1468.7782499999998,
@@ -1288,15 +1282,15 @@
     "ColdTotalHitPool": 1244,
     "ColdTotalPool": 1244,
     "ColdtakenFlat": 0,
-    "CombinedAvg": 1073.0774496586723,
-    "CombinedDPS": 1127.9784225156782,
+    "CombinedAvg": 1405.6797891165431,
+    "CombinedDPS": 1532.878597384457,
     "CompanionAllyDamageMitigation": 0,
     "ConfiguredDamageChance": 100,
     "ConfiguredEvadeChance": 2,
     "ConfiguredNotHitChance": 2,
     "CrabBarriers": 0,
     "CrabBarriersMax": 0,
-    "CritChance": 5.39,
+    "CritChance": 7.007000000000001,
     "CritExtraDamageReduction": 0,
     "CritMultiplier": 2.3,
     "CullMultiplier": 1,
@@ -1308,7 +1302,6 @@
     "CurseEffectOnSelf": 100,
     "DamageReductionMax": 90,
     "DamageTakenOnBlock": 0,
-    "Darkness": 0,
     "DebuffExpirationModifier": 100,
     "DebuffExpirationRate": 0,
     "DeflectChance": 0,
@@ -1423,7 +1416,7 @@
     "FlaskChargeGen": 0,
     "FlaskEffect": 0,
     "FreezeAvoidChance": 0,
-    "FreezeBuildupAvg": 0.0013537981458129535,
+    "FreezeBuildupAvg": 0.0026969860226360694,
     "FreezeDurationMod": 1,
     "FrenzyCharges": 0,
     "FrenzyChargesDuration": 22,
@@ -1445,7 +1438,7 @@
     "GlobalItemAttributeRequirements": 1,
     "GlobalWarcryUptimeRatio": 0,
     "GlobalWeaponAttributeRequirements": 1,
-    "HeavyStunBuildupAvg": 0.0022969102787381967,
+    "HeavyStunBuildupAvg": 0.0025099344347279196,
     "HitChance": 98,
     "IgniteAvoidChance": 0,
     "ImpaleAvoidChance": 0,
@@ -1522,7 +1515,7 @@
     "LightningResistTakenHitMulti": 1.5,
     "LightningResistTotal": -50,
     "LightningSpellTakenHitMult": 1,
-    "LightningStoredCombinedAvg": 135.89889,
+    "LightningStoredCombinedAvg": 267.8628405,
     "LightningTakenDamage": 979.1855,
     "LightningTakenDotMult": 1.5,
     "LightningTakenHit": 1468.7782499999998,
@@ -1560,7 +1553,7 @@
     "ManaOnHit": 0,
     "ManaOnHitRate": 0,
     "ManaOnKill": 9,
-    "ManaPerSecondCost": 78.76764,
+    "ManaPerSecondCost": 87.51959999999998,
     "ManaPercentCost": 0,
     "ManaPercentPerSecondCost": 0,
     "ManaRecoup": 0,
@@ -1594,6 +1587,7 @@
     "MovementSpeedMod": 1.08,
     "MovementSpeedWhileUsingSkill": 0.3618000000000001,
     "MovementSpeedWhileUsingSkillPercent": 33.50000000000001,
+    "Nightguard": 0,
     "NumberOfDamagingHits": 0.2248572830688799,
     "NumberOfMitigatedDamagingHits": 0.2248572830688799,
     "OffensiveWarcryEffect": 1,
@@ -1616,15 +1610,15 @@
     "PhysicalLifeRecoup": 0,
     "PhysicalManaEffectiveLife": 1124,
     "PhysicalManaRecoup": 0,
-    "PhysicalMaxOnWeapon 1": 158,
+    "PhysicalMaxOnWeapon 1": 152,
     "PhysicalMaximumHitTaken": 1244,
-    "PhysicalMinOnWeapon 1": 91,
+    "PhysicalMinOnWeapon 1": 88,
     "PhysicalMindOverMatter": 0,
     "PhysicalMoMHitPool": 1124,
     "PhysicalResist": 0,
     "PhysicalResistTakenHitMulti": 1,
     "PhysicalSpellTakenHitMult": 1,
-    "PhysicalStoredCombinedAvg": 62.599095000000005,
+    "PhysicalStoredCombinedAvg": 123.8388285,
     "PhysicalTakenDamage": 979.1855,
     "PhysicalTakenDotMult": 1,
     "PhysicalTakenHit": 979.1855,
@@ -1639,22 +1633,22 @@
     "PinBuildupAvg": 0,
     "PoisonAvoidChance": 0,
     "PoisonChance": 8.8,
-    "PoisonChancePerHit": 8.800000000000002,
-    "PoisonDPS": 54.9009728570057,
-    "PoisonDamage": 109.8019457140114,
-    "PoisonDuration": 2,
+    "PoisonChancePerHit": 8.8,
+    "PoisonDPS": 127.19880826791392,
+    "PoisonDamage": 508.7952330716557,
+    "PoisonDuration": 4,
     "PoisonEffMult": 1,
     "PoisonMagnitudeEffect": 1.7,
     "PoisonRollAverage": 50,
-    "PoisonStackPotential": 0.3234724416000001,
-    "PoisonStackPotentialPercent": 32.34724416000001,
+    "PoisonStackPotential": 0.718827648,
+    "PoisonStackPotentialPercent": 71.8827648,
     "PoisonStacksMax": 1,
-    "PoisonUnmitigatedDamage": 339.4476054,
+    "PoisonUnmitigatedDamage": 707.8125535199999,
     "PowerCharges": 0,
     "PowerChargesDuration": 15,
     "PowerChargesMax": 3,
     "PowerChargesMin": 0,
-    "PreEffectiveCritChance": 5.5,
+    "PreEffectiveCritChance": 7.15,
     "PreEffectiveCritMultiplier": 2.3,
     "PresenceRadius": 40,
     "PresenceRadiusMetres": 4,
@@ -1684,7 +1678,7 @@
     "ReqStrString": 0,
     "ReservationDPS": 0,
     "ReservationDpsMultiplier": 1,
-    "ReservedDarkness": 0,
+    "ReservedNightguard": 0,
     "SecondMinimalMaximumHitTaken": 829,
     "SelfBleedDuration": 100,
     "SelfBleedEffect": 100,
@@ -1702,7 +1696,7 @@
     "SelfStunChance": 100,
     "ShieldBlockChance": 0,
     "ShockAvoidChance": 0,
-    "ShockChance": 0.053604424515798776,
+    "ShockChance": 0.1056567379922654,
     "ShockDuration": 8,
     "ShockEffectMod": 1.7,
     "SilenceAvoidChance": 0,
@@ -1716,7 +1710,7 @@
     "Spec:LifeInc": 5,
     "Spec:ManaInc": 0,
     "SpectreAllyDamageMitigation": 0,
-    "Speed": 1.87542,
+    "Speed": 2.0837999999999997,
     "SpellBlockChance": 0,
     "SpellBlockChanceMax": 50,
     "SpellBlockChanceOverCap": 0,
@@ -1752,13 +1746,13 @@
     "SurroundedRadiusMetres": 3,
     "TheoreticalMaxOffensiveWarcryEffect": 1,
     "TheoreticalOffensiveWarcryEffect": 1,
-    "Time": 0.533213893421207,
+    "Time": 0.47989250407908635,
     "TotalAttr": 152,
     "TotalCharges": 0,
-    "TotalDPS": 1073.0774496586723,
+    "TotalDPS": 1405.6797891165431,
     "TotalDot": 0,
     "TotalDotCalcSection": 0,
-    "TotalDotDPS": 54.9009728570057,
+    "TotalDotDPS": 127.19880826791392,
     "TotalDotInstance": 0,
     "TotalEHP": 974.228595827004,
     "TotalNumberOfHits": 0.2294462072131427,
@@ -1779,7 +1773,7 @@
     "TotemLightningResistTotal": 40,
     "Tribute": 0,
     "TwoAdditionalProjectiles": 0,
-    "UnreservedDarkness": 0,
+    "UnreservedNightguard": 0,
     "UntypedNotHitChance": 0,
     "UtilityFlaskChargeGen": 0,
     "VaalArcticArmourLife": 0,
@@ -1802,9 +1796,9 @@
     "WeaponSetPassivePoints": 0,
     "WeaponSwapSpeed": 0,
     "WeaponSwapSpeedMod": 1,
-    "WithBleedDPS": 1073.0774496586723,
-    "WithIgniteDPS": 1073.0774496586723,
-    "WithPoisonDPS": 1127.9784225156782,
+    "WithBleedDPS": 1405.6797891165431,
+    "WithIgniteDPS": 1405.6797891165431,
+    "WithPoisonDPS": 1532.878597384457,
     "WitherEffectOnSelf": 100,
     "anyRecoup": 0,
     "enemySkillTime": 0.7,
@@ -2235,14 +2229,6 @@
           "value": 8
         }
       ],
-      "ColdDamage": [
-        {
-          "name": "ColdDamage",
-          "source": "Skill:SupportAddedChaosDamagePlayer",
-          "type": "MORE",
-          "value": -50
-        }
-      ],
       "CritChance": [
         {
           "name": "CritChance",
@@ -2324,12 +2310,6 @@
       "FireDamage": [
         {
           "name": "FireDamage",
-          "source": "Skill:SupportAddedChaosDamagePlayer",
-          "type": "MORE",
-          "value": -50
-        },
-        {
-          "name": "FireDamage",
           "source": "Skill:SupportAddedColdDamagePlayer",
           "type": "MORE",
           "value": -50
@@ -2338,21 +2318,7 @@
       "LightningDamage": [
         {
           "name": "LightningDamage",
-          "source": "Skill:SupportAddedChaosDamagePlayer",
-          "type": "MORE",
-          "value": -50
-        },
-        {
-          "name": "LightningDamage",
           "source": "Skill:SupportAddedColdDamagePlayer",
-          "type": "MORE",
-          "value": -50
-        }
-      ],
-      "PhysicalDamage": [
-        {
-          "name": "PhysicalDamage",
-          "source": "Skill:SupportAddedChaosDamagePlayer",
           "type": "MORE",
           "value": -50
         }
@@ -2437,6 +2403,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "9a094f808",
-  "upstreamVersion": "0.25.0 (9a094f808, 2026-12-11)"
+  "upstreamCommit": "868135ae4",
+  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
 }

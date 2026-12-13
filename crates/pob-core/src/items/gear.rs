@@ -96,6 +96,12 @@ impl Slot {
         }
     }
 
+    /// A one-handed weapon that can be held in the off hand to dual wield: upstream's
+    /// one_hand_weapon bases, spears aside.
+    pub fn dual_wielded(item_type: &str) -> bool {
+        matches!(item_type, "One Hand Sword" | "One Hand Axe" | "One Hand Mace" | "Dagger" | "Claw" | "Flail")
+    }
+
     /// Whether `base` can go in this slot.
     pub fn accepts(self, base: &ItemBase) -> bool {
         let item_type = base.item_type.as_str();
@@ -113,8 +119,9 @@ impl Slot {
             Slot::Ring1 | Slot::Ring2 | Slot::Ring3 => item_type == "Ring",
             Slot::Belt => item_type == "Belt",
             // A sceptre is a weapon that is also held in the off hand, beside a one-handed
-            // weapon (upstream ItemsTab.lua IsItemValidForSlot); `hands_ok` rules out the rest.
-            Slot::Offhand => matches!(item_type, "Shield" | "Focus" | "Quiver" | "Sceptre"),
+            // weapon, and so is a one-handed weapon other than a spear, to dual wield (upstream
+            // ItemsTab.lua IsItemValidForSlot; #673); `hands_ok` rules out the rest.
+            Slot::Offhand => matches!(item_type, "Shield" | "Focus" | "Quiver" | "Sceptre") || Self::dual_wielded(item_type),
             Slot::Weapon => matches!(
                 item_type,
                 "One Hand Sword" | "Two Hand Sword" | "One Hand Axe" | "Two Hand Axe" | "One Hand Mace"
@@ -284,6 +291,9 @@ impl Gear {
             }
             Some(w) if w.tags.iter().any(|t| t == "twohand") => {
                 Err(format!("Your {} is two-handed, so the offhand slot is blocked.", w.item_type))
+            }
+            Some(w) if Slot::dual_wielded(&offhand.item_type) && matches!(w.item_type.as_str(), "Wand" | "Sceptre") => {
+                Err(format!("A {} can't be dual wielded beside a {}.", offhand.item_type, w.item_type))
             }
             Some(w) if quiver => Err(format!("A quiver needs a bow, not a {}.", w.item_type)),
             _ => Ok(()),

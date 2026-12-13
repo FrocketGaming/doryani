@@ -69,6 +69,8 @@ pub struct ImportReport {
 
 const NOT_A_CODE: &str = "That doesn't look like a build code. Paste the whole code from Path of Building's Import/Export tab, or a pobb.in, poe.ninja, Maxroll or Pastebin link.";
 
+const CUT_SHORT: &str = "That code is cut short. Copy the whole code from Path of Building again and paste it here.";
+
 /// Decode a PoB build code (or raw XML) into XML text.
 pub fn decode_code(code: &str) -> Result<String, String> {
     let code = code.trim();
@@ -80,10 +82,18 @@ pub fn decode_code(code: &str) -> Result<String, String> {
         '_' => '/',
         c => c,
     }).collect();
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(&cleaned)
-        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(cleaned.trim_end_matches('=')))
-        .map_err(|_| NOT_A_CODE.to_string())?;
+    let no_pad = |s: &str| base64::engine::general_purpose::STANDARD_NO_PAD.decode(s.trim_end_matches('='));
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(&cleaned).or_else(|_| no_pad(&cleaned)) {
+        Ok(bytes) => bytes,
+        // A code cut one character past a whole group isn't base64 at all: without that character
+        // it is, and if it starts as Path of Building's codes do it is a code cut short (#672).
+        // Only plain ASCII is cut by bytes: anything else (a code in smart quotes) isn't a code.
+        Err(_) if !cleaned.is_ascii() => return Err(NOT_A_CODE.to_string()),
+        Err(_) => match no_pad(&cleaned[..cleaned.len() - cleaned.len() % 4]) {
+            Ok(bytes) if bytes.first() == Some(&0x78) => return Err(CUT_SHORT.to_string()),
+            _ => return Err(NOT_A_CODE.to_string()),
+        },
+    };
     let mut xml = String::new();
     if flate2::read::ZlibDecoder::new(&bytes[..]).read_to_string(&mut xml).is_ok() && xml.contains('<') {
         return Ok(xml);
@@ -92,7 +102,7 @@ pub fn decode_code(code: &str) -> Result<String, String> {
     // starts so and still doesn't open is a real code cut short. Anything else that happens to be
     // valid base64 (plain words such as "test") isn't a code at all.
     if bytes.first() == Some(&0x78) {
-        return Err("That code is cut short. Copy the whole code from Path of Building again and paste it here.".to_string());
+        return Err(CUT_SHORT.to_string());
     }
     xml.clear();
     match flate2::read::DeflateDecoder::new(&bytes[..]).read_to_string(&mut xml) {
