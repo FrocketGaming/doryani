@@ -1,17 +1,28 @@
-//! Previews must agree with full calculations. Needs the upstream checkout and the round-trip
-//! export of the parity builds (`npm run parity`); skipped when they're missing.
+//! Previews must agree with full calculations. Needs the upstream checkout; skipped without it.
+//! The build is Doryani's own export of a parity build, made here as `pob-parity roundtrip`
+//! makes it, so the test needs nothing run before it (#652).
 
 use pob_engine::{Engine, default_upstream};
 use serde_json::{Value, json};
 use std::time::Instant;
 
 fn setup() -> Option<(Engine, String)> {
-    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/roundtrip/user-flicker.xml")).ok()?;
+    let source = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/user-flicker.xml")).ok()?;
     let up = default_upstream();
     if !pob_engine::test_support::has_pob(&up) {
         return None;
     }
-    Some((Engine::start(&up).expect("PoB starts"), xml))
+    Some((Engine::start(&up).expect("PoB starts"), round_trip(&source)))
+}
+
+/// The build imported into Doryani and exported back to PoB's XML, as `pob-parity roundtrip`
+/// writes it to parity/roundtrip.
+fn round_trip(source: &str) -> String {
+    let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
+    let mut s = pob_core::session::Session::new(data, None);
+    s.call("import_build", &json!({ "code": source })).expect("the parity build imports");
+    let out: Value = serde_json::from_str(&s.call("export_code", &json!({})).expect("it exports").json).unwrap();
+    out["xml"].as_str().expect("an export has its XML").to_owned()
 }
 
 /// Hover each node as the app does and compare PoB's preview with a full calculation after the
@@ -84,7 +95,7 @@ fn previews_match_full_calculations() {
     let data = pob_core::session::leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON);
     let mut s = pob_core::session::Session::new(data, None);
     s.call("import_build", &json!({ "code": xml })).unwrap();
-    assert_eq!(s.engine_xml(), xml, "the round-trip file is Doryani's export of this build");
+    assert_eq!(s.engine_xml(), xml, "Doryani's export reads back as the same build");
     let allocated: Vec<u32> = s.build.allocated.iter().copied().collect();
     let removals = check_hovers(&engine, &mut s, allocated.iter().rev().take(12).copied().collect(), true);
     // The build has no points left: free some by removing a passive, then try additions.
