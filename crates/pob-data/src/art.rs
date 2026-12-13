@@ -72,7 +72,13 @@ fn sprite_rect(v: &serde_json::Value) -> Option<(u32, u32, u32, u32)> {
 
 /// A frame drawn round a passive (not a jewel socket's): the chart draws without these if it must.
 fn is_passive_frame(name: &str) -> bool {
-    name.contains("Frame") && !name.starts_with("JewelFrame")
+    (name.contains("Frame") && !name.starts_with("JewelFrame")) || is_passive_socket(name)
+}
+
+/// A passive's own jewel socket frame in the 0.4 and 0.5 sheets, named by its texture
+/// (`…/lichpassiveskillscreenjewelsocketactive.dds`): the Lich's Crystalline Phylactery's (#527).
+fn is_passive_socket(name: &str) -> bool {
+    name.contains("passiveskillscreenjewelsocket")
 }
 
 /// Where each frame and jewel sprite is: (sprite name, sheet file). The game's frames around the
@@ -85,7 +91,7 @@ fn socket_sprites(coords: &DdsCoords) -> Vec<(String, &str)> {
     let mut frames: Vec<(String, &str)> = coords
         .iter()
         .filter(|(k, _)| k.starts_with("group-background"))
-        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame")).map(move |n| (n.clone(), k.as_str())))
+        .flat_map(|(k, m)| m.keys().filter(|n| n.contains("Frame") || is_passive_socket(n)).map(move |n| (n.clone(), k.as_str())))
         .collect();
     frames.sort();
     frames.dedup_by(|a, b| a.0 == b.0);

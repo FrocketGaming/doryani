@@ -71,6 +71,9 @@ pub struct Variant {
     pub stats: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// This version's own socket frame (`Node::socket_frame`): the Abyssal Lich's Phylactery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket_frame: Option<[String; 3]>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -115,6 +118,10 @@ pub struct Node {
     /// another is picked); empty for every other passive.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<ChoiceVariant>,
+    /// A passive that holds a jewel (the Lich's Crystalline Phylactery): the socket frame it is
+    /// drawn in, by state (not taken, on the path, taken), in place of its kind's frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket_frame: Option<[String; 3]>,
     /// Connections as listed in the source data (directed; `Tree` builds the undirected graph).
     pub edges: Vec<Edge>,
 }
