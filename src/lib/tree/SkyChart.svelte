@@ -933,10 +933,12 @@
     const crowded = under.some((a, i) => under.some((b, j) => j > i && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]));
     const ringX = starts.reduce((t, s) => t + s.x, 0) / (starts.length || 1);
     const ringY = starts.reduce((t, s) => t + s.y, 0) / (starts.length || 1);
-    // What a class name should not sit on: the allocated stars (not the starts themselves) and
-    // the allocated links, as points along each in screen space.
+    // What a class name should not sit on: the allocated stars (not the starts themselves), the
+    // allocated links, as points along each in screen space, and the campaign rewards around the
+    // portrait, whose places are the game's (#649).
     const lit: [number, number, number][] = [];
     for (const n of stars) if (n.kind !== "classStart" && alloc.has(n.id)) lit.push([sx(n.x), sy(n.y), edgeR(n) + 1]);
+    for (const r of campRewards) lit.push([sx(r.x), sy(r.y), Math.max(CAMP_HALF * cam.s, 3) + 1]);
     for (const g of segs) {
       if (!alloc.has(g.a) || !alloc.has(g.b)) continue;
       const a = byId.get(g.a), b = byId.get(g.b);
