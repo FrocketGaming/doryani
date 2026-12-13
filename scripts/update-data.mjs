@@ -8,6 +8,8 @@
 //   data/game-uniques.lua, from the mod lists kept in data/game-uniques.json, with no network),
 //   and reads again from the game the gems Path of Building doesn't have yet
 //   (scripts/game-gems.mjs); without it, the ones in data/game-gems.json are added as they are.
+//   It also reads the campaign reward passives around the tree's portrait, which only the game
+//   has (scripts/game-campaign.mjs, data/game-campaign.json).
 //
 // Writes data/UPDATE-REPORT.md: what upstream changed and what that means for Doryani
 // (new tree versions, passives added/removed/reworded, gems, bases, uniques, mods).
@@ -68,6 +70,9 @@ console.log("\n▸ Extracting tree, items and gems…");
 // Gems the game has and Path of Building doesn't yet: read again from the game when POE2_DIR is set
 // (scripts/game-gems.mjs); pob-data adds data/game-gems.json's to the gems either way.
 if (process.env.POE2_DIR) execFileSync("node", ["scripts/game-gems.mjs", process.env.POE2_DIR], { stdio: "inherit" });
+// The campaign reward passives drawn around the portrait (scripts/game-campaign.mjs): only the
+// game has them; without POE2_DIR, data/game-campaign.json and its pictures stay as committed.
+if (process.env.POE2_DIR) execFileSync("node", ["scripts/game-campaign.mjs", process.env.POE2_DIR], { stdio: "inherit" });
 if (flag("--art")) {
   const game = process.env.POE2_DIR;
   if (!game) {
