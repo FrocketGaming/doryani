@@ -11,6 +11,8 @@
 //   in after a league starts),
 //   and reads again from the game the gems Path of Building doesn't have yet
 //   (scripts/game-gems.mjs); without it, the ones in data/game-gems.json are added as they are.
+//   It writes the uniques Path of Building builds in code when it loads (data/pob-generated-uniques.lua,
+//   from it headless, crates/pob-oracle) for the extractor to add.
 //   It also reads the campaign reward passives around the tree's portrait, which only the game
 //   has (scripts/game-campaign.mjs, data/game-campaign.json).
 //
@@ -76,6 +78,9 @@ if (process.env.POE2_DIR) execFileSync("node", ["scripts/game-gems.mjs", process
 // The campaign reward passives drawn around the portrait (scripts/game-campaign.mjs): only the
 // game has them; without POE2_DIR, data/game-campaign.json and its pictures stay as committed.
 if (process.env.POE2_DIR) execFileSync("node", ["scripts/game-campaign.mjs", process.env.POE2_DIR], { stdio: "inherit" });
+// The uniques Path of Building builds in code when it loads (Megalomaniac, From Nothing, Loreweave
+// and others), which its Uniques files don't hold: written from it headless, for pob-data to add.
+run("cargo", ["run", "-q", "--release", "-p", "pob-oracle", "--", "--upstream", upstream, "--generated-uniques", "data/pob-generated-uniques.lua"]);
 if (flag("--art")) {
   const game = process.env.POE2_DIR;
   if (!game) {

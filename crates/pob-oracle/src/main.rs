@@ -6,6 +6,12 @@
 //! numeric field of the main calc output (Life, resistances, TotalDPS, …) and the modifiers
 //! behind the key stats. The parity check compares Doryani against these files.
 //! It runs the same engine the app does (crates/pob-engine).
+//!
+//!   cargo run --release -p pob-oracle -- [--upstream ../PathOfBuilding-PoE2] --generated-uniques data/pob-generated-uniques.lua
+//!
+//! writes instead the uniques upstream builds in code when it loads (Data/Uniques/Special/
+//! Generated.lua: Megalomaniac, From Nothing, Loreweave and others), as upstream's Uniques files
+//! write theirs, for pob-data to add to the app's uniques.
 
 use pob_engine::{Engine, default_upstream};
 use std::path::PathBuf;
@@ -15,12 +21,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut upstream = default_upstream();
     let mut out = PathBuf::from("parity/golden");
     let mut builds = vec![];
+    let mut generated: Option<PathBuf> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--upstream" => upstream = args.next().ok_or("--upstream needs a path")?.into(),
             "--out" => out = args.next().ok_or("--out needs a path")?.into(),
+            "--generated-uniques" => generated = Some(args.next().ok_or("--generated-uniques needs a path")?.into()),
             _ => builds.push(PathBuf::from(a)),
         }
+    }
+    if let Some(file) = generated {
+        return write_generated_uniques(&upstream, &file);
     }
     if builds.is_empty() {
         return Err("give one or more build XML files".into());
@@ -57,5 +68,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if failed > 0 {
         return Err(format!("{failed} build(s) failed").into());
     }
+    Ok(())
+}
+
+/// Writes the uniques upstream builds in code when it loads (`data.uniques.generated`) to `file`, a
+/// Lua file returning their text blocks in upstream's order, with the commit they came from.
+fn write_generated_uniques(upstream: &std::path::Path, file: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    let engine = Engine::start(upstream)?;
+    // Each block in a long string whose level none of its text closes.
+    let text = engine.eval(
+        r#"
+local out = { }
+for _, raw in ipairs(data.uniques.generated or { }) do
+  local eq = ""
+  while raw:find("]" .. eq .. "]", 1, true) do eq = eq .. "=" end
+  table.insert(out, "\t[" .. eq .. "[\n" .. raw .. "\n]" .. eq .. "],")
+end
+return table.concat(out, "\n")
+"#,
+    )?;
+    let count = text.lines().filter(|l| l.starts_with('\t')).count();
+    if count == 0 {
+        return Err("Path of Building built no uniques in code (data.uniques.generated is empty)".into());
+    }
+    let head = format!(
+        "-- Written by `cargo run -p pob-oracle -- --generated-uniques` (npm run update-data) from Path of Building {}:\n\
+         -- the uniques it builds in code when it loads (Data/Uniques/Special/Generated.lua). Don't edit; regenerate.\n",
+        engine.commit
+    );
+    std::fs::write(file, format!("{head}return {{\n{text}\n}}\n"))?;
+    eprintln!("Wrote {}: {count} uniques Path of Building builds in code", file.display());
     Ok(())
 }
