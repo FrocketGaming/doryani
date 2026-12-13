@@ -33,7 +33,8 @@ fn extract_tree(lua: &Lua, src: &Path, out: &Path, web_root: &Path, version: &st
 
 const USAGE: &str = "usage: pob-data <upstream-src-dir> <out-dir> [--tree <version> | --all-trees] [--web <dir>] [--game-dump <dir>]
        pob-data --slot-art <game-dump> [--web <dir>]
-  Default: extract the newest tree upstream ships (e.g. 1_0), keeping trees extracted earlier.
+  Default: extract the newest tree upstream ships (e.g. 1_0), and again every tree extracted
+  earlier into <out-dir>, as the in-app sync does; --all-trees takes every tree upstream ships.
   --slot-art writes only the empty gear slot pictures, leaving every other file as it is.";
 
 fn main() -> Result<()> {
@@ -81,7 +82,9 @@ fn main() -> Result<()> {
             vec![v.clone()]
         }
         (None, true) => available.clone(),
-        (None, false) => vec![latest.clone()],
+        // The trees already here are extracted again too, so they keep up with Path of Building
+        // as the in-app sync's do (#655), and the newest is added.
+        (None, false) => available.iter().filter(|v| **v == latest || out.join(format!("tree-{v}.json")).exists()).cloned().collect(),
     };
     println!("upstream tree versions: {} (latest {latest})", available.join(", "));
 
