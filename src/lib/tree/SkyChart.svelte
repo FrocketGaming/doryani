@@ -113,14 +113,16 @@
   const CAMPAIGN = campaignJson as CampaignData;
   /** Half the width a reward's picture is drawn at, in world units (its neighbors are ~260 apart). */
   const CAMP_HALF = 95;
-  /** Path of Building's settings, the last it gave for this build: a change sends the build back to
-   *  it, and until it answers there are none, so the ring keeps reading the last ones meanwhile. */
+  /** Path of Building's settings, as the Config tab reads them: a change sends the build back to it,
+   *  and until it answers there are none, so the ring keeps reading the last ones for this build
+   *  meanwhile; with the engine off there are none, and the tooltip says it isn't running. */
   let campKept = $state.raw<{ build: string; options: ConfigOption[] } | null>(null);
   $effect(() => {
     const v = app.view;
     if (v?.engine) campKept = { build: v.buildId, options: v.configOptions };
   });
-  const campSettings = $derived(campKept && campKept.build === app.view?.buildId ? campKept.options : []);
+  const campWaiting = $derived(!app.view?.engine && app.engineState !== "off" && !!campKept && campKept.build === app.view?.buildId);
+  const campSettings = $derived(app.view?.engine ? app.view.configOptions : campWaiting ? (campKept?.options ?? []) : []);
   const campRewards = $derived(app.tree?.version === CAMPAIGN.version ? CAMPAIGN.rewards : []);
   const campLinks = $derived(new Map(campRewards.map((r) => [r.id, linkReward(r, campSettings)] as const)));
   const campReady = $derived(campSettings.length > 0);
@@ -1347,6 +1349,7 @@
   }
   function onContext(e: MouseEvent) {
     e.preventDefault();
+    campMenu = null;
     // A right-click lets a held tooltip go, so the menu it may open isn't drawn under it.
     unpin();
     const r = canvas.getBoundingClientRect();
