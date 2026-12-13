@@ -4,6 +4,8 @@
   import { RotateCcw, Search } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, type ConfigOption, type ConfigValue } from "./api";
+  import campaignJson from "../../data/game-campaign.json";
+  import { linkReward, type CampaignData, type CampaignLink, type CampaignReward } from "./tree/campaign";
 
   let q = $state("");
   let onlyChanged = $state(false);
@@ -17,12 +19,34 @@
   });
   const waiting = $derived(!app.view?.engine && app.engineState !== "off" && !!kept && kept.build === app.view?.buildId);
   const options = $derived(app.view?.engine ? app.view.configOptions : waiting ? (kept?.options ?? []) : []);
+  /** The quest settings that are a reward the game's campaign data has, by setting: shown by the
+   *  game's name, as the passive tree's rewards around the portrait are (#659), where Path of
+   *  Building's own label is the place or the boss ("Interlude 3: Kriar Village", "Medallion"). */
+  const quests = $derived.by(() => {
+    const out = new Map<string, { reward: CampaignReward; link: CampaignLink }>();
+    for (const reward of (campaignJson as CampaignData).rewards) {
+      const link = linkReward(reward, options);
+      if (link) out.set(link.setting.var, { reward, link });
+    }
+    return out;
+  });
+  /** An option's label: a campaign reward's by the game's name and act. */
+  function labelOf(o: ConfigOption): string {
+    const r = quests.get(o.var)?.reward;
+    return r?.act ? `Act ${r.act}: ${r.name}` : o.label;
+  }
+  /** A choice's list entry: the game's name for the option it is. */
+  function entryOf(o: ConfigOption, it: { val: unknown; label: string }): string {
+    const q = quests.get(o.var);
+    const i = q ? q.link.values.indexOf(it.val as string) : -1;
+    return i >= 0 && q?.reward.options?.[i] ? `${q.reward.options[i].name !== q.reward.name ? q.reward.options[i].name + ": " : ""}${q.reward.options[i].stats.join(", ")}` : it.label;
+  }
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
   const sections = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     const out: { name: string; items: ConfigOption[] }[] = [];
     for (const o of options) {
-      if (needle && !o.label.toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
+      if (needle && !o.label.toLowerCase().includes(needle) && !labelOf(o).toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
       if (onlyChanged && !changed(o)) continue;
       const sec = out.find((s) => s.name === o.section) ?? (out.push({ name: o.section, items: [] }), out[out.length - 1]);
       sec.items.push(o);
@@ -60,6 +84,11 @@
    *  Cold Resistance"): the boss or item, then the reward; for a quest with a choice, how many
    *  rewards its list offers. Shown under the option, so it reads without hovering. */
   function questLine(o: ConfigOption): string | null {
+    const q = quests.get(o.var);
+    if (q) {
+      const n = q.reward.options?.length ?? 0;
+      return n ? `${q.reward.quest} · one of ${n} rewards` : `${q.reward.quest} · ${(q.reward.stats ?? []).join(", ")}`;
+    }
     if (!o.var.startsWith("quest") || !o.tooltip) return null;
     const lines = o.tooltip.replace(/\^x[0-9a-fA-F]{6}|\^\d/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
     const [who, ...rest] = lines;
@@ -128,13 +157,13 @@
               {#if o.type === "check"}
                 <label class="check">
                   <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
-                  <span class="text"><span>{o.label.replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
+                  <span class="text"><span>{labelOf(o).replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 </label>
               {:else}
-                <span class="text"><span class="olabel">{o.label.replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
+                <span class="text"><span class="olabel">{labelOf(o).replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 {#if o.type === "list"}
                   <select value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
-                    {#each o.list ?? [] as it, i}<option value={i}>{it.label}</option>{/each}
+                    {#each o.list ?? [] as it, i}<option value={i}>{entryOf(o, it)}</option>{/each}
                   </select>
                 {:else}
                   <input
