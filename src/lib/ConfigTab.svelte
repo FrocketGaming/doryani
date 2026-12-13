@@ -39,6 +39,8 @@
   function entryOf(o: ConfigOption, it: { val: unknown; label: string }): string {
     const q = quests.get(o.var);
     const i = q ? q.link.values.indexOf(it.val as string) : -1;
+    // The no-pick entry is None, as in the tree's menu.
+    if (q && it.val === "None") return "None";
     return i >= 0 && q?.reward.options?.[i] ? `${q.reward.options[i].name !== q.reward.name ? q.reward.options[i].name + ": " : ""}${q.reward.options[i].stats.join(", ")}` : it.label;
   }
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
@@ -50,6 +52,14 @@
       if (onlyChanged && !changed(o)) continue;
       const sec = out.find((s) => s.name === o.section) ?? (out.push({ name: o.section, items: [] }), out[out.length - 1]);
       sec.items.push(o);
+    }
+    // Quest Rewards in the game's act order: a reward named by the game goes by its act, Path of
+    // Building's own labels by the act they name, and an interlude after the acts. Without it the
+    // two Act 5 rewards Path of Building files as interludes would sit apart, Qimah between them.
+    const quest = out.find((s) => s.name === "Quest Rewards");
+    if (quest) {
+      const actOf = (o: ConfigOption) => quests.get(o.var)?.reward.act ?? (Number(/^Act (\d+)/.exec(o.label)?.[1]) || 99);
+      quest.items = quest.items.map((o, i) => ({ o, i })).sort((a, b) => actOf(a.o) - actOf(b.o) || a.i - b.i).map((x) => x.o);
     }
     return out;
   });
