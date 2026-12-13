@@ -41,7 +41,10 @@
     const i = q ? q.link.values.indexOf(it.val as string) : -1;
     // The no-pick entry is None, as in the tree's menu.
     if (q && it.val === "None") return "None";
-    return i >= 0 && q?.reward.options?.[i] ? `${q.reward.options[i].name !== q.reward.name ? q.reward.options[i].name + ": " : ""}${q.reward.options[i].stats.join(", ")}` : it.label;
+    // The option's name alone, so it fits the list closed; what it gives is the line under the
+    // label once it is picked. Options that share the choice's name (Goddess of Justice) go by it.
+    const opt = i >= 0 ? q?.reward.options?.[i] : undefined;
+    return opt ? (opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ")) : it.label;
   }
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
   const sections = $derived.by(() => {
@@ -97,7 +100,9 @@
     const q = quests.get(o.var);
     if (q) {
       const n = q.reward.options?.length ?? 0;
-      return n ? `${q.reward.quest} · one of ${n} rewards` : `${q.reward.quest} · ${(q.reward.stats ?? []).join(", ")}`;
+      if (!n) return `${q.reward.quest} · ${(q.reward.stats ?? []).join(", ")}`;
+      const picked = q.reward.options?.[q.link.values.indexOf((o.value ?? o.default) as string)];
+      return picked ? `${q.reward.quest} · ${picked.stats.join(", ")}` : `${q.reward.quest} · one of ${n} rewards`;
     }
     if (!o.var.startsWith("quest") || !o.tooltip) return null;
     const lines = o.tooltip.replace(/\^x[0-9a-fA-F]{6}|\^\d/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -172,7 +177,7 @@
               {:else}
                 <span class="text"><span class="olabel">{labelOf(o).replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 {#if o.type === "list"}
-                  <select value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
+                  <select class:quest={quests.has(o.var)} value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
                     {#each o.list ?? [] as it, i}<option value={i}>{entryOf(o, it)}</option>{/each}
                   </select>
                 {:else}
@@ -187,7 +192,7 @@
                 {/if}
               {/if}
               {#if changed(o)}
-                <button class="reset" onclick={() => set(o, null)} aria-label="Reset {o.label} to default" title="Back to default"><RotateCcw size={12} /></button>
+                <button class="reset" onclick={() => set(o, null)} aria-label="Reset {labelOf(o)} to default" title="Back to default"><RotateCcw size={12} /></button>
               {:else}<span></span>{/if}
             </div>
           {/each}
@@ -237,6 +242,9 @@
     max-width: 200px; height: 26px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
   }
+  /* A campaign choice's list holds the game's option names, the longest a stat line
+     ("30% increased Life Recovery from Flasks", Goddess of Justice's): room for it closed. */
+  select.quest { max-width: 280px; }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>
