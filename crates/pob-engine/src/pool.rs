@@ -61,7 +61,8 @@ struct State {
     xml: Option<Arc<str>>,
     queue: VecDeque<Task>,
     last_use: Instant,
-    spawned: bool,
+    /// The extra engines' threads, once started: dropping the pool waits for them.
+    threads: Vec<std::thread::JoinHandle<()>>,
     shutdown: bool,
 }
 
@@ -90,7 +91,7 @@ impl PowerPool {
     /// A pool of `workers` extra engines started from `upstream` when first needed. With 0, the
     /// caller's engine does all the work.
     pub fn new(upstream: &Path, workers: usize) -> PowerPool {
-        let state = State { xml: None, queue: VecDeque::new(), last_use: Instant::now(), spawned: false, shutdown: false };
+        let state = State { xml: None, queue: VecDeque::new(), last_use: Instant::now(), threads: Vec::new(), shutdown: false };
         PowerPool { shared: Arc::new(Shared { state: Mutex::new(state), wake: Condvar::new(), upstream: upstream.to_owned(), loading: Mutex::new(()) }), workers }
     }
 
@@ -132,11 +133,10 @@ impl PowerPool {
         let tasks = entries.len().div_ceil(TASK);
         {
             let mut st = self.shared.lock();
-            if !st.spawned {
-                st.spawned = true;
+            if st.threads.is_empty() {
                 for _ in 0..self.workers {
                     let shared = self.shared.clone();
-                    std::thread::spawn(move || worker(&shared));
+                    st.threads.push(std::thread::spawn(move || worker(&shared)));
                 }
             }
             // Anything still queued belongs to a request nobody is waiting for any more.
@@ -186,10 +186,20 @@ impl PowerPool {
     }
 }
 
+/// Stops the extra engines and waits for them: one may be starting Path of Building or loading a
+/// build, and a process that ends under it, as a finished test or a closed app does, can crash
+/// on the way out (#647). The wait is at most the load it is in the middle of.
 impl Drop for PowerPool {
     fn drop(&mut self) {
-        self.shared.lock().shutdown = true;
+        let threads = {
+            let mut st = self.shared.lock();
+            st.shutdown = true;
+            std::mem::take(&mut st.threads)
+        };
         self.shared.wake.notify_all();
+        for t in threads {
+            let _ = t.join();
+        }
     }
 }
 
