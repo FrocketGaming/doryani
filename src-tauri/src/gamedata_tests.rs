@@ -177,3 +177,22 @@ fn newer_installed_data_takes_over_from_an_older_synced_set() {
         assert_eq!(store.state().active.as_deref(), Some("abcdef012345"), "{name}");
     }
 }
+
+/// A set synced on an older Doryani holds that one's record of the item and gem pictures, without
+/// the ones installed since (Cyclone, Anchor Drop): it is drawn from the installed record, which is
+/// what the app has the pictures for (#681).
+#[test]
+fn a_set_synced_on_an_older_doryani_shows_the_installed_pictures() {
+    let store = Store::new(&temp_dir("old-art"));
+    let dir = make_set(&store, "abcdef012345");
+    let installed: serde_json::Value = serde_json::from_str(pob_bundle::ITEMS_JSON).unwrap();
+    let gem = installed["art"]["gems"].as_object().unwrap().keys().next().unwrap().clone();
+    let mut items = installed.clone();
+    items["art"]["gems"].as_object_mut().unwrap().remove(&gem);
+    std::fs::write(dir.join("data/items.json"), items.to_string()).unwrap();
+    let texts = with_set_art(Texts::read(&dir).unwrap(), "abcdef012345", &dir);
+    let shown: serde_json::Value = serde_json::from_str(&texts.items).unwrap();
+    assert_eq!(shown["art"], installed["art"], "the installed record, {gem} included");
+    // The rest of the set's items stay its own.
+    assert_eq!(shown["uniques"], items["uniques"]);
+}

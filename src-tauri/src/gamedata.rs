@@ -217,6 +217,15 @@ impl Store {
     }
 }
 
+/// `items` (a set's items.json) with the record of item and gem pictures installed with the app in
+/// place of its own; as it was if either doesn't read.
+pub(crate) fn with_installed_item_art(items: &str) -> String {
+    let installed = serde_json::from_str::<serde_json::Value>(pob_bundle::ITEMS_JSON).ok().map(|i| i["art"].clone()).filter(|a| a.is_object());
+    let (Some(art), Ok(mut set)) = (installed, serde_json::from_str::<serde_json::Value>(items)) else { return items.to_owned() };
+    set["art"] = art;
+    set.to_string()
+}
+
 /// The address the frontend loads a set's tree art from (see `serve_art`).
 fn art_url(id: &str, version: &str) -> String {
     if cfg!(any(windows, target_os = "android")) { format!("http://gamedata.localhost/{id}/tree/{version}") } else { format!("gamedata://localhost/{id}/tree/{version}") }
@@ -226,7 +235,12 @@ fn art_url(id: &str, version: &str) -> String {
 /// others keep the built-in art (`/tree/<version>`, shipped inside the program). A set synced
 /// before the jewel socket art was extracted has none: its tree borrows the built-in socket
 /// sheet of the same version, whose sprites are found by name.
+///
+/// Item and gem pictures are only ever the ones installed with the app (`/items/<version>`), so the
+/// items take the installed record of them, whatever record the set was synced with: a set synced
+/// on an older Doryani has that one's, without the pictures for gems and items new since (#681).
 fn with_set_art(mut texts: Texts, id: &str, set_dir: &Path) -> Texts {
+    texts.items = with_installed_item_art(&texts.items);
     for (version, json) in &mut texts.trees {
         let Ok(mut tree) = serde_json::from_str::<serde_json::Value>(json) else { continue };
         if !tree["art"].is_object() {
