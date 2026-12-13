@@ -116,7 +116,10 @@ function parsePage(html) {
   const start = html.indexOf('class="newItemPopup UniquePopup');
   if (start < 0) return null;
   const end = html.indexOf('class="itemboximage"', start);
-  const popup = html.slice(start, end > 0 ? end : undefined);
+  // A "secondary" span is a stat the game keeps hidden, often only for looks ("unique shadowstep
+  // [1]", "redbeak sword glows red [1]"): no line on the item, so it is dropped before it can be
+  // joined to the line above as a wrapped one.
+  const popup = html.slice(start, end > 0 ? end : undefined).replace(/<span class="secondary">[\s\S]*?<\/span>/g, "");
   const base = decode(/itemName typeLine">\s*<span class="lc">([\s\S]*?)<\/span>/.exec(popup)?.[1] ?? "");
   const lines = [];
   for (const m of popup.matchAll(/<div class="(implicitMod|explicitMod)">([\s\S]*?)<\/div>(?=\s*(?:<div class="(?:implicitMod|explicitMod|separator)|<\/div>))/g)) {
