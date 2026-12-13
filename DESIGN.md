@@ -248,6 +248,7 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
 ### Primary
 - **Constellation Gold** (`gold`, with `gold-dim` as its muted partner): allocated passives and their links on the tree: what is yours. `gold-dim` is for tracks, borders and fills only: it is under 4.5:1 on the panels in both themes, so gold text and marks are always `gold`. From there the code uses gold for what is yours, chosen or switched on:
   - the open build's title in the build list, the main skill's marker, the picked entry in a tree menu, the "mine" chips and dots in comparisons;
+  - the thin ring (1px, 60%) round a campaign reward on the tree that counts;
   - names of passives in lists (see The Gold Name Rule);
   - the "on" state of switches (gold knob, `gold-dim` track), checkbox accents, progress and point-budget fills, the spinner's lit arc;
   - the gain a candidate offers in a ranked list (see The Better and Worse Rule);

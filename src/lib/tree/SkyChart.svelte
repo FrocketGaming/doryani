@@ -480,9 +480,10 @@
     // The other ascendancies' portraits, fainter than the chosen one's: they are there to read.
     for (const f of outerFields) drawArt(f.image, f.x, f.y, f.r, 0.2);
 
-    // The campaign rewards around the portrait: a counted reward in its picture, one left out (or
-    // a choice with nothing picked) in its grey one, and one Path of Building doesn't count faint
-    // and ringed with a dashed line, as the app draws whatever counts for nothing.
+    // The campaign rewards around the portrait: a counted reward in its picture inside a thin gold
+    // ring, gold being "yours" as on the allocated passives (#656); one left out (or a choice with
+    // nothing picked) in its grey one; and one Path of Building doesn't count faint and ringed with
+    // a dashed line, as the app draws whatever counts for nothing.
     for (const r of campRewards) {
       const link = campLinks.get(r.id) ?? null;
       const st = link ? rewardState(link) : null;
@@ -509,6 +510,15 @@
         ctx.arc(px, py, half * 0.9, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
+      }
+      if (link && st?.taken && campHover !== r && half > 6) {
+        ctx.strokeStyle = C.gold;
+        ctx.globalAlpha = 0.6 * (dim ? 0.5 : 1);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px, py, half * 0.95, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
       if (campHover === r && half > 6) {
         ctx.strokeStyle = C.amber;
