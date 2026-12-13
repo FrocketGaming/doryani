@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dialogOpen } from "../escape";
   import { onMount } from "svelte";
-  import { Plus, Minus, Maximize, LocateFixed, Grid3x3 } from "@lucide/svelte";
+  import { Plus, Minus, Maximize, LocateFixed, Grid3x3, Check } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { glossary } from "../glossary.svelte";
   import { api, availableTo, hiddenByChoice, nodeView, type AllocMode, type NodeKind, type TreeNode } from "../api";
@@ -1497,10 +1497,14 @@
         <!-- Options that share the choice's name (Goddess of Justice) are told apart by what they give. -->
         {@const named = opt.name !== m.reward.name}
         <button role="menuitemradio" aria-checked={now === i} class="camp" class:picked={now === i} onclick={() => campPick(i)}>
-          {#if named}<b>{opt.name}</b>{/if}<span class:lead={!named}>{opt.stats.join(" · ")}</span>
+          <span class="tick">{#if now === i}<Check size={13} strokeWidth={2} />{/if}</span>
+          <span class="what">{#if named}<b>{opt.name}</b>{/if}<span class:lead={!named}>{opt.stats.join(" · ")}</span></span>
         </button>
       {/each}
-      <button role="menuitemradio" aria-checked={now === null} class="camp" class:picked={now === null} onclick={() => campPick(null)}><b>None</b><span>Not counted</span></button>
+      <button role="menuitemradio" aria-checked={now === null} class="camp" class:picked={now === null} onclick={() => campPick(null)}>
+        <span class="tick">{#if now === null}<Check size={13} strokeWidth={2} />{/if}</span>
+        <span class="what"><b>None</b><span>Not counted</span></span>
+      </button>
     </div>
   {/if}
 
@@ -1596,9 +1600,12 @@
   .menu button.picked { color: var(--gold); }
   .menu:has(.camp) { max-width: 300px; }
   /* A campaign choice's options: the option's name, then what it gives. */
-  .menu button.camp { flex-direction: column; justify-content: flex-start; gap: 2px; }
+  /* The picked one is ticked as well as gold, as the loadout menu's current loadout is (#657). */
+  .menu button.camp { justify-content: flex-start; align-items: flex-start; gap: 8px; }
+  .menu button.camp .tick { width: 13px; height: 17px; display: grid; place-items: center; color: var(--gold); flex: none; }
+  .menu button.camp .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: inherit; }
   .menu button.camp b { font-weight: 600; font-size: var(--t-sm); }
-  .menu button.camp span { font-size: var(--t-xs); }
-  .menu button.camp span.lead { color: var(--ink); font-size: var(--t-sm); }
-  .menu button.camp.picked span.lead { color: var(--gold); }
+  .menu button.camp .what span { font-size: var(--t-xs); }
+  .menu button.camp .what span.lead { color: var(--ink); font-size: var(--t-sm); }
+  .menu button.camp.picked .what span.lead { color: var(--gold); }
 </style>
