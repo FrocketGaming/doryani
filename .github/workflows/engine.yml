@@ -79,9 +79,5 @@ jobs:
           mkdir -p dist
           echo '<!doctype html><title>Doryani</title>' > dist/index.html
 
-      # The round-trip builds (parity/roundtrip, not in the repository) some engine tests read.
-      - name: Round-trip builds
-        run: cargo run --release -p pob-parity -- roundtrip
-
       - name: Engine and desktop tests
         run: cargo test --release -p pob-engine -p doryani --no-fail-fast

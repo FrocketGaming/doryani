@@ -168,6 +168,9 @@ fn attr_options(v: &Option<serde_json::Value>) -> Vec<AttrOption> {
     let Some(serde_json::Value::Array(items)) = v else { return vec![] };
     items
         .iter()
+        // A choice another passive unlocks (Traveler's Wisdom's, in the 0.4 and 0.5 trees) isn't
+        // open to every build, and Doryani doesn't know the unlock yet: it is left out.
+        .filter(|o| o.get("unlockedBy").is_none())
         .filter_map(|o| {
             Some(AttrOption {
                 name: o.get("name")?.as_str()?.to_owned(),
@@ -525,4 +528,23 @@ pub fn write_bundle(out: &Path, bundle_src: &Path) -> Result<Vec<String>> {
     code += "pub const GAME_GEMS_JSON: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../data/game-gems.json\"));\n";
     std::fs::write(bundle_src.join("generated.rs"), code)?;
     Ok(versions)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::attr_options;
+    use serde_json::json;
+
+    /// An attribute passive's choices, as tree.lua gives them: a choice another passive unlocks
+    /// is left out (#654).
+    #[test]
+    fn attribute_choices_leave_out_the_ones_another_passive_unlocks() {
+        let options = Some(json!([
+            { "name": "Strength", "stats": ["+5 to Strength"] },
+            { "name": "Dexterity", "stats": ["+5 to Dexterity"] },
+            { "name": "Damage", "stats": ["5% increased Damage"], "unlockedBy": [46454] },
+        ]));
+        let names: Vec<String> = attr_options(&options).into_iter().map(|o| o.name).collect();
+        assert_eq!(names, ["Strength", "Dexterity"]);
+    }
 }
