@@ -72,6 +72,8 @@ Switch on **Heatmap** and pick a number to raise. Every passive in reach is scor
 
 **Plan** goes a step further: say how many points you have, and it works out which passives to take in which order, showing what each step adds. Nothing changes until you take the plan, and one Ctrl+Z undoes it.
 
+The campaign's rewards sit around your character's portrait on the 1.0 tree, as in the game, read from the game files: click one to count it or leave it out, or to pick a campaign choice such as the Clan Relic or the Venom Draught. They are the same settings as Config's Quest Rewards, so Path of Building calculates with whatever you pick.
+
 ### Check an item before you buy or equip it
 
 ![A pasted item compared against the equipped one](docs/images/item-compare.png)
