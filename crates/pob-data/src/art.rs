@@ -243,8 +243,8 @@ pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: 
                 .find(|s| coords[lit[s]].contains_key(icon))
                 .expect("chosen above");
             let (x, y) = ((i as u32 % cols) * cell, (i as u32 / cols) * cell);
+            let mut lit_img: Option<RgbaImage> = None;
             for (sheet_files, target) in [(&lit, &mut lit_sheet), (&dim, &mut dim_sheet)] {
-                // Fall back to the lit art if a disabled variant doesn't exist.
                 let file = sheet_files
                     .get(&size)
                     .filter(|f| coords[**f].contains_key(icon))
@@ -256,6 +256,14 @@ pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: 
                 let mut img = arrays[file].layer(layer)?;
                 if img.width() != *cell {
                     img = imageops::resize(&img, *cell, *cell, imageops::FilterType::Lanczos3);
+                }
+                match &lit_img {
+                    None => lit_img = Some(img.clone()),
+                    // Disabled art that is the lit art, or none: made here, as for the 1.0 atlases.
+                    // Path of Building's 0.4 and 0.5 "disabled" sheets are copies of the lit ones,
+                    // so untaken passives were drawn as bright as taken ones (#524).
+                    Some(l) if *l == img => img = dimmed(l),
+                    Some(_) => {}
                 }
                 imageops::replace(target, &img, x as i64, y as i64);
             }
@@ -425,7 +433,8 @@ fn background_fname(name: &str) -> String {
     format!("bg-{}.webp", name.trim_start_matches("Classes").replace([' ', ':'], "-").to_lowercase())
 }
 
-/// Disabled art, which the atlases don't have: the icon grayed and darkened, as the game's is.
+/// Disabled art where there is none (the atlases have none; the 0.4 and 0.5 texture arrays'
+/// disabled sheets copy the lit ones): the icon grayed and darkened, as the game's is.
 fn dimmed(img: &RgbaImage) -> RgbaImage {
     RgbaImage::from_fn(img.width(), img.height(), |x, y| {
         let [r, g, b, a] = img.get_pixel(x, y).0;
