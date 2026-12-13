@@ -168,6 +168,15 @@
   function campSet(link: CampaignLink, value: boolean | string | null) {
     app.skillOp(api.setConfig(link.setting.var, value === link.setting.default ? null : value));
   }
+  /** A choice's menu closes as any menu does when the player leaves it: a press anywhere outside it
+   *  (another panel, the toolbar) or a move to another tab. */
+  let campMenuEl = $state<HTMLDivElement | null>(null);
+  function campOutside(e: PointerEvent) {
+    if (campMenu && campMenuEl && !campMenuEl.contains(e.target as Node)) campMenu = null;
+  }
+  $effect(() => {
+    if (app.tab !== "tree") campMenu = null;
+  });
   function campPick(pick: number | null) {
     const m = campMenu;
     if (!m) return;
@@ -1440,7 +1449,7 @@
 
 </script>
 
-<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={unpin} />
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={unpin} onpointerdowncapture={campOutside} />
 
 <div class="chart" bind:this={host}>
   <canvas
@@ -1472,7 +1481,7 @@
   {#if campMenu}
     {@const m = campMenu}
     {@const now = rewardState(m.link).picked}
-    <div class="menu" style:left="{Math.max(4, Math.min(m.x + 12, W - 316))}px" style:top="{Math.max(4, Math.min(m.y - 8, H - 60 - 52 * ((m.reward.options?.length ?? 0) + 1)))}px" role="menu" aria-label={m.reward.name}>
+    <div bind:this={campMenuEl} class="menu" style:left="{Math.max(4, Math.min(m.x + 12, W - 316))}px" style:top="{Math.max(4, Math.min(m.y - 8, H - 60 - 52 * ((m.reward.options?.length ?? 0) + 1)))}px" role="menu" aria-label={m.reward.name}>
       <div class="label">{m.reward.name}</div>
       {#each m.reward.options ?? [] as opt, i}
         <!-- Options that share the choice's name (Goddess of Justice) are told apart by what they give. -->
