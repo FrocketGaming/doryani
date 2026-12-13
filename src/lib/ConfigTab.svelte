@@ -178,7 +178,7 @@
           <h3 class="label">{sec.name}</h3>
           {#each sec.items as o (o.var)}
             {@const gives = sec.name === "Quest Rewards" ? questLine(o) : null}
-            <div class="opt" class:changed={changed(o)} title={gives ? undefined : (o.tooltip ?? undefined)}>
+            <div class="opt" class:changed={changed(o)} class:stacked={!!gives && o.type === "list"} title={gives ? undefined : (o.tooltip ?? undefined)}>
               {#if o.type === "check"}
                 <label class="check">
                   <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
@@ -252,10 +252,14 @@
     max-width: 200px; height: 26px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
   }
-  /* A quest's list holds the game's option names or stat lines, the longest "30% increased Life
-     Recovery from Flasks" (Goddess of Justice's) and "5% increased Experience Gain, and 6 more"
-     (Qimah's last pillar): room for them closed. */
-  select.quest { max-width: 280px; }
+  /* A quest's list holds the game's option names or stat lines, the longest "15% increased Global
+     Armour, Evasion and Energy Shield" (a Qimah pillar): room for them closed. */
+  select.quest { max-width: 380px; }
+  /* A quest list's reward line runs the row's full width under the label and the list, so a
+     long reward (Qimah's last pillar, seven stats) wraps in a few lines, not a narrow column. */
+  .opt.stacked .text { display: contents; }
+  .opt.stacked .olabel { grid-column: 1; grid-row: 1; }
+  .opt.stacked .gives { grid-column: 1 / -1; grid-row: 2; margin-top: -6px; }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>
