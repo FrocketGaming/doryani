@@ -47,6 +47,9 @@ jobs:
       - name: Game keywords in passive tooltips
         run: node --experimental-strip-types --test scripts/keywords.test.mjs
 
+      - name: Campaign rewards around the portrait
+        run: node --experimental-strip-types --test scripts/campaign.test.mjs
+
       - name: Frontend types
         run: npm run check
 
