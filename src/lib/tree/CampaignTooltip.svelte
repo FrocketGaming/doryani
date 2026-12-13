@@ -19,6 +19,13 @@
   let tw = $state(300), th = $state(140);
   const left = $derived(x + 18 + tw > W ? Math.max(4, x - 18 - tw) : x + 18);
   const top = $derived(Math.max(4, Math.min(y + 14, H - th - 4)));
+  /** The picked option, by its name, or what it gives where its name is the choice's own (Goddess
+   *  of Justice's options), for the footer (#658). */
+  const pickedName = $derived.by(() => {
+    const o = st?.picked != null ? reward.options?.[st.picked] : null;
+    if (!o) return null;
+    return o.name !== reward.name ? o.name : o.stats.join(", ");
+  });
   /** The game's own words: where it is unlocked, and the quest that gives it. */
   const where = $derived(`${reward.unlock} · ${reward.quest}`);
 </script>
@@ -46,7 +53,7 @@
     {:else if !link}
       <span class="meta">Path of Building doesn't count this reward yet.</span>
     {:else if reward.options}
-      <span class="meta">{st?.picked === null ? "None picked." : "Picked."} Click to choose.</span>
+      <span class="meta">{#if pickedName}Picked: {pickedName}. Click to change.{:else}None picked. Click to choose.{/if}</span>
     {:else}
       <span class="meta">{st?.taken ? "Counted." : "Not counted."} Click to {st?.taken ? "leave it out" : "count it"}.</span>
     {/if}

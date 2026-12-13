@@ -4,6 +4,8 @@
   import { RotateCcw, Search } from "@lucide/svelte";
   import { app } from "./state.svelte";
   import { api, type ConfigOption, type ConfigValue } from "./api";
+  import campaignJson from "../../data/game-campaign.json";
+  import { linkReward, type CampaignData, type CampaignLink, type CampaignReward } from "./tree/campaign";
 
   let q = $state("");
   let onlyChanged = $state(false);
@@ -17,15 +19,50 @@
   });
   const waiting = $derived(!app.view?.engine && app.engineState !== "off" && !!kept && kept.build === app.view?.buildId);
   const options = $derived(app.view?.engine ? app.view.configOptions : waiting ? (kept?.options ?? []) : []);
+  /** The quest settings that are a reward the game's campaign data has, by setting: shown by the
+   *  game's name, as the passive tree's rewards around the portrait are (#659), where Path of
+   *  Building's own label is the place or the boss ("Interlude 3: Kriar Village", "Medallion"). */
+  const quests = $derived.by(() => {
+    const out = new Map<string, { reward: CampaignReward; link: CampaignLink }>();
+    for (const reward of (campaignJson as CampaignData).rewards) {
+      const link = linkReward(reward, options);
+      if (link) out.set(link.setting.var, { reward, link });
+    }
+    return out;
+  });
+  /** An option's label: a campaign reward's by the game's name and act. */
+  function labelOf(o: ConfigOption): string {
+    const r = quests.get(o.var)?.reward;
+    return r?.act ? `Act ${r.act}: ${r.name}` : o.label;
+  }
+  /** A choice's list entry: the game's name for the option it is. */
+  function entryOf(o: ConfigOption, it: { val: unknown; label: string }): string {
+    const q = quests.get(o.var);
+    const i = q ? q.link.values.indexOf(it.val as string) : -1;
+    // The no-pick entry is None, as in the tree's menu.
+    if (q && it.val === "None") return "None";
+    // The option's name alone, so it fits the list closed; what it gives is the line under the
+    // label once it is picked. Options that share the choice's name (Goddess of Justice) go by it.
+    const opt = i >= 0 ? q?.reward.options?.[i] : undefined;
+    return opt ? (opt.name !== q!.reward.name ? opt.name : opt.stats.join(", ")) : it.label;
+  }
   const changed = (o: ConfigOption) => o.value !== undefined && o.value !== null && o.value !== o.default;
   const sections = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     const out: { name: string; items: ConfigOption[] }[] = [];
     for (const o of options) {
-      if (needle && !o.label.toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
+      if (needle && !o.label.toLowerCase().includes(needle) && !labelOf(o).toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
       if (onlyChanged && !changed(o)) continue;
       const sec = out.find((s) => s.name === o.section) ?? (out.push({ name: o.section, items: [] }), out[out.length - 1]);
       sec.items.push(o);
+    }
+    // Quest Rewards in the game's act order: a reward named by the game goes by its act, Path of
+    // Building's own labels by the act they name, and an interlude after the acts. Without it the
+    // two Act 5 rewards Path of Building files as interludes would sit apart, Qimah between them.
+    const quest = out.find((s) => s.name === "Quest Rewards");
+    if (quest) {
+      const actOf = (o: ConfigOption) => quests.get(o.var)?.reward.act ?? (Number(/^Act (\d+)/.exec(o.label)?.[1]) || 99);
+      quest.items = quest.items.map((o, i) => ({ o, i })).sort((a, b) => actOf(a.o) - actOf(b.o) || a.i - b.i).map((x) => x.o);
     }
     return out;
   });
@@ -60,6 +97,13 @@
    *  Cold Resistance"): the boss or item, then the reward; for a quest with a choice, how many
    *  rewards its list offers. Shown under the option, so it reads without hovering. */
   function questLine(o: ConfigOption): string | null {
+    const q = quests.get(o.var);
+    if (q) {
+      const n = q.reward.options?.length ?? 0;
+      if (!n) return `${q.reward.quest} · ${(q.reward.stats ?? []).join(", ")}`;
+      const picked = q.reward.options?.[q.link.values.indexOf((o.value ?? o.default) as string)];
+      return picked ? `${q.reward.quest} · ${picked.stats.join(", ")}` : `${q.reward.quest} · one of ${n} rewards`;
+    }
     if (!o.var.startsWith("quest") || !o.tooltip) return null;
     const lines = o.tooltip.replace(/\^x[0-9a-fA-F]{6}|\^\d/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
     const [who, ...rest] = lines;
@@ -128,13 +172,13 @@
               {#if o.type === "check"}
                 <label class="check">
                   <input type="checkbox" checked={!!(o.value ?? o.default)} onchange={(e) => set(o, e.currentTarget.checked)} />
-                  <span class="text"><span>{o.label.replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
+                  <span class="text"><span>{labelOf(o).replace(/[:?]$/, "?").replace(/\?\?$/, "?")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 </label>
               {:else}
-                <span class="text"><span class="olabel">{o.label.replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
+                <span class="text"><span class="olabel">{labelOf(o).replace(/:$/, "")}</span>{#if gives}<small class="gives">{gives}</small>{/if}</span>
                 {#if o.type === "list"}
-                  <select value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
-                    {#each o.list ?? [] as it, i}<option value={i}>{it.label}</option>{/each}
+                  <select class:quest={quests.has(o.var)} value={listIndex(o)} onchange={(e) => set(o, o.list?.[Number(e.currentTarget.value)]?.val ?? null)}>
+                    {#each o.list ?? [] as it, i}<option value={i}>{entryOf(o, it)}</option>{/each}
                   </select>
                 {:else}
                   <input
@@ -148,7 +192,7 @@
                 {/if}
               {/if}
               {#if changed(o)}
-                <button class="reset" onclick={() => set(o, null)} aria-label="Reset {o.label} to default" title="Back to default"><RotateCcw size={12} /></button>
+                <button class="reset" onclick={() => set(o, null)} aria-label="Reset {labelOf(o)} to default" title="Back to default"><RotateCcw size={12} /></button>
               {:else}<span></span>{/if}
             </div>
           {/each}
@@ -198,6 +242,9 @@
     max-width: 200px; height: 26px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
     background: var(--ground); color: var(--ink); font: inherit; font-size: var(--t-sm);
   }
+  /* A campaign choice's list holds the game's option names, the longest a stat line
+     ("30% increased Life Recovery from Flasks", Goddess of Justice's): room for it closed. */
+  select.quest { max-width: 280px; }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>
