@@ -1573,8 +1573,8 @@
   .menu:has(.camp) { max-width: 300px; }
   /* A campaign choice's options: the option's name, then what it gives. */
   .menu button.camp { flex-direction: column; justify-content: flex-start; gap: 2px; }
-  .menu button.camp b { font-weight: 600; }
-  .menu button.camp span { font-size: var(--t-sm); }
-  .menu button.camp span.lead { color: var(--ink); font-size: inherit; }
+  .menu button.camp b { font-weight: 600; font-size: var(--t-sm); }
+  .menu button.camp span { font-size: var(--t-xs); }
+  .menu button.camp span.lead { color: var(--ink); font-size: var(--t-sm); }
   .menu button.camp.picked span.lead { color: var(--gold); }
 </style>
