@@ -87,6 +87,8 @@ pub fn decode_code(code: &str) -> Result<String, String> {
         Ok(bytes) => bytes,
         // A code cut one character past a whole group isn't base64 at all: without that character
         // it is, and if it starts as Path of Building's codes do it is a code cut short (#672).
+        // Only plain ASCII is cut by bytes: anything else (a code in smart quotes) isn't a code.
+        Err(_) if !cleaned.is_ascii() => return Err(NOT_A_CODE.to_string()),
         Err(_) => match no_pad(&cleaned[..cleaned.len() - cleaned.len() % 4]) {
             Ok(bytes) if bytes.first() == Some(&0x78) => return Err(CUT_SHORT.to_string()),
             _ => return Err(NOT_A_CODE.to_string()),

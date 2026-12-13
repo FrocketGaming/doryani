@@ -204,6 +204,10 @@ fn bad_input_gets_a_clear_message() {
     for cut in [code.len() / 2, code.len() / 2 + 1, code.len() / 2 + 2, code.len() / 2 + 3] {
         assert!(decode_code(&code[..cut]).unwrap_err().contains("cut short"), "cut at {cut}");
     }
+    // Text that isn't plain ASCII (a code pasted in smart quotes) is not a code, and doesn't panic.
+    for words in ["abcé", "\u{201c}eNrt\u{201d}", "Hello wörld"] {
+        assert!(decode_code(words).unwrap_err().contains("doesn't look like a build code"), "{words}");
+    }
     let (t, it, g) = (tree(), items(), gems());
     let e = import_xml("<PathOfBuilding><Build/></PathOfBuilding>", &[("0_5", &t)], "0_5", &it, &g).unwrap_err();
     assert!(e.contains("Path of Exile 1"));
