@@ -14,7 +14,8 @@
     "extract-art": "node scripts/extract-item-art.mjs",
     "update-data": "node scripts/update-data.mjs",
     "parity": "node scripts/parity.mjs",
-    "bundle-pob": "node scripts/bundle-pob.mjs"
+    "bundle-pob": "node scripts/bundle-pob.mjs",
+    "test-builds": "node scripts/test-builds.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
