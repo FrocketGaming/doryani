@@ -113,10 +113,13 @@ the desktop-only features, and is slower.
    `npm run dev`, `npm run dev:ui`, Vite, the engine server or any other long-running command
    yourself, in a background shell or not. `stop` ends only what `start` began, so anything else
    is left running after you finish.
-3. Import a character from `examples/` (click **Import**, click the box,
-   `paste @examples/<file>.txt`, import) so the screens are full, not empty; for a case those don't
-   reach (jewels in item sockets, a third ring), use one from `test-builds/`, whose README says what
-   each has. Leave the owner's own builds alone.
+3. Import a character of the season being played from `../doryani-test-builds/` (20 picked at
+   random from poe.ninja's current season; its `INDEX.md` says what each is): click **Import**,
+   click the box, `paste @../doryani-test-builds/<file>.txt`, import, so the screens are full, not
+   empty, and name the file in your report. For a case a random pick may not reach (jewels in item
+   sockets, a third ring), use one from `test-builds/` in the repository, whose README says what
+   each has. Not `examples/`: those are old builds on an old passive tree. Leave the owner's own
+   builds alone.
 4. Go to the change the way a player would and take pictures (`shot <file.png>`), then look at
    them with the Read tool. Save the pictures your report rests on in the issue's proof folder:
    `node scripts/proof.mjs dir <issue>` prints it (for a pass with no issue, give a short name in
