@@ -490,9 +490,10 @@ fn build_and_check(job: &Job, work: &Path, say: &dyn Fn(&'static str, usize, usi
     }
     let latest = texts.trees.last().map(|(v, _)| v.clone()).ok_or_else(|| incompatible("passive trees")("none found".into()))?;
     let mut items = pob_data::extract_items(&lua, &src, &latest).map_err(|e| incompatible("items")(text(e)))?;
-    // Item pictures come from a game install, which only the installer's data had: the ones
-    // already here carry over, and an item new in this PoB has none until the next installer.
-    items.art = serde_json::from_str::<ItemData>(&prev.texts.items).ok().and_then(|i| i.art);
+    // Item pictures come from a game install, which only the installer's data has: the record of
+    // the ones installed with this Doryani (not the data in use before, which may be an older
+    // Doryani's, #681); an item new in this PoB has none until the next installer.
+    items.art = serde_json::from_str::<ItemData>(pob_bundle::ITEMS_JSON).ok().and_then(|i| i.art);
     texts.items = serde_json::to_string(&items).map_err(|e| incompatible("items")(e.to_string()))?;
     let mut skills = pob_data::extract_skills(&src, &latest).map_err(|e| incompatible("gems")(text(e)))?;
     // The gems the game has and that Path of Building didn't, as the installer has them: kept
@@ -551,7 +552,8 @@ pub fn reread(set_dir: &Path) -> Result<(), String> {
     }
     let latest = texts.trees.last().map(|(v, _)| v.clone()).ok_or("no passive tree")?;
     let mut items = pob_data::extract_items(&lua, &src, &latest).map_err(|e| format!("items: {}", text(e)))?;
-    items.art = serde_json::from_str::<ItemData>(&old.items).ok().and_then(|i| i.art);
+    // The pictures installed with this Doryani, as the sync takes them (#681).
+    items.art = serde_json::from_str::<ItemData>(pob_bundle::ITEMS_JSON).ok().and_then(|i| i.art);
     texts.items = serde_json::to_string(&items).map_err(text)?;
     let mut skills = pob_data::extract_skills(&src, &latest).map_err(|e| format!("gems: {}", text(e)))?;
     skills.add_game_gems_json(pob_bundle::GAME_GEMS_JSON);
