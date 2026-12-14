@@ -257,6 +257,11 @@ fn unique(block: &str) -> Option<UniqueDef> {
 /// own copy wins as soon as it adds a unique. The engine adds the same uniques to upstream's list.
 pub const GAME_UNIQUES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/game-uniques.lua"));
 
+/// The uniques upstream builds in code when it loads (Data/Uniques/Special/Generated.lua: Megalomaniac,
+/// From Nothing, Loreweave and others), which its Uniques files don't hold: written from a headless
+/// Path of Building by `pob-oracle --generated-uniques` (npm run update-data) in the same text shape.
+pub const POB_GENERATED_UNIQUES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/pob-generated-uniques.lua"));
+
 fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
     let mut out = vec![];
     for file in lua_files(dir)? {
@@ -267,6 +272,9 @@ fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
             }
         }
     }
+    let generated: Table =
+        lua.load(POB_GENERATED_UNIQUES).set_name("data/pob-generated-uniques.lua").eval().context("evaluating data/pob-generated-uniques.lua")?;
+    out.extend(generated.sequence_values::<String>().flatten().filter_map(|b| unique(&b)));
     let upstream: std::collections::HashSet<String> = out.iter().map(|u| u.name.clone()).collect();
     let game: Table = lua.load(GAME_UNIQUES).set_name("data/game-uniques.lua").eval().context("evaluating data/game-uniques.lua")?;
     for block in game.get::<Table>("uniques")?.sequence_values::<String>().flatten() {

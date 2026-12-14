@@ -751,10 +751,32 @@ fn uniques_new_in_the_game_are_there_with_the_games_values() {
     let fidelio = unique("Fidelio");
     assert!(fidelio.lines.iter().any(|l| l == "Surprise enemies in your Presence when you break Stealth"), "{:?}", fidelio.lines);
     // A unique with a line no single game row gives stays out rather than show wrong numbers.
-    assert!(!names.iter().any(|n| n == "Oro's Sacrifice"), "{names:?}");
-    assert!(it.data.uniques.iter().all(|u| u.name != "Oro's Sacrifice"));
+    // (The Leviathan's "+30 to Spirit": six game rows of different ranges word it.)
+    assert!(!names.iter().any(|n| n == "The Leviathan"), "{names:?}");
+    assert!(it.data.uniques.iter().all(|u| u.name != "The Leviathan"));
+    // A stat poe2db shows that the game keeps hidden ("unique shadowstep [1]") is no line of the
+    // unique, and isn't joined to the one above it either (#680).
+    let nightwalker = unique("Nightwalker");
+    assert!(nightwalker.lines.iter().any(|l| l == "10% increased Movement Speed while in Stealth"), "{:?}", nightwalker.lines);
+    assert!(nightwalker.lines.iter().all(|l| !l.contains("shadowstep")), "{:?}", nightwalker.lines);
     // Upstream's own uniques stay as they are, each once.
     assert_eq!(it.data.uniques.iter().filter(|u| u.name == "Bramblejack").count(), 1);
+}
+
+/// The uniques Path of Building builds in code when it loads (Data/Uniques/Special/Generated.lua),
+/// which its Uniques files don't hold, are there with their bases and pictures (#589).
+#[test]
+fn uniques_path_of_building_builds_in_code_are_there() {
+    let it = items();
+    let art = it.data.art.as_ref().expect("an art index");
+    for name in ["Megalomaniac", "From Nothing", "Prism of Belief", "Against the Darkness", "Heart of the Well", "Grip of Kulemak", "Flesh Crucible", "Loreweave"] {
+        let u = it.data.uniques.iter().find(|u| u.name == name).unwrap_or_else(|| panic!("{name} missing"));
+        assert!(it.find_base_in(&u.base).is_some(), "{name}: base {} unknown", u.base);
+        assert!(art.uniques.contains_key(name), "{name} has no picture");
+        assert_eq!(it.data.uniques.iter().filter(|u| u.name == name).count(), 1, "{name} twice");
+    }
+    let well = it.data.uniques.iter().find(|u| u.name == "Heart of the Well").unwrap();
+    assert!(well.lines.iter().any(|l| l.contains("Aggravate Bleeding")), "{:?}", well.lines);
 }
 
 /// Every unique new in the game has its picture, from the game's unique stash.

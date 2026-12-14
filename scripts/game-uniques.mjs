@@ -2,7 +2,8 @@
 //
 //   node scripts/game-uniques.mjs "C:/Program Files (x86)/Steam/steamapps/common/Path of Exile 2"
 //   (or set POE2_DIR; --no-dump reuses the tables already in .cache/poe2-dump;
-//    --fetch reads poe2db.tw for uniques data/game-uniques.json does not list yet, --refetch for all)
+//    --fetch reads poe2db.tw for uniques data/game-uniques.json does not list yet or could not write,
+//    --refetch for all)
 //
 // The game's files name every unique (uniquestashlayout -> words), give its picture
 // (itemvisualidentity) and flavor text (flavourtext), and hold every unique mod with its exact value
@@ -115,7 +116,10 @@ function parsePage(html) {
   const start = html.indexOf('class="newItemPopup UniquePopup');
   if (start < 0) return null;
   const end = html.indexOf('class="itemboximage"', start);
-  const popup = html.slice(start, end > 0 ? end : undefined);
+  // A "secondary" span is a stat the game keeps hidden, often only for looks ("unique shadowstep
+  // [1]", "redbeak sword glows red [1]"): no line on the item, so it is dropped before it can be
+  // joined to the line above as a wrapped one.
+  const popup = html.slice(start, end > 0 ? end : undefined).replace(/<span class="secondary">[\s\S]*?<\/span>/g, "");
   const base = decode(/itemName typeLine">\s*<span class="lc">([\s\S]*?)<\/span>/.exec(popup)?.[1] ?? "");
   const lines = [];
   for (const m of popup.matchAll(/<div class="(implicitMod|explicitMod)">([\s\S]*?)<\/div>(?=\s*(?:<div class="(?:implicitMod|explicitMod|separator)|<\/div>))/g)) {
@@ -124,12 +128,13 @@ function parsePage(html) {
   return { base, lines };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function page(name) {
+/** poe2db's page for a unique; `fresh` reads it again over what is kept on disk. */
+async function page(name, fresh = false) {
   mkdirSync(cache, { recursive: true });
   // poe2db's own links drop the apostrophes ("Kalandras_Touch"); try that first, then as written.
   for (const slug of [name.replace(/'/g, "").replace(/ /g, "_"), name.replace(/ /g, "_")]) {
     const file = join(cache, `${slug}.html`);
-    if (existsSync(file)) {
+    if (existsSync(file) && !fresh) {
       const html = readFileSync(file, "utf8");
       if (html) return { url: `https://poe2db.tw/us/${slug}`, html };
       continue; // cached as not found
@@ -149,8 +154,13 @@ const listed = new Map(list.uniques.map((u) => [u.name, u]));
 if (fetchPages) {
   console.log("Reading poe2db for each unique's lines…");
   for (const name of [...gameUniques.keys()].sort()) {
-    if (listed.has(name) && !refetch) continue;
-    const p = await page(name);
+    // A unique not written last time (its page showed no mods, or a line matched no single game
+    // row) is read again: poe2db fills its pages in after a league starts, and the kept copy would
+    // keep it out for good.
+    const prev = listed.get(name);
+    const unwritten = !prev || !prev.lines.length || prev.lines.some((l) => l.flag);
+    if (prev && !unwritten && !refetch) continue;
+    const p = await page(name, !!prev);
     const parsed = p && parsePage(p.html);
     listed.set(name, parsed ? { name, poe2db: p.url, base: parsed.base, lines: parsed.lines } : { name, poe2db: null, base: null, lines: [] });
   }

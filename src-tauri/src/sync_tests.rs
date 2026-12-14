@@ -139,12 +139,23 @@ fn a_set_another_doryani_made_is_read_again_at_start() {
         gem.as_object_mut().unwrap().remove("minionTypes");
     }
     std::fs::write(&skills_path, skills.to_string()).unwrap();
+    // And without the uniques an older Doryani didn't have: one the game has that Path of Building
+    // lacks (#680) and one Path of Building builds in code (#589). An updated Doryani reading the set
+    // again brings them, as it brings its other data.
+    let items_path = dir.join("data/items.json");
+    let mut items: Value = serde_json::from_str(&std::fs::read_to_string(&items_path).unwrap()).unwrap();
+    items["uniques"].as_array_mut().unwrap().retain(|u| u["name"] != "Agnar" && u["name"] != "Loreweave");
+    std::fs::write(&items_path, items.to_string()).unwrap();
     std::fs::remove_file(dir.join("data/MADE_BY")).unwrap();
 
     let (_, used, problem) = crate::gamedata::load(Some(&store));
     assert_eq!((used.map(|(u, _)| u), problem), (Some(id.clone()), None));
     assert_eq!(Texts::made_by(&dir).as_deref(), Some(crate::gamedata::MADE_BY));
     assert!(Texts::read(&dir).unwrap().skills == Texts::builtin().skills, "the minion types are back");
+    let uniques: Value = serde_json::from_str(&Texts::read(&dir).unwrap().items).unwrap();
+    for name in ["Agnar", "Loreweave"] {
+        assert!(uniques["uniques"].as_array().unwrap().iter().any(|u| u["name"] == name), "{name} is back");
+    }
     assert!(!dir.join("reread").exists() && !dir.join("data.before").exists());
 
     // A tree whose record of its art doesn't cover what is read now (here it has none) takes
