@@ -100,12 +100,18 @@ Do what a player's hands do. Three commands are marked SCRIPTED because no hand 
 scripted. `eval` is for reading what the screen does not show, never for changing the app: a
 feature that only works when called from a script does not work.
 
-Start from a real character. `examples/` has five as Path of Building codes (`.txt`): click
-**Import**, click the box, `paste @examples/<file>.txt`, and import it. Pick the one whose class
-and skill suit the change. `test-builds/` holds builds for cases those five don't reach (jewels in
-item sockets, a third ring, a slot Doryani has no place for); its README says what each has. Look
-there before answering "Could not test" for want of a build, and say in your report what build was
-missing if none fits. The owner's own builds are in the list too: work only in builds you
+Start from a real character of the season being played. `../doryani-test-builds/` (beside the
+main checkout; `DORYANI_TEST_BUILDS` if set) holds 20 picked at random from poe.ninja's current
+season, as Path of Building codes (`.txt`), and its `INDEX.md` gives each one's class, ascendancy,
+level, main skill and poe.ninja page. Click **Import**, click the box,
+`paste @../doryani-test-builds/<file>.txt`, and import it. Pick one whose class and skill suit the
+change, and a different one from your last run where any will do, and name the file in your report
+so that a problem can be repeated. `test-builds/` in the repository holds builds made for cases a
+random pick may not reach (jewels in item sockets, a third ring, a slot Doryani has no place for);
+its README says what each has. Look in both before answering "Could not test" for want of a build,
+and say in your report what build was missing if none fits. Do not use `examples/`: those are old
+builds on an old passive tree, kept for the parity checks. If `../doryani-test-builds/` is missing
+or its `INDEX.md` names an older season than the app's game data, say so in your report. The owner's own builds are in the list too: work only in builds you
 imported or made, and leave theirs alone, even though the run works on a copy.
 
 Then, in this order:
