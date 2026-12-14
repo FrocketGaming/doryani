@@ -28,7 +28,7 @@ npm run extract-art -- "E:/SteamLibrary/steamapps/common/Path of Exile 2"   # re
 | `crates/pob-wasm` | pob-core compiled to WebAssembly for the browser build. Tiny C ABI, no wasm-bindgen. |
 | `crates/pob-data` | Converts upstream PoB's Lua game data to JSON (LuaJIT via `mlua`) and decodes the tree art (DDS texture arrays) into WebP sheets. A library (the desktop app runs it when it syncs a newer PoB) and the `pob-data` command (`npm run extract`). |
 | `crates/pob-engine` | The calculation engine: upstream Path of Building run headless through LuaJIT. `calculate` (a build's numbers and the modifiers behind them) and `preview` (PoB's "what if" for nodes and items). `pob-engine-server` serves it over local HTTP for the browser build. |
-| `crates/pob-oracle` | Runs pob-engine on build XML files and records PoB's numbers (`parity/golden/`). |
+| `crates/pob-oracle` | Runs pob-engine on build XML files and records PoB's numbers (`parity/golden/`); with `--generated-uniques`, writes the uniques PoB builds in code when it loads to `data/pob-generated-uniques.lua`. |
 | `crates/pob-parity` | Compares Doryani with Path of Building: `seed`, `compare`, `roundtrip`, `explain`, and `samples` (writes `examples/`). |
 | `src-tauri/` | Tauri 2 desktop shell: a `call` command into pob-core's Session, autosave, downloading shared build links, PoB's engine on its own thread (`pob_calc`, `pob_preview`), and game data updates (`gamedata.rs`, `sync.rs`). The commands the frontend invokes are in `src/commands/`. The installer ships PoB from `src-tauri/pob/`. |
 | `src/` | Svelte 5 frontend: the passive tree and its planner (`lib/tree/`), Items (`lib/items/`) and Skills (`lib/skills/`) tabs, and the shared panels, state and API layer directly in `lib/`. |
