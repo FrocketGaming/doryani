@@ -199,6 +199,12 @@
     return () => clearTimeout(timer);
   });
 
+  /** Where an item gets a mod that isn't a regular roll for it: few items on the market carry one. */
+  const SOURCES = {
+    genesis: { label: "Genesis tree", what: "Not a regular roll for this item: it comes from a Wombgift grown on Breach's genesis tree, so few items carry it" },
+    rune: { label: "Warping rune", what: "Not a regular roll for this item: it comes from an Expedition warping rune, so few items carry it" },
+  } as const;
+
   /** The kind of mod a weight is for, from its trade id ("implicit.stat_…"), when it isn't an
    *  ordinary explicit mod. A base's implicit and the explicit mod of the same wording are two
    *  mods to the trade site, weighed apart, and would otherwise be two rows with one name. */
@@ -345,7 +351,7 @@
           <tbody>
             {#each shown as w (w.id)}
               <tr>
-                <td class="mod">{w.text}{#if kindOf(w.id)}{" "}<span class="kind" title="Weighed as the item's {kindOf(w.id)} mod, apart from an explicit mod with the same wording">{kindOf(w.id)}</span>{/if}</td>
+                <td class="mod">{w.text}{#if kindOf(w.id)}{" "}<span class="kind" title="Weighed as the item's {kindOf(w.id)} mod, apart from an explicit mod with the same wording">{kindOf(w.id)}</span>{/if}{#if w.source}{" "}<span class="kind" title={SOURCES[w.source].what}>{SOURCES[w.source].label}</span>{/if}</td>
                 <td class="num gain"><i style:width="{top > 0 ? Math.max(2, (w.gain / top) * 100) : 0}%"></i><span>{pct(w.gain)}</span></td>
                 <td class="num dim">{w.weight >= 100 ? Math.round(w.weight) : w.weight.toPrecision(3)}</td>
               </tr>

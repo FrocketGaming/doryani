@@ -21,55 +21,56 @@ pub(crate) const TRADE_QUERY: &str = r#"
 local generator, texts
 local similar
 -- PoB's table of explicit mods holds one range per mod, from its lowest tier to its highest.
--- This is the same table made from the tiers an item of `level` can roll only (a mod's tier has
--- a level, as in Data/ModItem.lua), by PoB's own ProcessMod; a mod with no tier yet is left out.
--- Mods PoB adds outside the regular pool (desecrated, breach, crafted) are left out too, and so
--- are mods that spawn on an item only through a special source's tag: a ring's genesis tree tag
--- opens "+1 to Level of all Spell Skills", and Expedition's warping runes put the six influence
--- tags on an item (the game's expedition2warpingrunestattotag). PoB counts any tag a base has and
--- adds the influence mods to its table by hand, so it would weigh mods almost no item on the
--- market carries (#710).
-local special = {
-  genesis_tree_caster = true, genesis_tree_minion = true,
-  chronomancy = true, soul = true, berserking = true, marksman = true, decay = true, destruction = true,
-}
+-- The search makes its own for the kind of item searched, by PoB's own ProcessMod, from the
+-- tiers an item of `level` can roll only (a mod's tier has a level, as in Data/ModItem.lua); a mod
+-- with no tier yet is left out. Its regular rolls come first. Then the mods it gets only through a
+-- special source, each marked with that source so the search can say so (#710): Breach's genesis
+-- tree (the Wombgift rings, amulets and belts its tree makes carry the genesis_tree tags; the
+-- GenesisTree mods) and Expedition's warping runes (the six influence tags, the game's
+-- expedition2warpingrunestattotag; PoB adds those mods by hand, for the slot each rune is for).
+-- A stat a regular roll gives keeps the regular range, so a special tier doesn't widen it.
+local genesis = { genesis_tree_caster = true, genesis_tree_minion = true }
+local runeSlots = { chronomancy = { Boots = true }, marksman = { Gloves = true }, decay = { Gloves = true }, berserking = { Helmet = true }, soul = { Chest = true } }
+local martial = {}
+for _, c in ipairs({ "1HWeapon", "2HWeapon", "1HAxe", "1HSword", "1HMace", "Claw", "Dagger", "Spear", "Flail", "2HAxe", "2HSword", "2HMace", "Quarterstaff", "Bow", "Crossbow", "Talisman", "Trap" }) do martial[c] = true end
+runeSlots.destruction = martial
+-- Which special source a mod comes through, if any: "genesis" or "rune".
+local function sourceOf(name, mod)
+  if name:match("^GenesisTree") then return "genesis" end
+  for i, key in ipairs(mod.weightKey or {}) do
+    if (mod.weightVal[i] or 0) > 0 then
+      if genesis[key] then return "genesis" end
+      if runeSlots[key] then return "rune", key end
+    end
+  end
+end
+-- The mod with the special sources' weights taken out: as it rolls on its own.
 local function regular(mod)
   local keys, vals, any = {}, {}, false
   for i, key in ipairs(mod.weightKey or {}) do
-    if special[key] then any = true else keys[#keys + 1], vals[#vals + 1] = key, mod.weightVal[i] end
+    if genesis[key] or runeSlots[key] then any = true else keys[#keys + 1], vals[#vals + 1] = key, mod.weightVal[i] end
   end
   if not any then return mod end
   return setmetatable({ weightKey = keys, weightVal = vals }, { __index = mod })
 end
-local capped = {}
--- Made for one item category at a time; nil for a category PoB only fills by hand.
--- With `desecrated`, the table holds the desecrated mods this kind of item can get too.
-local function cappedExplicit(gen, level, category, desecrated)
-  local key = level .. ":" .. category .. (desecrated and ":desecrated" or "")
-  if capped[key] ~= nil then return capped[key] or nil end
-  local full = gen.modData.Explicit
+local made = {}
+-- A table of `mods` for one item category (`override`, as PoB's ProcessMod takes it, for mods
+-- that name no tag the item has), cached by `key`; nil where PoB can't make it.
+local function madeTable(gen, key, mods, category, override)
+  if made[key] ~= nil then return made[key] or nil end
   local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
-  local shadow, mask = {}, { [category] = true }
-  for hash, entry in pairs(full) do
+  local shadow = {}
+  for hash, entry in pairs(gen.modData.Explicit) do
     if type(entry) == "table" and entry.tradeMod then
       shadow[hash] = { tradeMod = entry.tradeMod, specialCaseData = {}, usePositiveSign = entry.usePositiveSign }
     end
   end
-  local mods = {}
-  for name, mod in pairs(data.itemMods.Item) do
-    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = regular(mod) end
-  end
-  if desecrated then
-    for name, mod in pairs(data.itemMods.Desecrated or {}) do
-      if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods["Desecrated:" .. name] = regular(mod) end
-    end
-  end
   local saved = gen.modData
   gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
-  local ok, err = pcall(gen.GenerateModData, gen, mods, mask)
+  local ok = pcall(gen.GenerateModData, gen, mods, { [category] = true }, override)
   gen.modData = saved
   if not ok then
-    capped[key] = false
+    made[key] = false
     return nil
   end
   -- An entry with no range left has no tier at this level.
@@ -80,8 +81,62 @@ local function cappedExplicit(gen, level, category, desecrated)
     end
     if not any then shadow[hash] = nil end
   end
-  capped[key] = shadow
+  made[key] = shadow
   return shadow
+end
+local function rolls(mod, level)
+  return (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level
+end
+-- The table for one item category: its regular rolls (and with `desecrated`, its desecrated mods),
+-- then what only a special source gives. Returns the table and, by trade stat id, the source of
+-- each stat only a special source gives; nil where PoB can't make it.
+local function itemTable(gen, level, category, desecrated)
+  local key = level .. ":" .. category .. (desecrated and ":desecrated" or "")
+  local mods = {}
+  for name, mod in pairs(data.itemMods.Item) do
+    if rolls(mod, level) and not name:match("^GenesisTree") then mods[name] = regular(mod) end
+  end
+  if desecrated then
+    for name, mod in pairs(data.itemMods.Desecrated or {}) do
+      if rolls(mod, level) and not name:match("^GenesisTree") then mods["Desecrated:" .. name] = regular(mod) end
+    end
+  end
+  local base = madeTable(gen, key, mods, category)
+  if not base then return nil end
+  local out, source = {}, {}
+  for hash, entry in pairs(base) do out[hash] = entry end
+  local function add(tbl, from)
+    for hash, entry in pairs(tbl or {}) do
+      if not out[hash] then
+        out[hash] = entry
+        source[entry.tradeMod.id] = from
+      end
+    end
+  end
+  -- The genesis tree's mods, by the tags the item has (and the crafted ones by their name).
+  local tree = {}
+  for name, mod in pairs(data.itemMods.Item) do
+    if rolls(mod, level) and sourceOf(name, mod) == "genesis" then
+      tree[name] = mod
+    end
+  end
+  for name, mod in pairs(data.itemMods.Desecrated or {}) do
+    if rolls(mod, level) and sourceOf(name, mod) == "genesis" then tree["Desecrated:" .. name] = mod end
+  end
+  add(madeTable(gen, key .. ":genesis", tree, category), "genesis")
+  local crafted = {}
+  for name, mod in pairs(data.itemMods.Item) do
+    if rolls(mod, level) and ((category == "Ring" and name:match("^GenesisTreeRing")) or (category == "Belt" and name:match("^GenesisTreeBelt"))) then crafted[name] = mod end
+  end
+  add(madeTable(gen, key .. ":crafted", crafted, category, { [category] = true }), "genesis")
+  -- The warping runes' mods, for the slot each rune is for.
+  local runes = {}
+  for name, mod in pairs(data.itemMods.Item) do
+    local from, tag = sourceOf(name, mod)
+    if rolls(mod, level) and from == "rune" and runeSlots[tag][category] then runes[name] = mod end
+  end
+  add(madeTable(gen, key .. ":rune", runes, category, { [category] = true }), "rune")
+  return out, source
 end
 -- The item in the slot, in the trade site's terms.
 local function wornInfo(item)
@@ -201,22 +256,24 @@ return function(req)
     if not co then return { error = "Path of Building can't weigh mods for this kind of item." } end
     -- The mods are read once the work starts, so the level-limited table can go in now that
     -- PoB has said which kind of item the slot takes.
+    -- Without a level, every tier counts, and the desecrated mods and Perfect Essences an item can
+    -- get too, as in PoB's own table.
     local modLevel = tonumber(req.modLevel)
     local category = gen.calcContext.itemCategory
-    if modLevel and modLevel > 0 and not isJewel and category then
-      local limited = cappedExplicit(gen, math.floor(modLevel), category)
-      if limited then
+    local sources = {}
+    if not isJewel and category then
+      local limited = modLevel and modLevel > 0 and math.floor(modLevel) or nil
+      local tbl, source = itemTable(gen, limited or 1000, category, not limited)
+      if tbl then
+        if not limited then
+          -- What else PoB's own table holds for this kind of item (its Perfect Essences), as it is.
+          for hash, entry in pairs(gen.modData.Explicit) do
+            if type(entry) == "table" and entry[category] and not tbl[hash] then tbl[hash] = entry end
+          end
+        end
         fullExplicit = gen.modData.Explicit
-        gen.modData.Explicit = limited
-      end
-    elseif not isJewel and category then
-      -- Without a level, every tier counts, and the desecrated mods an item can get too, as in
-      -- PoB's own table; but made from those sources alone, so a mod from a special source's tag
-      -- neither counts nor widens the range of a stat an item does roll (see `special`).
-      local rolled = cappedExplicit(gen, 1000, category, true)
-      if rolled then
-        fullExplicit = gen.modData.Explicit
-        gen.modData.Explicit = rolled
+        gen.modData.Explicit = tbl
+        sources = source
       end
     end
     -- Mods that name none of the words asked for are marked as weighed already, which is how
@@ -299,7 +356,7 @@ return function(req)
     for _, f in ipairs(query.stats[1].filters) do used[f.id] = true end
     local weights = {}
     for _, w in ipairs(gen.modWeights) do
-      weights[#weights + 1] = { id = w.tradeModId, text = texts[w.tradeModId] or w.tradeModId, weight = w.weight, gain = w.meanStatDiff / 10, used = used[w.tradeModId] or false }
+      weights[#weights + 1] = { id = w.tradeModId, text = texts[w.tradeModId] or w.tradeModId, weight = w.weight, gain = w.meanStatDiff / 10, used = used[w.tradeModId] or false, source = sources[w.tradeModId] }
     end
     local minWeight = query.stats[1].value and query.stats[1].value.min
     return { query = dkjson.encode(query), weights = weights, minWeight = minWeight, category = category, worn = worn }

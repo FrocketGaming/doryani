@@ -228,38 +228,37 @@ fn mod_words_limit_the_mods_weighed() {
     }
 }
 
-/// Only the mods an item can roll from its own pool are weighed: a ring's genesis tree tag lets
-/// "+1 to Level of all Spell Skills" spawn on it only through that special source, so a spell
-/// build's ring search doesn't ask for it, while its amulet search, where the mod rolls, does;
-/// and a bow build's gloves search doesn't ask for the projectile levels or poison magnitude that
-/// only an Expedition warping rune's influence puts on gloves, though it still asks for critical
-/// hit chance, which gloves roll too (#710). With a mod level or without one; without one, the
-/// desecrated mods an item can get still count (a ring's chaos and elemental resistances).
+/// A mod an item gets only through a special source is weighed, and marked with that source: a
+/// ring gets "+1 to Level of all Spell Skills" only from Breach's genesis tree, gloves get
+/// projectile levels only from an Expedition warping rune. A mod the item rolls is not marked
+/// (spell levels on an amulet, critical hit chance on gloves), and without a level the desecrated
+/// mods and Perfect Essences an item can get still count (a ring's chaos and elemental resistances,
+/// an amulet's percent dexterity) (#710).
 #[test]
-fn only_mods_the_item_rolls_are_weighed() {
+fn mods_from_a_special_source_are_marked_with_it() {
     let Some((engine, _, stats)) = start() else { return };
     let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")).unwrap();
-    let spell_levels = |reply: &Value| {
-        reply["weights"].as_array().unwrap().iter().any(|w| w["text"].as_str().unwrap().contains("Level of all Spell Skills") && w["gain"].as_f64().unwrap() > 0.0)
+    // The source of the weighed mod whose text has `words`: Some(None) for a mod the item rolls.
+    let source = |reply: &Value, words: &str| -> Option<Option<String>> {
+        reply["weights"].as_array().unwrap().iter().find(|w| w["text"].as_str().unwrap().contains(words) && w["gain"].as_f64().unwrap() > 0.0).map(|w| w["source"].as_str().map(str::to_string))
     };
     for level in [json!(null), json!(80)] {
         let req = |slot: &str| json!({ "slot": slot, "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level });
         let (amulet, _) = search(&engine, &xml, &stats, req("Amulet"));
-        assert!(spell_levels(&amulet), "modLevel {level}: the build gains from spell levels, and they roll on an amulet");
+        assert_eq!(source(&amulet, "Level of all Spell Skills"), Some(None), "modLevel {level}: spell levels roll on an amulet");
         let (ring, _) = search(&engine, &xml, &stats, req("Ring 1"));
-        assert!(!spell_levels(&ring), "modLevel {level}: spell levels don't roll on a ring");
+        assert_eq!(source(&ring, "Level of all Spell Skills"), Some(Some("genesis".into())), "modLevel {level}: a ring gets spell levels from the genesis tree");
     }
     let bow = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/ranger-bow.xml")).unwrap();
     for level in [json!(null), json!(80)] {
         let (gloves, _) = search(&engine, &bow, &stats, json!({ "slot": "Gloves", "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level }));
-        let texts: Vec<&str> = gloves["weights"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect();
-        for rune in ["Level of all Projectile Skills", "Magnitude of Poison you inflict"] {
-            assert!(!texts.iter().any(|t| t.contains(rune)), "modLevel {level}: \"{rune}\" comes from a warping rune, not a roll: {texts:?}");
-        }
-        assert!(texts.iter().any(|t| t.contains("increased Critical Hit Chance")), "modLevel {level}: gloves roll critical hit chance: {texts:?}");
+        assert_eq!(source(&gloves, "Level of all Projectile Skills"), Some(Some("rune".into())), "modLevel {level}: gloves get projectile levels from a warping rune");
+        assert_eq!(source(&gloves, "increased Critical Hit Chance"), Some(None), "modLevel {level}: gloves roll critical hit chance");
     }
     let balanced = json!([{ "stat": "FullDPS", "weightMult": 1.0 }, { "stat": "TotalEHP", "weightMult": 0.5 }]);
     let (ring, _) = search(&engine, &xml, &stats, json!({ "slot": "Ring 1", "statWeights": balanced }));
-    let texts: Vec<&str> = ring["weights"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect();
-    assert!(texts.iter().any(|t| t.contains("and Chaos Resistances")), "a ring's desecrated resistances count: {texts:?}");
+    assert_eq!(source(&ring, "and Chaos Resistances"), Some(None), "a ring's desecrated resistances count");
+    // And its Perfect Essences, which PoB adds by hand.
+    let (amulet, _) = search(&engine, &bow, &stats, json!({ "slot": "Amulet", "statWeights": balanced }));
+    assert_eq!(source(&amulet, "% increased Dexterity"), Some(None), "an amulet's Perfect Essence of dexterity counts");
 }

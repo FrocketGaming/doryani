@@ -86,7 +86,7 @@ Copy an item in game and paste it on the Items tab. It is tried in every slot it
 
 ![The weighted trade search for a weapon slot](docs/images/trade-search.png)
 
-Pick a gear slot and **Find upgrades**. Every mod that can roll on that kind of item is tried in your build and weighed by what it adds (a mod it gets only through a special source, such as spell levels on a ring or a warping rune's projectile levels on gloves, is not), for damage, survivability or a balance of both. You can keep mods from the item you have, set a price limit, then open the search on the official trade site.
+Pick a gear slot and **Find upgrades**. Every mod that can roll on that kind of item is tried in your build and weighed by what it adds (a mod it gets only through a special source, such as spell levels on a ring from the genesis tree or a warping rune's projectile levels on gloves, is marked with that source, since few items carry one), for damage, survivability or a balance of both. You can keep mods from the item you have, set a price limit, then open the search on the official trade site.
 
 ### Build or edit an item
 
