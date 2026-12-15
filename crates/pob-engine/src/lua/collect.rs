@@ -94,6 +94,24 @@ return function(part)
     Evasion = { "Evasion", "ArmourAndEvasion", "Defences" },
     EnergyShield = { "EnergyShield", "Defences" },
   }
+  -- A class's version of a passive (the Warrior's Sturdy Metal in place of the base passive) is
+  -- PoB's source under the version's own id, which is no passive of the tree: its modifiers are
+  -- put on the passive it stands in for, so they are named and traced like any other.
+  local optionOf = {}
+  local treeNodes = build.spec and build.spec.tree and build.spec.tree.nodes or {}
+  for id, node in pairs(treeNodes) do
+    if type(node.options) == "table" then
+      for _, o in pairs(node.options) do
+        if type(o) == "table" and o.id and not treeNodes[o.id] then optionOf[o.id] = id end
+      end
+    end
+  end
+  local function sourceOf(mod)
+    local s = tostring(mod.source or "")
+    local n = tonumber(s:match("^Tree:(%d+)$"))
+    if n and optionOf[n] then return "Tree:" .. tostring(optionOf[n]) end
+    return s
+  end
   local function tab(db, cfg, stats, shared)
     local r = {}
     for _, stat in ipairs(stats) do
@@ -104,7 +122,7 @@ return function(part)
         -- lists its modifiers the same way every run (#645).
         local kind = {}
         for _, e in ipairs(db:Tabulate(t, cfg, unpack(names)) or {}) do
-          kind[#kind + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+          kind[#kind + 1] = { type = t, value = e.value, source = sourceOf(e.mod), name = e.mod.name }
         end
         table.sort(kind, function(a, b)
           if a.source ~= b.source then return a.source < b.source end
@@ -118,7 +136,7 @@ return function(part)
       if shared and SHARED[stat] then
         local kind = {}
         for _, e in ipairs(db:Tabulate("BASE", cfg, stat .. "Total") or {}) do
-          kind[#kind + 1] = { type = "TOTAL", value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+          kind[#kind + 1] = { type = "TOTAL", value = e.value, source = sourceOf(e.mod), name = e.mod.name }
         end
         table.sort(kind, function(a, b) return a.source < b.source end)
         for _, e in ipairs(kind) do list[#list + 1] = e end

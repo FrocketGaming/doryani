@@ -1,11 +1,13 @@
 //! The Character panel's breakdown of Armour, Evasion and Energy Shield: its base lines include
 //! each armour piece's own figure and what other pools convert into it, a modifier that counts
-//! for one piece only names that piece, and the lines account for Path of Building's total (#648).
+//! for one piece only names that piece, every passive line is named (a class's version of a
+//! passive too), and the lines account for Path of Building's total (#648).
 //! Needs the upstream checkout and the parity builds; skipped when they're missing. Also checks
 //! the builds in test-builds/ and the current-season builds beside the checkout, where present.
 
+use pob_core::session::{Session, leak_game_data};
 use pob_engine::{Engine, default_upstream};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// What the listed lines come to: each base line times the increases and more multipliers that
 /// count for it (the shared ones, and for an armour piece also those for that piece only), and
@@ -88,4 +90,36 @@ fn defence_breakdowns_list_the_gear_and_add_up() {
         assert!(checked.iter().any(|c| c == "warrior-defences Armour"), "checked: {checked:?}");
     }
     eprintln!("checked {} breakdowns: {checked:?}", checked.len());
+}
+
+/// Every breakdown line a passive gives is named: a class's version of a passive (the Warrior's
+/// Sturdy Metal) is PoB's source under an id of its own, which is put on the passive it stands for.
+#[test]
+fn every_passive_line_in_a_breakdown_is_named() {
+    let up = default_upstream();
+    if !pob_engine::test_support::has_pob(&up) {
+        return;
+    }
+    let engine = Engine::start(&up).expect("PoB starts");
+    let mut lines = 0;
+    for (name, xml) in builds() {
+        let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+        if s.call("import_build", &json!({ "code": xml })).is_err() {
+            continue;
+        }
+        let xml = s.engine_xml();
+        let result = engine.calculate(&xml).unwrap();
+        let view: Value = serde_json::from_str(&s.call("set_engine_result", &json!({ "xml": xml, "result": result })).unwrap().json).unwrap();
+        for (stat, c) in view["calc"]["stats"].as_object().into_iter().flatten() {
+            for p in c["parts"].as_array().into_iter().flatten() {
+                for src in [&p["source"], &p["only"]] {
+                    if src["node"].is_number() {
+                        lines += 1;
+                        assert!(src["name"].as_str().is_some_and(|n| !n.is_empty()), "{name} {stat}: a passive line has no name: {p}");
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("checked {lines} passive lines");
 }
