@@ -13,7 +13,13 @@
 {#snippet meter(label: string, used: number, max: number, delta: number, cls = "", note = "")}
   {@const after = used + delta}
   {@const of = Math.max(max, 1)}
-  <div class="meter {cls}" class:over={after > max} title={note || undefined}>
+  {@const over = after > max}
+  <!-- Over budget the bar stands for all that is spent (or freed), so the overflow has room:
+       the meter's color for what was spent within the budget, amber for previewed points that
+       still fit, a 1px gap, then the overflow striped rose. -->
+  {@const span = Math.max(used, after, 1)}
+  {@const pct = (n: number) => `${(n / span) * 100}%`}
+  <div class="meter {cls}" class:over title={note || undefined}>
     <div class="nums">
       <span class="label">{label}</span>
       <span class="val">
@@ -21,9 +27,14 @@
       </span>
     </div>
     <div class="bar" aria-hidden="true">
-      <i class="fill" style:transform="scaleX({Math.min(used, after, max) / of})" style:--keep="{after > max ? (max / after) * 100 : 100}%"></i>
+      {#if over}
+        <i class="fill" style:--k1={pct(Math.min(used, max))} style:--k2={pct(max)} style:--end={pct(after)}></i>
+        {#if delta < 0}<i class="ghost rm" style:left={pct(after)} style:width={pct(-delta)}></i>{/if}
+      {:else}
+      <i class="fill" style:transform="scaleX({Math.min(used, after, max) / of})"></i>
       {#if delta > 0}<i class="ghost add" style:left="{(Math.min(used, max) / of) * 100}%" style:width="{(Math.max(0, Math.min(after, max) - used) / of) * 100}%"></i>{/if}
       {#if delta < 0}<i class="ghost rm" style:left="{(Math.min(after, max) / of) * 100}%" style:width="{(Math.min(-delta, max) / of) * 100}%"></i>{/if}
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -58,21 +69,20 @@
   .bar i { position: absolute; top: 0; bottom: 0; display: block; }
   .fill { --c: var(--gold); left: 0; width: 100%; transform-origin: left; background: var(--c); transition: transform 200ms var(--ease-out); }
   .ghost.add { background: var(--amber); }
-  /* Points a removal frees, and the part of a meter over budget, are striped as well as rose:
-     set I's red fill is next to rose. */
-  .ghost.rm { background: repeating-linear-gradient(-45deg, var(--rose) 0 2px, transparent 2px 4px); box-shadow: inset 1px 0 var(--panel-3); }
-  .meter.over .ghost.add { background: var(--rose); }
+  /* Not by color alone, as set I's red fill is next to rose: points a removal frees are an empty
+     rose outline, and the part of a meter over budget is striped (below). */
+  .ghost.rm { box-shadow: inset 0 0 0 1px var(--rose); border-radius: 2px; }
   /* Wide enough for "Set III" beside "24 / 24". */
   .meter.ws { width: 84px; }
   .meter.s1 .fill { --c: var(--set1); }
   .meter.s2 .fill { --c: var(--set2); }
   .meter.s3 .fill { --c: var(--set3); }
-  /* Over budget, the bar stands for what is spent: the meter's own color up to the budget, the
-     rest striped rose, with a 1px gap between. */
+  /* Over budget (see the markup): stripes under the whole bar, shown only between the budget's
+     1px gap and the end of what is spent; past that end, the track, for a removal's ghost. */
   .meter.over .fill {
     background:
-      linear-gradient(90deg, var(--c) 0 calc(var(--keep) - 1px), transparent 0),
-      repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px) calc(var(--keep)) 0 / 100% 100% no-repeat;
+      linear-gradient(90deg, var(--c) 0 var(--k1), var(--amber) 0 calc(var(--k2) - 1px), var(--panel-3) 0 var(--k2), transparent 0 var(--end), var(--panel-3) 0),
+      repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px);
   }
   .meter.s1 .label { color: var(--set1); }
   .meter.s2 .label { color: var(--set2); }
