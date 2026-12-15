@@ -38,10 +38,13 @@
   const setsFixed = $derived(sets.locked || sets.forcedBoth);
   const on = $derived(setsOn(sets, app.weaponSets));
   const onlyOne = (i: number) => on[i] && on.filter(Boolean).length === 1;
+  /** A set it can't be used with (no weapon there it can use): Path of Building takes no click on it. */
+  const unusable = (i: number) => !on[i] && !!sets.unusable?.[i];
   const setTitle = (i: number) => {
     const name = SET_NAMES[i];
     if (sets.locked) return `A weapon grants this skill, so it belongs to that weapon's set.`;
     if (sets.forcedBoth) return "This skill reserves in every weapon set whichever it is used with.";
+    if (unusable(i)) return `This skill can't be used with the weapons in weapon set ${name}.`;
     if (onlyOne(i)) return `Used with weapon set ${name} only: calculated with that set's weapons and passives, whichever set is switched on. A skill needs at least one set.`;
     return on[i]
       ? `Used with weapon set ${name}. Turn off to stop using it with that set.`
@@ -123,7 +126,7 @@
         <label class="chip toggle" class:on={group.enabled}><input type="checkbox" checked={group.enabled} onchange={() => app.skillOp(api.toggleSkill(group.id))} /><span>{group.enabled ? "Enabled" : "Disabled"}</span></label>
         <span class="sets" role="group" aria-label="Weapon sets">
           {#each on as isOn, i}
-            <button class="chip set" class:on={isOn} aria-pressed={isOn} disabled={setsFixed || onlyOne(i)} title={setTitle(i)} onclick={() => toggleSet(i)}>Set {SET_NAMES[i]}</button>
+            <button class="chip set" class:on={isOn} aria-pressed={isOn} disabled={setsFixed || onlyOne(i) || unusable(i)} title={setTitle(i)} onclick={() => toggleSet(i)}>Set {SET_NAMES[i]}</button>
           {/each}
         </span>
       </div>

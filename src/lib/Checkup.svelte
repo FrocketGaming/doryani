@@ -58,9 +58,12 @@
   <button class="bar" aria-expanded={app.checkupOpen} onclick={() => app.toggleCheckup()}>
     <ChevronRight class="chev" size={14} strokeWidth={1.8} />
     <span class="name">Check-up</span>
-    <span class="sum">{#each summary as part, i}{i ? " · " : ""}<span class:bad={part.bad}>{part.text}</span>{:else}Nothing to fix{/each}</span>
+    <span class="sum">{#if app.awaitingEngine}<span title="Path of Building is working out the build's figures">Checking…</span>{:else}{#each summary as part, i}{i ? " · " : ""}<span class:bad={part.bad}>{part.text}</span>{:else}Nothing to fix{/each}{/if}</span>
   </button>
-  {#if app.checkupOpen}
+  {#if app.checkupOpen && app.awaitingEngine}
+    <!-- Its rows come from the figures, which wait for Path of Building's (#608). -->
+    <div class="list"><p class="note">Path of Building is working out the build's figures.</p></div>
+  {:else if app.checkupOpen}
     <div class="list">
       {#each GROUPS as [g, label]}
         {@const rows = all.filter((f) => f.group === g)}

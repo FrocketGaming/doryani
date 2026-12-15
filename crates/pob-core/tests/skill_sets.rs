@@ -28,7 +28,7 @@ fn skill_line(s: &Session) -> String {
 fn a_skill_is_for_both_sets_until_tied_to_one() {
     let (mut s, id) = with_skill();
     let v = call(&mut s, "get_build", json!({}));
-    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false }));
+    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false, "unusable": [false, false, false] }));
     assert!(!skill_line(&s).contains("set1="), "both sets: nothing written");
 
     let v = call(&mut s, "set_skill_sets", json!({ "group": id, "set1": false, "set2": true }));
