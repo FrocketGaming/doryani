@@ -62,7 +62,8 @@ fn parts(list: Option<&Value>, build: &Build, tree: &Tree, gems: &Gems) -> Vec<C
         .flatten()
         .filter_map(|e| {
             let kind = kind_of(e["type"].as_str()?)?;
-            Some(Contribution { kind, value: e["value"].as_f64()?, source: source(e["source"].as_str().unwrap_or(""), build, tree, gems) })
+            let only = e["only"].as_str().map(|s| source(s, build, tree, gems));
+            Some(Contribution { kind, value: e["value"].as_f64()?, source: source(e["source"].as_str().unwrap_or(""), build, tree, gems), only })
         })
         .collect()
 }
@@ -75,8 +76,10 @@ pub fn calc_output(result: &Value, build: &Build, tree: &Tree, gems: &Gems, unme
     for &stat in STATS {
         let Some(value) = out[stat].as_f64() else { continue };
         let p = parts(result["sources"]["player"].get(stat), build, tree, gems);
-        let sum = |k: Kind| p.iter().filter(|c| c.kind == k).map(|c| c.value).sum::<f64>();
-        let more = p.iter().filter(|c| c.kind == Kind::More).fold(1.0, |m, c| m * (1.0 + c.value / 100.0));
+        // A modifier for one armour piece only is listed, but is not part of the shared multiplier.
+        let shared = || p.iter().filter(|c| c.only.is_none() || c.kind == Kind::Base);
+        let sum = |k: Kind| shared().filter(|c| c.kind == k).map(|c| c.value).sum::<f64>();
+        let more = shared().filter(|c| c.kind == Kind::More).fold(1.0, |m, c| m * (1.0 + c.value / 100.0));
         let (cap, uncapped) = if stat.ends_with("Resist") {
             (result["caps"][stat].as_f64(), out[format!("{stat}Total")].as_f64())
         } else {

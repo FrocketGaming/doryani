@@ -88,7 +88,7 @@
 
   function partLabel(p: Contribution, k: string): string {
     const v = Math.round(p.value * 100) / 100;
-    if (p.kind === "base") return `${v > 0 ? "+" : ""}${v}${isRes(k) ? "%" : ""}`;
+    if (p.kind === "base") return `${v > 0 ? "+" : ""}${v.toLocaleString("en-US")}${isRes(k) ? "%" : ""}`;
     if (p.kind === "inc") return `${v > 0 ? "+" : ""}${v}% inc`;
     return `${v > 0 ? "+" : ""}${v}% more`;
   }
@@ -296,6 +296,8 @@
         <p class="formula">
           {#if isRes(open)}
             {fmt(c.uncapped ?? c.value)}% total{#if (c.uncapped ?? 0) > (c.cap ?? 75)}, capped at {fmt(c.cap ?? 75)}%{/if}
+          {:else if pob && !formulaHolds(c) && c.parts.some((p) => p.only)}
+            <strong>{fmt(c.value)}</strong> (Path of Building; the lines marked with an armour piece count for that piece only, so the total isn't one multiplication)
           {:else if pob && !formulaHolds(c)}
             <strong>{fmt(c.value)}</strong> (Path of Building; the modifiers below don't multiply out to it, an override applies)
           {:else}
@@ -311,7 +313,7 @@
                 onclick={() => (p.source.node !== undefined || p.source.slot) && app.openSource(p.source)}
               >
                 <span class="pv" class:inc={p.kind !== "base"}>{partLabel(p, open)}</span>
-                <span class="pn" class:named={p.source.node !== undefined || !!p.source.slot}>{p.source.name}</span>
+                <span class="pn" class:named={p.source.node !== undefined || !!p.source.slot}>{p.source.name}{#if p.only}<span class="only">{" · "}{p.only.name} only</span>{/if}</span>
               </button>
             </li>
           {/each}
@@ -405,6 +407,7 @@
   .pv.inc { color: var(--ink-2); }
   .pn { color: var(--ink-3); }
   .pn.named { color: var(--ink-2); cursor: pointer; }
+  .pn .only { color: var(--ink-3); }
   .note { margin: 6px 0 0; font-size: var(--t-xs); color: var(--ink-3); }
   .engine { margin: 0 0 8px; font-size: var(--t-xs); color: var(--ink-3); }
   .engine.busy { color: var(--ink-2); }

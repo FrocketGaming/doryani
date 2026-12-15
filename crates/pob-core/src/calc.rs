@@ -36,6 +36,10 @@ pub struct Contribution {
     pub kind: Kind,
     pub value: f64,
     pub source: StatSource,
+    /// The one armour piece this modifier counts for (a passive's "increased Armour from your
+    /// Body Armour"): it is not part of the multiplier the rest of the stat gets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only: Option<StatSource>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -280,7 +284,7 @@ struct Acc {
 
 impl Acc {
     fn add(&mut self, stat: &'static str, kind: Kind, value: f64, source: StatSource) {
-        self.parts.entry(stat).or_default().push(Contribution { kind, value, source });
+        self.parts.entry(stat).or_default().push(Contribution { kind, value, source, only: None });
     }
 
     fn sum(&self, stat: &str, kind: Kind) -> f64 {

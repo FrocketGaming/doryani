@@ -83,15 +83,23 @@ return function(part)
     skill = ms.activeEffect.grantedEffect.name
   end
   -- Where PoB's numbers come from: every modifier on the key stats, with its source.
-  local function tab(db, cfg, stats)
+  -- A defence also takes the modifiers PoB sums into it under shared names (CalcDefence's
+  -- resourceList: "increased Armour and Evasion", "increased Defences").
+  local SHARED = {
+    Armour = { "Armour", "ArmourAndEvasion", "Defences" },
+    Evasion = { "Evasion", "ArmourAndEvasion", "Defences" },
+    EnergyShield = { "EnergyShield", "Defences" },
+  }
+  local function tab(db, cfg, stats, shared)
     local r = {}
     for _, stat in ipairs(stats) do
       local list = {}
+      local names = shared and SHARED[stat] or { stat }
       for _, t in ipairs({ "BASE", "INC", "MORE", "OVERRIDE" }) do
         -- PoB's mod database keeps no set order, so each kind is sorted: the same build then
         -- lists its modifiers the same way every run (#645).
         local kind = {}
-        for _, e in ipairs(db:Tabulate(t, cfg, stat) or {}) do
+        for _, e in ipairs(db:Tabulate(t, cfg, unpack(names)) or {}) do
           kind[#kind + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
         end
         table.sort(kind, function(a, b)
@@ -108,7 +116,36 @@ return function(part)
   local sources = {}
   if env and env.player then
     sources.player = tab(env.player.modDB, nil, { "Life", "Mana", "EnergyShield", "Armour", "Evasion", "Spirit",
-      "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int", "Defences", "ArmourAndEvasion" })
+      "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int", "Defences", "ArmourAndEvasion" }, true)
+    -- Each armour piece's own Armour, Evasion and Energy Shield: PoB works these out per slot
+    -- (CalcDefence, "<stat>On<slot>", after the item's local modifiers) rather than as modifiers,
+    -- so without them the breakdown's base lines leave the gear out (#648).
+    -- Modifiers that count for one piece only (passives such as "increased Armour from your
+    -- Body Armour") come after it, with `only` naming the piece: they are not part of the
+    -- multiplier the other pieces get.
+    local function key(e) return e.type .. "|" .. e.source .. "|" .. e.name .. "|" .. tostring(e.value) end
+    for _, slot in ipairs({ "Helmet", "Gloves", "Boots", "Body Armour", "Weapon 2", "Weapon 3" }) do
+      local item = env.player.itemList[slot]
+      for _, stat in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+        local v = item and out[stat .. "On" .. slot]
+        if v and v > 0 then
+          local list = sources.player[stat] or {}
+          local piece = "Item:" .. tostring(item.id) .. ":" .. tostring(item.name or "")
+          local global = {}
+          for _, e in ipairs(list) do
+            if not e.only then global[key(e)] = true end
+          end
+          table.insert(list, 1, { type = "BASE", value = v, source = piece, name = stat })
+          for _, e in ipairs((tab(env.player.modDB, { slotName = slot }, { stat }, true))[stat] or {}) do
+            if e.type ~= "BASE" and not global[key(e)] then
+              e.only = piece
+              list[#list + 1] = e
+            end
+          end
+          sources.player[stat] = list
+        end
+      end
+    end
     sources.bodyArmourSlot = tab(env.player.modDB, { slotName = "Body Armour" }, { "Armour", "Evasion", "EnergyShield", "Defences", "ArmourAndEvasion" })
     if ms and ms.skillModList then
       sources.skill = tab(ms.skillModList, ms.skillCfg, { "Damage", "ColdDamage", "FireDamage", "LightningDamage",
