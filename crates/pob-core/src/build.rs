@@ -727,9 +727,11 @@ impl Build {
         };
         let mut cost: HashMap<(usize, Moved), PathCost> = HashMap::new();
         let mut done: HashSet<(usize, Moved)> = HashSet::new();
-        // The states each node was settled in, as (new passives, moves): one more move costs at
-        // most one point, so a way to a node that took no fewer new passives than a settled one,
-        // less any moves that one made beyond it, can never end cheaper, and is not walked on.
+        // The states each node was settled in, as (new passives, moves). One more move costs at most
+        // one point, so a way to a node is not walked on where a settled one ends no dearer whatever
+        // comes after and no worse on the tie-breaks: it took no more new passives and made no move
+        // this way didn't (it ends no worse on moves, and, settled first, on worth too), or it is
+        // ahead by more new passives than the moves it made beyond this way (it ends a point cheaper).
         let mut kept: Vec<Vec<(u32, Moved)>> = vec![vec![]; n];
         while let Some(Reverse((c, i, m))) = q.pop() {
             if !done.insert((i, m)) || cost.get(&(i, m)).is_some_and(|&k| k != c) {
@@ -738,7 +740,7 @@ impl Build {
             let new = c.0 - moves_cost(&m);
             let beaten = kept[i].iter().any(|(k_new, k_m)| {
                 let beyond: u32 = (0..WEAPON_SETS).map(|s| u32::from(k_m[s].saturating_sub(m[s]))).sum();
-                k_new + beyond <= new
+                (beyond == 0 && *k_new <= new) || k_new + beyond < new
             });
             if beaten {
                 continue;
