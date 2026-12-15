@@ -176,14 +176,16 @@ struct Search {
     prev: Vec<Option<usize>>,
     seen: Vec<bool>,
     source: Vec<bool>,
-    /// Nodes in the order they were reached (nearest first).
+    /// Nodes in the order they were settled (cheapest first).
     order: Vec<usize>,
-    /// How many passives away each node is.
-    depth: Vec<u32>,
-    /// What the passives on the way are worth (see `Build::step_worth`): between paths of the
-    /// same length, the one worth most is kept.
-    worth: Vec<u32>,
+    /// What the way to each node costs (see `Build::search`).
+    cost: Vec<PathCost>,
 }
+
+/// What a path costs, compared in order: the new passives it takes (points), then the weapon-set
+/// passives it moves to the main tree, then, for paths equal in both, the one worth most (see
+/// `Build::step_worth`, kept negative so that less is better).
+type PathCost = (u32, u32, i64);
 
 /// What would change if the user clicked a node.
 #[derive(Serialize, Clone, Debug, Default)]
@@ -662,19 +664,26 @@ impl Build {
         }
     }
 
-    /// Breadth-first search from the passives a `set` path may start at (stops at `stop`).
-    /// Paths are the shortest; between equally short ones, the one worth most (`step_worth`).
+    /// Search from the passives a `set` path may start at (stops at `stop`) for the cheapest
+    /// path to each passive (`PathCost`): fewest new passives, then fewest weapon-set passives
+    /// moved to the main tree, then the one worth most. A weapon-set passive a main-tree path runs
+    /// through is already paid for, so it adds no passive: Path of Building paths from the nearest
+    /// passive taken, of any set, and moves that set's branch to the main tree (upstream
+    /// PassiveSpec:GetEffectiveAllocationPath), so a branch is walked rather than a fresh route of
+    /// new passives as many steps long taken beside it (#554).
     fn search(&self, tree: &Tree, set: u8, stop: Option<usize>) -> Search {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
         let n = tree.data.nodes.len();
-        let mut s = Search { prev: vec![None; n], seen: vec![false; n], source: vec![false; n], order: vec![], depth: vec![0; n], worth: vec![0; n] };
-        let mut q = VecDeque::new();
+        let mut s = Search { prev: vec![None; n], seen: vec![false; n], source: vec![false; n], order: vec![], cost: vec![(0, 0, 0); n] };
+        let mut q = BinaryHeap::new();
         for id in &self.allocated {
             let st = self.set_of(*id);
             if st == 0 || st == set {
                 if let Some(i) = tree.idx(*id) {
                     s.seen[i] = true;
                     s.source[i] = true;
-                    q.push_back(i);
+                    q.push(Reverse(((0, 0, 0), i)));
                 }
             }
         }
@@ -683,7 +692,7 @@ impl Build {
             if let Some(i) = tree.idx(start).filter(|&i| !s.seen[i]) {
                 s.seen[i] = true;
                 s.source[i] = true;
-                q.push_back(i);
+                q.push(Reverse(((0, 0, 0), i)));
             }
         }
         // Allocated nodes a path may run through: in main mode a weapon-set passive (it joins the
@@ -695,23 +704,29 @@ impl Build {
             let st = self.set_of(id);
             set == 0 || st == 0 || st == set
         };
-        while let Some(i) = q.pop_front() {
+        let mut done = vec![false; n];
+        while let Some(Reverse((c, i))) = q.pop() {
+            if done[i] || c != s.cost[i] {
+                continue;
+            }
+            done[i] = true;
             s.order.push(i);
             if Some(i) == stop {
                 break;
             }
             for &j in tree.neighbors(i) {
-                if !s.seen[j] && self.traversable(tree, j) && passable(tree.at(j).id) {
+                if done[j] || s.source[j] || !self.traversable(tree, j) || !passable(tree.at(j).id) {
+                    continue;
+                }
+                // Every step costs something (a new passive, or a set passive moved), so the
+                // cheapest way to a passive is settled before any way on from it.
+                let step = if self.allocated.contains(&tree.at(j).id) { (0, 1, 0) } else { (1, 0, -i64::from(self.step_worth(tree, j))) };
+                let to = (c.0 + step.0, c.1 + step.1, c.2 + step.2);
+                if !s.seen[j] || to < s.cost[j] {
                     s.seen[j] = true;
                     s.prev[j] = Some(i);
-                    s.depth[j] = s.depth[i] + 1;
-                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
-                    q.push_back(j);
-                } else if s.seen[j] && !s.source[j] && s.depth[j] == s.depth[i] + 1 && s.worth[i] + self.step_worth(tree, j) > s.worth[j] {
-                    // As short a way to `j`, and worth more. Every node this near is visited
-                    // before `j` is, so `j`'s path is settled by the time paths run on from it.
-                    s.prev[j] = Some(i);
-                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
+                    s.cost[j] = to;
+                    q.push(Reverse((to, j)));
                 }
             }
         }

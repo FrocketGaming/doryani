@@ -673,3 +673,33 @@ fn a_tie_between_paths_goes_through_the_passives_worth_more() {
     assert_eq!(path[1], 60230, "through Elemental Damage, not the attribute passive");
     assert!(tree.node(path[0]).is_some_and(|n| n.kind != NodeKind::Attribute));
 }
+
+/// A main-tree click on a passive next to a weapon set branch walks the branch, as Path of
+/// Building does (it paths from the nearest passive taken, then moves the branch to the main
+/// tree), rather than take a fresh route of new passives that is just as many steps long: the
+/// branch's passives are already paid for, so the passive costs one point (#554).
+#[test]
+fn a_main_tree_path_walks_a_weapon_set_branch_already_paid_for() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100;
+    let (x, branch, _) = notables_in(&t, &b, 1).into_iter().find(|(_, p, _)| p.len() >= 6).expect("a long set I branch");
+    b.toggle_in(&t, x, 1).unwrap();
+    // Every passive next to the branch's end, as the tree joins them (edges go one way in the data).
+    let next: Vec<u32> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.edges.iter().any(|e| e.to == x) || t.node(x).unwrap().edges.iter().any(|e| e.to == n.id))
+        .map(|n| n.id)
+        .filter(|id| !b.allocated.contains(id) && t.node(*id).is_some_and(|n| n.ascendancy.is_none()))
+        .collect();
+    let mut checked = 0;
+    for y in next {
+        let Some((add, promote)) = b.path_in(&t, y, 0) else { continue };
+        assert_eq!(add, vec![y], "{y} next to the set I branch's end costs one point, not a fresh route of {}", add.len());
+        assert!(promote.contains(&x) && promote.len() == branch.len(), "the branch it walks joins the main tree: {promote:?}");
+        checked += 1;
+    }
+    assert!(checked > 0, "a passive next to the branch's end was checked");
+}
