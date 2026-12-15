@@ -24,10 +24,15 @@ local similar
 -- This is the same table made from the tiers an item of `level` can roll only (a mod's tier has
 -- a level, as in Data/ModItem.lua), by PoB's own ProcessMod; a mod with no tier yet is left out.
 -- Mods PoB adds outside the regular pool (desecrated, breach, crafted) are left out too, and so
--- are mods that spawn on an item only through a special source's tag the base carries (a ring's
--- genesis_tree_caster opens "+1 to Level of all Spell Skills"): PoB counts any tag a base has, so
--- its table would weigh mods almost no item on the market carries (#710).
-local special = { genesis_tree_caster = true, genesis_tree_minion = true }
+-- are mods that spawn on an item only through a special source's tag: a ring's genesis tree tag
+-- opens "+1 to Level of all Spell Skills", and Expedition's warping runes put the six influence
+-- tags on an item (the game's expedition2warpingrunestattotag). PoB counts any tag a base has and
+-- adds the influence mods to its table by hand, so it would weigh mods almost no item on the
+-- market carries (#710).
+local special = {
+  genesis_tree_caster = true, genesis_tree_minion = true,
+  chronomancy = true, soul = true, berserking = true, marksman = true, decay = true, destruction = true,
+}
 local function regular(mod)
   local keys, vals, any = {}, {}, false
   for i, key in ipairs(mod.weightKey or {}) do
@@ -36,10 +41,25 @@ local function regular(mod)
   if not any then return mod end
   return setmetatable({ weightKey = keys, weightVal = vals }, { __index = mod })
 end
+-- The trade stats of mods that spawn through a special tag (see `special`).
+local specialHashes
+local function specialStats()
+  if specialHashes then return specialHashes end
+  specialHashes = {}
+  for _, mod in pairs(data.itemMods.Item) do
+    for i, key in ipairs(mod.weightKey or {}) do
+      if special[key] and (mod.weightVal[i] or 0) > 0 then
+        for hash in pairs(mod.tradeHashes or {}) do specialHashes[tostring(hash)] = true end
+        break
+      end
+    end
+  end
+  return specialHashes
+end
 local capped = {}
 -- Made for one item category at a time; nil for a category PoB only fills by hand.
-local function cappedExplicit(gen, level, category, withSpecial)
-  local key = level .. ":" .. category .. (withSpecial and ":special" or "")
+local function cappedExplicit(gen, level, category)
+  local key = level .. ":" .. category
   if capped[key] ~= nil then return capped[key] or nil end
   local full = gen.modData.Explicit
   local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
@@ -51,7 +71,7 @@ local function cappedExplicit(gen, level, category, withSpecial)
   end
   local mods = {}
   for name, mod in pairs(data.itemMods.Item) do
-    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = withSpecial and mod or regular(mod) end
+    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = regular(mod) end
   end
   local saved = gen.modData
   gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
@@ -200,12 +220,13 @@ return function(req)
       end
     elseif not isJewel and category then
       -- Without a level, PoB's own table, less the ranges this kind of item has only through a
-      -- special source's tag (see `regular`).
-      local all, rolled = cappedExplicit(gen, 1000, category, true), cappedExplicit(gen, 1000, category)
-      if all and rolled then
+      -- special source's tag (see `special`): a trade stat such a mod gives is dropped unless a
+      -- regular roll of this kind of item gives it too.
+      local rolled, specials = cappedExplicit(gen, 1000, category), specialStats()
+      if rolled then
         local full, shadow = gen.modData.Explicit, {}
         for hash, entry in pairs(full) do
-          if type(entry) == "table" and entry[category] and all[hash] and not rolled[hash] then
+          if type(entry) == "table" and entry[category] and specials[hash] and not rolled[hash] then
             local copy = {}
             for k, v in pairs(entry) do copy[k] = v end
             copy[category] = nil

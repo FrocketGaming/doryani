@@ -230,8 +230,10 @@ fn mod_words_limit_the_mods_weighed() {
 
 /// Only the mods an item can roll from its own pool are weighed: a ring's genesis tree tag lets
 /// "+1 to Level of all Spell Skills" spawn on it only through that special source, so a spell
-/// build's ring search doesn't ask for it, while its amulet search, where the mod rolls, does
-/// (#710). With a mod level or without one.
+/// build's ring search doesn't ask for it, while its amulet search, where the mod rolls, does;
+/// and a bow build's gloves search doesn't ask for the projectile levels or the poison and ailment
+/// magnitudes that only an Expedition warping rune's influence puts on gloves, though it still
+/// asks for critical hit chance, which gloves roll too (#710). With a mod level or without one.
 #[test]
 fn only_mods_the_item_rolls_are_weighed() {
     let Some((engine, _, stats)) = start() else { return };
@@ -245,5 +247,14 @@ fn only_mods_the_item_rolls_are_weighed() {
         assert!(spell_levels(&amulet), "modLevel {level}: the build gains from spell levels, and they roll on an amulet");
         let (ring, _) = search(&engine, &xml, &stats, req("Ring 1"));
         assert!(!spell_levels(&ring), "modLevel {level}: spell levels don't roll on a ring");
+    }
+    let bow = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/ranger-bow.xml")).unwrap();
+    for level in [json!(null), json!(80)] {
+        let (gloves, _) = search(&engine, &bow, &stats, json!({ "slot": "Gloves", "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level }));
+        let texts: Vec<&str> = gloves["weights"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect();
+        for rune in ["Level of all Projectile Skills", "Magnitude of Poison you inflict", "Magnitude of Ailments you inflict", "Duration of Damaging Ailments"] {
+            assert!(!texts.iter().any(|t| t.contains(rune)), "modLevel {level}: \"{rune}\" comes from a warping rune, not a roll: {texts:?}");
+        }
+        assert!(texts.iter().any(|t| t.contains("increased Critical Hit Chance")), "modLevel {level}: gloves roll critical hit chance: {texts:?}");
     }
 }
