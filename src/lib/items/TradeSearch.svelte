@@ -76,9 +76,10 @@
   let corrupted = $state(saved.corrupted === true);
   let runes = $state(saved.runes === true);
   let mirrored = $state(saved.mirrored === true);
+  let plain = $state(saved.plain === true);
   let radius = $state(false);
   $effect(() => {
-    const keep = { league, focus, status, currency, maxPrice, maxLevel, corrupted, runes, mirrored };
+    const keep = { league, focus, status, currency, maxPrice, maxLevel, corrupted, runes, mirrored, plain };
     try {
       localStorage.setItem(KEY, JSON.stringify(keep));
     } catch {
@@ -158,6 +159,7 @@
     const req: Omit<TradeQueryReq, "slot" | "nodeId"> = {
       statWeights: FOCUS.find((f) => f.key === focus)!.weights,
       includeCorrupted: corrupted,
+      leaveOutRare: plain && !jewel,
       includeRunes: runes && takesRunes,
       includeMirrored: mirrored,
       jewelType: jewel ? (radius ? "Radius" : "Base") : undefined,
@@ -285,6 +287,7 @@
         <label><input type="checkbox" bind:checked={corrupted} />Weigh corruption mods</label>
         {#if takesRunes}<label><input type="checkbox" bind:checked={runes} />Weigh rune mods already on items</label>{/if}
         <label><input type="checkbox" bind:checked={mirrored} />Include mirrored items</label>
+        {#if !jewel}<label title="Leave out the mods an item gets only from a Wombgift grown on Breach's genesis tree or an Expedition warping rune"><input type="checkbox" bind:checked={plain} />Leave out rare-source mods</label>{/if}
       </div>
       {#if wornInfo}
         <div class="keep">

@@ -249,6 +249,13 @@ fn mods_from_a_special_source_are_marked_with_it() {
         assert_eq!(source(&amulet, "Level of all Spell Skills"), Some(None), "modLevel {level}: spell levels roll on an amulet");
         let (ring, _) = search(&engine, &xml, &stats, req("Ring 1"));
         assert_eq!(source(&ring, "Level of all Spell Skills"), Some(Some("genesis".into())), "modLevel {level}: a ring gets spell levels from the genesis tree");
+        // Asked to, the search leaves the special sources out (#714), and keeps the regular rolls.
+        let mut plain = req("Ring 1");
+        plain["leaveOutRare"] = json!(true);
+        let (ring, _) = search(&engine, &xml, &stats, plain);
+        assert!(ring["weights"].as_array().unwrap().iter().all(|w| w["source"].is_null()), "modLevel {level}: no special-source mod is weighed when left out: {}", ring["weights"]);
+        assert_eq!(source(&ring, "increased Cast Speed"), Some(None), "modLevel {level}: a ring still weighs its regular rolls");
+        assert_eq!(source(&ring, "Level of all Spell Skills"), None, "modLevel {level}: spell levels are left out of a ring search, not weighed unmarked");
     }
     let bow = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/ranger-bow.xml")).unwrap();
     for level in [json!(null), json!(80)] {

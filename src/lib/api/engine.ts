@@ -203,6 +203,8 @@ export interface TradeQueryReq {
   /** PoB outputs to raise and how much each counts; PoB's own default when empty. */
   statWeights: { stat: string; weightMult: number }[];
   includeCorrupted: boolean;
+  /** Leave out the mods an item gets only through Breach's genesis tree or an Expedition warping rune. */
+  leaveOutRare?: boolean;
   includeRunes: boolean;
   includeMirrored: boolean;
   jewelType?: "Base" | "Radius";
