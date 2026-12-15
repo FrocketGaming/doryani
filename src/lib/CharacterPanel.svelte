@@ -298,7 +298,7 @@
           {#if isRes(open)}
             {fmt(c.uncapped ?? c.value)}% total{#if (c.uncapped ?? 0) > (c.cap ?? 75)}, capped at {fmt(c.cap ?? 75)}%{/if}
           {:else if pob && !formulaHolds(c) && c.parts.some((p) => p.only)}
-            <strong>{fmt(c.value)}</strong> (Path of Building; the lines marked with an armour piece count for that piece only, so the total isn't one multiplication)
+            <strong>{fmt(c.value)}</strong> (Path of Building; lines marked “only” count for one item, so they don't multiply out to it)
           {:else if pob && !formulaHolds(c)}
             <strong>{fmt(c.value)}</strong> (Path of Building; the modifiers below don't multiply out to it, an override applies)
           {:else}
