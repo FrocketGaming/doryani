@@ -16,6 +16,11 @@
   ];
 
   let open = $state<string | null>(null);
+  // A newly opened build's figures wait for Path of Building's (#608): a breakdown left open
+  // closes rather than wait, marked open, over nothing.
+  $effect(() => {
+    if (app.awaitingEngine) open = null;
+  });
 
   const main = $derived(app.view?.damage.find((d) => d.group === app.view?.mainSkill));
   const fmt1 = (v: number) => (v >= 100 ? Math.round(v).toLocaleString("en-US") : (Math.round(v * 10) / 10).toString());
@@ -155,8 +160,8 @@
         <button
           class="fig dps"
           class:on={open === "DPS"}
-          onclick={() => toggle("DPS", main.factors.map((f) => f.source).filter((s) => s.node !== undefined || s.slot))}
-          onmouseenter={() => app.traceSources(main.factors.map((f) => f.source).filter((s) => s.node !== undefined || s.slot))}
+          onclick={() => !app.awaitingEngine && toggle("DPS", main.factors.map((f) => f.source).filter((s) => s.node !== undefined || s.slot))}
+          onmouseenter={() => !app.awaitingEngine && app.traceSources(main.factors.map((f) => f.source).filter((s) => s.node !== undefined || s.slot))}
           onmouseleave={() => app.clearTrace()}
           aria-expanded={open === "DPS"}
         >
