@@ -230,6 +230,8 @@ export interface SkillSets {
   locked: boolean;
   /** Reserves in both sets whatever is chosen. */
   forcedBoth: boolean;
+  /** The sets (I, II, III) it can't be used with at all: no weapon there it can use. */
+  unusable?: boolean[];
 }
 
 export interface Build {

@@ -51,7 +51,7 @@ function holdEngine(v: BuildView, old: BuildView | null): BuildView {
     damage: main ? v.damage.map((d) => (d.group === main.group ? main : d)) : v.damage,
     skills: v.skills.map((s, i) => {
       const o = before.get(v.build.skills.groups[i]?.id);
-      return o ? { ...s, spirit: o.spirit, manaCost: o.manaCost, manaPerSecond: o.manaPerSecond, sets: { ...s.sets, locked: o.sets.locked, forcedBoth: o.sets.forcedBoth } } : s;
+      return o ? { ...s, spirit: o.spirit, manaCost: o.manaCost, manaPerSecond: o.manaPerSecond, sets: { ...s.sets, locked: o.sets.locked, forcedBoth: o.sets.forcedBoth, unusable: o.sets.unusable } } : s;
     }),
   };
 }

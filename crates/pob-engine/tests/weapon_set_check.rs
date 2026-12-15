@@ -33,6 +33,12 @@ fn one_skills_sets_change_only_that_skill() {
         assert_eq!((sets["set1"].as_bool(), sets["set2"].as_bool()), (Some(true), Some(false)), "skill {i} is in set I only from the start: {sets}");
     }
 
+    // Set II has no weapon they can use, and the view says so: the editor greys it out, as PoB
+    // does, rather than take a click it would undo.
+    for (i, sets) in before.iter().enumerate() {
+        assert_eq!(sets["unusable"], json!([false, true, false]), "skill {i} can't be used with set II: {sets}");
+    }
+
     // Asking for set II alone on the first skill changes that skill and no other.
     let first = s.build.skills.groups[0].id;
     s.call("set_skill_sets", &json!({ "group": first, "set1": false, "set2": true })).unwrap();

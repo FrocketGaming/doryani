@@ -301,15 +301,20 @@ return function(part)
   end
   -- The weapon sets each skill group is used with, as PoB settled them after calculating: a
   -- skill only one set's weapon can use is moved to that set, one granted by a weapon is locked
-  -- to its set, and one that reserves in all sets is forced to both.
+  -- to its set, and one that reserves in all sets is forced to both. `unusable` lists the sets the
+  -- skill can't be used with at all (no weapon there it can use), from the check every
+  -- calculation makes (setup.rs): PoB greys those sets out rather than take a click on them.
   local groupSets = {}
+  local validity = build.skillsTab.weaponSetValidityCache or {}
   for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
     if g.gemList and #g.gemList > 0 then
+      local v = validity[g] or {}
       groupSets[#groupSets + 1] = {
         group = i, skill = g.gemList[1].skillId,
         set1 = g.set1 ~= false, set2 = g.set2 ~= false, set3 = g.set3 ~= false,
         locked = build.skillsTab:IsSocketGroupWeaponSetLocked(g) and true or false,
         forcedBoth = g.forcedBoth and true or false,
+        unusable = { v[1] == false, v[2] == false, v[3] == false },
       }
     end
   end

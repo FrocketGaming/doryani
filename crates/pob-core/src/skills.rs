@@ -490,11 +490,13 @@ pub struct SkillSets {
     pub locked: bool,
     /// Reserves in both sets whatever is chosen.
     pub forced_both: bool,
+    /// The sets (I, II, III) it can't be used with at all: no weapon there it can use.
+    pub unusable: [bool; 3],
 }
 
 impl Default for SkillSets {
     fn default() -> Self {
-        Self { set1: true, set2: true, set3: true, locked: false, forced_both: false }
+        Self { set1: true, set2: true, set3: true, locked: false, forced_both: false, unusable: [false; 3] }
     }
 }
 

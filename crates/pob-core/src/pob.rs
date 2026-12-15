@@ -120,7 +120,7 @@ pub fn sets_by_group(result: &Value) -> std::collections::BTreeMap<usize, (Strin
     for r in result["groupSets"].as_array().into_iter().flatten() {
         if let (Some(g), Some(skill)) = (r["group"].as_u64(), r["skill"].as_str()) {
             let on = |k: &str| r[k].as_bool().unwrap_or(false);
-            let sets = crate::skills::SkillSets { set1: on("set1"), set2: on("set2"), set3: on("set3"), locked: on("locked"), forced_both: on("forcedBoth") };
+            let sets = crate::skills::SkillSets { set1: on("set1"), set2: on("set2"), set3: on("set3"), locked: on("locked"), forced_both: on("forcedBoth"), unusable: std::array::from_fn(|i| r["unusable"][i].as_bool().unwrap_or(false)) };
             if sets.set1 || sets.set2 || sets.set3 {
                 m.insert((g as usize).saturating_sub(1), (skill.to_owned(), sets));
             }

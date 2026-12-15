@@ -60,7 +60,7 @@ fn a_skill_uses_the_weapon_set_it_is_tied_to() {
 
     // For both sets: it follows the weapon swap.
     let v = view(&engine, &mut s);
-    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false }));
+    assert_eq!(v["skills"][0]["sets"], json!({ "set1": true, "set2": true, "set3": true, "locked": false, "forcedBoth": false, "unusable": [false, false, false] }));
     let with_weak = dps(&v);
     s.call("set_weapon_set", &json!({ "set": 1 })).unwrap();
     let with_strong = dps(&view(&engine, &mut s));
