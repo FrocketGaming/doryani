@@ -20,12 +20,12 @@ colors:
   rose-wash: "rgba(240, 105, 124, 0.12)"
   good: "#6fd08c"
   theirs: "#74b9f0"
-  set1: "#b48cf2"
-  set2: "#3fcab4"
+  set1: "#ff4f60"
+  set2: "#33ff77"
   theirs-set1: "#ec8ee0"
   theirs-set2: "#c4d86a"
-  set3: "#7fe07a"
-  theirs-set3: "#9ee6f0"
+  set3: "#40a0ff"
+  theirs-set3: "#b48cf2"
   r-normal: "#cfcfd4"
   r-magic: "#93a8ff"
   r-rare: "#ede08c"
@@ -55,12 +55,12 @@ colors:
   rose-wash-light: "rgba(172, 42, 68, 0.09)"
   good-light: "#1e7539"
   theirs-light: "#2768ad"
-  set1-light: "#7347c0"
-  set2-light: "#127265"
+  set1-light: "#a0001a"
+  set2-light: "#08652b"
   theirs-set1-light: "#a63a95"
   theirs-set2-light: "#61700c"
-  set3-light: "#336e14"
-  theirs-set3-light: "#1b6a86"
+  set3-light: "#14509f"
+  theirs-set3-light: "#7347c0"
   r-normal-light: "#4f5768"
   r-magic-light: "#3550c4"
   r-rare-light: "#7a6500"
@@ -263,14 +263,14 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
 
 ### Tertiary
 - **Loss Rose** (`rose`, with `rose-wash` behind it): something is taken away, too much, wrong or worse.
-  - Removal: the delete icon's hover, an armed destructive button, passives a click would remove, the tooltip's loss list.
-  - Over budget or unmet: a meter that is over, an over-cap figure, an unmet requirement (text, or a rose dot on the gear slot), a support that does nothing (ringed in rose), a negative figure.
+  - Removal: the delete icon's hover, an armed destructive button, passives a click would remove, the tooltip's loss list. On the tree a removal is told by shape as well, as set I's red sits next to rose: the path a click would remove is dashed rose (6/4), each passive on it wears a dashed rose ring with a cross (the mark a plan gives a passive it takes off), and the heatmap's removal-cost rings are dashed.
+  - Over budget or unmet: a meter that is over (the part over the budget striped), an over-cap figure, an unmet requirement (text, or a rose dot on the gear slot), a support that does nothing (ringed in rose), a negative figure.
   - Worse: a change for the worse in any comparison, and a loss in a ranked list.
   - Error: an error line under a field, the border of an error toast, the "engine off" line.
   - The game's "Corrupted" status: the Corrupted line in an item tooltip and the Corrupted chip when on.
 - **Better Green** (`good`): a change for the better to one of your figures: deltas beside figures in the Character panel, compare tables, the item card's edit effect, the passive tooltip's gain list. It appears nowhere else. Its opposite is always rose.
 - **Other Build Blue** (`theirs`): the other build in a comparison (tree compare, Compare builds): their passives, their name, their chips.
-- **Weapon set colors** (`set1` violet, `set2` teal, `set3` lime for the third set a passive gives; `theirs-set1`, `theirs-set2`, `theirs-set3` ice blue for the compared build): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
+- **Weapon set colors** (`set1` red, `set2` green, `set3` light blue for the third set a passive gives: Path of Building's own weapon set colors, so a player reads a set the same in both; set I's red is lifted from PoB's `#dd0022` to keep 4.5:1 on the panels, and the light theme darkens all three; `theirs-set1` pink, `theirs-set2` yellow-green, `theirs-set3` violet for the compared build, kept apart from `theirs` blue): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
 
 ### Neutral
 - **Sky** (`ground`): the tree's sky and the app background. Also the recessed tone inside panels: inputs, figure tiles, list items, most segmented tracks.
@@ -297,7 +297,7 @@ These come from the game and are not interface accents.
 
 **The Game Colors Rule.** Rarity, gem and attribute colors belong to game objects: names, dots, sockets and the game's own stat text. New work does not use them as interface accents.
 
-**The Whose Is It Rule.** On the tree, the compared build's weapon-set connections are dashed and yours are solid, so whose a set is never rests on color alone. A new weapon-set color stays clear of the others (at least 10 apart in CIEDE2000 within a theme) and of `gold`, `theirs` and `amber`, and reaches 4.5:1 as text on `panel-3`.
+**The Whose Is It Rule.** On the tree, all of the compared build's connections are dashed (4/3) and yours are solid, so whose a passive is never rests on color alone: your set III blue sits next to `theirs`. The weapon set colors are Path of Building's, so they are not picked to stay clear of the app's own: set I's red sits next to `rose` and set III's blue next to `theirs`, and what those mean is carried by shape as well (a removal dashed and crossed, the compared build's paths dashed, a meter's overflow striped). A weapon-set color stays clear of the other sets (at least 10 apart in CIEDE2000 within a theme) and of `gold` and `amber`, and reaches 4.5:1 as text on `panel-3`.
 
 ## Typography
 
@@ -360,7 +360,7 @@ Dialogs dim the app with a `rgb(8 8 10 / 0.6)` backdrop, the same literal in bot
 
 Small, even corners. Controls, tiles, rows, chips and inset boxes take the 5px radius (`r-sm`, by far the most used); floating surfaces and large cards (menus, tooltips, dialogs, toasts, the tree's floating controls, the item picture well, Calcs and compare cards) take 8px (`r-md`). Segments inside the Settings and tree segmented controls, and `kbd` in the compare view, are 3px. Circles are for the game's round things: passive icons, sockets, gem dots, status dots and switch knobs. Switch tracks and small count badges are fully rounded.
 
-Borders are 1px and solid on controls, cards and surfaces. A dashed border means empty or unavailable: an empty socket, an empty jewel slot, a blocked gear slot, a third ring slot no passive opens, a charm Path of Building doesn't count, a campaign reward around the tree's portrait Path of Building has no setting for (drawn at 45%), a weapon set III no passive gives (its gear tab, its tree switch, and its passives and connections on the tree, drawn at 45% and grayed with a dashed set ring), the "add a mod" button. Socket rings are 1.5px. Gear slots, the item picture well and the gem well are filled with a soft radial gradient from a lighter center to a darker edge, as a lit recess for the art.
+Borders are 1px and solid on controls, cards and surfaces. On the tree's canvas a dash also means removal (in `rose`) or the compared build's (in its color); elsewhere a dashed border means empty or unavailable: an empty socket, an empty jewel slot, a blocked gear slot, a third ring slot no passive opens, a charm Path of Building doesn't count, a campaign reward around the tree's portrait Path of Building has no setting for (drawn at 45%), a weapon set III no passive gives (its gear tab, its tree switch, and its passives and connections on the tree, drawn at 45% and grayed with a dashed set ring), the "add a mod" button. Socket rings are 1.5px. Gear slots, the item picture well and the gem well are filled with a soft radial gradient from a lighter center to a darker edge, as a lit recess for the art.
 
 Bars are thin: 4px with a 2px radius for budget meters and roll bars, a 2px line for the progress under the planner and heatmap list, 6px with a 3px radius for the Game data progress bar.
 
@@ -385,7 +385,7 @@ Quiet outlines that only fill when they mean something.
 
 ### Switches and segments
 - **Switch:** a 30px by 17px pill, `ground` track with a `rule-strong` border, 11px `ink-3` knob. On: `gold-dim` track, `gold` border and knob, knob slides 13px. Used in Settings and the Character panel. The Skills tab has a smaller one: 24px by 14px, a `ground` track with a `rule-strong` edge, a 10px knob that slides 10px, and the same `gold-dim` track, `gold` edge and `gold` knob when on. The gear panel has a smaller form still on each flask and charm slot that holds an item, since a charm cell is barely 32px across: an 18px by 10px track with a 6px knob that slides 8px, a `rule-strong` edge (`ink-3` on hover) and a 1px `ground` ring around it so it reads over any art in either theme, the same `gold-dim` track, `gold` edge and `gold` knob when on, in a button in the slot's bottom right corner, over the item, 22px by 14px but never more than 70% of the cell's width and 44% of its height (so that the middle of a charm cell, however small its panel makes it, still opens the charm). On means Path of Building counts the item; off, the item shows as one that counts for nothing (dashed, art grayed), as a charm left out does. Its 22px by 14px target is under the 24px rule, which a 32px cell cannot meet, so it is the quick toggle and state marker, and the item card carries the full-size equivalent: under the item's name, its state in a plain `ink-2` line ("Does nothing: it's switched off, …", "Switched on: Path of Building counts it.", or, for a switched-on charm Path of Building still leaves out, "Switched on, but it does nothing: …", which the corner switch's title and accessible name say too) with a 26px bordered button beside it reading "Switch on" or "Switch off" (`rule-strong` border, `ink-2` text at weight 600; hover `panel-2` and `ink`). The knob steps to `ink-2` on hover. The gear frame on the Build tab carries the same switches.
-- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the color it allocates in (gold, `set1`, `set2`, `set3`) instead of `panel-3`.
+- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the color it allocates in (gold, `set1`, `set2`, `set3`, the weapon sets at 14% so their text keeps 4.5:1) instead of `panel-3`.
 
 ### Chips
 - **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-color filter carries an 8px dot in its gem color. A filter that leaves out part of a list without saying so elsewhere says on itself, while on, how many it leaves: after a `rule-strong` divider, in `ink-2` at weight 400 with tabular figures ("Only what I can use now | 7 of 91" in Add skill). A filter of another kind than the chips before it is set apart by the thin `rule-strong` separator (`.sep`) the gem picker puts before Uncut gem level and the support picker before Allow Lineage; where the row wraps, a separator left at the end of a line is hidden, so each line starts and ends on a control. A row of chips under another that filters the same list by something else starts with a small-capitals label (`.label`), so the two rows don't read as one control: "Role" before the role chips in Add skill's gem list ("Sections" in the suggestions, held back for now). Where that row wraps, its chips wrap on their own, so a second line starts under the first chip and the label stands alone at the left. Under the chips, a line at 11px in `ink-2` says what the role under the pointer or the keyboard is for (else the chosen one); with none of those, it says how to fill it in `ink-3` ("Point at a role, or Tab to it, to see what it's for"), so the space reads as meant and the list never jumps. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control. A count beside a filter of how many it hides ("14 hidden" after Uncut gem level) is a quiet link that widens that filter back: `ink-3` text at weight 400, underlined in `rule-strong`, turning `ink` on hover. Where other controls share the row (the support picker's Allow Lineage and Rank by), the filter comes last of them, so its count still sits right after it and the row holds still when the count goes.
@@ -433,7 +433,7 @@ One line of the stat index: value (right-aligned, weight 600), text, a count in 
 A dark recess in the game's own layout: 1px `rule-strong` border, 5px radius, a radial gradient fill from `panel-2` at the center to `ground`, the item's picture inset with an art shadow. It follows the theme: a dark recess in the dark theme, a light one in the light theme, like the item card's picture well. Hover: `ink-3` border. Selected: `ink-2` border with an inner `ink-3` line. Traced: `amber` border and an amber-washed fill. Blocked: dashed border, grayed art. The third ring slot, which a passive opens (the Ritualist's Unfurled Finger), shows only while that passive is allocated (or while it holds a ring), above the left ring, across the helmet from the amulet; the left ring stays where it always is, so two gear frames side by side (Compare builds) keep their rings level; a ring left in it without the passive shows with a dashed border and grayed art at 0.45, since it counts for nothing, and its hover card and item card say so in a plain `ink-2` line under the header, with no share of any total on its lines. The charm slots are the game's charm strip: 60px squares three across between the flasks, 12px apart across and 8px between the rows, the first row level with the flasks' tops. A second row of three, level with the flasks' bottoms, shows while the gear and passives give more than three charm slots (the game's 3 by 2 strip), or while one of its slots holds a charm, and comes and goes as a whole; the first row never moves, so two gear frames side by side keep their charms level. An empty charm slot shows a cell of the game's charm strip (a plain dark textured cell), and an empty charm slot past the ones the gear gives, which the game locks, shows the game's blocker (an ornate grille) over that cell, both blended as the other empty-slot pictures are; the locked slot says why in its title ("Locked: your belt gives only 2 charm slots (its "Has 2 Charm Slots" line).") and in a plain `ink-2` line under the slot's name in the base list when it is picked. A flask switched off, and a charm Path of Building doesn't count, show as the third ring does, dashed with its art grayed at 0.45, and say why in the title, hover card and item card ("Does nothing: …"). Each flask and charm slot holding an item carries its switch (see Switches). Path of Building counts the first switched-on charms in slot order, as many as the charm slots and at most three, none in Charm 4 to 6: so which charm counts follows that, not the slot's place (a charm in Charm 2 behind an empty Charm 1 counts with one charm slot). An empty slot shows the game's own empty-slot picture for it (helmet, body, gloves, boots, belt, amulet, ring, weapon, life and mana flask, charm cell and locked charm cell, cut from the game's inventory panel), faint: blended in `screen` at 0.5 in the dark theme and `multiply` at 0.4 in the light one, so it reads as a shape in the recess, not as gear. An unmet requirement is an 8px `rose` dot at the top right. An item with no picture shows its name in serif italic 11px in its rarity color. Sockets are 28px circles over the art with a 1.5px ring.
 
 ### Budget meter (signature)
-Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set1`, `set2`, `set3`). A preview adds an `amber` ghost segment and an amber `+n`; a removal shows a `rose` segment; over budget turns the figure and the ghost `rose`.
+Used over max in sans 600, over a 4px bar: `panel-3` track, `gold` fill (or `set1`, `set2`, `set3`). A preview adds an `amber` ghost segment and an amber `+n`; a removal shows the points it frees as an empty `rose` outline; over budget turns the figure `rose`. While a meter is over budget, before or after the click, the bar stands for all that is spent (or freed): the meter's own color for what is spent within the budget, `amber` for previewed points that still fit, a 1px gap, then the overflow striped `rose`, and a removal's freed points outlined after it.
 
 ### Tree controls
 Controls that sit on the sky use `float-bg` and the 8px radius, 14px in from the stage's corners. The search box at the top left (340px by 38px) has a `rule-strong` border and the float shadow. The allocation mode switch at the bottom left and the zoom buttons at the bottom right have a `rule` border and no shadow.
@@ -469,6 +469,7 @@ These are for new work. Existing screens that do otherwise are listed under Know
 - **Don't** write a literal color for a surface, text or border; a literal dark value will not follow the light theme. (The tree's canvas, the black shadow under art and the dialog backdrop are literal by design; the gear frame's socket colors are listed under Known departures.)
 - **Don't** add new radii, fully rounded chips, colored left stripes or font sizes outside the tokens for ordinary controls and cards.
 - **Don't** put a `.label` above a serif title as an ornament; it heads a region or a column.
+- **Don't** use stripes as decoration: a striped fill means over budget, and nothing else.
 - **Don't** use text characters as icons; icons are Lucide line icons or the app's own SVG glyphs.
 
 ## Known departures
