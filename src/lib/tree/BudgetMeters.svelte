@@ -21,7 +21,7 @@
       </span>
     </div>
     <div class="bar" aria-hidden="true">
-      <i class="fill" style:transform="scaleX({Math.min(used, after, max) / of})"></i>
+      <i class="fill" style:transform="scaleX({Math.min(used, after, max) / of})" style:--keep="{after > max ? (max / after) * 100 : 100}%"></i>
       {#if delta > 0}<i class="ghost add" style:left="{(Math.min(used, max) / of) * 100}%" style:width="{(Math.max(0, Math.min(after, max) - used) / of) * 100}%"></i>{/if}
       {#if delta < 0}<i class="ghost rm" style:left="{(Math.min(after, max) / of) * 100}%" style:width="{(Math.min(-delta, max) / of) * 100}%"></i>{/if}
     </div>
@@ -56,18 +56,24 @@
   .meter.over .val, .meter.over .plus { color: var(--rose); }
   .bar { position: relative; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--panel-3); overflow: hidden; }
   .bar i { position: absolute; top: 0; bottom: 0; display: block; }
-  .fill { left: 0; width: 100%; transform-origin: left; background: var(--gold); transition: transform 200ms var(--ease-out); }
+  .fill { --c: var(--gold); left: 0; width: 100%; transform-origin: left; background: var(--c); transition: transform 200ms var(--ease-out); }
   .ghost.add { background: var(--amber); }
-  /* Points a removal frees, and a meter over budget, are striped as well as rose: set I's red
-     fill is next to rose. */
+  /* Points a removal frees, and the part of a meter over budget, are striped as well as rose:
+     set I's red fill is next to rose. */
   .ghost.rm { background: repeating-linear-gradient(-45deg, var(--rose) 0 2px, transparent 2px 4px); box-shadow: inset 1px 0 var(--panel-3); }
-  .meter.over .fill { background: repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px); }
   .meter.over .ghost.add { background: var(--rose); }
   /* Wide enough for "Set III" beside "24 / 24". */
   .meter.ws { width: 84px; }
-  .meter.s1 .fill { background: var(--set1); }
-  .meter.s2 .fill { background: var(--set2); }
-  .meter.s3 .fill { background: var(--set3); }
+  .meter.s1 .fill { --c: var(--set1); }
+  .meter.s2 .fill { --c: var(--set2); }
+  .meter.s3 .fill { --c: var(--set3); }
+  /* Over budget, the bar stands for what is spent: the meter's own color up to the budget, the
+     rest striped rose, with a 1px gap between. */
+  .meter.over .fill {
+    background:
+      linear-gradient(90deg, var(--c) 0 calc(var(--keep) - 1px), transparent 0),
+      repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px) calc(var(--keep)) 0 / 100% 100% no-repeat;
+  }
   .meter.s1 .label { color: var(--set1); }
   .meter.s2 .label { color: var(--set2); }
   .meter.s3 .label { color: var(--set3); }
