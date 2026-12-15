@@ -63,6 +63,7 @@ fn defence_breakdowns_list_the_gear_and_add_up() {
     }
     let engine = Engine::start(&up).expect("PoB starts");
     let mut checked = vec![];
+    let (mut converted, mut after) = (false, false);
     for (name, xml) in builds() {
         let r = engine.calculate(&xml).unwrap();
         for stat in ["Armour", "Evasion", "EnergyShield"] {
@@ -80,14 +81,19 @@ fn defence_breakdowns_list_the_gear_and_add_up() {
                 });
                 assert!(listed, "{name} {stat}: the {slot}'s own {own} is listed as a base line: {list:#?}");
             }
+            converted |= list.iter().any(|e| e["source"].as_str().is_some_and(|s| s.starts_with("Conversion:")));
+            after |= list.iter().any(|e| e["type"] == "TOTAL");
             let out = accounted(&list);
             assert!((out - total).abs() <= total * 0.01 + 1.0, "{name} {stat}: the lines come to {out}, PoB says {total}: {list:#?}");
             checked.push(format!("{name} {stat}"));
         }
     }
-    // The fixtures have gear with each defence, and one with a modifier for one piece only.
+    // The fixtures have gear with each defence, and one with a modifier for one piece only;
+    // test-builds/ has a conversion (the Stormweaver) and defence added after (Discipline).
     if !checked.is_empty() {
         assert!(checked.iter().any(|c| c == "warrior-defences Armour"), "checked: {checked:?}");
+        assert!(converted, "a breakdown with a conversion was checked");
+        assert!(after, "a breakdown with defence added after the multipliers was checked");
     }
     eprintln!("checked {} breakdowns: {checked:?}", checked.len());
 }
