@@ -465,11 +465,15 @@ impl Build {
     }
 
     /// Weapon-set membership only for allocated, eligible passives, each in one set; the set in
-    /// use one the build can use.
+    /// use one the build can use. An ascendancy passive keeps the set it came with: a click never
+    /// puts one in a set (`set_eligible`), but the game does, and Path of Building keeps it there
+    /// and counts it toward that set (the Master at Arms's Weapon Masteries, one a set). Dropped
+    /// here, it moved to the main tree whenever the build was reloaded (#697).
     pub(crate) fn tidy_sets(&mut self, tree: &Tree) {
         let mut seen = BTreeSet::new();
+        let kept = |id: NodeId| Self::set_eligible(tree, id) || tree.node(id).is_some_and(|n| n.ascendancy.is_some());
         for s in &mut self.weapon_set_nodes {
-            s.retain(|id| self.allocated.contains(id) && Self::set_eligible(tree, *id) && !seen.contains(id));
+            s.retain(|id| self.allocated.contains(id) && kept(*id) && !seen.contains(id));
             seen.extend(s.iter().copied());
         }
         self.fit_weapon_set(tree);
