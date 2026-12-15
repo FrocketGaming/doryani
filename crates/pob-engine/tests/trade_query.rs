@@ -227,3 +227,44 @@ fn mod_words_limit_the_mods_weighed() {
         assert_eq!(engine.trade_query(&xml, &req).unwrap(), full, "{slot}: the filter doesn't outlast its search");
     }
 }
+
+/// A mod an item gets only through a special source is weighed, and marked with that source: a
+/// ring gets "+1 to Level of all Spell Skills" only from Breach's genesis tree, gloves get
+/// projectile levels only from an Expedition warping rune. A mod the item rolls is not marked
+/// (spell levels on an amulet, critical hit chance on gloves), and without a level the desecrated
+/// mods and Perfect Essences an item can get still count (a ring's chaos and elemental resistances,
+/// an amulet's percent dexterity), and a stat an essence gives is not marked though a special
+/// source gives it too (#710).
+#[test]
+fn mods_from_a_special_source_are_marked_with_it() {
+    let Some((engine, _, stats)) = start() else { return };
+    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")).unwrap();
+    // The source of the weighed mod whose text has `words`: Some(None) for a mod the item rolls.
+    let source = |reply: &Value, words: &str| -> Option<Option<String>> {
+        reply["weights"].as_array().unwrap().iter().find(|w| w["text"].as_str().unwrap().contains(words) && w["gain"].as_f64().unwrap() > 0.0).map(|w| w["source"].as_str().map(str::to_string))
+    };
+    for level in [json!(null), json!(80)] {
+        let req = |slot: &str| json!({ "slot": slot, "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level });
+        let (amulet, _) = search(&engine, &xml, &stats, req("Amulet"));
+        assert_eq!(source(&amulet, "Level of all Spell Skills"), Some(None), "modLevel {level}: spell levels roll on an amulet");
+        let (ring, _) = search(&engine, &xml, &stats, req("Ring 1"));
+        assert_eq!(source(&ring, "Level of all Spell Skills"), Some(Some("genesis".into())), "modLevel {level}: a ring gets spell levels from the genesis tree");
+    }
+    let bow = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/ranger-bow.xml")).unwrap();
+    for level in [json!(null), json!(80)] {
+        let (gloves, _) = search(&engine, &bow, &stats, json!({ "slot": "Gloves", "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level }));
+        assert_eq!(source(&gloves, "Level of all Projectile Skills"), Some(Some("rune".into())), "modLevel {level}: gloves get projectile levels from a warping rune");
+        assert_eq!(source(&gloves, "increased Critical Hit Chance"), Some(None), "modLevel {level}: gloves roll critical hit chance");
+    }
+    let balanced = json!([{ "stat": "FullDPS", "weightMult": 1.0 }, { "stat": "TotalEHP", "weightMult": 0.5 }]);
+    let (ring, _) = search(&engine, &xml, &stats, json!({ "slot": "Ring 1", "statWeights": balanced }));
+    assert_eq!(source(&ring, "and Chaos Resistances"), Some(None), "a ring's desecrated resistances count");
+    // And its Perfect Essences, which PoB adds by hand.
+    let (amulet, _) = search(&engine, &bow, &stats, json!({ "slot": "Amulet", "statWeights": balanced }));
+    assert_eq!(source(&amulet, "% increased Dexterity"), Some(None), "an amulet's Perfect Essence of dexterity counts");
+    // A stat an essence gives is the item's own, though a warping rune gives it too: Perfect Essence
+    // of Seeking puts reduced Critical Damage Bonus on body armour, as the soul rune does.
+    let (chest, _) = search(&engine, &bow, &stats, json!({ "slot": "Body Armour", "statWeights": balanced }));
+    let crit = chest["weights"].as_array().unwrap().iter().find(|w| w["id"] == "explicit.stat_3855016469").expect("body armour weighs reduced Critical Damage Bonus");
+    assert!(crit["source"].is_null(), "an essence gives body armour reduced Critical Damage Bonus: {crit}");
+}

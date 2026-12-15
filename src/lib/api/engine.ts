@@ -244,6 +244,8 @@ export interface TradeWeight {
   gain: number;
   /** Whether it fitted into the search (the trade site limits how many a search holds). */
   used: boolean;
+  /** Where an item gets this mod, when not by a regular roll: Breach's genesis tree or an Expedition warping rune. */
+  source?: "genesis" | "rune";
 }
 export interface TradeQuery {
   /** The search, as the JSON text the trade site takes. */
