@@ -25,6 +25,7 @@ fn kind_of(t: &str) -> Option<Kind> {
         "BASE" => Some(Kind::Base),
         "INC" => Some(Kind::Inc),
         "MORE" => Some(Kind::More),
+        "TOTAL" => Some(Kind::Flat),
         _ => None,
     }
 }
@@ -51,8 +52,19 @@ pub fn source(raw: &str, build: &Build, tree: &Tree, gems: &Gems) -> StatSource 
         "Skill" => plain(gems.gem(rest).map_or_else(|| rest.trim_end_matches("Player").to_owned(), |g| g.name.clone())),
         "Quest" => plain(format!("{rest} (quest)").trim().to_owned()),
         "Base" => plain("Base value".into()),
+        // A share of another pool's base moved into this defence, or out of it (#648).
+        "Conversion" => plain(format!("Converted from {}", pool_name(rest))),
+        "ConversionTo" => plain(format!("Converted to {}", pool_name(rest))),
         "Strength" | "Dexterity" | "Intelligence" => plain(format!("{kind} bonus")),
         _ => plain(raw.to_owned()),
+    }
+}
+
+/// A pool's name as the panel shows it ("EnergyShield" is "Energy Shield").
+fn pool_name(stat: &str) -> &str {
+    match stat {
+        "EnergyShield" => "Energy Shield",
+        other => other,
     }
 }
 
@@ -62,7 +74,8 @@ fn parts(list: Option<&Value>, build: &Build, tree: &Tree, gems: &Gems) -> Vec<C
         .flatten()
         .filter_map(|e| {
             let kind = kind_of(e["type"].as_str()?)?;
-            Some(Contribution { kind, value: e["value"].as_f64()?, source: source(e["source"].as_str().unwrap_or(""), build, tree, gems) })
+            let only = e["only"].as_str().map(|s| source(s, build, tree, gems));
+            Some(Contribution { kind, value: e["value"].as_f64()?, source: source(e["source"].as_str().unwrap_or(""), build, tree, gems), only })
         })
         .collect()
 }
@@ -75,14 +88,16 @@ pub fn calc_output(result: &Value, build: &Build, tree: &Tree, gems: &Gems, unme
     for &stat in STATS {
         let Some(value) = out[stat].as_f64() else { continue };
         let p = parts(result["sources"]["player"].get(stat), build, tree, gems);
-        let sum = |k: Kind| p.iter().filter(|c| c.kind == k).map(|c| c.value).sum::<f64>();
-        let more = p.iter().filter(|c| c.kind == Kind::More).fold(1.0, |m, c| m * (1.0 + c.value / 100.0));
+        // A modifier for one armour piece only is listed, but is not part of the shared multiplier.
+        let shared = || p.iter().filter(|c| c.only.is_none() || c.kind == Kind::Base);
+        let sum = |k: Kind| shared().filter(|c| c.kind == k).map(|c| c.value).sum::<f64>();
+        let more = shared().filter(|c| c.kind == Kind::More).fold(1.0, |m, c| m * (1.0 + c.value / 100.0));
         let (cap, uncapped) = if stat.ends_with("Resist") {
             (result["caps"][stat].as_f64(), out[format!("{stat}Total")].as_f64())
         } else {
             (None, None)
         };
-        calc.stats.insert(stat.to_owned(), Computed { value, base: sum(Kind::Base), inc: sum(Kind::Inc), more, cap, uncapped, parts: p });
+        calc.stats.insert(stat.to_owned(), Computed { value, base: sum(Kind::Base), inc: sum(Kind::Inc), more, flat: sum(Kind::Flat), cap, uncapped, parts: p });
     }
     calc
 }

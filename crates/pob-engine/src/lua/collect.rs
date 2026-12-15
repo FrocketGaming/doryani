@@ -49,12 +49,16 @@ local function costed()
       itemSet.useSecondWeaponSet = second
       itemSet.weaponSet = active
     end
+    -- A group switched off is costed as it would be switched on, for that calculation only: its
+    -- row shows the same cost either way (#111), not Doryani's rougher estimate.
     for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
-      if g.enabled and g.gemList and #g.gemList > 0 then
-        local was = g.mainActiveSkill
+      if g.gemList and #g.gemList > 0 then
+        local was, wasOn = g.mainActiveSkill, g.enabled
         g.mainActiveSkill = 1
+        g.enabled = true
         local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
         g.mainActiveSkill = was
+        g.enabled = wasOn
         if ok and type(o) == "table" then
           -- A skill with no cost per use but one while it is used (channeled skills): mana a second.
           -- PoB also works out a per-second figure for skills that cost per use; that isn't this.
@@ -83,22 +87,58 @@ return function(part)
     skill = ms.activeEffect.grantedEffect.name
   end
   -- Where PoB's numbers come from: every modifier on the key stats, with its source.
-  local function tab(db, cfg, stats)
+  -- A defence also takes the modifiers PoB sums into it under shared names (CalcDefence's
+  -- resourceList: "increased Armour and Evasion", "increased Defences").
+  local SHARED = {
+    Armour = { "Armour", "ArmourAndEvasion", "Defences" },
+    Evasion = { "Evasion", "ArmourAndEvasion", "Defences" },
+    EnergyShield = { "EnergyShield", "Defences" },
+  }
+  -- A class's version of a passive (the Warrior's Sturdy Metal in place of the base passive) is
+  -- PoB's source under the version's own id, which is no passive of the tree: its modifiers are
+  -- put on the passive it stands in for, so they are named and traced like any other.
+  local optionOf = {}
+  local treeNodes = build.spec and build.spec.tree and build.spec.tree.nodes or {}
+  for id, node in pairs(treeNodes) do
+    if type(node.options) == "table" then
+      for _, o in pairs(node.options) do
+        if type(o) == "table" and o.id and not treeNodes[o.id] then optionOf[o.id] = id end
+      end
+    end
+  end
+  local function sourceOf(mod)
+    local s = tostring(mod.source or "")
+    local n = tonumber(s:match("^Tree:(%d+)$"))
+    if n and optionOf[n] then return "Tree:" .. tostring(optionOf[n]) end
+    return s
+  end
+  local function tab(db, cfg, stats, shared)
     local r = {}
     for _, stat in ipairs(stats) do
       local list = {}
+      local names = shared and SHARED[stat] or { stat }
       for _, t in ipairs({ "BASE", "INC", "MORE", "OVERRIDE" }) do
         -- PoB's mod database keeps no set order, so each kind is sorted: the same build then
         -- lists its modifiers the same way every run (#645).
         local kind = {}
-        for _, e in ipairs(db:Tabulate(t, cfg, stat) or {}) do
-          kind[#kind + 1] = { type = t, value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+        for _, e in ipairs(db:Tabulate(t, cfg, unpack(names)) or {}) do
+          kind[#kind + 1] = { type = t, value = e.value, source = sourceOf(e.mod), name = e.mod.name }
         end
         table.sort(kind, function(a, b)
           if a.source ~= b.source then return a.source < b.source end
           if a.name ~= b.name then return a.name < b.name end
           return tostring(a.value) < tostring(b.value)
         end)
+        for _, e in ipairs(kind) do list[#list + 1] = e end
+      end
+      -- A defence's "<stat>Total" modifiers (Discipline's Energy Shield) are added after the
+      -- multipliers (CalcDefence's modsTotal): listed as TOTAL, so nothing multiplies them.
+      if shared and SHARED[stat] then
+        local kind = {}
+        for _, e in ipairs(db:Tabulate("BASE", cfg, stat .. "Total") or {}) do
+          kind[#kind + 1] = { type = "TOTAL", value = e.value, source = sourceOf(e.mod), name = e.mod.name }
+        end
+        table.sort(kind, function(a, b) return a.source < b.source end)
         for _, e in ipairs(kind) do list[#list + 1] = e end
       end
       if #list > 0 then r[stat] = list end
@@ -108,7 +148,71 @@ return function(part)
   local sources = {}
   if env and env.player then
     sources.player = tab(env.player.modDB, nil, { "Life", "Mana", "EnergyShield", "Armour", "Evasion", "Spirit",
-      "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int", "Defences", "ArmourAndEvasion" })
+      "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int", "Defences", "ArmourAndEvasion" }, true)
+    -- Each armour piece's own Armour, Evasion and Energy Shield: PoB works these out per slot
+    -- (CalcDefence, "<stat>On<slot>", after the item's local modifiers) rather than as modifiers,
+    -- so without them the breakdown's base lines leave the gear out (#648).
+    -- Modifiers that count for one piece only (passives such as "increased Armour from your
+    -- Body Armour") come after it, with `only` naming the piece: they are not part of the
+    -- multiplier the other pieces get.
+    local function key(e) return e.type .. "|" .. e.source .. "|" .. e.name .. "|" .. tostring(e.value) end
+    for _, slot in ipairs({ "Helmet", "Gloves", "Boots", "Body Armour", "Weapon 2", "Weapon 3" }) do
+      local item = env.player.itemList[slot]
+      for _, stat in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+        local v = item and out[stat .. "On" .. slot]
+        if v and v > 0 then
+          local list = sources.player[stat] or {}
+          local piece = "Item:" .. tostring(item.id) .. ":" .. tostring(item.name or "")
+          local global = {}
+          for _, e in ipairs(list) do
+            if not e.only then global[key(e)] = true end
+          end
+          table.insert(list, 1, { type = "BASE", value = v, source = piece, name = stat })
+          for _, e in ipairs((tab(env.player.modDB, { slotName = slot }, { stat }, true))[stat] or {}) do
+            if e.type ~= "BASE" and not global[key(e)] then
+              e.only = piece
+              list[#list + 1] = e
+            end
+          end
+          sources.player[stat] = list
+        end
+      end
+    end
+    -- Conversions into a defence ("5% of Maximum Life Converted to Energy Shield"): CalcDefence
+    -- moves that share of the source's base over before the multipliers, so it is a base line of
+    -- the defence it goes to, and, from another defence, a minus line of the one it leaves.
+    local db = env.player.modDB
+    local POOLS = {
+      Life = { "Life" }, Mana = { "Mana" }, Armour = SHARED.Armour, Evasion = SHARED.Evasion, EnergyShield = SHARED.EnergyShield,
+    }
+    for _, from in ipairs({ "Life", "Mana", "Armour", "Evasion", "EnergyShield" }) do
+      local defence = SHARED[from] ~= nil
+      local base = db:Sum("BASE", nil, unpack(POOLS[from]))
+      if defence then
+        for _, slot in ipairs({ "Helmet", "Gloves", "Boots", "Body Armour", "Weapon 2", "Weapon 3" }) do
+          base = base + (out[from .. "On" .. slot] or 0)
+        end
+      end
+      for _, to in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+        if to ~= from and base > 0 then
+          local rate = (db:Flag(nil, from .. "CannotBeConverted") and 0 or math.min(db:Sum("BASE", nil, from .. "ConvertTo" .. to), 100))
+            + db:Sum("BASE", nil, from .. "GainAs" .. to)
+          if rate > 0 then
+            local moved = base * rate / 100
+            if not defence then moved = math.floor(moved + 0.5) end
+            local into = sources.player[to] or {}
+            table.insert(into, 1, { type = "BASE", value = moved, source = "Conversion:" .. from, name = to })
+            sources.player[to] = into
+            local gain = db:Sum("BASE", nil, from .. "GainAs" .. to)
+            if defence and rate > gain then
+              local left = sources.player[from] or {}
+              table.insert(left, 1, { type = "BASE", value = -base * (rate - gain) / 100, source = "ConversionTo:" .. to, name = from })
+              sources.player[from] = left
+            end
+          end
+        end
+      end
+    end
     sources.bodyArmourSlot = tab(env.player.modDB, { slotName = "Body Armour" }, { "Armour", "Evasion", "EnergyShield", "Defences", "ArmourAndEvasion" })
     if ms and ms.skillModList then
       sources.skill = tab(ms.skillModList, ms.skillCfg, { "Damage", "ColdDamage", "FireDamage", "LightningDamage",
