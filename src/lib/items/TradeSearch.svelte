@@ -215,6 +215,9 @@
     return k === "explicit" || k === id ? "" : k;
   };
   const used = $derived((result?.weights ?? []).filter((w) => w.used));
+  // The searched mods that come only from a special source, and which sources, for the note (#715).
+  const rare = $derived(used.filter((w) => w.source));
+  const rareKinds = $derived([...new Set(rare.map((w) => (w.source === "genesis" ? "Breach's genesis tree" : "Expedition warping runes")))].join(", "));
   const left = $derived((result?.weights.length ?? 0) - used.length);
   const top = $derived(Math.max(0, ...used.map((w) => w.gain)));
   const shown = $derived(showAll ? used : used.slice(0, 12));
@@ -346,6 +349,8 @@
           The search covers {used.length} mod{used.length === 1 ? "" : "s"}. An item's score is each mod's roll times its weight, added up{#if result.minWeight !== null && result.minWeight > 0 && worn};
             items scoring at least {Math.round(result.minWeight)} are listed, half of what {worn} scores{/if}.
           {#if left > 0}{left} more mod{left === 1 ? " adds" : "s add"} a little but didn't fit: the trade site limits how much a search can hold.{/if}
+          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from a rare craft ({rareKinds}), so few items carry {rare.length === 1 ? "it" : "them"}: tick <b>Leave out rare-source mods</b> to search without {rare.length === 1 ? "it" : "them"}.
+          {:else if plain && !jewel}Mods that come only from a rare craft (Breach's genesis tree, Expedition warping runes) are left out.{/if}
         </p>
         <table class:stale={busy}>
           <thead>
