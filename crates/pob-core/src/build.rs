@@ -665,12 +665,14 @@ impl Build {
     }
 
     /// Search from the passives a `set` path may start at (stops at `stop`) for the cheapest
-    /// path to each passive (`PathCost`): fewest new passives, then fewest weapon-set passives
-    /// moved to the main tree, then the one worth most. A weapon-set passive a main-tree path runs
-    /// through is already paid for, so it adds no passive: Path of Building paths from the nearest
-    /// passive taken, of any set, and moves that set's branch to the main tree (upstream
-    /// PassiveSpec:GetEffectiveAllocationPath), so a branch is walked rather than a fresh route of
-    /// new passives as many steps long taken beside it (#554).
+    /// path to each passive (`PathCost`): fewest points, then fewest weapon-set passives moved
+    /// to the main tree, then the one worth most. Path of Building paths from the nearest passive
+    /// taken, of any set, and moves that set's branch to the main tree (upstream
+    /// PassiveSpec:GetEffectiveAllocationPath), so a branch already paid for is walked rather than a
+    /// fresh route of new passives as many steps long beside it (#554). Moving a set passive is
+    /// free while its set stays the largest (the sets cost what the largest uses, see
+    /// `points_used`); past that, each one breaks a pair and costs a passive point, which is
+    /// counted, so a branch is not walked where a route of its own is cheaper.
     fn search(&self, tree: &Tree, set: u8, stop: Option<usize>) -> Search {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
@@ -704,6 +706,13 @@ impl Build {
             let st = self.set_of(id);
             set == 0 || st == 0 || st == set
         };
+        // How many passives each set can move to the main tree for free: as many as keep it the
+        // largest set (it stays no smaller than any other).
+        let used = self.weapon_set_used();
+        let free: [u32; WEAPON_SETS] = std::array::from_fn(|s| {
+            let others = (0..WEAPON_SETS).filter(|&o| o != s).map(|o| used[o]).max().unwrap_or(0);
+            used[s].saturating_sub(others)
+        });
         let mut done = vec![false; n];
         while let Some(Reverse((c, i))) = q.pop() {
             if done[i] || c != s.cost[i] {
@@ -720,7 +729,14 @@ impl Build {
                 }
                 // Every step costs something (a new passive, or a set passive moved), so the
                 // cheapest way to a passive is settled before any way on from it.
-                let step = if self.allocated.contains(&tree.at(j).id) { (0, 1, 0) } else { (1, 0, -i64::from(self.step_worth(tree, j))) };
+                let id = tree.at(j).id;
+                let step = if self.allocated.contains(&id) {
+                    // A set passive moved to the main tree (a path through a branch is one set's).
+                    let from = usize::from(self.set_of(id).max(1)) - 1;
+                    (u32::from(c.1 >= free[from]), 1, 0)
+                } else {
+                    (1, 0, -i64::from(self.step_worth(tree, j)))
+                };
                 let to = (c.0 + step.0, c.1 + step.1, c.2 + step.2);
                 if !s.seen[j] || to < s.cost[j] {
                     s.seen[j] = true;
