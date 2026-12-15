@@ -219,12 +219,23 @@
     return { back, deps: deps > 0 ? `, taking out ${deps} ${deps === 1 ? "passive that depends" : "passives that depend"} on it` : "" };
   });
 
+  /** What a click spends, meter by meter, for "Click to allocate": "1 point + 3 Set I points". A
+   *  weapon-set click that pairs with another set's passives spends set points and no passive point. */
+  const spend = $derived.by(() => {
+    if (!p) return "";
+    const d = pointsDelta(p.add, p.remove, p.set ?? 0, p.promote ?? []);
+    const of = (k: number, kind: string) => (k > 0 ? `${k} ${kind}point${k === 1 ? "" : "s"}` : "");
+    return [of(d.main, ""), of(d.asc, "ascendancy "), of(d.set1, "Set I "), of(d.set2, "Set II "), of(d.set3, "Set III ")].filter(Boolean).join("\u2002+\u2002");
+  });
+
   const cost = $derived.by(() => {
     if (!p || !pts) return null;
-    // A choose-one passive's options cost nothing: the passive they hang from is the point (#540).
-    const paid = p.add.filter((i) => !app.byId.get(i)?.choiceOption);
-    const asc = paid.filter((i) => app.byId.get(i)?.ascendancy).length;
-    const main = paid.length - asc;
+    // What the click costs as pob-core's allocation counts it, and as the meters above the tree
+    // preview it (#607): a choose-one passive's options cost nothing (#540), weapon-set passives
+    // pair across the sets, a set passive the path moves to the main tree can cost a passive
+    // point, and a chosen option replaced gives its points back.
+    const d = pointsDelta(p.add, p.remove, p.set ?? 0, p.promote ?? []);
+    const main = d.main, asc = d.asc;
     // A kind is short only where the path adds points of it: Path of Building refuses a change only
     // when it takes a kind past its limit, so an ascendancy passive can be taken on a build already
     // over on passive points, and the other way round.
@@ -539,8 +550,8 @@
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
         <span class="meta">
-          {#if cost.main}{cost.main} point{cost.main === 1 ? "" : "s"}{/if}{#if cost.main && cost.asc}&ensp;+&ensp;{/if}{#if cost.asc}{cost.asc} ascendancy point{cost.asc === 1 ? "" : "s"}{/if}
-          {#if !cost.main && !cost.asc}
+          {spend}
+          {#if !spend}
             <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
             {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
             No points{#if was}, in place of {was}{/if}
