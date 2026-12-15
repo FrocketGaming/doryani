@@ -20,12 +20,12 @@ colors:
   rose-wash: "rgba(240, 105, 124, 0.12)"
   good: "#6fd08c"
   theirs: "#74b9f0"
-  set1: "#b48cf2"
-  set2: "#3fcab4"
+  set1: "#ff4f60"
+  set2: "#33ff77"
   theirs-set1: "#ec8ee0"
   theirs-set2: "#c4d86a"
-  set3: "#7fe07a"
-  theirs-set3: "#9ee6f0"
+  set3: "#40a0ff"
+  theirs-set3: "#b48cf2"
   r-normal: "#cfcfd4"
   r-magic: "#93a8ff"
   r-rare: "#ede08c"
@@ -55,12 +55,12 @@ colors:
   rose-wash-light: "rgba(172, 42, 68, 0.09)"
   good-light: "#1e7539"
   theirs-light: "#2768ad"
-  set1-light: "#7347c0"
-  set2-light: "#127265"
+  set1-light: "#a0001a"
+  set2-light: "#08652b"
   theirs-set1-light: "#a63a95"
   theirs-set2-light: "#61700c"
-  set3-light: "#336e14"
-  theirs-set3-light: "#1b6a86"
+  set3-light: "#14509f"
+  theirs-set3-light: "#7347c0"
   r-normal-light: "#4f5768"
   r-magic-light: "#3550c4"
   r-rare-light: "#7a6500"
@@ -270,7 +270,7 @@ A charcoal night with neutral gray ink, and a small set of accents with stated m
   - The game's "Corrupted" status: the Corrupted line in an item tooltip and the Corrupted chip when on.
 - **Better Green** (`good`): a change for the better to one of your figures: deltas beside figures in the Character panel, compare tables, the item card's edit effect, the passive tooltip's gain list. It appears nowhere else. Its opposite is always rose.
 - **Other Build Blue** (`theirs`): the other build in a comparison (tree compare, Compare builds): their passives, their name, their chips.
-- **Weapon set colors** (`set1` violet, `set2` teal, `set3` lime for the third set a passive gives; `theirs-set1`, `theirs-set2`, `theirs-set3` ice blue for the compared build): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
+- **Weapon set colors** (`set1` red, `set2` green, `set3` light blue for the third set a passive gives: Path of Building's own weapon set colors, so a player reads a set the same in both; set I's red is lifted from PoB's `#dd0022` to keep 4.5:1 on the panels, and the light theme darkens all three; `theirs-set1` pink, `theirs-set2` yellow-green, `theirs-set3` violet for the compared build, kept apart from `theirs` blue): passives allocated to weapon set I, II or III on the tree, their budget meters and the tree's allocation mode switch.
 
 ### Neutral
 - **Sky** (`ground`): the tree's sky and the app background. Also the recessed tone inside panels: inputs, figure tiles, list items, most segmented tracks.
@@ -385,7 +385,7 @@ Quiet outlines that only fill when they mean something.
 
 ### Switches and segments
 - **Switch:** a 30px by 17px pill, `ground` track with a `rule-strong` border, 11px `ink-3` knob. On: `gold-dim` track, `gold` border and knob, knob slides 13px. Used in Settings and the Character panel. The Skills tab has a smaller one: 24px by 14px, a `ground` track with a `rule-strong` edge, a 10px knob that slides 10px, and the same `gold-dim` track, `gold` edge and `gold` knob when on. The gear panel has a smaller form still on each flask and charm slot that holds an item, since a charm cell is barely 32px across: an 18px by 10px track with a 6px knob that slides 8px, a `rule-strong` edge (`ink-3` on hover) and a 1px `ground` ring around it so it reads over any art in either theme, the same `gold-dim` track, `gold` edge and `gold` knob when on, in a button in the slot's bottom right corner, over the item, 22px by 14px but never more than 70% of the cell's width and 44% of its height (so that the middle of a charm cell, however small its panel makes it, still opens the charm). On means Path of Building counts the item; off, the item shows as one that counts for nothing (dashed, art grayed), as a charm left out does. Its 22px by 14px target is under the 24px rule, which a 32px cell cannot meet, so it is the quick toggle and state marker, and the item card carries the full-size equivalent: under the item's name, its state in a plain `ink-2` line ("Does nothing: it's switched off, …", "Switched on: Path of Building counts it.", or, for a switched-on charm Path of Building still leaves out, "Switched on, but it does nothing: …", which the corner switch's title and accessible name say too) with a 26px bordered button beside it reading "Switch on" or "Switch off" (`rule-strong` border, `ink-2` text at weight 600; hover `panel-2` and `ink`). The knob steps to `ink-2` on hover. The gear frame on the Build tab carries the same switches.
-- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the color it allocates in (gold, `set1`, `set2`, `set3`) instead of `panel-3`.
+- **Segmented control:** a track with a 1px border and small padding, holding 24px segments; the chosen segment is `panel-3` with `ink` text. Three forms exist. Settings: `ground` track, `rule-strong` border, 2px padding, 3px segment radius, weight 600 on the chosen segment only. Items tab (compare view and mod picker): the same track with 3px padding and a 2px gap, 5px segment radius, weight 600 on every segment. The tree's allocation mode switch: `panel-2` track, `rule` border, 2px padding, 3px segment radius, 11px text, and the chosen segment is tinted with the color it allocates in (gold, `set1`, `set2`, `set3`, the weapon sets at 14% so their text keeps 4.5:1) instead of `panel-3`.
 
 ### Chips
 - **Filter chip:** 26px tall in the gem picker and 30px in the support picker, 5px radius, `rule-strong` border, transparent, `ink-2` text at 12.5px weight 600. On: `panel-3`, `ink`, `ink-3` border. A gem-color filter carries an 8px dot in its gem color. A filter that leaves out part of a list without saying so elsewhere says on itself, while on, how many it leaves: after a `rule-strong` divider, in `ink-2` at weight 400 with tabular figures ("Only what I can use now | 7 of 91" in Add skill). A filter of another kind than the chips before it is set apart by the thin `rule-strong` separator (`.sep`) the gem picker puts before Uncut gem level and the support picker before Allow Lineage; where the row wraps, a separator left at the end of a line is hidden, so each line starts and ends on a control. A row of chips under another that filters the same list by something else starts with a small-capitals label (`.label`), so the two rows don't read as one control: "Role" before the role chips in Add skill's gem list ("Sections" in the suggestions, held back for now). Where that row wraps, its chips wrap on their own, so a second line starts under the first chip and the label stands alone at the left. Under the chips, a line at 11px in `ink-2` says what the role under the pointer or the keyboard is for (else the chosen one); with none of those, it says how to fill it in `ink-3` ("Point at a role, or Tab to it, to see what it's for"), so the space reads as meant and the list never jumps. The Items tab's item-type chips and the "Defence type" chips under them are the one grid large enough (some 40 chips) to rest on a `rule-mid` edge instead, stepping to `rule-strong` on hover and `ink-3` when on: their `ink-2` label, not the edge, is what marks each as a control. A count beside a filter of how many it hides ("14 hidden" after Uncut gem level) is a quiet link that widens that filter back: `ink-3` text at weight 400, underlined in `rule-strong`, turning `ink` on hover. Where other controls share the row (the support picker's Allow Lineage and Rank by), the filter comes last of them, so its count still sits right after it and the row holds still when the count goes.

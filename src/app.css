@@ -22,12 +22,15 @@
   --rose: #f0697c;          /* over budget / removal */
   --rose-wash: rgba(240, 105, 124, 0.12);
   --theirs: #74b9f0;        /* the other build in a comparison (tree compare, Compare builds) */
-  --set1: #b48cf2;          /* weapon set I passives */
-  --set2: #3fcab4;          /* weapon set II passives */
-  --set3: #7fe07a;          /* weapon set III passives (the Master at Arms's Manifold Master) */
+  /* Weapon sets in Path of Building's colors (its colorCodes.WEAPONSET1-3: red, green, light
+     blue), so a player reads them the same in both; set I's red is lifted from PoB's #dd0022,
+     which is under 4.5:1 on the panels and on the allocation switch's tint. */
+  --set1: #ff4f60;          /* weapon set I passives */
+  --set2: #33ff77;          /* weapon set II passives */
+  --set3: #40a0ff;          /* weapon set III passives (the Master at Arms's Manifold Master) */
   --theirs-set1: #ec8ee0;   /* the compared build's weapon set I passives */
   --theirs-set2: #c4d86a;   /* the compared build's weapon set II passives */
-  --theirs-set3: #9ee6f0;   /* the compared build's weapon set III passives */
+  --theirs-set3: #b48cf2;   /* the compared build's weapon set III passives (violet: set III's blue is near --theirs) */
   --good: #6fd08c;          /* a change for the better (comparisons); worse is --rose */
 
   /* Item rarity: game semantics, used only on item names and the rarity chip. */
@@ -70,12 +73,12 @@
   --rose: #ac2a44;
   --rose-wash: rgba(172, 42, 68, 0.09);
   --theirs: #2768ad;
-  --set1: #7347c0;
-  --set2: #127265;
-  --set3: #336e14;
+  --set1: #a0001a;
+  --set2: #08652b;
+  --set3: #14509f;
   --theirs-set1: #a63a95;
   --theirs-set2: #61700c;
-  --theirs-set3: #1b6a86;
+  --theirs-set3: #7347c0;
   --good: #1e7539;
 
   --r-normal: #4f5768;

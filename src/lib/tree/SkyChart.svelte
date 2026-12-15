@@ -86,7 +86,7 @@
   const C = {
     ink: "#ececee", ink2: "#b9b9c0", ink3: "#93939c", rule: "#232327",
     gold: "#d9b45a", amber: "#ef7d43", rose: "#f0697c", theirs: "#74b9f0",
-    set1: "#b48cf2", set2: "#3fcab4", set3: "#7fe07a", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#9ee6f0",
+    set1: "#ff4f60", set2: "#33ff77", set3: "#40a0ff", theirsSet1: "#ec8ee0", theirsSet2: "#c4d86a", theirsSet3: "#b48cf2",
   };
   /** How strongly a set III passive is drawn while set III is kept with no passive giving it: as
    *  faint as the gear panel's items that count for nothing. */
@@ -766,7 +766,7 @@
           ctx.arc(x, y, r, 0, Math.PI * 2);
           ctx.fill();
           // Among colored stars, a color alone doesn't pick out the compared build's passives or
-          // a weapon set's (blue among the cold stars, violet among the chaos ones): they also
+          // a weapon set's (red among the fire stars, blue among the cold ones): they also
           // wear a ring in that color, as their frames do zoomed in.
           if (!traced && (onlyTheirs || (on && mySet.get(n.id)))) {
             ctx.strokeStyle = fill;
@@ -1578,9 +1578,10 @@
   .mode.idle:not(:focus-visible) { outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
   .kept-note { max-width: 280px; margin: 0 4px 0 2px; }
   .mode.on.m0 { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
-  .mode.on.m1 { background: color-mix(in srgb, var(--set1) 20%, transparent); color: var(--set1); }
-  .mode.on.m2 { background: color-mix(in srgb, var(--set2) 20%, transparent); color: var(--set2); }
-  .mode.on.m3 { background: color-mix(in srgb, var(--set3) 20%, transparent); color: var(--set3); }
+  /* 14%, not 20%: the weapon sets' red keeps 4.5:1 on its own tint only that faint. */
+  .mode.on.m1 { background: color-mix(in srgb, var(--set1) 14%, transparent); color: var(--set1); }
+  .mode.on.m2 { background: color-mix(in srgb, var(--set2) 14%, transparent); color: var(--set2); }
+  .mode.on.m3 { background: color-mix(in srgb, var(--set3) 14%, transparent); color: var(--set3); }
 
   .zoom {
     position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px;
