@@ -703,3 +703,42 @@ fn a_main_tree_path_walks_a_weapon_set_branch_already_paid_for() {
     }
     assert!(checked > 0, "a passive next to the branch's end was checked");
 }
+
+/// Walking a branch is free only while its set stays the largest: with a bigger set II, moving
+/// set I's passives to the main tree breaks pairs and costs a passive point each. The path to a
+/// passive next to set I's branch costs what the click really spends, each move counted, and
+/// walks the branch no further than a route of its own would cost (#554).
+#[test]
+fn a_main_tree_path_counts_the_points_a_branch_move_costs() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100;
+    let (x, branch, _) = notables_in(&t, &b, 1).into_iter().find(|(_, p, _)| p.len() >= 6).expect("a long set I branch");
+    b.toggle_in(&t, x, 1).unwrap();
+    let (z, _, _) = notables_in(&t, &b, 2).into_iter().find(|(_, p, _)| p.len() > branch.len() + 1).expect("a longer set II branch");
+    b.toggle_in(&t, z, 2).unwrap();
+    let [s1, s2, _] = b.weapon_set_used();
+    assert!(s2 > s1, "set II ({s2}) is the larger set, set I has {s1}");
+    let next: Vec<u32> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.edges.iter().any(|e| e.to == x) || t.node(x).unwrap().edges.iter().any(|e| e.to == n.id))
+        .map(|n| n.id)
+        .filter(|id| !b.allocated.contains(id) && t.node(*id).is_some_and(|n| n.ascendancy.is_none()))
+        .collect();
+    let (base, _) = b.points_used(&t);
+    let mut checked = 0;
+    for y in next {
+        let Some((add, promote)) = b.path_in(&t, y, 0) else { continue };
+        let mut after = b.clone();
+        after.toggle_in(&t, y, 0).unwrap();
+        let spent = after.points_used(&t).0 - base;
+        assert_eq!(spent as usize, add.len() + promote.len(), "{y}: each set I passive moved costs a point, as the click spends");
+        // Walking the whole branch costs its passives and one more; a route of its own no more
+        // than the branch is long, so the whole branch is never walked.
+        assert!(promote.len() < branch.len(), "{y} is not reached by moving all of set I: {promote:?}");
+        checked += 1;
+    }
+    assert!(checked > 0, "a passive next to the branch's end was checked");
+}
