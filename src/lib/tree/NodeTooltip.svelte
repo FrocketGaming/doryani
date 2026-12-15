@@ -225,7 +225,7 @@
     if (!p) return "";
     const d = pointsDelta(p.add, p.remove, p.set ?? 0, p.promote ?? []);
     const of = (k: number, kind: string) => (k > 0 ? `${k} ${kind}point${k === 1 ? "" : "s"}` : "");
-    return [of(d.main, ""), of(d.asc, "ascendancy "), of(d.set1, "Set I "), of(d.set2, "Set II "), of(d.set3, "Set III ")].filter(Boolean).join("\u2002+\u2002");
+    return [of(d.main, "passive "), of(d.asc, "ascendancy "), of(d.set1, "Set I "), of(d.set2, "Set II "), of(d.set3, "Set III ")].filter(Boolean).join("\u2002+\u2002");
   });
 
   const cost = $derived.by(() => {
