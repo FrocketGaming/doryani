@@ -421,7 +421,7 @@
   .mod { color: var(--r-magic); }
   .kind {
     margin-left: 4px; padding: 0 5px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
-    font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3);
+    font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); white-space: nowrap;
   }
   .gain { position: relative; width: 190px; }
   .gain i { position: absolute; right: 0; top: 4px; bottom: 4px; background: var(--amber-wash); border-right: 2px solid var(--gold-dim); }
