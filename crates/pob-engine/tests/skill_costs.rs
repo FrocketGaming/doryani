@@ -44,6 +44,21 @@ fn every_skill_costs_what_pob_says_when_it_is_the_main_skill() {
         }
     }
     assert!(checked >= 3, "compared {checked} skills that cost mana");
+
+    // Switched off, a skill is still costed by PoB, as it would be switched on: its cost reads
+    // the same either way (#111), not Doryani's rougher estimate.
+    let mut switched = 0;
+    for (i, g) in groups.iter().enumerate() {
+        if !g.enabled || g.pob.contains_key("slot") || listed[i].unwrap_or(0) == 0 {
+            continue;
+        }
+        s.call("toggle_skill", &json!({ "group": g.id })).unwrap();
+        let off = calculate(&mut s);
+        assert_eq!(off["skills"][i]["manaCost"].as_u64(), listed[i], "group {i} ({}) switched off", g.active.gem);
+        s.call("toggle_skill", &json!({ "group": g.id })).unwrap();
+        switched += 1;
+    }
+    assert!(switched >= 3, "switched off {switched} skills that cost mana");
 }
 
 /// A channeled skill costs mana each second it is used, not per use: that is its cost, from the

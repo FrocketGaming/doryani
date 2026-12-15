@@ -49,12 +49,16 @@ local function costed()
       itemSet.useSecondWeaponSet = second
       itemSet.weaponSet = active
     end
+    -- A group switched off is costed as it would be switched on, for that calculation only: its
+    -- row shows the same cost either way (#111), not Doryani's rougher estimate.
     for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
-      if g.enabled and g.gemList and #g.gemList > 0 then
-        local was = g.mainActiveSkill
+      if g.gemList and #g.gemList > 0 then
+        local was, wasOn = g.mainActiveSkill, g.enabled
         g.mainActiveSkill = 1
+        g.enabled = true
         local ok, o = pcall(calcFunc, { mainSocketGroup = i }, false)
         g.mainActiveSkill = was
+        g.enabled = wasOn
         if ok and type(o) == "table" then
           -- A skill with no cost per use but one while it is used (channeled skills): mana a second.
           -- PoB also works out a per-second figure for skills that cost per use; that isn't this.

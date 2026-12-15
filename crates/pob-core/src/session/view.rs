@@ -233,25 +233,26 @@ impl<'a> Session<'a> {
                 if let Some((_, sets)) = sets_by_group.get(&i).filter(|(skill, _)| *skill == g.active.gem) {
                     v.sets = *sets;
                 }
-                if g.enabled {
-                    // The cost and reservation multipliers of its supports PoB doesn't have yet,
-                    // which PoB's figures leave out.
-                    let (mut mana_mult, mut res_mult) = (1.0_f64, 1.0_f64);
-                    for (s, ok) in g.supports.iter().zip(&v.support_ok) {
-                        let Some(d) = self.gems.gem(&s.gem).filter(|d| !d.calculated && *ok) else { continue };
-                        if let Some(l) = d.levels.get((s.level.max(1) as usize - 1).min(d.levels.len().saturating_sub(1))) {
-                            mana_mult *= 1.0 + l.mana_mult as f64 / 100.0;
-                            res_mult *= 1.0 + l.reservation_mult as f64 / 100.0;
-                        }
+                // The cost and reservation multipliers of its supports PoB doesn't have yet,
+                // which PoB's figures leave out.
+                let (mut mana_mult, mut res_mult) = (1.0_f64, 1.0_f64);
+                for (s, ok) in g.supports.iter().zip(&v.support_ok) {
+                    let Some(d) = self.gems.gem(&s.gem).filter(|d| !d.calculated && *ok) else { continue };
+                    if let Some(l) = d.levels.get((s.level.max(1) as usize - 1).min(d.levels.len().saturating_sub(1))) {
+                        mana_mult *= 1.0 + l.mana_mult as f64 / 100.0;
+                        res_mult *= 1.0 + l.reservation_mult as f64 / 100.0;
                     }
+                }
+                if g.enabled {
                     let pob_spirit = by_group.get(&i).copied().unwrap_or(0);
                     v.spirit = (pob_spirit as f64 * res_mult).round() as u32;
                     add_beyond(v.spirit.saturating_sub(pob_spirit), v.sets);
-                    // Only when PoB costed this very skill at this position.
-                    if let Some((_, mana, per_second)) = mana_by_group.get(&i).filter(|(skill, _, _)| *skill == g.active.gem) {
-                        v.mana_cost = (*mana > 0).then_some(((*mana as f64) * mana_mult).round() as u32);
-                        v.mana_per_second = per_second.map(|p| p * mana_mult);
-                    }
+                }
+                // Only when PoB costed this very skill at this position. A skill switched off is
+                // costed as it would be on, so its cost doesn't change with the switch (#111).
+                if let Some((_, mana, per_second)) = mana_by_group.get(&i).filter(|(skill, _, _)| *skill == g.active.gem) {
+                    v.mana_cost = (*mana > 0).then_some(((*mana as f64) * mana_mult).round() as u32);
+                    v.mana_per_second = per_second.map(|p| p * mana_mult);
                 }
             }
             if let Some(sets) = spirit_sets.as_mut() {
