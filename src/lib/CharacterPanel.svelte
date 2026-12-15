@@ -268,8 +268,8 @@
             class:on={open === k}
             class:neg={isRes(k) && (c?.value ?? 0) < 0}
             class:capped={isRes(k) && c?.cap !== undefined && (c?.value ?? 0) >= c.cap}
-            onclick={() => toggle(k, traceable(c))}
-            onmouseenter={() => app.traceSources(traceable(c))}
+            onclick={() => !app.awaitingEngine && toggle(k, traceable(c))}
+            onmouseenter={() => !app.awaitingEngine && app.traceSources(traceable(c))}
             onmouseleave={() => app.clearTrace()}
             aria-expanded={open === k}
           >
