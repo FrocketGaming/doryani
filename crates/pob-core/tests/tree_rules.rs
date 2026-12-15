@@ -673,3 +673,197 @@ fn a_tie_between_paths_goes_through_the_passives_worth_more() {
     assert_eq!(path[1], 60230, "through Elemental Damage, not the attribute passive");
     assert!(tree.node(path[0]).is_some_and(|n| n.kind != NodeKind::Attribute));
 }
+
+/// A main-tree click on a passive next to a weapon set branch walks the branch, as Path of
+/// Building does (it paths from the nearest passive taken, then moves the branch to the main
+/// tree), rather than take a fresh route of new passives that is just as many steps long: the
+/// branch's passives are already paid for, so the passive costs one point (#554).
+#[test]
+fn a_main_tree_path_walks_a_weapon_set_branch_already_paid_for() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100;
+    let (x, branch, _) = notables_in(&t, &b, 1).into_iter().find(|(_, p, _)| p.len() >= 6).expect("a long set I branch");
+    b.toggle_in(&t, x, 1).unwrap();
+    // Every passive next to the branch's end, as the tree joins them (edges go one way in the data).
+    let next: Vec<u32> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.edges.iter().any(|e| e.to == x) || t.node(x).unwrap().edges.iter().any(|e| e.to == n.id))
+        .map(|n| n.id)
+        .filter(|id| !b.allocated.contains(id) && t.node(*id).is_some_and(|n| n.ascendancy.is_none()))
+        .collect();
+    let mut checked = 0;
+    for y in next {
+        let Some((add, promote)) = b.path_in(&t, y, 0) else { continue };
+        assert_eq!(add, vec![y], "{y} next to the set I branch's end costs one point, not a fresh route of {}", add.len());
+        assert!(promote.contains(&x) && promote.len() == branch.len(), "the branch it walks joins the main tree: {promote:?}");
+        checked += 1;
+    }
+    assert!(checked > 0, "a passive next to the branch's end was checked");
+}
+
+/// Walking a branch is free only while its set stays the largest: with a bigger set II, moving
+/// set I's passives to the main tree breaks pairs and costs a passive point each. The path to a
+/// passive next to set I's branch costs what the click really spends, each move counted, and
+/// walks the branch no further than a route of its own would cost (#554).
+#[test]
+fn a_main_tree_path_counts_the_points_a_branch_move_costs() {
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    b.level = 100;
+    let (x, branch, _) = notables_in(&t, &b, 1).into_iter().find(|(_, p, _)| p.len() >= 6).expect("a long set I branch");
+    b.toggle_in(&t, x, 1).unwrap();
+    let (z, _, _) = notables_in(&t, &b, 2).into_iter().find(|(_, p, _)| p.len() > branch.len() + 1).expect("a longer set II branch");
+    b.toggle_in(&t, z, 2).unwrap();
+    let [s1, s2, _] = b.weapon_set_used();
+    assert!(s2 > s1, "set II ({s2}) is the larger set, set I has {s1}");
+    let next: Vec<u32> = t
+        .data
+        .nodes
+        .iter()
+        .filter(|n| n.edges.iter().any(|e| e.to == x) || t.node(x).unwrap().edges.iter().any(|e| e.to == n.id))
+        .map(|n| n.id)
+        .filter(|id| !b.allocated.contains(id) && t.node(*id).is_some_and(|n| n.ascendancy.is_none()))
+        .collect();
+    let (base, _) = b.points_used(&t);
+    let mut checked = 0;
+    for y in next {
+        let Some((add, promote)) = b.path_in(&t, y, 0) else { continue };
+        let mut after = b.clone();
+        after.toggle_in(&t, y, 0).unwrap();
+        let spent = after.points_used(&t).0 - base;
+        assert_eq!(spent as usize, add.len() + promote.len(), "{y}: each set I passive moved costs a point, as the click spends");
+        // Walking the whole branch costs its passives and one more; a route of its own no more
+        // than the branch is long, so the whole branch is never walked.
+        assert!(promote.len() < branch.len(), "{y} is not reached by moving all of set I: {promote:?}");
+        checked += 1;
+    }
+    assert!(checked > 0, "a passive next to the branch's end was checked");
+}
+
+/// What moving `moved` passives of each weapon set to the main tree costs in passive points: the
+/// sets cost what the largest uses, so the shared points fall by the moves less what the largest
+/// set shrinks by.
+fn move_cost(used: [u32; 3], moved: [u32; 3]) -> u32 {
+    let left: Vec<u32> = (0..3).map(|s| used[s] - moved[s]).collect();
+    moved.iter().sum::<u32>() + left.iter().max().unwrap() - used.iter().max().unwrap()
+}
+
+/// The fewest points that take each main-tree passive, and the fewest passives moved for those
+/// points, worked out apart from the path search: the fewest new passives to it for each count of
+/// passives moved from each set (a search over the passives and those counts), plus what those
+/// moves cost.
+fn cheapest_by_moves(t: &Tree, b: &Build) -> std::collections::HashMap<u32, (u32, u32)> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let used = b.weapon_set_used();
+    let reachable: HashSet<u32> = b.paths_all(t, 0).into_iter().map(|(id, _)| id).collect();
+    let open = |id: u32| t.node(id).is_some_and(|n| n.ascendancy.is_none()) && (reachable.contains(&id) || b.allocated.contains(&id));
+    let mut next: HashMap<u32, Vec<u32>> = HashMap::new();
+    for n in &t.data.nodes {
+        for e in &n.edges {
+            next.entry(n.id).or_default().push(e.to);
+            next.entry(e.to).or_default().push(n.id);
+        }
+    }
+    let mut new: HashMap<(u32, [u32; 3]), u32> = HashMap::new();
+    let mut q = VecDeque::new();
+    for &id in &b.allocated {
+        if b.set_of(id) == 0 && open(id) {
+            new.insert((id, [0; 3]), 0);
+            q.push_back((id, [0; 3]));
+        }
+    }
+    // 0-1 breadth-first: a move costs no new passive, a new passive one.
+    while let Some((i, m)) = q.pop_front() {
+        let d = new[&(i, m)];
+        for &j in next.get(&i).into_iter().flatten() {
+            if !open(j) || (b.allocated.contains(&j) && b.set_of(j) == 0) {
+                continue;
+            }
+            let (to, dj) = if b.allocated.contains(&j) {
+                let s = usize::from(b.set_of(j)) - 1;
+                if m[s] >= used[s] {
+                    continue;
+                }
+                let mut to = m;
+                to[s] += 1;
+                (to, d)
+            } else {
+                (m, d + 1)
+            };
+            if new.get(&(j, to)).is_none_or(|&k| dj < k) {
+                new.insert((j, to), dj);
+                if dj == d { q.push_front((j, to)) } else { q.push_back((j, to)) }
+            }
+        }
+    }
+    let mut best: HashMap<u32, (u32, u32)> = HashMap::new();
+    for ((id, m), d) in new {
+        if !b.allocated.contains(&id) {
+            let c = (d + move_cost(used, m), m.iter().sum::<u32>());
+            best.entry(id).and_modify(|k| *k = (*k).min(c)).or_insert(c);
+        }
+    }
+    best
+}
+
+/// A main-tree click takes the path that costs the fewest points, whatever the weapon sets hold:
+/// one set larger, both even, branches of both sets on the way, and of those paths one that moves
+/// the fewest weapon-set passives. Checked for passives the main tree can reach against a count
+/// made apart from the path search (#554).
+#[test]
+fn a_main_tree_path_costs_the_fewest_points_whatever_the_sets_hold() {
+    let t = tree();
+    let base = {
+        let mut b = Build::new(&t, "Witch").unwrap();
+        b.level = 100;
+        b
+    };
+    // A set path never crosses the other set, so the branches open to each set are looked up once.
+    let one = notables_in(&t, &base, 1);
+    let two = notables_in(&t, &base, 2);
+    // Set I and set II branches of chosen lengths, so the sets come out one larger, or even.
+    let shapes: [(usize, usize); 4] = [(6, 0), (4, 4), (6, 2), (3, 6)];
+    let mut checked = 0;
+    for (a, z) in shapes {
+        let mut b = base.clone();
+        let (x, _, _) = one.iter().find(|(_, p, _)| p.len() >= a).expect("a set I branch").clone();
+        b.toggle_in(&t, x, 1).unwrap();
+        if z > 0 {
+            let Some((y, _, _)) = two.iter().find(|(y, p, _)| p.len() >= z && !b.allocated.contains(y)) else { continue };
+            b.toggle_in(&t, *y, 2).unwrap();
+        }
+        // A second set I branch, so a path can rejoin a branch from another way in.
+        if let Some((w, _, _)) = one.iter().find(|(w, _, _)| !b.allocated.contains(w)) {
+            let _ = b.toggle_in(&t, *w, 1);
+        }
+        let used = b.weapon_set_used();
+        let cheapest = cheapest_by_moves(&t, &b);
+        let (before, _) = b.points_used(&t);
+        // Every fifth passive the main tree can reach, which keeps the test quick.
+        for (n, (id, add)) in b.paths_all(&t, 0).into_iter().enumerate().filter(|(n, _)| n % 5 == 0) {
+            if t.node(id).is_some_and(|n| n.ascendancy.is_some()) {
+                continue;
+            }
+            let (_, promote) = b.path_in(&t, id, 0).unwrap();
+            let mut moved = [0; 3];
+            for p in &promote {
+                moved[usize::from(b.set_of(*p)) - 1] += 1;
+            }
+            let cost = add.len() as u32 + move_cost(used, moved);
+            let moves = promote.len() as u32;
+            assert_eq!(Some(&(cost, moves)), cheapest.get(&id), "{id} with sets {used:?}: (points, moves) of the path {add:?} moving {promote:?}");
+            // Now and then, that the click spends what the count says.
+            if n % 95 == 0 {
+                let mut after = b.clone();
+                if after.toggle_in(&t, id, 0).is_ok() {
+                    assert_eq!(after.points_used(&t).0 - before, cost, "{id}: the click spends what the path costs");
+                }
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked > 2500, "{checked} passives checked");
+}

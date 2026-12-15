@@ -2,7 +2,7 @@
 
 use crate::tree::{NodeId, NodeKind, Tree};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 pub const MAX_PASSIVE_POINTS: u32 = 123; // 99 from levels + 24 from quests
 pub const QUEST_PASSIVE_POINTS: u32 = 24;
@@ -171,19 +171,28 @@ pub struct Conversion {
 /// Spirit from campaign quests (upstream Data/QuestRewards.lua).
 pub const QUEST_SPIRIT: u32 = 30 + 30 + 40;
 
-/// A breadth-first search over the tree from the allocated passives (`Build::search`).
+/// A search over the tree from the allocated passives (`Build::search`).
 struct Search {
-    prev: Vec<Option<usize>>,
+    /// The step before each state on its cheapest way (see `Moved`).
+    prev: HashMap<(usize, Moved), (usize, Moved)>,
+    /// The state each node was first settled in: its cheapest way.
+    best: Vec<Moved>,
     seen: Vec<bool>,
     source: Vec<bool>,
-    /// Nodes in the order they were reached (nearest first).
+    /// Nodes in the order they were settled (cheapest first).
     order: Vec<usize>,
-    /// How many passives away each node is.
-    depth: Vec<u32>,
-    /// What the passives on the way are worth (see `Build::step_worth`): between paths of the
-    /// same length, the one worth most is kept.
-    worth: Vec<u32>,
+    /// What the way to each node costs (see `Build::search`).
+    cost: Vec<PathCost>,
 }
+
+/// What a path costs, compared in order: the new passives it takes (points), then the weapon-set
+/// passives it moves to the main tree, then, for paths equal in both, the one worth most (see
+/// `Build::step_worth`, kept negative so that less is better).
+type PathCost = (u32, u32, i64);
+
+/// How many passives of each weapon set a main-tree path has moved to the main tree so far: what
+/// the next move costs depends on it (see `Build::search`).
+type Moved = [u8; WEAPON_SETS];
 
 /// What would change if the user clicked a node.
 #[derive(Serialize, Clone, Debug, Default)]
@@ -666,28 +675,42 @@ impl Build {
         }
     }
 
-    /// Breadth-first search from the passives a `set` path may start at (stops at `stop`).
-    /// Paths are the shortest; between equally short ones, the one worth most (`step_worth`).
+    /// Search from the passives a `set` path may start at (stops at `stop`) for the cheapest
+    /// path to each passive (`PathCost`): fewest points, then fewest weapon-set passives moved
+    /// to the main tree, then the one worth most. Path of Building paths from the nearest passive
+    /// taken, of any set, and moves that set's branch to the main tree (upstream
+    /// PassiveSpec:GetEffectiveAllocationPath), so a branch already paid for is walked rather than a
+    /// fresh route of new passives as many steps long beside it (#554). Moving a set passive is
+    /// free while its set stays the largest (the sets cost what the largest uses, see
+    /// `points_used`); past that, each one breaks a pair and costs a passive point, which is
+    /// counted, so a branch is not walked where a route of its own is cheaper.
     fn search(&self, tree: &Tree, set: u8, stop: Option<usize>) -> Search {
+        self.search_pruned(tree, set, stop, true)
+    }
+
+    /// `search`, with the pruning of ways that can't end better switched on or off (off only to
+    /// test that pruning changes no answer).
+    fn search_pruned(&self, tree: &Tree, set: u8, stop: Option<usize>, prune: bool) -> Search {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
         let n = tree.data.nodes.len();
-        let mut s = Search { prev: vec![None; n], seen: vec![false; n], source: vec![false; n], order: vec![], depth: vec![0; n], worth: vec![0; n] };
-        let mut q = VecDeque::new();
+        let mut s = Search { prev: HashMap::new(), best: vec![[0; WEAPON_SETS]; n], seen: vec![false; n], source: vec![false; n], order: vec![], cost: vec![(0, 0, 0); n] };
+        let none: Moved = [0; WEAPON_SETS];
+        let mut q = BinaryHeap::new();
         for id in &self.allocated {
             let st = self.set_of(*id);
             if st == 0 || st == set {
                 if let Some(i) = tree.idx(*id) {
-                    s.seen[i] = true;
                     s.source[i] = true;
-                    q.push_back(i);
+                    q.push(Reverse(((0, 0, 0), i, none)));
                 }
             }
         }
         // Another class's start a jewel opens (see `alternate_starts`): paths may begin there too.
         for (_, start) in self.alternate_starts(tree) {
-            if let Some(i) = tree.idx(start).filter(|&i| !s.seen[i]) {
-                s.seen[i] = true;
+            if let Some(i) = tree.idx(start).filter(|&i| !s.source[i]) {
                 s.source[i] = true;
-                q.push_back(i);
+                q.push(Reverse(((0, 0, 0), i, none)));
             }
         }
         // Allocated nodes a path may run through: in main mode a weapon-set passive (it joins the
@@ -699,23 +722,78 @@ impl Build {
             let st = self.set_of(id);
             set == 0 || st == 0 || st == set
         };
-        while let Some(i) = q.pop_front() {
-            s.order.push(i);
-            if Some(i) == stop {
-                break;
+        // The sets cost what the largest uses (see `points_used`), so moving a set's passive to the
+        // main tree is free while that set is strictly the largest, counting what the path has
+        // already moved from each set, and costs a passive point otherwise (it breaks a pair). The
+        // real cost of a path depends only on how many it moves from each set, and one more move
+        // never makes it cheaper, so a walk that passes a passive twice never beats the simple path
+        // within it: searching over (node, moves so far) finds the cheapest simple path.
+        let used = self.weapon_set_used();
+        // What a path's moves have cost in points: the shared points they took apart.
+        let moves_cost = |m: &Moved| -> u32 {
+            let left = |k: usize| used[k] - u32::from(m[k]);
+            let moved: u32 = m.iter().map(|&x| u32::from(x)).sum();
+            moved + (0..WEAPON_SETS).map(left).max().unwrap_or(0) - used.iter().copied().max().unwrap_or(0)
+        };
+        let mut cost: HashMap<(usize, Moved), PathCost> = HashMap::new();
+        let mut done: HashSet<(usize, Moved)> = HashSet::new();
+        // The states each node was settled in, as (new passives, moves). One more move costs at most
+        // one point, so a way to a node is not walked on where a settled one ends no dearer whatever
+        // comes after and no worse on the tie-breaks: it took no more new passives and made no move
+        // this way didn't (it ends no worse on moves, and, settled first, on worth too), or it is
+        // ahead by more new passives than the moves it made beyond this way (it ends a point cheaper).
+        let mut kept: Vec<Vec<(u32, Moved)>> = vec![vec![]; n];
+        while let Some(Reverse((c, i, m))) = q.pop() {
+            if !done.insert((i, m)) || cost.get(&(i, m)).is_some_and(|&k| k != c) {
+                continue;
+            }
+            let new = c.0 - moves_cost(&m);
+            let beaten = prune && kept[i].iter().any(|(k_new, k_m)| {
+                let beyond: u32 = (0..WEAPON_SETS).map(|s| u32::from(k_m[s].saturating_sub(m[s]))).sum();
+                (beyond == 0 && *k_new <= new) || k_new + beyond < new
+            });
+            if beaten {
+                continue;
+            }
+            kept[i].push((new, m));
+            // The first state a node is settled in is its cheapest way.
+            if !s.seen[i] {
+                s.seen[i] = true;
+                s.best[i] = m;
+                s.cost[i] = c;
+                s.order.push(i);
+                if Some(i) == stop {
+                    break;
+                }
             }
             for &j in tree.neighbors(i) {
-                if !s.seen[j] && self.traversable(tree, j) && passable(tree.at(j).id) {
-                    s.seen[j] = true;
-                    s.prev[j] = Some(i);
-                    s.depth[j] = s.depth[i] + 1;
-                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
-                    q.push_back(j);
-                } else if s.seen[j] && !s.source[j] && s.depth[j] == s.depth[i] + 1 && s.worth[i] + self.step_worth(tree, j) > s.worth[j] {
-                    // As short a way to `j`, and worth more. Every node this near is visited
-                    // before `j` is, so `j`'s path is settled by the time paths run on from it.
-                    s.prev[j] = Some(i);
-                    s.worth[j] = s.worth[i] + self.step_worth(tree, j);
+                if s.source[j] || !self.traversable(tree, j) || !passable(tree.at(j).id) {
+                    continue;
+                }
+                // Every step costs something (a new passive, or a set passive moved), so the
+                // cheapest way to a state is settled before any way on from it.
+                let id = tree.at(j).id;
+                let (step, to_m) = if self.allocated.contains(&id) {
+                    let from = usize::from(self.set_of(id).max(1)) - 1;
+                    if u32::from(m[from]) >= used[from] {
+                        continue;
+                    }
+                    let left = |k: usize| used[k] - u32::from(m[k]);
+                    let largest = (0..WEAPON_SETS).filter(|&o| o != from).all(|o| left(from) > left(o));
+                    let mut to_m = m;
+                    to_m[from] += 1;
+                    ((u32::from(!largest), 1, 0), to_m)
+                } else {
+                    ((1, 0, -i64::from(self.step_worth(tree, j))), m)
+                };
+                let to = (c.0 + step.0, c.1 + step.1, c.2 + step.2);
+                if done.contains(&(j, to_m)) {
+                    continue;
+                }
+                if cost.get(&(j, to_m)).is_none_or(|&k| to < k) {
+                    cost.insert((j, to_m), to);
+                    s.prev.insert((j, to_m), (i, m));
+                    q.push(Reverse((to, j, to_m)));
                 }
             }
         }
@@ -726,8 +804,8 @@ impl Build {
     /// weapon-set passives on the way that would join the main tree.
     fn walk_back(&self, tree: &Tree, s: &Search, i: usize) -> (Vec<NodeId>, Vec<NodeId>) {
         let (mut path, mut promote) = (vec![], vec![]);
-        let mut cur = Some(i);
-        while let Some(c) = cur {
+        let mut cur = Some((i, s.best[i]));
+        while let Some((c, m)) = cur {
             if s.source[c] {
                 break;
             }
@@ -737,7 +815,7 @@ impl Build {
             } else {
                 path.push(id);
             }
-            cur = s.prev[c];
+            cur = s.prev.get(&(c, m)).copied();
         }
         path.reverse();
         (path, promote)
@@ -1060,5 +1138,57 @@ impl Build {
             self.attribute_choices.insert(id, choice);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pruning the path search changes no answer: on builds with weapon-set branches of every
+    /// shape, every passive the main tree reaches costs the same with pruning as without, in points,
+    /// in passives moved and in worth (#554).
+    #[test]
+    fn pruning_the_path_search_changes_no_path_cost() {
+        let tree = Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();
+        let mut seed: u64 = 12345;
+        let mut pick = |n: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as usize) % n.max(1)
+        };
+        let notables: Vec<NodeId> =
+            tree.data.nodes.iter().filter(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none()).map(|n| n.id).collect();
+        let mut compared = 0;
+        for class in ["Witch", "Warrior", "Ranger", "Monk", "Sorceress", "Mercenary"] {
+            let mut base = Build::new(&tree, class).unwrap();
+            base.level = 100;
+            for _ in 0..6 {
+                let mut b = base.clone();
+                // A few branches, each in a set picked at random, to notables near enough.
+                let mut branches = 0;
+                while branches < 1 + pick(4) {
+                    let set = 1 + pick(2) as u8;
+                    let near: Vec<NodeId> = b
+                        .paths_all(&tree, set)
+                        .into_iter()
+                        .filter(|(id, p)| notables.contains(id) && (2..=12).contains(&p.len()))
+                        .map(|(id, _)| id)
+                        .collect();
+                    if near.is_empty() || b.toggle_in(&tree, near[pick(near.len())], set).is_err() {
+                        break;
+                    }
+                    branches += 1;
+                }
+                let (pruned, whole) = (b.search_pruned(&tree, 0, None, true), b.search_pruned(&tree, 0, None, false));
+                for i in 0..tree.data.nodes.len() {
+                    assert_eq!(pruned.seen[i], whole.seen[i]);
+                    if pruned.seen[i] {
+                        assert_eq!(pruned.cost[i], whole.cost[i], "{class} with sets {:?}: {}", b.weapon_set_used(), tree.at(i).id);
+                        compared += 1;
+                    }
+                }
+            }
+        }
+        assert!(compared > 100_000, "{compared} passives compared");
     }
 }
