@@ -30,9 +30,13 @@ together: a screen that is tidy but could belong to any app has failed the secon
 - Read the tokens and their comments at the top of `src/app.css`. Colors carry meaning: gold is
   yours (allocated passives, and the names picked out in lists), amber is what is under the
   pointer or being previewed, rose is removal, over budget and a change for the worse, green is a
-  change for the better, blue is the other build in a comparison, and violet and teal are weapon
-  set I and II (with a second pair for the other build's). Rarity and gem colors are the game's
-  own and used only for those. Check a color against the comments and against how the finished
+  change for the better, blue is the other build in a comparison, and red, green and light blue
+  are weapon sets I, II and III, in Path of Building's colors (with pink, yellow-green and violet
+  for the other build's). Set I's red sits next to rose and set III's blue next to the other
+  build's, so on the tree and the meters those meanings are told by shape as well (a removal
+  dashed and crossed, an overflow striped, the other build's paths dashed): a screen that tells
+  them by color alone is a finding. Rarity and gem colors are the game's own and used only for
+  those. Check a color against the comments and against how the finished
   screens already use it: a color used for something neither covers is a finding.
 - The serif is for names and for the game's own voice: build, item, skill and passive names (in
   italic), headings, flavor text and gem descriptions. Controls, labels and numbers are a plain
