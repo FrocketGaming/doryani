@@ -233,7 +233,8 @@ fn mod_words_limit_the_mods_weighed() {
 /// projectile levels only from an Expedition warping rune. A mod the item rolls is not marked
 /// (spell levels on an amulet, critical hit chance on gloves), and without a level the desecrated
 /// mods and Perfect Essences an item can get still count (a ring's chaos and elemental resistances,
-/// an amulet's percent dexterity) (#710).
+/// an amulet's percent dexterity), and a stat an essence gives is not marked though a special
+/// source gives it too (#710).
 #[test]
 fn mods_from_a_special_source_are_marked_with_it() {
     let Some((engine, _, stats)) = start() else { return };
@@ -261,4 +262,9 @@ fn mods_from_a_special_source_are_marked_with_it() {
     // And its Perfect Essences, which PoB adds by hand.
     let (amulet, _) = search(&engine, &bow, &stats, json!({ "slot": "Amulet", "statWeights": balanced }));
     assert_eq!(source(&amulet, "% increased Dexterity"), Some(None), "an amulet's Perfect Essence of dexterity counts");
+    // A stat an essence gives is the item's own, though a warping rune gives it too: Perfect Essence
+    // of Seeking puts reduced Critical Damage Bonus on body armour, as the soul rune does.
+    let (chest, _) = search(&engine, &bow, &stats, json!({ "slot": "Body Armour", "statWeights": balanced }));
+    let crit = chest["weights"].as_array().unwrap().iter().find(|w| w["id"] == "explicit.stat_3855016469").expect("body armour weighs reduced Critical Damage Bonus");
+    assert!(crit["source"].is_null(), "an essence gives body armour reduced Critical Damage Bonus: {crit}");
 }

@@ -54,9 +54,16 @@ local function regular(mod)
   return setmetatable({ weightKey = keys, weightVal = vals }, { __index = mod })
 end
 local made = {}
+-- The item type an essence names, as the trade category PoB weighs it for (PoB's essenceCategories).
+local essenceSlots = {
+  ["Body Armour"] = "Chest", Warstaff = "Quarterstaff", TrapTool = "Trap",
+  ["One Hand Axe"] = "1HAxe", ["One Hand Sword"] = "1HSword", ["One Hand Mace"] = "1HMace",
+  ["Two Hand Axe"] = "2HAxe", ["Two Hand Sword"] = "2HSword", ["Two Hand Mace"] = "2HMace",
+}
 -- A table of `mods` for one item category (`override`, as PoB's ProcessMod takes it, for mods
--- that name no tag the item has), cached by `key`; nil where PoB can't make it.
-local function madeTable(gen, key, mods, category, override)
+-- that name no tag the item has), cached by `key`; nil where PoB can't make it. `extra` are mods
+-- for this category that name none of its tags (Perfect Essences), weighed into the same table.
+local function madeTable(gen, key, mods, category, override, extra)
   if made[key] ~= nil then return made[key] or nil end
   local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
   local shadow = {}
@@ -68,6 +75,7 @@ local function madeTable(gen, key, mods, category, override)
   local saved = gen.modData
   gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
   local ok = pcall(gen.GenerateModData, gen, mods, { [category] = true }, override)
+  if ok and extra then ok = pcall(gen.GenerateModData, gen, extra, { [category] = true }, { [category] = true }) end
   gen.modData = saved
   if not ok then
     made[key] = false
@@ -101,7 +109,26 @@ local function itemTable(gen, level, category, desecrated)
       if rolls(mod, level) and not name:match("^GenesisTree") then mods["Desecrated:" .. name] = regular(mod) end
     end
   end
-  local base = madeTable(gen, key, mods, category)
+  -- With no level, the Perfect Essences too, by the slot each is for (PoB's own list, with its
+  -- exception: the essence of attributes is the amulet's percent Strength, Dexterity or Intelligence).
+  local essences
+  if desecrated then
+    essences = {}
+    for name, essence in pairs(data.essences or {}) do
+      if name:find("Perfect") and name ~= "Metadata/Items/Currency/CurrencyPerfectEssenceAttribute" then
+        for itemType, modName in pairs(essence.mods or {}) do
+          local mod = data.itemMods.Item[modName]
+          if mod and (essenceSlots[itemType] or itemType) == category then essences[modName] = mod end
+        end
+      end
+    end
+    if category == "Amulet" then
+      for _, v in ipairs({ "EssencePercentStrength1", "EssencePercentDexterity1", "EssencePercentIntelligence1" }) do
+        essences[v] = data.itemMods.Item[v]
+      end
+    end
+  end
+  local base = madeTable(gen, key, mods, category, nil, essences)
   if not base then return nil end
   local out, source = {}, {}
   for hash, entry in pairs(base) do out[hash] = entry end
