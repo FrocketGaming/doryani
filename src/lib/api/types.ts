@@ -290,12 +290,15 @@ export interface StatGroup { category: string; lines: StatLine[] }
 
 /** `only`: the one armour piece the modifier counts for (Path of Building's figures), left out of
  *  the multiplier the rest of the stat gets. */
-export interface Contribution { kind: "base" | "inc" | "more"; value: number; source: StatSource; only?: StatSource }
+/** `flat`: added after the multipliers (Discipline's Energy Shield). */
+export interface Contribution { kind: "base" | "inc" | "more" | "flat"; value: number; source: StatSource; only?: StatSource }
 export interface Computed {
   value: number;
   base: number;
   inc: number;
   more: number;
+  /** Added after the multipliers; absent when nothing is. */
+  flat?: number;
   cap?: number;
   uncapped?: number;
   parts: Contribution[];

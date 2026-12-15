@@ -60,7 +60,7 @@
   /** The figures are PoB's: current, or held from before the last change while it recalculates. */
   const pob = $derived(!!(app.view?.engine ?? app.view?.held));
   /** A formula is shown only when it reproduces the number (PoB has overrides, e.g. Chaos Inoculation). */
-  const formulaHolds = (c: Computed) => Math.abs(Math.round(c.base * (1 + c.inc / 100) * c.more) - c.value) <= 1;
+  const formulaHolds = (c: Computed) => Math.abs(Math.round(c.base * (1 + c.inc / 100) * c.more + (c.flat ?? 0)) - c.value) <= 1;
   const isRes = (k: string) => k.endsWith("Resist");
   /** A figure in plain words, for its breakdown (see glossary.svelte.ts). */
   const TERM_OF: Record<string, string> = { EnergyShield: "energyShield", Spirit: "spirit", Armour: "armour", Evasion: "evasion", Str: "attributes", Dex: "attributes", Int: "attributes" };
@@ -90,6 +90,7 @@
     const v = Math.round(p.value * 100) / 100;
     if (p.kind === "base") return `${v > 0 ? "+" : ""}${v.toLocaleString("en-US")}${isRes(k) ? "%" : ""}`;
     if (p.kind === "inc") return `${v > 0 ? "+" : ""}${v}% inc`;
+    if (p.kind === "flat") return `${v > 0 ? "+" : ""}${v.toLocaleString("en-US")} after`;
     return `${v > 0 ? "+" : ""}${v}% more`;
   }
 </script>
@@ -301,7 +302,7 @@
           {:else if pob && !formulaHolds(c)}
             <strong>{fmt(c.value)}</strong> (Path of Building; the modifiers below don't multiply out to it, an override applies)
           {:else}
-            {fmt(c.base)} base{#if c.inc} × {(1 + c.inc / 100).toFixed(2)} ({c.inc > 0 ? "+" : ""}{fmt(c.inc)}% increased){/if}{#if c.more !== 1} × {c.more.toFixed(2)} more{/if} = <strong>{fmt(c.value)}</strong>
+            {fmt(c.base)} base{#if c.inc} × {(1 + c.inc / 100).toFixed(2)} ({c.inc > 0 ? "+" : ""}{fmt(c.inc)}% increased){/if}{#if c.more !== 1} × {c.more.toFixed(2)} more{/if}{#if c.flat} + {fmt(c.flat)} added after{/if} = <strong>{fmt(c.value)}</strong>
           {/if}
         </p>
         <ul>
@@ -408,6 +409,8 @@
   .pn { color: var(--ink-3); }
   .pn.named { color: var(--ink-2); cursor: pointer; }
   .pn .only { color: var(--ink-3); }
+  /* On the hover wash ink-3 falls under 4.5:1 in the light theme; a step darker keeps it legible. */
+  .breakdown button:hover .only { color: var(--ink-2); }
   .note { margin: 6px 0 0; font-size: var(--t-xs); color: var(--ink-3); }
   .engine { margin: 0 0 8px; font-size: var(--t-xs); color: var(--ink-3); }
   .engine.busy { color: var(--ink-2); }

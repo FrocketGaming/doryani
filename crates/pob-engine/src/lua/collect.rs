@@ -113,6 +113,16 @@ return function(part)
         end)
         for _, e in ipairs(kind) do list[#list + 1] = e end
       end
+      -- A defence's "<stat>Total" modifiers (Discipline's Energy Shield) are added after the
+      -- multipliers (CalcDefence's modsTotal): listed as TOTAL, so nothing multiplies them.
+      if shared and SHARED[stat] then
+        local kind = {}
+        for _, e in ipairs(db:Tabulate("BASE", cfg, stat .. "Total") or {}) do
+          kind[#kind + 1] = { type = "TOTAL", value = e.value, source = tostring(e.mod.source or ""), name = e.mod.name }
+        end
+        table.sort(kind, function(a, b) return a.source < b.source end)
+        for _, e in ipairs(kind) do list[#list + 1] = e end
+      end
       if #list > 0 then r[stat] = list end
     end
     return r
@@ -147,6 +157,41 @@ return function(part)
             end
           end
           sources.player[stat] = list
+        end
+      end
+    end
+    -- Conversions into a defence ("5% of Maximum Life Converted to Energy Shield"): CalcDefence
+    -- moves that share of the source's base over before the multipliers, so it is a base line of
+    -- the defence it goes to, and, from another defence, a minus line of the one it leaves.
+    local db = env.player.modDB
+    local POOLS = {
+      Life = { "Life" }, Mana = { "Mana" }, Armour = SHARED.Armour, Evasion = SHARED.Evasion, EnergyShield = SHARED.EnergyShield,
+    }
+    for _, from in ipairs({ "Life", "Mana", "Armour", "Evasion", "EnergyShield" }) do
+      local defence = SHARED[from] ~= nil
+      local base = db:Sum("BASE", nil, unpack(POOLS[from]))
+      if defence then
+        for _, slot in ipairs({ "Helmet", "Gloves", "Boots", "Body Armour", "Weapon 2", "Weapon 3" }) do
+          base = base + (out[from .. "On" .. slot] or 0)
+        end
+      end
+      for _, to in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+        if to ~= from and base > 0 then
+          local rate = (db:Flag(nil, from .. "CannotBeConverted") and 0 or math.min(db:Sum("BASE", nil, from .. "ConvertTo" .. to), 100))
+            + db:Sum("BASE", nil, from .. "GainAs" .. to)
+          if rate > 0 then
+            local moved = base * rate / 100
+            if not defence then moved = math.floor(moved + 0.5) end
+            local into = sources.player[to] or {}
+            table.insert(into, 1, { type = "BASE", value = moved, source = "Conversion:" .. from, name = to })
+            sources.player[to] = into
+            local gain = db:Sum("BASE", nil, from .. "GainAs" .. to)
+            if defence and rate > gain then
+              local left = sources.player[from] or {}
+              table.insert(left, 1, { type = "BASE", value = -base * (rate - gain) / 100, source = "ConversionTo:" .. to, name = from })
+              sources.player[from] = left
+            end
+          end
         end
       end
     end

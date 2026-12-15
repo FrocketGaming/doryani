@@ -28,6 +28,9 @@ pub enum Kind {
     Base,
     Inc,
     More,
+    /// Added after the multipliers, which leave it as it is (Path of Building's "<stat>Total"
+    /// modifiers: Discipline's Energy Shield).
+    Flat,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -42,6 +45,10 @@ pub struct Contribution {
     pub only: Option<StatSource>,
 }
 
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Computed {
@@ -51,6 +58,9 @@ pub struct Computed {
     pub inc: f64,
     /// Product of all "more" multipliers, as a factor (1.0 = none).
     pub more: f64,
+    /// Added after the multipliers (`Kind::Flat`).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub flat: f64,
     /// For resistances: the cap, and the uncapped total.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cap: Option<f64>,
@@ -307,6 +317,7 @@ impl Acc {
             base,
             inc,
             more,
+            flat: 0.0,
             cap: None,
             uncapped: None,
             parts: self.parts.get(stat).cloned().unwrap_or_default(),
@@ -443,6 +454,7 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
                 base: total,
                 inc: 0.0,
                 more: 1.0,
+                flat: 0.0,
                 cap: Some(cap),
                 uncapped: Some(total),
                 parts: acc.parts.get(k).cloned().unwrap_or_default(),

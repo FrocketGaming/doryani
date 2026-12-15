@@ -25,6 +25,7 @@ fn kind_of(t: &str) -> Option<Kind> {
         "BASE" => Some(Kind::Base),
         "INC" => Some(Kind::Inc),
         "MORE" => Some(Kind::More),
+        "TOTAL" => Some(Kind::Flat),
         _ => None,
     }
 }
@@ -51,8 +52,19 @@ pub fn source(raw: &str, build: &Build, tree: &Tree, gems: &Gems) -> StatSource 
         "Skill" => plain(gems.gem(rest).map_or_else(|| rest.trim_end_matches("Player").to_owned(), |g| g.name.clone())),
         "Quest" => plain(format!("{rest} (quest)").trim().to_owned()),
         "Base" => plain("Base value".into()),
+        // A share of another pool's base moved into this defence, or out of it (#648).
+        "Conversion" => plain(format!("Converted from {}", pool_name(rest))),
+        "ConversionTo" => plain(format!("Converted to {}", pool_name(rest))),
         "Strength" | "Dexterity" | "Intelligence" => plain(format!("{kind} bonus")),
         _ => plain(raw.to_owned()),
+    }
+}
+
+/// A pool's name as the panel shows it ("EnergyShield" is "Energy Shield").
+fn pool_name(stat: &str) -> &str {
+    match stat {
+        "EnergyShield" => "Energy Shield",
+        other => other,
     }
 }
 
@@ -85,7 +97,7 @@ pub fn calc_output(result: &Value, build: &Build, tree: &Tree, gems: &Gems, unme
         } else {
             (None, None)
         };
-        calc.stats.insert(stat.to_owned(), Computed { value, base: sum(Kind::Base), inc: sum(Kind::Inc), more, cap, uncapped, parts: p });
+        calc.stats.insert(stat.to_owned(), Computed { value, base: sum(Kind::Base), inc: sum(Kind::Inc), more, flat: sum(Kind::Flat), cap, uncapped, parts: p });
     }
     calc
 }
