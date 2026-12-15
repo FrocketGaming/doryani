@@ -1,6 +1,6 @@
 # Calculations and configuration
 
-Numbers come from Path of Building's own engine, run headless inside Doryani, so they match PoB exactly. Without the engine (it failed to start, or the page is served without one) the Character panel says "Rough estimate" and shows Doryani's own calculation, which only covers plain modifiers. How the engine runs is in [The calculation engine](../development.md#the-calculation-engine).
+Numbers come from Path of Building's own engine, run headless inside Doryani, so they match PoB exactly. Without the engine (it failed to start, or the page is served without one) the Character panel says "Rough estimate" and shows Doryani's own calculation, which only covers plain modifiers. While the engine works out a build it has no figures for yet (one just imported or opened), the panel waits for them: the DPS shows a spinner, every other figure a dash, and the Check-up reads "Checking…". How the engine runs is in [The calculation engine](../development.md#the-calculation-engine).
 
 ## Calculations
 

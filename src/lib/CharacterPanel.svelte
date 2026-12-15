@@ -274,14 +274,22 @@
             aria-expanded={open === k}
           >
             <span class="flabel">{label}</span>
-            <span class="fval">
-              {fmt(c?.value ?? 0)}{#if isRes(k)}<small>%</small>{/if}
-              {#if d !== 0}<span class="d" class:up={d > 0} class:down={d < 0}>{d > 0 ? "+" : ""}{fmt(d)}</span>{/if}
+            <!-- A newly opened build: Doryani's rough figure can be far from Path of Building's (#608), so
+                 a dash stands in until it lands, as the spinner does for the DPS. -->
+            <span class="fval" class:waiting={app.awaitingEngine}>
+              {#if app.awaitingEngine}
+                <span class="wait" title="Path of Building is working this out">–</span>
+              {:else}
+                {fmt(c?.value ?? 0)}{#if isRes(k)}<small>%</small>{/if}
+                {#if d !== 0}<span class="d" class:up={d > 0} class:down={d < 0}>{d > 0 ? "+" : ""}{fmt(d)}</span>{/if}
+              {/if}
             </span>
-            {#if k === "Spirit" && app.view?.spiritReserved}
+            {#if app.awaitingEngine}
+              <!-- The line under the figure waits too; empty, it keeps the card's height. -->
+              {#if (k === "Spirit" && app.view?.spiritReserved) || (isRes(k) && c?.cap !== undefined)}<span class="cap" aria-hidden="true">&#8203;</span>{/if}
+            {:else if k === "Spirit" && app.view?.spiritReserved}
               <span class="cap" class:over={app.view.spiritReserved > (c?.value ?? 0)}>{fmt(app.view.spiritReserved)} reserved</span>
-            {/if}
-            {#if isRes(k) && c?.cap !== undefined}
+            {:else if isRes(k) && c?.cap !== undefined}
               <!-- Capped, the figure above is the maximum, so only the excess needs saying. -->
               <span class="cap" title={over ? `${fmt(c.uncapped ?? 0)}% before the maximum of ${fmt(c.cap)}%` : undefined}>{#if over}+{fmt((c.uncapped ?? 0) - c.cap)} over{:else}max {fmt(c.cap)}{/if}</span>
             {/if}
@@ -290,7 +298,7 @@
       </div>
     {/each}
 
-    {#if open && calc.stats[open]}
+    {#if open && calc.stats[open] && !app.awaitingEngine}
       {@const c = calc.stats[open]}
       <div class="breakdown">
         {#if about(open)}<p class="about">{about(open)}</p>{/if}
@@ -389,6 +397,7 @@
   .fval .uncalc { font-size: var(--t-lg); color: var(--ink-2); }
   .cap.wrap { white-space: normal; text-wrap: pretty; color: var(--ink-2); }
   .fval.waiting { align-items: center; }
+  .fval .wait { color: var(--ink-3); font-weight: 400; }
   .types { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: var(--t-sm); }
   .types th { text-align: left; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 0 4px 4px; }
   .types td { padding: 2px 4px; color: var(--ink-2); white-space: nowrap; }
