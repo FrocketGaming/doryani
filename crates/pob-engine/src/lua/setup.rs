@@ -116,6 +116,15 @@ collectgarbage("setpause", 200)
 /// `doryaniCalcsLeftOut` so that `CALCS` knows to calculate. PoB's own `BuildOutput` stays
 /// reachable as `doryaniFullBuildOutput`, for checking that leaving the pass out changes nothing.
 /// If PoB renames any of this the wrap does nothing and loads calculate twice again.
+///
+/// The wrap also has PoB check every skill against every weapon set on each calculation (its
+/// `BuildOutput(true)`), not only the skills whose verdict for the set in use is missing. PoB does
+/// that itself only after importing a character; otherwise it checks the rest only when the main
+/// skill moves to a set they fail in. So with no weapon in set II, every attack read "both sets"
+/// until one skill was left on set II alone, and that one click turned set II off on all of
+/// them (#131). Checked every time, each skill shows PoB's verdict from the start and a click
+/// changes only its own skill. It costs no measurable time: the verdicts come from the weapon
+/// set calculations PoB makes anyway.
 pub(crate) const ONE_PASS: &str = r#"
 if not common.classes.CalcsTab then LoadModule("Classes/CalcsTab") end
 local CalcsTab = common.classes.CalcsTab
@@ -135,7 +144,10 @@ if CalcsTab and CalcsTab.BuildOutput then
       if mode == "MAIN" then main = env end
       return env
     end
-    local ok, err = pcall(full, self, ...)
+    -- Every skill's weapon sets are checked on every calculation (see the doc comment above).
+    local validateWeaponSets = ...
+    if validateWeaponSets == nil then validateWeaponSets = true end
+    local ok, err = pcall(full, self, validateWeaponSets)
     calcs.buildOutput = buildOutput
     if not ok then error(err, 0) end
     self.doryaniCalcsLeftOut = leftOut
