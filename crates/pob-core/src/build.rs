@@ -681,6 +681,12 @@ impl Build {
     /// `points_used`); past that, each one breaks a pair and costs a passive point, which is
     /// counted, so a branch is not walked where a route of its own is cheaper.
     fn search(&self, tree: &Tree, set: u8, stop: Option<usize>) -> Search {
+        self.search_pruned(tree, set, stop, true)
+    }
+
+    /// `search`, with the pruning of ways that can't end better switched on or off (off only to
+    /// test that pruning changes no answer).
+    fn search_pruned(&self, tree: &Tree, set: u8, stop: Option<usize>, prune: bool) -> Search {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
         let n = tree.data.nodes.len();
@@ -738,7 +744,7 @@ impl Build {
                 continue;
             }
             let new = c.0 - moves_cost(&m);
-            let beaten = kept[i].iter().any(|(k_new, k_m)| {
+            let beaten = prune && kept[i].iter().any(|(k_new, k_m)| {
                 let beyond: u32 = (0..WEAPON_SETS).map(|s| u32::from(k_m[s].saturating_sub(m[s]))).sum();
                 (beyond == 0 && *k_new <= new) || k_new + beyond < new
             });
@@ -1128,5 +1134,57 @@ impl Build {
             self.attribute_choices.insert(id, choice);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pruning the path search changes no answer: on builds with weapon-set branches of every
+    /// shape, every passive the main tree reaches costs the same with pruning as without, in points,
+    /// in passives moved and in worth (#554).
+    #[test]
+    fn pruning_the_path_search_changes_no_path_cost() {
+        let tree = Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap();
+        let mut seed: u64 = 12345;
+        let mut pick = |n: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as usize) % n.max(1)
+        };
+        let notables: Vec<NodeId> =
+            tree.data.nodes.iter().filter(|n| n.kind == NodeKind::Notable && n.ascendancy.is_none()).map(|n| n.id).collect();
+        let mut compared = 0;
+        for class in ["Witch", "Warrior", "Ranger", "Monk", "Sorceress", "Mercenary"] {
+            let mut base = Build::new(&tree, class).unwrap();
+            base.level = 100;
+            for _ in 0..6 {
+                let mut b = base.clone();
+                // A few branches, each in a set picked at random, to notables near enough.
+                let mut branches = 0;
+                while branches < 1 + pick(4) {
+                    let set = 1 + pick(2) as u8;
+                    let near: Vec<NodeId> = b
+                        .paths_all(&tree, set)
+                        .into_iter()
+                        .filter(|(id, p)| notables.contains(id) && (2..=12).contains(&p.len()))
+                        .map(|(id, _)| id)
+                        .collect();
+                    if near.is_empty() || b.toggle_in(&tree, near[pick(near.len())], set).is_err() {
+                        break;
+                    }
+                    branches += 1;
+                }
+                let (pruned, whole) = (b.search_pruned(&tree, 0, None, true), b.search_pruned(&tree, 0, None, false));
+                for i in 0..tree.data.nodes.len() {
+                    assert_eq!(pruned.seen[i], whole.seen[i]);
+                    if pruned.seen[i] {
+                        assert_eq!(pruned.cost[i], whole.cost[i], "{class} with sets {:?}: {}", b.weapon_set_used(), tree.at(i).id);
+                        compared += 1;
+                    }
+                }
+            }
+        }
+        assert!(compared > 100_000, "{compared} passives compared");
     }
 }

@@ -751,10 +751,11 @@ fn move_cost(used: [u32; 3], moved: [u32; 3]) -> u32 {
     moved.iter().sum::<u32>() + left.iter().max().unwrap() - used.iter().max().unwrap()
 }
 
-/// The fewest points that take each main-tree passive, worked out apart from the path search: the
-/// fewest new passives to it for each count of passives moved from each set (a search over the
-/// passives and those counts), plus what those moves cost.
-fn cheapest_by_moves(t: &Tree, b: &Build) -> std::collections::HashMap<u32, u32> {
+/// The fewest points that take each main-tree passive, and the fewest passives moved for those
+/// points, worked out apart from the path search: the fewest new passives to it for each count of
+/// passives moved from each set (a search over the passives and those counts), plus what those
+/// moves cost.
+fn cheapest_by_moves(t: &Tree, b: &Build) -> std::collections::HashMap<u32, (u32, u32)> {
     use std::collections::{HashMap, HashSet, VecDeque};
     let used = b.weapon_set_used();
     let reachable: HashSet<u32> = b.paths_all(t, 0).into_iter().map(|(id, _)| id).collect();
@@ -798,10 +799,10 @@ fn cheapest_by_moves(t: &Tree, b: &Build) -> std::collections::HashMap<u32, u32>
             }
         }
     }
-    let mut best: HashMap<u32, u32> = HashMap::new();
+    let mut best: HashMap<u32, (u32, u32)> = HashMap::new();
     for ((id, m), d) in new {
         if !b.allocated.contains(&id) {
-            let c = d + move_cost(used, m);
+            let c = (d + move_cost(used, m), m.iter().sum::<u32>());
             best.entry(id).and_modify(|k| *k = (*k).min(c)).or_insert(c);
         }
     }
@@ -809,8 +810,9 @@ fn cheapest_by_moves(t: &Tree, b: &Build) -> std::collections::HashMap<u32, u32>
 }
 
 /// A main-tree click takes the path that costs the fewest points, whatever the weapon sets hold:
-/// one set larger, both even, branches of both sets on the way. Checked for every passive the
-/// main tree can reach against a count made apart from the path search (#554).
+/// one set larger, both even, branches of both sets on the way, and of those paths one that moves
+/// the fewest weapon-set passives. Checked for passives the main tree can reach against a count
+/// made apart from the path search (#554).
 #[test]
 fn a_main_tree_path_costs_the_fewest_points_whatever_the_sets_hold() {
     let t = tree();
@@ -840,8 +842,8 @@ fn a_main_tree_path_costs_the_fewest_points_whatever_the_sets_hold() {
         let used = b.weapon_set_used();
         let cheapest = cheapest_by_moves(&t, &b);
         let (before, _) = b.points_used(&t);
-        // Every fifteenth passive the main tree can reach, which keeps the test quick.
-        for (n, (id, add)) in b.paths_all(&t, 0).into_iter().enumerate().filter(|(n, _)| n % 15 == 0) {
+        // Every fifth passive the main tree can reach, which keeps the test quick.
+        for (n, (id, add)) in b.paths_all(&t, 0).into_iter().enumerate().filter(|(n, _)| n % 5 == 0) {
             if t.node(id).is_some_and(|n| n.ascendancy.is_some()) {
                 continue;
             }
@@ -851,7 +853,8 @@ fn a_main_tree_path_costs_the_fewest_points_whatever_the_sets_hold() {
                 moved[usize::from(b.set_of(*p)) - 1] += 1;
             }
             let cost = add.len() as u32 + move_cost(used, moved);
-            assert_eq!(Some(&cost), cheapest.get(&id), "{id} with sets {used:?}: the path {add:?} moving {promote:?}");
+            let moves = promote.len() as u32;
+            assert_eq!(Some(&(cost, moves)), cheapest.get(&id), "{id} with sets {used:?}: (points, moves) of the path {add:?} moving {promote:?}");
             // Now and then, that the click spends what the count says.
             if n % 95 == 0 {
                 let mut after = b.clone();
@@ -862,5 +865,5 @@ fn a_main_tree_path_costs_the_fewest_points_whatever_the_sets_hold() {
             checked += 1;
         }
     }
-    assert!(checked > 800, "{checked} passives checked");
+    assert!(checked > 2500, "{checked} passives checked");
 }
