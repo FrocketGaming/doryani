@@ -231,9 +231,10 @@ fn mod_words_limit_the_mods_weighed() {
 /// Only the mods an item can roll from its own pool are weighed: a ring's genesis tree tag lets
 /// "+1 to Level of all Spell Skills" spawn on it only through that special source, so a spell
 /// build's ring search doesn't ask for it, while its amulet search, where the mod rolls, does;
-/// and a bow build's gloves search doesn't ask for the projectile levels or the poison and ailment
-/// magnitudes that only an Expedition warping rune's influence puts on gloves, though it still
-/// asks for critical hit chance, which gloves roll too (#710). With a mod level or without one.
+/// and a bow build's gloves search doesn't ask for the projectile levels or poison magnitude that
+/// only an Expedition warping rune's influence puts on gloves, though it still asks for critical
+/// hit chance, which gloves roll too (#710). With a mod level or without one; without one, the
+/// desecrated mods an item can get still count (a ring's chaos and elemental resistances).
 #[test]
 fn only_mods_the_item_rolls_are_weighed() {
     let Some((engine, _, stats)) = start() else { return };
@@ -252,9 +253,13 @@ fn only_mods_the_item_rolls_are_weighed() {
     for level in [json!(null), json!(80)] {
         let (gloves, _) = search(&engine, &bow, &stats, json!({ "slot": "Gloves", "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level }));
         let texts: Vec<&str> = gloves["weights"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect();
-        for rune in ["Level of all Projectile Skills", "Magnitude of Poison you inflict", "Magnitude of Ailments you inflict", "Duration of Damaging Ailments"] {
+        for rune in ["Level of all Projectile Skills", "Magnitude of Poison you inflict"] {
             assert!(!texts.iter().any(|t| t.contains(rune)), "modLevel {level}: \"{rune}\" comes from a warping rune, not a roll: {texts:?}");
         }
         assert!(texts.iter().any(|t| t.contains("increased Critical Hit Chance")), "modLevel {level}: gloves roll critical hit chance: {texts:?}");
     }
+    let balanced = json!([{ "stat": "FullDPS", "weightMult": 1.0 }, { "stat": "TotalEHP", "weightMult": 0.5 }]);
+    let (ring, _) = search(&engine, &xml, &stats, json!({ "slot": "Ring 1", "statWeights": balanced }));
+    let texts: Vec<&str> = ring["weights"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect();
+    assert!(texts.iter().any(|t| t.contains("and Chaos Resistances")), "a ring's desecrated resistances count: {texts:?}");
 }

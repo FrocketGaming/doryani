@@ -41,25 +41,11 @@ local function regular(mod)
   if not any then return mod end
   return setmetatable({ weightKey = keys, weightVal = vals }, { __index = mod })
 end
--- The trade stats of mods that spawn through a special tag (see `special`).
-local specialHashes
-local function specialStats()
-  if specialHashes then return specialHashes end
-  specialHashes = {}
-  for _, mod in pairs(data.itemMods.Item) do
-    for i, key in ipairs(mod.weightKey or {}) do
-      if special[key] and (mod.weightVal[i] or 0) > 0 then
-        for hash in pairs(mod.tradeHashes or {}) do specialHashes[tostring(hash)] = true end
-        break
-      end
-    end
-  end
-  return specialHashes
-end
 local capped = {}
 -- Made for one item category at a time; nil for a category PoB only fills by hand.
-local function cappedExplicit(gen, level, category)
-  local key = level .. ":" .. category
+-- With `desecrated`, the table holds the desecrated mods this kind of item can get too.
+local function cappedExplicit(gen, level, category, desecrated)
+  local key = level .. ":" .. category .. (desecrated and ":desecrated" or "")
   if capped[key] ~= nil then return capped[key] or nil end
   local full = gen.modData.Explicit
   local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
@@ -72,6 +58,11 @@ local function cappedExplicit(gen, level, category)
   local mods = {}
   for name, mod in pairs(data.itemMods.Item) do
     if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = regular(mod) end
+  end
+  if desecrated then
+    for name, mod in pairs(data.itemMods.Desecrated or {}) do
+      if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods["Desecrated:" .. name] = regular(mod) end
+    end
   end
   local saved = gen.modData
   gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
@@ -219,24 +210,13 @@ return function(req)
         gen.modData.Explicit = limited
       end
     elseif not isJewel and category then
-      -- Without a level, PoB's own table, less the ranges this kind of item has only through a
-      -- special source's tag (see `special`): a trade stat such a mod gives is dropped unless a
-      -- regular roll of this kind of item gives it too.
-      local rolled, specials = cappedExplicit(gen, 1000, category), specialStats()
+      -- Without a level, every tier counts, and the desecrated mods an item can get too, as in
+      -- PoB's own table; but made from those sources alone, so a mod from a special source's tag
+      -- neither counts nor widens the range of a stat an item does roll (see `special`).
+      local rolled = cappedExplicit(gen, 1000, category, true)
       if rolled then
-        local full, shadow = gen.modData.Explicit, {}
-        for hash, entry in pairs(full) do
-          if type(entry) == "table" and entry[category] and specials[hash] and not rolled[hash] then
-            local copy = {}
-            for k, v in pairs(entry) do copy[k] = v end
-            copy[category] = nil
-            shadow[hash] = copy
-          else
-            shadow[hash] = entry
-          end
-        end
-        fullExplicit = full
-        gen.modData.Explicit = shadow
+        fullExplicit = gen.modData.Explicit
+        gen.modData.Explicit = rolled
       end
     end
     -- Mods that name none of the words asked for are marked as weighed already, which is how
