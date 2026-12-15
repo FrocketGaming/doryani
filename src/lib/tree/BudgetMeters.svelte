@@ -14,9 +14,12 @@
   {@const after = used + delta}
   {@const of = Math.max(max, 1)}
   {@const over = after > max}
-  <!-- Over budget the bar stands for all that is spent (or freed), so the overflow has room:
-       the meter's color for what was spent within the budget, amber for previewed points that
-       still fit, a 1px gap, then the overflow striped rose. -->
+  <!-- Over budget, before or after the click, the bar stands for all that is spent (or freed), so
+       the overflow has room: the meter's color for what stays spent within the budget, amber for
+       previewed points that still fit, a 1px gap, the overflow striped rose, then the freed points.
+       With no overflow after the click, the track follows the amber (no gap). -->
+  {@const wide = Math.max(used, after) > max}
+  {@const fits = Math.min(after, max)}
   {@const span = Math.max(used, after, 1)}
   {@const pct = (n: number) => `${(n / span) * 100}%`}
   <div class="meter {cls}" class:over title={note || undefined}>
@@ -27,13 +30,13 @@
       </span>
     </div>
     <div class="bar" aria-hidden="true">
-      {#if over}
-        <i class="fill" style:--k1={pct(Math.min(used, max))} style:--k2={pct(max)} style:--end={pct(after)}></i>
+      {#if wide}
+        <i class="fill spent" style:--k1={pct(Math.min(used, after, max))} style:--k2={over ? pct(max) : `calc(${pct(fits)} + 1px)`} style:--end={over ? pct(after) : `calc(${pct(fits)} + 1px)`}></i>
         {#if delta < 0}<i class="ghost rm" style:left={pct(after)} style:width={pct(-delta)}></i>{/if}
       {:else}
       <i class="fill" style:transform="scaleX({Math.min(used, after, max) / of})"></i>
       {#if delta > 0}<i class="ghost add" style:left="{(Math.min(used, max) / of) * 100}%" style:width="{(Math.max(0, Math.min(after, max) - used) / of) * 100}%"></i>{/if}
-      {#if delta < 0}<i class="ghost rm" style:left="{(Math.min(after, max) / of) * 100}%" style:width="{(Math.min(-delta, max) / of) * 100}%"></i>{/if}
+      {#if delta < 0}<i class="ghost rm" style:left="{(Math.min(after, max) / of) * 100}%" style:width="{(Math.max(0, Math.min(-delta, max - after)) / of) * 100}%"></i>{/if}
       {/if}
     </div>
   </div>
@@ -79,9 +82,9 @@
   .meter.s3 .fill { --c: var(--set3); }
   /* Over budget (see the markup): stripes under the whole bar, shown only between the budget's
      1px gap and the end of what is spent; past that end, the track, for a removal's ghost. */
-  .meter.over .fill {
+  .fill.spent {
     background:
-      linear-gradient(90deg, var(--c) 0 var(--k1), var(--amber) 0 calc(var(--k2) - 1px), var(--panel-3) 0 var(--k2), transparent 0 var(--end), var(--panel-3) 0),
+      linear-gradient(90deg, var(--c) 0 min(var(--k1), calc(var(--k2) - 1px)), var(--amber) 0 calc(var(--k2) - 1px), var(--panel-3) 0 var(--k2), transparent 0 var(--end), var(--panel-3) 0),
       repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px);
   }
   .meter.s1 .label { color: var(--set1); }
