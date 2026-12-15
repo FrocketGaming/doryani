@@ -108,6 +108,7 @@ fn every_passive_line_in_a_breakdown_is_named() {
     }
     let engine = Engine::start(&up).expect("PoB starts");
     let mut lines = 0;
+    let mut class_version = false;
     for (name, xml) in builds() {
         let mut s = Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
         if s.call("import_build", &json!({ "code": xml })).is_err() {
@@ -122,10 +123,15 @@ fn every_passive_line_in_a_breakdown_is_named() {
                     if src["node"].is_number() {
                         lines += 1;
                         assert!(src["name"].as_str().is_some_and(|n| !n.is_empty()), "{name} {stat}: a passive line has no name: {p}");
+                        // The Warrior's own version of the passive, in test-builds/titan-class-passives.
+                        class_version |= name == "titan-class-passives" && src["name"] == "Sturdy Metal";
                     }
                 }
             }
         }
     }
     eprintln!("checked {lines} passive lines");
+    if lines > 0 {
+        assert!(class_version, "the Titan's Sturdy Metal (a class's version of a passive) was checked by name");
+    }
 }
