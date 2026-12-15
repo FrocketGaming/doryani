@@ -227,3 +227,23 @@ fn mod_words_limit_the_mods_weighed() {
         assert_eq!(engine.trade_query(&xml, &req).unwrap(), full, "{slot}: the filter doesn't outlast its search");
     }
 }
+
+/// Only the mods an item can roll from its own pool are weighed: a ring's genesis tree tag lets
+/// "+1 to Level of all Spell Skills" spawn on it only through that special source, so a spell
+/// build's ring search doesn't ask for it, while its amulet search, where the mod rolls, does
+/// (#710). With a mod level or without one.
+#[test]
+fn only_mods_the_item_rolls_are_weighed() {
+    let Some((engine, _, stats)) = start() else { return };
+    let xml = pob_engine::test_support::fixture(concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/builds/sorceress-ice-nova.xml")).unwrap();
+    let spell_levels = |reply: &Value| {
+        reply["weights"].as_array().unwrap().iter().any(|w| w["text"].as_str().unwrap().contains("Level of all Spell Skills") && w["gain"].as_f64().unwrap() > 0.0)
+    };
+    for level in [json!(null), json!(80)] {
+        let req = |slot: &str| json!({ "slot": slot, "statWeights": [{ "stat": "FullDPS", "weightMult": 1.0 }], "modLevel": level });
+        let (amulet, _) = search(&engine, &xml, &stats, req("Amulet"));
+        assert!(spell_levels(&amulet), "modLevel {level}: the build gains from spell levels, and they roll on an amulet");
+        let (ring, _) = search(&engine, &xml, &stats, req("Ring 1"));
+        assert!(!spell_levels(&ring), "modLevel {level}: spell levels don't roll on a ring");
+    }
+}

@@ -23,11 +23,23 @@ local similar
 -- PoB's table of explicit mods holds one range per mod, from its lowest tier to its highest.
 -- This is the same table made from the tiers an item of `level` can roll only (a mod's tier has
 -- a level, as in Data/ModItem.lua), by PoB's own ProcessMod; a mod with no tier yet is left out.
--- Mods PoB adds outside the regular pool (desecrated, breach, crafted) are left out too.
+-- Mods PoB adds outside the regular pool (desecrated, breach, crafted) are left out too, and so
+-- are mods that spawn on an item only through a special source's tag the base carries (a ring's
+-- genesis_tree_caster opens "+1 to Level of all Spell Skills"): PoB counts any tag a base has, so
+-- its table would weigh mods almost no item on the market carries (#710).
+local special = { genesis_tree_caster = true, genesis_tree_minion = true }
+local function regular(mod)
+  local keys, vals, any = {}, {}, false
+  for i, key in ipairs(mod.weightKey or {}) do
+    if special[key] then any = true else keys[#keys + 1], vals[#vals + 1] = key, mod.weightVal[i] end
+  end
+  if not any then return mod end
+  return setmetatable({ weightKey = keys, weightVal = vals }, { __index = mod })
+end
 local capped = {}
 -- Made for one item category at a time; nil for a category PoB only fills by hand.
-local function cappedExplicit(gen, level, category)
-  local key = level .. ":" .. category
+local function cappedExplicit(gen, level, category, withSpecial)
+  local key = level .. ":" .. category .. (withSpecial and ":special" or "")
   if capped[key] ~= nil then return capped[key] or nil end
   local full = gen.modData.Explicit
   local own = { tradeMod = true, specialCaseData = true, usePositiveSign = true }
@@ -39,7 +51,7 @@ local function cappedExplicit(gen, level, category)
   end
   local mods = {}
   for name, mod in pairs(data.itemMods.Item) do
-    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = mod end
+    if (mod.type == "Prefix" or mod.type == "Suffix") and (mod.level or 1) <= level then mods[name] = withSpecial and mod or regular(mod) end
   end
   local saved = gen.modData
   gen.modData = setmetatable({ Explicit = shadow }, { __index = saved })
@@ -179,11 +191,31 @@ return function(req)
     -- The mods are read once the work starts, so the level-limited table can go in now that
     -- PoB has said which kind of item the slot takes.
     local modLevel = tonumber(req.modLevel)
-    if modLevel and modLevel > 0 and not isJewel and gen.calcContext.itemCategory then
-      local limited = cappedExplicit(gen, math.floor(modLevel), gen.calcContext.itemCategory)
+    local category = gen.calcContext.itemCategory
+    if modLevel and modLevel > 0 and not isJewel and category then
+      local limited = cappedExplicit(gen, math.floor(modLevel), category)
       if limited then
         fullExplicit = gen.modData.Explicit
         gen.modData.Explicit = limited
+      end
+    elseif not isJewel and category then
+      -- Without a level, PoB's own table, less the ranges this kind of item has only through a
+      -- special source's tag (see `regular`).
+      local all, rolled = cappedExplicit(gen, 1000, category, true), cappedExplicit(gen, 1000, category)
+      if all and rolled then
+        local full, shadow = gen.modData.Explicit, {}
+        for hash, entry in pairs(full) do
+          if type(entry) == "table" and entry[category] and all[hash] and not rolled[hash] then
+            local copy = {}
+            for k, v in pairs(entry) do copy[k] = v end
+            copy[category] = nil
+            shadow[hash] = copy
+          else
+            shadow[hash] = entry
+          end
+        end
+        fullExplicit = full
+        gen.modData.Explicit = shadow
       end
     end
     -- Mods that name none of the words asked for are marked as weighed already, which is how
