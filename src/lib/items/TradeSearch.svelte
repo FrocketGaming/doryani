@@ -390,7 +390,8 @@
   select, input[type="number"] {
     height: 28px; padding: 0 8px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-sm);
   }
-  select:focus-visible, input:focus-visible { outline: 0; border-color: var(--ink-3); }
+  /* A checkbox draws no border, so it keeps the app's focus ring. */
+  select:focus-visible, input:not([type="checkbox"]):focus-visible { outline: 0; border-color: var(--ink-3); }
   input[type="number"] { width: 68px; }
   input::placeholder { color: var(--ink-3); }
   .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--t-sm); color: var(--ink-2); }
