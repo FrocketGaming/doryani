@@ -595,7 +595,8 @@
     // color alone.
     other.forEach((p, i) => {
       ctx.strokeStyle = theirColor(i);
-      ctx.setLineDash(i > 0 ? [4, 3] : []);
+      // All dashed, not by color alone: their blue sits beside your set III's.
+      ctx.setLineDash([4, 3]);
       ctx.stroke(p);
     });
     ctx.setLineDash([]);
@@ -611,8 +612,11 @@
     ctx.globalAlpha = 1;
     ctx.strokeStyle = C.amber;
     ctx.stroke(amber);
+    // A path a click would remove is dashed as well as rose: set I's red is next to rose.
     ctx.strokeStyle = C.rose;
+    ctx.setLineDash([6, 4]);
     ctx.stroke(rose);
+    ctx.setLineDash([]);
 
     // Jewel radii (from PoB): a faint dashed boundary for each, the area itself when hovered.
     // Always visible: a ring with a light tint. Highlighted (hovering the socket, or just flown to
@@ -874,19 +878,21 @@
     for (const id of matches) if (id !== current) ring(id, "rgba(236,236,238,0.7)", 5, 1.2, [3, 3]);
     // Traced stars (a hovered or pinned stat line's sources): a solid amber ring hugging each.
     for (const id of trace) if (!traceOut.has(id)) ring(id, C.amber, 2.5, 2);
-    // Traced stars a plan takes out: a dashed rose ring and a cross through the star.
-    for (const id of traceOut) {
+    // Taken out (by a plan, or by the click under the cursor): a dashed rose ring and a cross
+    // through the star, so it is told by shape as well as color (set I's red is next to rose).
+    const crossOut = (id: number, width: number) => {
       const n = byId.get(id);
-      if (!n) continue;
-      ring(id, C.rose, 2.5, 2, [4, 3]);
+      if (!n) return;
+      ring(id, C.rose, 2.5, width, [4, 3]);
       const x = sx(n.x), y = sy(n.y), d = (edgeR(n) + 2.5) * 0.7;
       ctx.strokeStyle = C.rose;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = width + 0.5;
       ctx.beginPath();
       ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d);
       ctx.moveTo(x + d, y - d); ctx.lineTo(x - d, y + d);
       ctx.stroke();
-    }
+    };
+    for (const id of traceOut) crossOut(id, 2);
     // "Get more" candidates: gold rings, brighter and heavier the more they add per point.
     for (const [id, w] of heat) {
       ctx.globalAlpha = 0.35 + 0.65 * w;
@@ -895,7 +901,7 @@
     // Allocated passives by what removing them would cost: rose rings, heavier for more.
     for (const [id, w] of carry) {
       ctx.globalAlpha = 0.3 + 0.7 * w;
-      ring(id, C.rose, 3.5, 1 + 2.2 * w);
+      ring(id, C.rose, 3.5, 1 + 2.2 * w, [4, 3]);
     }
     ctx.globalAlpha = 1;
     // Hovering a radius jewel's socket: ring the allocated passives it affects.
@@ -908,7 +914,7 @@
     // The passive under the cursor is left to the hover reticle: its own path ring would stack a
     // second circle inside it. The rest of the path keeps its rings.
     for (const id of add) if (id !== app.hover) ring(id, C.amber, 3, 1.4);
-    for (const id of remove) if (id !== app.hover) ring(id, C.rose, 3, 1.4);
+    for (const id of remove) if (id !== app.hover) crossOut(id, 1.4);
 
     if (current !== null) reticle(current, C.amber);
     // Just flown to on request: reticle plus two expanding pulses, so it's obvious which node it is.

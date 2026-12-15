@@ -58,7 +58,10 @@
   .bar i { position: absolute; top: 0; bottom: 0; display: block; }
   .fill { left: 0; width: 100%; transform-origin: left; background: var(--gold); transition: transform 200ms var(--ease-out); }
   .ghost.add { background: var(--amber); }
-  .ghost.rm { background: var(--rose); opacity: 0.8; }
+  /* Points a removal frees, and a meter over budget, are striped as well as rose: set I's red
+     fill is next to rose. */
+  .ghost.rm { background: repeating-linear-gradient(-45deg, var(--rose) 0 2px, transparent 2px 4px); box-shadow: inset 1px 0 var(--panel-3); }
+  .meter.over .fill { background: repeating-linear-gradient(-45deg, var(--rose) 0 3px, color-mix(in srgb, var(--rose) 35%, transparent) 3px 6px); }
   .meter.over .ghost.add { background: var(--rose); }
   /* Wide enough for "Set III" beside "24 / 24". */
   .meter.ws { width: 84px; }
