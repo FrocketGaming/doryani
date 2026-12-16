@@ -212,6 +212,8 @@ impl<'a> Session<'a> {
                     self.build.level_auto = false;
                 }
                 self.build.level = level;
+                // A held level is a floor: one typed below what the tree uses rises to fit it.
+                self.build.fit_level(self.tree);
                 changed(self)
             }
             // For the host to calculate with Path of Building's engine.

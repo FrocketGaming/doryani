@@ -87,7 +87,7 @@
   });
   const pts = $derived(app.view?.points);
   /** Over the passive budget by exactly the one point the Martyr would give. */
-  const overByOne = $derived(!martyr && !!pts && pts.main === pts.maxMain + 1);
+  const overByOne = $derived(!martyr && !!pts && pts.main === (app.view?.build.levelAuto === false ? pts.levelMain : pts.maxMain) + 1);
 
   /** Set an option; its default (or an empty field) clears it, as PoB stores only what you change. */
   function set(o: ConfigOption, v: ConfigValue | null) {

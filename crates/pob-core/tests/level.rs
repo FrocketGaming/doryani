@@ -65,7 +65,8 @@ fn quest_levels_match_upstream() {
     assert_eq!(levels, QUEST_POINT_LEVELS);
 }
 
-/// A new build's level follows its tree; a level typed in holds the tree to its budget.
+/// A new build's level follows its tree; a level typed in holds, as a floor: a tree that needs
+/// more points raises it, and nothing is refused short of level 100 (#737).
 #[test]
 fn level_follows_the_tree_until_it_is_set() {
     let mut s = session();
@@ -86,17 +87,34 @@ fn level_follows_the_tree_until_it_is_set() {
     call(&mut s, "toggle_node", json!({ "node": n }));
     assert!(s.build.level < level_for_points(used, 0));
 
-    // Typing a level holds it: one point at level 2, so the notable is refused.
+    // Typing a level holds it: one point at level 2, and the notable raises the level to fit
+    // instead of being refused; taking it off again leaves the level where it rose to.
     call(&mut s, "reset_tree", json!({}));
     assert_eq!(s.build.level, 1, "an empty tree is a level 1 character's");
     let name = s.build.name.clone();
     let v = call(&mut s, "set_meta", json!({ "name": name, "level": 2 }));
     assert_eq!(v["build"]["levelAuto"], false);
-    assert_eq!(v["points"]["maxMain"], 1);
-    assert_eq!(v["points"]["maxWeaponSet"], quest_points_at(2));
-    let err = s.call("toggle_node", &json!({ "node": n })).err().unwrap();
-    assert!(err.contains("Not enough passive points"), "{err}");
-    assert_eq!(s.build.level, 2);
+    assert_eq!(v["points"]["maxMain"], 123, "a held level doesn't limit the tree");
+    assert_eq!(v["points"]["levelMain"], 1, "but says what the level itself gives");
+    assert_eq!(v["points"]["maxWeaponSet"], 24);
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    assert_eq!(s.build.level, level_for_points(used, 0), "the held level rose to fit the tree");
+    assert_eq!(s.build.level_auto, false, "and is still held");
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    assert_eq!(s.build.level, level_for_points(used, 0), "a held level doesn't fall back");
+
+    // A held level above what the tree needs stays (an imported character's own level).
+    let v = call(&mut s, "set_meta", json!({ "name": name, "level": 90 }));
+    assert_eq!(v["build"]["level"], 90);
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    assert_eq!(s.build.level, 90);
+
+    // A level typed below what the tree uses rises to fit it at once, and is held.
+    let v = call(&mut s, "set_meta", json!({ "name": name, "level": 2 }));
+    assert_eq!(v["build"]["level"], level_for_points(used, 0), "a typed level is a floor");
+    assert_eq!(v["build"]["levelAuto"], false);
+    call(&mut s, "toggle_node", json!({ "node": n }));
+    call(&mut s, "set_meta", json!({ "name": name, "level": 2 }));
 
     // Renaming alone leaves an automatic level automatic.
     call(&mut s, "set_level_auto", json!({ "on": true }));
@@ -145,7 +163,7 @@ fn each_loadout_keeps_its_level() {
 
     let v = call(&mut s, "switch_loadout", json!({ "index": 0 }));
     assert_eq!(v["build"]["level"], 30);
-    assert_eq!(v["points"]["maxMain"], passive_points_at(30));
+    assert_eq!(v["points"]["levelMain"], passive_points_at(30));
     assert_eq!(v["points"]["capMain"], 123, "what raising the level can reach: the level 100 points");
     let v = call(&mut s, "switch_loadout", json!({ "index": end }));
     assert_eq!(v["build"]["level"], 95);
