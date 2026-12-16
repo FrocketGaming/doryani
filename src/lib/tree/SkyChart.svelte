@@ -445,7 +445,9 @@
   /** Draws link `s` with the connector art for `state`; false while that picture isn't loaded. */
   function artSeg(s: Seg, state: LinkState, byId: Map<number, TreeNode>): boolean {
     if (!ctx || !art) return false;
-    const pre = s.art;
+    // The Planned art's lit and taken states are white and blue: a path that is yours stays gold,
+    // so only its untaken links wear it, and lit and taken ones the tree's own.
+    const pre = s.art === "CharacterPlanned" && state !== "Normal" ? "Character" : s.art;
     if (!s.arc) {
       const img = art.connector(`${pre}LineConnector${state}`);
       if (!img) return false;
