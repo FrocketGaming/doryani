@@ -149,17 +149,21 @@
   let showAll = $state(false);
   let run = 0;
   // The note's own button ticks or unticks the leave-out box; the note is redrawn when the new
-  // search comes in, and the button that replaces the pressed one takes the focus (#719).
+  // search comes in, and the button that replaces the pressed one takes the focus (#719); with
+  // no button in the new note, or no note (the search failed), the box itself does.
   let sum = $state<HTMLParagraphElement>();
+  let plainBox = $state<HTMLInputElement>();
   let refocus = false;
   function leaveOut(on: boolean) {
     plain = on;
     refocus = true;
   }
   $effect(() => {
-    if (!result || busy || !refocus) return;
+    // Read both before returning, so that a search ending either way runs this again.
+    const done = !busy, found = !!result;
+    if (!done || !refocus) return;
     refocus = false;
-    tick().then(() => sum?.querySelector<HTMLButtonElement>(".link.inline")?.focus());
+    tick().then(() => ((found && sum?.querySelector<HTMLButtonElement>(".link.inline")) || plainBox)?.focus());
   });
 
   const price = $derived(Math.max(0, Math.floor(Number(maxPrice) || 0)));
@@ -304,7 +308,7 @@
         <label><input type="checkbox" bind:checked={corrupted} />Weigh corruption mods</label>
         {#if takesRunes}<label><input type="checkbox" bind:checked={runes} />Weigh rune mods already on items</label>{/if}
         <label><input type="checkbox" bind:checked={mirrored} />Include mirrored items</label>
-        {#if !jewel}<label title="Leave out the mods an item gets only from a Wombgift grown on Breach's genesis tree or an Expedition warping rune"><input type="checkbox" bind:checked={plain} />Leave out genesis tree and warping rune mods</label>{/if}
+        {#if !jewel}<label title="Leave out the mods an item gets only from a Wombgift grown on Breach's genesis tree or an Expedition warping rune"><input type="checkbox" bind:checked={plain} bind:this={plainBox} />Leave out genesis tree and warping rune mods</label>{/if}
       </div>
       {#if wornInfo}
         <div class="keep">
