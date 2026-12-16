@@ -235,6 +235,11 @@
     );
     shown = new Map(stars.map((n) => [n.id, n]));
     const vis = new Map(stars.map((n) => [n.id, n]));
+    // A cluster's center, moved with the chosen ascendancy's passives when it is theirs.
+    const groupAt = (n: TreeNode): [number, number] | undefined => {
+      const g = t.groups[String(n.group)];
+      return g && n.ascendancy && !outer.has(n.id) ? [g[0] + dx, g[1] + dy] : g;
+    };
     segs = [];
     const seen = new Set<string>();
     for (const n of stars)
@@ -246,7 +251,7 @@
         const key = n.id < m.id ? `${n.id}-${m.id}` : `${m.id}-${n.id}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        segs.push(segment(n, m, e.orbit, t.orbitRadii, t.groups));
+        segs.push(segment(n, m, e.orbit, t.orbitRadii, groupAt));
       }
     grid = new Map();
     for (const n of stars) {
@@ -280,14 +285,14 @@
   }
 
   // Same construction as upstream PassiveTree (BuildConnector): arcs on the given orbit's radius.
-  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[], groups: Record<string, [number, number]>): Seg {
+  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[], groupAt: (n: TreeNode) => [number, number] | undefined): Seg {
     // The connector art, as upstream picks it: either passive's own, else the tree's or the
     // ascendancy's default.
     const art = n1.connectionArt ?? n2.connectionArt ?? (n1.ascendancy ? "CharacterAscendancy" : "Character");
     const wrap = (d: number) => (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d);
     // Two passives on one ring of one cluster with a straight link are joined along the ring,
     // around the cluster's center, the shorter way (#739).
-    const g = groups[String(n1.group)];
+    const g = groupAt(n1);
     if (orbit === 0 && n1.group === n2.group && n1.orbit === n2.orbit && n1.orbit > 0 && g && radii[n1.orbit]) {
       const [cx, cy] = g;
       const a1 = Math.atan2(n1.y - cy, n1.x - cx), a2 = Math.atan2(n2.y - cy, n2.x - cx);
