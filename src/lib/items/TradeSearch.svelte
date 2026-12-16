@@ -76,9 +76,10 @@
   let corrupted = $state(saved.corrupted === true);
   let runes = $state(saved.runes === true);
   let mirrored = $state(saved.mirrored === true);
+  let plain = $state(saved.plain === true);
   let radius = $state(false);
   $effect(() => {
-    const keep = { league, focus, status, currency, maxPrice, maxLevel, corrupted, runes, mirrored };
+    const keep = { league, focus, status, currency, maxPrice, maxLevel, corrupted, runes, mirrored, plain };
     try {
       localStorage.setItem(KEY, JSON.stringify(keep));
     } catch {
@@ -158,6 +159,7 @@
     const req: Omit<TradeQueryReq, "slot" | "nodeId"> = {
       statWeights: FOCUS.find((f) => f.key === focus)!.weights,
       includeCorrupted: corrupted,
+      leaveOutRare: plain && !jewel,
       includeRunes: runes && takesRunes,
       includeMirrored: mirrored,
       jewelType: jewel ? (radius ? "Radius" : "Base") : undefined,
@@ -213,6 +215,9 @@
     return k === "explicit" || k === id ? "" : k;
   };
   const used = $derived((result?.weights ?? []).filter((w) => w.used));
+  // The searched mods that come only from a special source, and which sources, for the note (#715).
+  const rare = $derived(used.filter((w) => w.source));
+  const rareKinds = $derived([...new Set(rare.map((w) => (w.source === "genesis" ? "Breach's genesis tree" : "Expedition warping runes")))].join(" and "));
   const left = $derived((result?.weights.length ?? 0) - used.length);
   const top = $derived(Math.max(0, ...used.map((w) => w.gain)));
   const shown = $derived(showAll ? used : used.slice(0, 12));
@@ -285,6 +290,7 @@
         <label><input type="checkbox" bind:checked={corrupted} />Weigh corruption mods</label>
         {#if takesRunes}<label><input type="checkbox" bind:checked={runes} />Weigh rune mods already on items</label>{/if}
         <label><input type="checkbox" bind:checked={mirrored} />Include mirrored items</label>
+        {#if !jewel}<label title="Leave out the mods an item gets only from a Wombgift grown on Breach's genesis tree or an Expedition warping rune"><input type="checkbox" bind:checked={plain} />Leave out genesis tree and warping rune mods</label>{/if}
       </div>
       {#if wornInfo}
         <div class="keep">
@@ -343,6 +349,8 @@
           The search covers {used.length} mod{used.length === 1 ? "" : "s"}. An item's score is each mod's roll times its weight, added up{#if result.minWeight !== null && result.minWeight > 0 && worn};
             items scoring at least {Math.round(result.minWeight)} are listed, half of what {worn} scores{/if}.
           {#if left > 0}{left} more mod{left === 1 ? " adds" : "s add"} a little but didn't fit: the trade site limits how much a search can hold.{/if}
+          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from {rareKinds}, so few items carry {rare.length === 1 ? "it" : "them"}: tick <b>Leave out genesis tree and warping rune mods</b> to search without {rare.length === 1 ? "it" : "them"}.
+          {:else if plain && !jewel}Mods that come only from Breach's genesis tree or Expedition warping runes are left out.{/if}
         </p>
         <table class:stale={busy}>
           <thead>
@@ -382,7 +390,8 @@
   select, input[type="number"] {
     height: 28px; padding: 0 8px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); font-size: var(--t-sm);
   }
-  select:focus-visible, input:focus-visible { outline: 0; border-color: var(--ink-3); }
+  /* A checkbox draws no border, so it keeps the app's focus ring. */
+  select:focus-visible, input:not([type="checkbox"]):focus-visible { outline: 0; border-color: var(--ink-3); }
   input[type="number"] { width: 68px; }
   input::placeholder { color: var(--ink-3); }
   .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--t-sm); color: var(--ink-2); }

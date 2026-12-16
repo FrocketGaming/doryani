@@ -97,8 +97,9 @@ local function rolls(mod, level)
 end
 -- The table for one item category: its regular rolls (and with `desecrated`, its desecrated mods),
 -- then what only a special source gives. Returns the table and, by trade stat id, the source of
--- each stat only a special source gives; nil where PoB can't make it.
-local function itemTable(gen, level, category, desecrated)
+-- each stat only a special source gives; nil where PoB can't make it. With `plain`, the special
+-- sources are left out (#714).
+local function itemTable(gen, level, category, desecrated, plain)
   local key = level .. ":" .. category .. (desecrated and ":desecrated" or "")
   local mods = {}
   for name, mod in pairs(data.itemMods.Item) do
@@ -132,6 +133,7 @@ local function itemTable(gen, level, category, desecrated)
   if not base then return nil end
   local out, source = {}, {}
   for hash, entry in pairs(base) do out[hash] = entry end
+  if plain then return out, source end
   local function add(tbl, from)
     for hash, entry in pairs(tbl or {}) do
       if not out[hash] then
@@ -290,14 +292,8 @@ return function(req)
     local sources = {}
     if not isJewel and category then
       local limited = modLevel and modLevel > 0 and math.floor(modLevel) or nil
-      local tbl, source = itemTable(gen, limited or 1000, category, not limited)
+      local tbl, source = itemTable(gen, limited or 1000, category, not limited, req.leaveOutRare == true)
       if tbl then
-        if not limited then
-          -- What else PoB's own table holds for this kind of item (its Perfect Essences), as it is.
-          for hash, entry in pairs(gen.modData.Explicit) do
-            if type(entry) == "table" and entry[category] and not tbl[hash] then tbl[hash] = entry end
-          end
-        end
         fullExplicit = gen.modData.Explicit
         gen.modData.Explicit = tbl
         sources = source
