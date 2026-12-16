@@ -228,12 +228,13 @@
     return [of(d.main, "passive "), of(d.asc, "ascendancy "), of(d.set1, "Set I "), of(d.set2, "Set II "), of(d.set3, "Set III ")].filter(Boolean).join("\u2002+\u2002");
   });
 
-  /** The weapon set passives the path moves to the main tree, set by set: ", moving 1 from Set I to
-   *  the main tree". They can cost passive points the path's own count doesn't show (#716). */
-  const moving = $derived.by(() => {
+  /** The weapon set passives the path moves to the main tree, set by set: "moves 2 Set II passives
+   *  to the main tree". They are on top of the path's own passives and can cost passive points its
+   *  count doesn't show (#716). */
+  const moves = $derived.by(() => {
     const by = [1, 2, 3].map((s) => (p?.promote ?? []).filter((i) => app.weaponSetOf.get(i) === s).length);
-    const parts = by.flatMap((k, i) => (k ? [`${k} from Set\u00a0${SET_NAMES[i]}`] : []));
-    return parts.length ? `, moving ${parts.join(" and ")} to the main tree` : "";
+    const parts = by.flatMap((k, i) => (k ? [`${k} Set\u00a0${SET_NAMES[i]} passive${k === 1 ? "" : "s"}`] : []));
+    return parts.length ? `moves ${parts.join(" and ")} to the main\u00a0tree` : "";
   });
 
   const cost = $derived.by(() => {
@@ -482,11 +483,12 @@
   <!-- A kept set III passive's stats don't count, so removing it loses none: no list of losses. -->
   {#if pathDeltas.length && !(on && keptHere)}
     <section class="path" class:loss={on}>
-      <span class="label">{on ? `Removing all ${p!.remove.length} passives loses` : `The whole path (${p!.add.length} passives${moving}) grants`}</span>
+      <span class="label">{on ? `Removing all ${p!.remove.length} passives loses` : `The whole path (${p!.add.length} passives) grants`}</span>
       <ul>
         {#each pathDeltas.slice(0, CAP) as d}<li>{d.text}</li>{/each}
         {#if pathDeltas.length > CAP}<li class="more">+{pathDeltas.length - CAP} more in the stat index</li>{/if}
       </ul>
+      {#if moves && !on}<p class="moves">It also {moves}.</p>{/if}
     </section>
   {/if}
 
@@ -558,7 +560,7 @@
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
         <span class="meta">
-          {spend}{#if !pathDeltas.length}{moving}{/if}
+          {spend}{#if moves && !pathDeltas.length}; {moves}{/if}
           {#if !spend}
             <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
             {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
@@ -632,6 +634,7 @@
   .path ul { color: var(--good); font-size: var(--t-sm); }
   .path.loss ul { color: var(--rose); }
   .path li.more { color: var(--ink-3); }
+  .path .moves { margin: 6px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
   .more { color: var(--ink-3); }
   .calc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--rule-mid); }
   .calc .label { display: block; margin-bottom: 5px; }
