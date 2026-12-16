@@ -1,4 +1,4 @@
--- Written by `cargo run -p pob-oracle -- --generated-uniques` (npm run update-data) from Path of Building 868135ae4:
+-- Written by `cargo run -p pob-oracle -- --generated-uniques` (npm run update-data) from Path of Building bad4982d1:
 -- the uniques it builds in code when it loads (Data/Uniques/Special/Generated.lua). Don't edit; regenerate.
 return {
 	[[
@@ -380,6 +380,7 @@ Variant: Lightning Rod
 Variant: Lightning Spear
 Variant: Lightning Warp
 Variant: Lingering Illusion
+Variant: Living Bomb
 Variant: Lunar Assault
 Variant: Lunar Blessing
 Variant: Magma Barrier
@@ -825,211 +826,212 @@ Variant: Worldcutter
 {variant:238}+(1-3) to Level of all Lightning Spear Skills
 {variant:239}+(1-3) to Level of all Lightning Warp Skills
 {variant:240}+(1-3) to Level of all Lingering Illusion Skills
-{variant:241}+(1-3) to Level of all Lunar Assault Skills
-{variant:242}+(1-3) to Level of all Lunar Blessing Skills
-{variant:243}+(1-3) to Level of all Magma Barrier Skills
-{variant:244}+(1-3) to Level of all Magnetic Salvo Skills
-{variant:245}+(1-3) to Level of all Maligaro's Extraction Skills
-{variant:246}+(1-3) to Level of all Mana Battery Skills
-{variant:247}+(1-3) to Level of all Mana Remnants Skills
-{variant:248}+(1-3) to Level of all Mana Tempest Skills
-{variant:249}+(1-3) to Level of all Mantra of Destruction Skills
-{variant:250}+(1-3) to Level of all Maraketh Standard Skills
-{variant:251}+(1-3) to Level of all Molten Blast Skills
-{variant:252}+(1-3) to Level of all Molten Forge Skills
-{variant:253}+(1-3) to Level of all Moonbeams Skills
-{variant:254}+(1-3) to Level of all Mortar Cannon Skills
-{variant:255}+(1-3) to Level of all Mountain's Wake Skills
-{variant:256}+(1-3) to Level of all Nightmare Skills
-{variant:257}+(1-3) to Level of all Null Trap Skills
-{variant:258}+(1-3) to Level of all Oaksworn Flame Skills
-{variant:259}+(1-3) to Level of all Oil Barrage Skills
-{variant:260}+(1-3) to Level of all Oil Grenade Skills
-{variant:261}+(1-3) to Level of all Orb of Storms Skills
-{variant:262}+(1-3) to Level of all Overwhelming Presence Skills
-{variant:263}+(1-3) to Level of all Pain Offering Skills
-{variant:264}+(1-3) to Level of all Parry Skills
+{variant:241}+(1-3) to Level of all Living Bomb Skills
+{variant:242}+(1-3) to Level of all Lunar Assault Skills
+{variant:243}+(1-3) to Level of all Lunar Blessing Skills
+{variant:244}+(1-3) to Level of all Magma Barrier Skills
+{variant:245}+(1-3) to Level of all Magnetic Salvo Skills
+{variant:246}+(1-3) to Level of all Maligaro's Extraction Skills
+{variant:247}+(1-3) to Level of all Mana Battery Skills
+{variant:248}+(1-3) to Level of all Mana Remnants Skills
+{variant:249}+(1-3) to Level of all Mana Tempest Skills
+{variant:250}+(1-3) to Level of all Mantra of Destruction Skills
+{variant:251}+(1-3) to Level of all Maraketh Standard Skills
+{variant:252}+(1-3) to Level of all Molten Blast Skills
+{variant:253}+(1-3) to Level of all Molten Forge Skills
+{variant:254}+(1-3) to Level of all Moonbeams Skills
+{variant:255}+(1-3) to Level of all Mortar Cannon Skills
+{variant:256}+(1-3) to Level of all Mountain's Wake Skills
+{variant:257}+(1-3) to Level of all Nightmare Skills
+{variant:258}+(1-3) to Level of all Null Trap Skills
+{variant:259}+(1-3) to Level of all Oaksworn Flame Skills
+{variant:260}+(1-3) to Level of all Oil Barrage Skills
+{variant:261}+(1-3) to Level of all Oil Grenade Skills
+{variant:262}+(1-3) to Level of all Orb of Storms Skills
+{variant:263}+(1-3) to Level of all Overwhelming Presence Skills
+{variant:264}+(1-3) to Level of all Pain Offering Skills
 {variant:265}+(1-3) to Level of all Parry Skills
 {variant:266}+(1-3) to Level of all Parry Skills
-{variant:267}+(1-3) to Level of all Perfect Draw Skills
-{variant:268}+(1-3) to Level of all Perfect Squall Skills
-{variant:269}+(1-3) to Level of all Perfect Strike Skills
-{variant:270}+(1-3) to Level of all Perforate Skills
-{variant:271}+(1-3) to Level of all Permafrost Bolts Skills
-{variant:272}+(1-3) to Level of all Pestilent Volley Skills
-{variant:273}+(1-3) to Level of all Plague Bearer Skills
-{variant:274}+(1-3) to Level of all Plasma Blast Skills
-{variant:275}+(1-3) to Level of all Poison Trap Skills
-{variant:276}+(1-3) to Level of all Poisonburst Arrow Skills
-{variant:277}+(1-3) to Level of all Pounce Skills
-{variant:278}+(1-3) to Level of all Power Leylines Skills
-{variant:279}+(1-3) to Level of all Powered by Verisium Skills
-{variant:280}+(1-3) to Level of all Primal Strikes Skills
-{variant:281}+(1-3) to Level of all Profane Ritual Skills
-{variant:282}+(1-3) to Level of all Projected Mirage Skills
-{variant:283}+(1-3) to Level of all Pyromantic Pact Skills
-{variant:284}+(1-3) to Level of all Radiance Skills
-{variant:285}+(1-3) to Level of all Raging Spirits Skills
-{variant:286}+(1-3) to Level of all Rain of Arrows Skills
-{variant:287}+(1-3) to Level of all Rain of Blades Skills
-{variant:288}+(1-3) to Level of all Rain of Steel Skills
-{variant:289}+(1-3) to Level of all Raise Husk Skills
-{variant:290}+(1-3) to Level of all Raise Zombie Skills
-{variant:291}+(1-3) to Level of all Rake Skills
-{variant:292}+(1-3) to Level of all Rampage Skills
-{variant:293}+(1-3) to Level of all Rapid Assault Skills
-{variant:294}+(1-3) to Level of all Rapid Reposition Skills
-{variant:295}+(1-3) to Level of all Rapid Shot Skills
-{variant:296}+(1-3) to Level of all Ravenous Swarm Skills
-{variant:297}+(1-3) to Level of all Reaper's Invocation Skills
-{variant:298}+(1-3) to Level of all Redirection Skills
-{variant:299}+(1-3) to Level of all Reflection Skills
-{variant:300}+(1-3) to Level of all Refutation Skills
-{variant:301}+(1-3) to Level of all Release Toxins Skills
-{variant:302}+(1-3) to Level of all Remnants of Kalguur Skills
-{variant:303}+(1-3) to Level of all Rend Skills
-{variant:304}+(1-3) to Level of all Rending Dash Skills
-{variant:305}+(1-3) to Level of all Repulsion Skills
-{variant:306}+(1-3) to Level of all Resonating Shield Skills
-{variant:307}+(1-3) to Level of all Rolling Magma Skills
-{variant:308}+(1-3) to Level of all Rolling Slam Skills
-{variant:309}+(1-3) to Level of all Runic Reprieve Skills
-{variant:310}+(1-3) to Level of all Sacrifice Skills
-{variant:311}+(1-3) to Level of all Sand Blink Skills
-{variant:312}+(1-3) to Level of all Sand Scour Skills
-{variant:313}+(1-3) to Level of all Sand of the Dunes Skills
-{variant:314}+(1-3) to Level of all Sandblast Skills
-{variant:315}+(1-3) to Level of all Savage Fury Skills
-{variant:316}+(1-3) to Level of all Scapegoat Skills
-{variant:317}+(1-3) to Level of all Scavenged Plating Skills
-{variant:318}+(1-3) to Level of all Scrap Collector Skills
-{variant:319}+(1-3) to Level of all Seething Metal Skills
-{variant:320}+(1-3) to Level of all Seismic Cry Skills
-{variant:321}+(1-3) to Level of all Self Sacrifice Skills
-{variant:322}+(1-3) to Level of all Serpent Bearer Skills
-{variant:323}+(1-3) to Level of all Shadow Assault Skills
-{variant:324}+(1-3) to Level of all Shadow Extraction Skills
-{variant:325}+(1-3) to Level of all Shadow Illusion Skills
-{variant:326}+(1-3) to Level of all Shadowstep Skills
-{variant:327}+(1-3) to Level of all Shard Scavenger Skills
-{variant:328}+(1-3) to Level of all Shard of Winter Skills
-{variant:329}+(1-3) to Level of all Shattering Palm Skills
-{variant:330}+(1-3) to Level of all Shield Charge Skills
-{variant:331}+(1-3) to Level of all Shield Throw Skills
-{variant:332}+(1-3) to Level of all Shield Wall Skills
-{variant:333}+(1-3) to Level of all Shock and Awe Skills
-{variant:334}+(1-3) to Level of all Shockburst Shards Skills
-{variant:335}+(1-3) to Level of all Shockchain Arrow Skills
-{variant:336}+(1-3) to Level of all Shockwave Totem Skills
-{variant:337}+(1-3) to Level of all Shrapnel Trap Skills
-{variant:338}+(1-3) to Level of all Shroud Skills
-{variant:339}+(1-3) to Level of all Siege Ballista Skills
-{variant:340}+(1-3) to Level of all Siege Cascade Skills
-{variant:341}+(1-3) to Level of all Siege of Sands Skills
-{variant:342}+(1-3) to Level of all Siege of Time Skills
-{variant:343}+(1-3) to Level of all Siphon Elements Skills
-{variant:344}+(1-3) to Level of all Siphoning Strike Skills
-{variant:345}+(1-3) to Level of all Siren's Scales Skills
-{variant:346}+(1-3) to Level of all Skeletal Arsonist Skills
-{variant:347}+(1-3) to Level of all Skeletal Brute Skills
-{variant:348}+(1-3) to Level of all Skeletal Cleric Skills
-{variant:349}+(1-3) to Level of all Skeletal Frost Mage Skills
-{variant:350}+(1-3) to Level of all Skeletal Reaver Skills
-{variant:351}+(1-3) to Level of all Skeletal Sniper Skills
-{variant:352}+(1-3) to Level of all Skeletal Storm Mage Skills
-{variant:353}+(1-3) to Level of all Skewer Skills
-{variant:354}+(1-3) to Level of all Skittering Stone Skills
-{variant:355}+(1-3) to Level of all Skyfall Skills
-{variant:356}+(1-3) to Level of all Slicing Winds Skills
-{variant:357}+(1-3) to Level of all Snap Skills
-{variant:358}+(1-3) to Level of all Snipe Skills
-{variant:359}+(1-3) to Level of all Sniper's Mark Skills
-{variant:360}+(1-3) to Level of all Solar Orb Skills
-{variant:361}+(1-3) to Level of all Soul Crystal: {0} Skills
-{variant:362}+(1-3) to Level of all Soul Extraction Skills
-{variant:363}+(1-3) to Level of all Soul Offering Skills
-{variant:364}+(1-3) to Level of all Spark Skills
-{variant:365}+(1-3) to Level of all Spear of Solaris Skills
-{variant:366}+(1-3) to Level of all Spearfield Skills
-{variant:367}+(1-3) to Level of all Spell Totem Skills
-{variant:368}+(1-3) to Level of all Spiral Volley Skills
-{variant:369}+(1-3) to Level of all Spirit of Ngamahu Skills
-{variant:370}+(1-3) to Level of all Spirits of Solerai Skills
-{variant:371}+(1-3) to Level of all Staggering Palm Skills
-{variant:372}+(1-3) to Level of all Stampede Skills
-{variant:373}+(1-3) to Level of all Stone Ward Skills
-{variant:374}+(1-3) to Level of all Storm Caster Skills
+{variant:267}+(1-3) to Level of all Parry Skills
+{variant:268}+(1-3) to Level of all Perfect Draw Skills
+{variant:269}+(1-3) to Level of all Perfect Squall Skills
+{variant:270}+(1-3) to Level of all Perfect Strike Skills
+{variant:271}+(1-3) to Level of all Perforate Skills
+{variant:272}+(1-3) to Level of all Permafrost Bolts Skills
+{variant:273}+(1-3) to Level of all Pestilent Volley Skills
+{variant:274}+(1-3) to Level of all Plague Bearer Skills
+{variant:275}+(1-3) to Level of all Plasma Blast Skills
+{variant:276}+(1-3) to Level of all Poison Trap Skills
+{variant:277}+(1-3) to Level of all Poisonburst Arrow Skills
+{variant:278}+(1-3) to Level of all Pounce Skills
+{variant:279}+(1-3) to Level of all Power Leylines Skills
+{variant:280}+(1-3) to Level of all Powered by Verisium Skills
+{variant:281}+(1-3) to Level of all Primal Strikes Skills
+{variant:282}+(1-3) to Level of all Profane Ritual Skills
+{variant:283}+(1-3) to Level of all Projected Mirage Skills
+{variant:284}+(1-3) to Level of all Pyromantic Pact Skills
+{variant:285}+(1-3) to Level of all Radiance Skills
+{variant:286}+(1-3) to Level of all Raging Spirits Skills
+{variant:287}+(1-3) to Level of all Rain of Arrows Skills
+{variant:288}+(1-3) to Level of all Rain of Blades Skills
+{variant:289}+(1-3) to Level of all Rain of Steel Skills
+{variant:290}+(1-3) to Level of all Raise Husk Skills
+{variant:291}+(1-3) to Level of all Raise Zombie Skills
+{variant:292}+(1-3) to Level of all Rake Skills
+{variant:293}+(1-3) to Level of all Rampage Skills
+{variant:294}+(1-3) to Level of all Rapid Assault Skills
+{variant:295}+(1-3) to Level of all Rapid Reposition Skills
+{variant:296}+(1-3) to Level of all Rapid Shot Skills
+{variant:297}+(1-3) to Level of all Ravenous Swarm Skills
+{variant:298}+(1-3) to Level of all Reaper's Invocation Skills
+{variant:299}+(1-3) to Level of all Redirection Skills
+{variant:300}+(1-3) to Level of all Reflection Skills
+{variant:301}+(1-3) to Level of all Refutation Skills
+{variant:302}+(1-3) to Level of all Release Toxins Skills
+{variant:303}+(1-3) to Level of all Remnants of Kalguur Skills
+{variant:304}+(1-3) to Level of all Rend Skills
+{variant:305}+(1-3) to Level of all Rending Dash Skills
+{variant:306}+(1-3) to Level of all Repulsion Skills
+{variant:307}+(1-3) to Level of all Resonating Shield Skills
+{variant:308}+(1-3) to Level of all Rolling Magma Skills
+{variant:309}+(1-3) to Level of all Rolling Slam Skills
+{variant:310}+(1-3) to Level of all Runic Reprieve Skills
+{variant:311}+(1-3) to Level of all Sacrifice Skills
+{variant:312}+(1-3) to Level of all Sand Blink Skills
+{variant:313}+(1-3) to Level of all Sand Scour Skills
+{variant:314}+(1-3) to Level of all Sand of the Dunes Skills
+{variant:315}+(1-3) to Level of all Sandblast Skills
+{variant:316}+(1-3) to Level of all Savage Fury Skills
+{variant:317}+(1-3) to Level of all Scapegoat Skills
+{variant:318}+(1-3) to Level of all Scavenged Plating Skills
+{variant:319}+(1-3) to Level of all Scrap Collector Skills
+{variant:320}+(1-3) to Level of all Seething Metal Skills
+{variant:321}+(1-3) to Level of all Seismic Cry Skills
+{variant:322}+(1-3) to Level of all Self Sacrifice Skills
+{variant:323}+(1-3) to Level of all Serpent Bearer Skills
+{variant:324}+(1-3) to Level of all Shadow Assault Skills
+{variant:325}+(1-3) to Level of all Shadow Extraction Skills
+{variant:326}+(1-3) to Level of all Shadow Illusion Skills
+{variant:327}+(1-3) to Level of all Shadowstep Skills
+{variant:328}+(1-3) to Level of all Shard Scavenger Skills
+{variant:329}+(1-3) to Level of all Shard of Winter Skills
+{variant:330}+(1-3) to Level of all Shattering Palm Skills
+{variant:331}+(1-3) to Level of all Shield Charge Skills
+{variant:332}+(1-3) to Level of all Shield Throw Skills
+{variant:333}+(1-3) to Level of all Shield Wall Skills
+{variant:334}+(1-3) to Level of all Shock and Awe Skills
+{variant:335}+(1-3) to Level of all Shockburst Shards Skills
+{variant:336}+(1-3) to Level of all Shockchain Arrow Skills
+{variant:337}+(1-3) to Level of all Shockwave Totem Skills
+{variant:338}+(1-3) to Level of all Shrapnel Trap Skills
+{variant:339}+(1-3) to Level of all Shroud Skills
+{variant:340}+(1-3) to Level of all Siege Ballista Skills
+{variant:341}+(1-3) to Level of all Siege Cascade Skills
+{variant:342}+(1-3) to Level of all Siege of Sands Skills
+{variant:343}+(1-3) to Level of all Siege of Time Skills
+{variant:344}+(1-3) to Level of all Siphon Elements Skills
+{variant:345}+(1-3) to Level of all Siphoning Strike Skills
+{variant:346}+(1-3) to Level of all Siren's Scales Skills
+{variant:347}+(1-3) to Level of all Skeletal Arsonist Skills
+{variant:348}+(1-3) to Level of all Skeletal Brute Skills
+{variant:349}+(1-3) to Level of all Skeletal Cleric Skills
+{variant:350}+(1-3) to Level of all Skeletal Frost Mage Skills
+{variant:351}+(1-3) to Level of all Skeletal Reaver Skills
+{variant:352}+(1-3) to Level of all Skeletal Sniper Skills
+{variant:353}+(1-3) to Level of all Skeletal Storm Mage Skills
+{variant:354}+(1-3) to Level of all Skewer Skills
+{variant:355}+(1-3) to Level of all Skittering Stone Skills
+{variant:356}+(1-3) to Level of all Skyfall Skills
+{variant:357}+(1-3) to Level of all Slicing Winds Skills
+{variant:358}+(1-3) to Level of all Snap Skills
+{variant:359}+(1-3) to Level of all Snipe Skills
+{variant:360}+(1-3) to Level of all Sniper's Mark Skills
+{variant:361}+(1-3) to Level of all Solar Orb Skills
+{variant:362}+(1-3) to Level of all Soul Crystal: {0} Skills
+{variant:363}+(1-3) to Level of all Soul Extraction Skills
+{variant:364}+(1-3) to Level of all Soul Offering Skills
+{variant:365}+(1-3) to Level of all Spark Skills
+{variant:366}+(1-3) to Level of all Spear of Solaris Skills
+{variant:367}+(1-3) to Level of all Spearfield Skills
+{variant:368}+(1-3) to Level of all Spell Totem Skills
+{variant:369}+(1-3) to Level of all Spiral Volley Skills
+{variant:370}+(1-3) to Level of all Spirit of Ngamahu Skills
+{variant:371}+(1-3) to Level of all Spirits of Solerai Skills
+{variant:372}+(1-3) to Level of all Staggering Palm Skills
+{variant:373}+(1-3) to Level of all Stampede Skills
+{variant:374}+(1-3) to Level of all Stone Ward Skills
 {variant:375}+(1-3) to Level of all Storm Caster Skills
-{variant:376}+(1-3) to Level of all Storm Lance Skills
-{variant:377}+(1-3) to Level of all Storm Wave Skills
-{variant:378}+(1-3) to Level of all Stormblast Bolts Skills
-{variant:379}+(1-3) to Level of all Stormcaller Arrow Skills
-{variant:380}+(1-3) to Level of all Stormhunt Skills
-{variant:381}+(1-3) to Level of all Sulphite Grenade Skills
-{variant:382}+(1-3) to Level of all Summon Spectre Skills
-{variant:383}+(1-3) to Level of all Summon Squire Skills
-{variant:384}+(1-3) to Level of all Sunder Skills
-{variant:385}+(1-3) to Level of all Supercharged Slam Skills
-{variant:386}+(1-3) to Level of all Suspend in Time Skills
-{variant:387}+(1-3) to Level of all Sword Slash Skills
+{variant:376}+(1-3) to Level of all Storm Caster Skills
+{variant:377}+(1-3) to Level of all Storm Lance Skills
+{variant:378}+(1-3) to Level of all Storm Wave Skills
+{variant:379}+(1-3) to Level of all Stormblast Bolts Skills
+{variant:380}+(1-3) to Level of all Stormcaller Arrow Skills
+{variant:381}+(1-3) to Level of all Stormhunt Skills
+{variant:382}+(1-3) to Level of all Sulphite Grenade Skills
+{variant:383}+(1-3) to Level of all Summon Spectre Skills
+{variant:384}+(1-3) to Level of all Summon Squire Skills
+{variant:385}+(1-3) to Level of all Sunder Skills
+{variant:386}+(1-3) to Level of all Supercharged Slam Skills
+{variant:387}+(1-3) to Level of all Suspend in Time Skills
 {variant:388}+(1-3) to Level of all Sword Slash Skills
 {variant:389}+(1-3) to Level of all Sword Slash Skills
 {variant:390}+(1-3) to Level of all Sword Slash Skills
-{variant:391}+(1-3) to Level of all Tame Beast Skills
-{variant:392}+(1-3) to Level of all Tamed Companion Skills
-{variant:393}+(1-3) to Level of all Tasalio's Charge Skills
-{variant:394}+(1-3) to Level of all Tear Through Reality Skills
-{variant:395}+(1-3) to Level of all Tempest Bell Skills
-{variant:396}+(1-3) to Level of all Tempest Flurry Skills
-{variant:397}+(1-3) to Level of all Tempest of the Snowy Peaks Skills
-{variant:398}+(1-3) to Level of all Temporal Chains Skills
-{variant:399}+(1-3) to Level of all Thrashing Vines Skills
-{variant:400}+(1-3) to Level of all Thunderous Impact Skills
-{variant:401}+(1-3) to Level of all Thunderous Leap Skills
-{variant:402}+(1-3) to Level of all Thunderstorm Skills
-{variant:403}+(1-3) to Level of all Time of Need Skills
-{variant:404}+(1-3) to Level of all Tornado Skills
-{variant:405}+(1-3) to Level of all Tornado Shot Skills
-{variant:406}+(1-3) to Level of all Toxic Domain Skills
-{variant:407}+(1-3) to Level of all Toxic Growth Skills
-{variant:408}+(1-3) to Level of all Toxic Pustules Skills
-{variant:409}+(1-3) to Level of all Trail of Caltrops Skills
-{variant:410}+(1-3) to Level of all Transience Skills
-{variant:411}+(1-3) to Level of all Trinity Skills
-{variant:412}+(1-3) to Level of all Triskelion Cascade Skills
-{variant:413}+(1-3) to Level of all Twister Skills
-{variant:414}+(1-3) to Level of all Unearth Skills
-{variant:415}+(1-3) to Level of all Vaal Standard Skills
-{variant:416}+(1-3) to Level of all Vaulting Impact Skills
-{variant:417}+(1-3) to Level of all Verisium Manifestations Skills
-{variant:418}+(1-3) to Level of all Vine Arrow Skills
-{variant:419}+(1-3) to Level of all Viper Strike Skills
-{variant:420}+(1-3) to Level of all Viper's Bite Skills
-{variant:421}+(1-3) to Level of all Volcanic Fissure Skills
-{variant:422}+(1-3) to Level of all Volcano Skills
-{variant:423}+(1-3) to Level of all Voltaic Barrier Skills
-{variant:424}+(1-3) to Level of all Voltaic Grenade Skills
-{variant:425}+(1-3) to Level of all Voltaic Mark Skills
-{variant:426}+(1-3) to Level of all Vulnerability Skills
-{variant:427}+(1-3) to Level of all Walking Calamity Skills
-{variant:428}+(1-3) to Level of all War Banner Skills
-{variant:429}+(1-3) to Level of all Wardbound Minions Skills
-{variant:430}+(1-3) to Level of all Warmth Skills
-{variant:431}+(1-3) to Level of all Wave of Frost Skills
-{variant:432}+(1-3) to Level of all Weaver's Trap Skills
-{variant:433}+(1-3) to Level of all Werewolf Pack Skills
-{variant:434}+(1-3) to Level of all Whirling Assault Skills
-{variant:435}+(1-3) to Level of all Whirling Blades Skills
-{variant:436}+(1-3) to Level of all Whirling Slash Skills
-{variant:437}+(1-3) to Level of all Whirlwind Lance Skills
-{variant:438}+(1-3) to Level of all Whispers of the Damned Skills
-{variant:439}+(1-3) to Level of all Wind Blast Skills
-{variant:440}+(1-3) to Level of all Wind Dancer Skills
-{variant:441}+(1-3) to Level of all Wind Serpent's Fury Skills
-{variant:442}+(1-3) to Level of all Wing Blast Skills
-{variant:443}+(1-3) to Level of all Withering Presence Skills
-{variant:444}+(1-3) to Level of all Wolf Pack Skills
-{variant:445}+(1-3) to Level of all Worldcutter Skills
+{variant:391}+(1-3) to Level of all Sword Slash Skills
+{variant:392}+(1-3) to Level of all Tame Beast Skills
+{variant:393}+(1-3) to Level of all Tamed Companion Skills
+{variant:394}+(1-3) to Level of all Tasalio's Charge Skills
+{variant:395}+(1-3) to Level of all Tear Through Reality Skills
+{variant:396}+(1-3) to Level of all Tempest Bell Skills
+{variant:397}+(1-3) to Level of all Tempest Flurry Skills
+{variant:398}+(1-3) to Level of all Tempest of the Snowy Peaks Skills
+{variant:399}+(1-3) to Level of all Temporal Chains Skills
+{variant:400}+(1-3) to Level of all Thrashing Vines Skills
+{variant:401}+(1-3) to Level of all Thunderous Impact Skills
+{variant:402}+(1-3) to Level of all Thunderous Leap Skills
+{variant:403}+(1-3) to Level of all Thunderstorm Skills
+{variant:404}+(1-3) to Level of all Time of Need Skills
+{variant:405}+(1-3) to Level of all Tornado Skills
+{variant:406}+(1-3) to Level of all Tornado Shot Skills
+{variant:407}+(1-3) to Level of all Toxic Domain Skills
+{variant:408}+(1-3) to Level of all Toxic Growth Skills
+{variant:409}+(1-3) to Level of all Toxic Pustules Skills
+{variant:410}+(1-3) to Level of all Trail of Caltrops Skills
+{variant:411}+(1-3) to Level of all Transience Skills
+{variant:412}+(1-3) to Level of all Trinity Skills
+{variant:413}+(1-3) to Level of all Triskelion Cascade Skills
+{variant:414}+(1-3) to Level of all Twister Skills
+{variant:415}+(1-3) to Level of all Unearth Skills
+{variant:416}+(1-3) to Level of all Vaal Standard Skills
+{variant:417}+(1-3) to Level of all Vaulting Impact Skills
+{variant:418}+(1-3) to Level of all Verisium Manifestations Skills
+{variant:419}+(1-3) to Level of all Vine Arrow Skills
+{variant:420}+(1-3) to Level of all Viper Strike Skills
+{variant:421}+(1-3) to Level of all Viper's Bite Skills
+{variant:422}+(1-3) to Level of all Volcanic Fissure Skills
+{variant:423}+(1-3) to Level of all Volcano Skills
+{variant:424}+(1-3) to Level of all Voltaic Barrier Skills
+{variant:425}+(1-3) to Level of all Voltaic Grenade Skills
+{variant:426}+(1-3) to Level of all Voltaic Mark Skills
+{variant:427}+(1-3) to Level of all Vulnerability Skills
+{variant:428}+(1-3) to Level of all Walking Calamity Skills
+{variant:429}+(1-3) to Level of all War Banner Skills
+{variant:430}+(1-3) to Level of all Wardbound Minions Skills
+{variant:431}+(1-3) to Level of all Warmth Skills
+{variant:432}+(1-3) to Level of all Wave of Frost Skills
+{variant:433}+(1-3) to Level of all Weaver's Trap Skills
+{variant:434}+(1-3) to Level of all Werewolf Pack Skills
+{variant:435}+(1-3) to Level of all Whirling Assault Skills
+{variant:436}+(1-3) to Level of all Whirling Blades Skills
+{variant:437}+(1-3) to Level of all Whirling Slash Skills
+{variant:438}+(1-3) to Level of all Whirlwind Lance Skills
+{variant:439}+(1-3) to Level of all Whispers of the Damned Skills
+{variant:440}+(1-3) to Level of all Wind Blast Skills
+{variant:441}+(1-3) to Level of all Wind Dancer Skills
+{variant:442}+(1-3) to Level of all Wind Serpent's Fury Skills
+{variant:443}+(1-3) to Level of all Wing Blast Skills
+{variant:444}+(1-3) to Level of all Withering Presence Skills
+{variant:445}+(1-3) to Level of all Wolf Pack Skills
+{variant:446}+(1-3) to Level of all Worldcutter Skills
 Corrupted
 ]],
 	[[

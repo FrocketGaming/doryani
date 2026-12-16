@@ -154,7 +154,8 @@
     {
      "text": "(130-180)% increased Physical Damage",
      "implicit": false,
-     "flag": "game rows of different ranges word it: (130-180)% increased Physical Damage | (120-200)% increased Physical Damage"
+     "mod": "UniqueLocalIncreasedPhysicalDamagePercent31",
+     "rule": "the only row no other unique uses whose range holds poe2db's value"
     },
     {
      "text": "50% increased Stun Buildup",
@@ -817,8 +818,78 @@
   {
    "name": "Echo of Kalandra",
    "poe2db": "https://poe2db.tw/us/Echo_of_Kalandra",
-   "base": "",
-   "lines": []
+   "base": "Primordial Blade",
+   "lines": [
+    {
+     "text": "Grants Skill: Level 20 Reflection",
+     "implicit": true,
+     "mod": "UniqueGrantsReflection1",
+     "rule": "game rows worded alike, the same ranges"
+    },
+    {
+     "text": "Bejewelled",
+     "implicit": true,
+     "baseImplicit": true
+    },
+    {
+     "text": "(150-200)% increased Physical Damage",
+     "implicit": false,
+     "mod": "UniqueLocalIncreasedPhysicalDamagePercent41",
+     "rule": "the only wording left of the rows not used by Path of Building's uniques"
+    },
+    {
+     "text": "Gain 10% of Physical Damage as Extra Fire Damage per Ruby Socketed",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsFirePerSocketedRuby1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 10% of Physical Damage as Extra Lightning Damage per Emerald Socketed",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsLightningPerSocketedEmerald1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 10% of Physical Damage as Extra Cold Damage per Sapphire Socketed",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsColdPerSocketedSapphire1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "Gain 10% of Physical Damage as each Damage Types per Diamond Socketed",
+     "implicit": false,
+     "mod": "UniqueDamageGainedAsAllDamageTypesPerSocketedDiamond1",
+     "rule": "worded a word apart from the game's row (poe2db's value outside its range: the game's range is written)"
+    },
+    {
+     "text": "(10-15)% increased Rarity of Items found",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (10-15)% increased Rarity of Items found | (5-15)% increased Rarity of Items found | (6-15)% increased Rarity of Items found | (10-20)% increased Rarity of Items found | (0-20)% increased Rarity of Items found"
+    },
+    {
+     "text": "15% increased Attack Speed",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: (15-30)% increased Attack Speed | (10-15)% increased Attack Speed | (10-20)% increased Attack Speed | (15-20)% increased Attack Speed | (5-30)% increased Attack Speed | (7-16)% increased Attack Speed | (10-16)% increased Attack Speed | (14-22)% increased Attack Speed | (12-22)% increased Attack Speed | (12-18)% increased Attack Speed | (13-18)% increased Attack Speed | (13-23)% increased Attack Speed | (11-18)% increased Attack Speed"
+    },
+    {
+     "text": "+(5-10) to Level of all Sword Skill Gems",
+     "implicit": false,
+     "mod": "UniqueGlobalSwordGemLevel1",
+     "rule": "the only game row that words it"
+    },
+    {
+     "text": "+(10-15) to all Attributes",
+     "implicit": false,
+     "flag": "game rows of different ranges word it: +(10-20) to all Attributes | +(10-15) to all Attributes"
+    },
+    {
+     "text": "Can only be wielded in the Main Hand",
+     "implicit": false,
+     "mod": "UniqueCanOnlyBeWieldedInMainHand1",
+     "rule": "the only game row that words it"
+    }
+   ],
+   "resolvedBase": "Primordial Blade"
   },
   {
    "name": "Edge of Confluence",
@@ -1628,6 +1699,11 @@
     },
     {
      "text": "Grants a random Moderate Affinity",
+     "implicit": false,
+     "flag": "no game row words it"
+    },
+    {
+     "text": "Grants (0-1) random Greater Affinity",
      "implicit": false,
      "flag": "no game row words it"
     }
@@ -2868,7 +2944,8 @@
     {
      "text": "(120-140)% increased Physical Damage",
      "implicit": false,
-     "flag": "game rows of different ranges word it: (100-150)% increased Physical Damage | (120-160)% increased Physical Damage | (120-140)% increased Physical Damage | (120-200)% increased Physical Damage"
+     "mod": "UniqueLocalIncreasedPhysicalDamagePercent37",
+     "rule": "the only row no other unique uses whose range holds poe2db's value"
     },
     {
      "text": "(30-60)% increased Presence Area of Effect",
@@ -2905,10 +2982,10 @@
   {
    "name": "Windripper",
    "poe2db": "https://poe2db.tw/us/Windripper",
-   "base": "Double Limb Bow",
+   "base": "Greatbow",
    "lines": [
     {
-     "text": "Grants Skill: Level 13 Perfect Squall",
+     "text": "Grants Skill: Level 14 Perfect Squall",
      "implicit": true,
      "mod": "UniquePerfectSquallSkill1",
      "rule": "the only game row that words it"
@@ -2916,14 +2993,12 @@
     {
      "text": "+20% to Maximum Quality",
      "implicit": true,
-     "mod": "BowImplicitMaximumQualityReducedRange1",
-     "rule": "the only wording left of the rows wording the most of poe2db's lines"
+     "baseImplicit": true
     },
     {
      "text": "50% reduced Projectile Range",
      "implicit": true,
-     "mod": "BowImplicitMaximumQualityReducedRange1",
-     "rule": "the only wording left of the rows wording the most of poe2db's lines"
+     "baseImplicit": true
     },
     {
      "text": "(80-120)% increased Physical Damage",
@@ -2967,7 +3042,7 @@
      "rule": "the only game row that words it"
     }
    ],
-   "resolvedBase": "Double Limb Bow"
+   "resolvedBase": "Greatbow"
   },
   {
    "name": "Winter's Bite",

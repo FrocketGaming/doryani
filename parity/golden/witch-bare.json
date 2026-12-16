@@ -1163,6 +1163,7 @@
     "EHPSurvivalTime": 0.007873467323596362,
     "ESCost": 0,
     "ESPerSecondCost": 0,
+    "ESPercentCost": 0,
     "ESPercentPerSecondCost": 0,
     "EffectiveAttackDodgeChance": 0,
     "EffectiveAverageBlockChance": 0,
@@ -1814,6 +1815,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "868135ae4",
-  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
+  "upstreamCommit": "bad4982d1",
+  "upstreamVersion": "0.26.0 (bad4982d1, 2026-12-15)"
 }

@@ -1214,6 +1214,7 @@
     "EHPSurvivalTime": 0.2847079140848037,
     "ESCost": 0,
     "ESPerSecondCost": 0,
+    "ESPercentCost": 0,
     "ESPercentPerSecondCost": 0,
     "EffectiveAttackDodgeChance": 0,
     "EffectiveAverageBlockChance": 0,
@@ -1767,6 +1768,24 @@
       "Armour": [
         {
           "name": "Armour",
+          "source": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "type": "BASE",
+          "value": 952
+        },
+        {
+          "name": "Armour",
+          "source": "Item:3:warrior-defences Test, Tasalian Greaves",
+          "type": "BASE",
+          "value": 280
+        },
+        {
+          "name": "Armour",
+          "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
+          "type": "BASE",
+          "value": 169
+        },
+        {
+          "name": "Armour",
           "source": "Tree:27726",
           "type": "INC",
           "value": 15
@@ -1794,6 +1813,20 @@
           "source": "Tree:7721",
           "type": "INC",
           "value": 15
+        },
+        {
+          "name": "Armour",
+          "only": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "source": "Tree:32416",
+          "type": "INC",
+          "value": 80
+        },
+        {
+          "name": "Armour",
+          "only": "Item:2:warrior-defences Test, Warlord Cuirass",
+          "source": "Tree:24807",
+          "type": "MORE",
+          "value": 50
         }
       ],
       "ChaosResist": [
@@ -2186,6 +2219,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "868135ae4",
-  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
+  "upstreamCommit": "bad4982d1",
+  "upstreamVersion": "0.26.0 (bad4982d1, 2026-12-15)"
 }
