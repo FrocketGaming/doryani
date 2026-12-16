@@ -915,6 +915,14 @@
     // second circle inside it. The rest of the path keeps its rings.
     for (const id of add) if (id !== app.hover) ring(id, C.amber, 3, 1.4);
     for (const id of remove) if (id !== app.hover) crossOut(id, 1.4);
+    // Set passives the click would move to the main tree (#722): already taken, so the path's amber
+    // ring outside their set ring says the click changes them too, which the tooltip counts. The set
+    // ring round a frame widens as the chart zooms in (max(2, r * 0.16)), so the gap does too, or the
+    // amber would land on it.
+    for (const id of app.preview?.promote ?? []) {
+      const n = byId.get(id);
+      if (n && id !== app.hover) ring(id, C.amber, Math.max(3, Math.max(2, starR(n) * 0.16) + 2.5), 1.4);
+    }
 
     if (current !== null) reticle(current, C.amber);
     // Just flown to on request: reticle plus two expanding pulses, so it's obvious which node it is.
