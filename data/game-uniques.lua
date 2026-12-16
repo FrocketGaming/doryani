@@ -31,6 +31,20 @@ Hits with this Weapon Penetrate 50% Cold Resistance against Frozen Enemies
 (50-100)% increased Immobilisation Buildup
 Life Leech recovers based on your Cold damage as well as Physical damage
 ]],
+-- Warstaff
+[[
+Ako's Answer
+Barrier Quarterstaff
+Implicits: 1
++(12-18)% to Block chance
+(130-180)% increased Physical Damage
++(1-3) to Level of all Melee Skills
+50% increased Stun Buildup
+Strike skills which create Bells are Ancestrally Boosted
+Skills which create Bells have +2 to Limit
+Bells you create are Immune to Elemental Ailments
+Hits with this weapon do not count towards the number of Hits Bells take to destroy
+]],
 -- Crossbow
 [[
 Ancestral Arbalest
@@ -378,6 +392,7 @@ Freezes targets with Opening Blows
 	flavourText = {
 		["Abyssus"] = { "When you have slain all of your enemies,", "what is left to fear?" },
 		["Agnar"] = { "\"We unite under magicks older than man! Those of the First Ones,", "and those of the Stars. With the Greatwolf's strength, blessed by", "Agnar's runes, we will rend man's Corruption from the very earth!\"", "- Varric, the First Thane" },
+		["Ako's Answer"] = { "At Atziri's behest, Ako created his singular instrument", "of war. A cascade of tuned bells, capable of carrying the", "sound of command farther than sense would deem possible." },
 		["Ancestral Arbalest"] = { "\"Hyrri's arrows broke tavukai, but also sealed Kaom's victory. The rules of men do", "not sway my hand. With each bolt I draw, I call upon the ancestors themselves!\"", "- Akamui of the Ngamahu Tribe" },
 		["Belmund's Bandolier"] = { "Riben Fell's courtyard filled with the sound of Belmund's practice", "each night. Bleary-eyed, his deft hands rained torrential fire upon", "his marks. He would not sleep until the Sanguar were slain." },
 		["Benevolence"] = { "The Keepers fashioned for their master", "a symbol of their unerring devotion.", "The Dreamer took the blade in hand,", "and rent a hole in reality itself." },

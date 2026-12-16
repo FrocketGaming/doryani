@@ -1022,6 +1022,11 @@
       "group": 3,
       "mana": 38,
       "skill": "ElementalStormPlayer"
+    },
+    {
+      "group": 4,
+      "mana": 0,
+      "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "damage": {
@@ -1044,7 +1049,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "IceNovaPlayer"
+      "skill": "IceNovaPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1053,7 +1063,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "FrostBombPlayer"
+      "skill": "FrostBombPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1062,7 +1077,26 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "ElementalStormPlayer"
+      "skill": "ElementalStormPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "forcedBoth": false,
+      "group": 4,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "set3": false,
+      "skill": "MeleeQuarterstaffPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     }
   ],
   "jewels": {},
@@ -1299,6 +1333,7 @@
     "EHPSurvivalTime": 0.19704800747574175,
     "ESCost": 0,
     "ESPerSecondCost": 0,
+    "ESPercentCost": 0,
     "ESPercentPerSecondCost": 0,
     "EffectiveAttackDodgeChance": 0,
     "EffectiveAverageBlockChance": 0,
@@ -2041,6 +2076,12 @@
       "EnergyShield": [
         {
           "name": "EnergyShield",
+          "source": "Item:2:sorceress-ice-nova Test, Runeforged Ancestral Tiara",
+          "type": "BASE",
+          "value": 107
+        },
+        {
+          "name": "EnergyShield",
           "source": "Tree:30346",
           "type": "BASE",
           "value": 10
@@ -2488,6 +2529,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "868135ae4",
-  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
+  "upstreamCommit": "bad4982d1",
+  "upstreamVersion": "0.26.0 (bad4982d1, 2026-12-15)"
 }

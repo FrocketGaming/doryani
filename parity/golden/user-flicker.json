@@ -196,6 +196,14 @@
     },
     {
       "default": false,
+      "label": "Is the skill Empowered?",
+      "section": "Skill Options",
+      "tooltip": "Skills can be temporarily Empowered by certain buff skills.",
+      "type": "check",
+      "var": "conditionEmpowered"
+    },
+    {
+      "default": false,
       "label": "Do you use Power Charges?",
       "section": "When In Combat",
       "type": "check",
@@ -1253,6 +1261,11 @@
       "group": 14,
       "mana": 0,
       "skill": "TrinityPlayer"
+    },
+    {
+      "group": 15,
+      "mana": 0,
+      "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "damage": {
@@ -1287,7 +1300,12 @@
       "set1": false,
       "set2": true,
       "set3": true,
-      "skill": "WyvernRendPlayer"
+      "skill": "WyvernRendPlayer",
+      "unusable": [
+        true,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1296,7 +1314,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "HollowFocusPlayer"
+      "skill": "HollowFocusPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1305,7 +1328,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "MetaHollowFormPlayer"
+      "skill": "MetaHollowFormPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1314,7 +1342,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "TrinityPlayer"
+      "skill": "TrinityPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1323,7 +1356,12 @@
       "set1": true,
       "set2": false,
       "set3": true,
-      "skill": "ShatteringPalmPlayer"
+      "skill": "ShatteringPalmPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1332,7 +1370,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "GhostDancePlayer"
+      "skill": "GhostDancePlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1341,7 +1384,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "WindDancerPlayer"
+      "skill": "WindDancerPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1350,7 +1398,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "HeraldOfIcePlayer"
+      "skill": "HeraldOfIcePlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1359,7 +1412,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "ChargeRegulationPlayer"
+      "skill": "ChargeRegulationPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1368,7 +1426,12 @@
       "set1": true,
       "set2": false,
       "set3": true,
-      "skill": "ChargedStaffPlayer"
+      "skill": "ChargedStaffPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1377,7 +1440,12 @@
       "set1": true,
       "set2": false,
       "set3": true,
-      "skill": "FlickerStrikePlayer"
+      "skill": "FlickerStrikePlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     },
     {
       "forcedBoth": true,
@@ -1386,7 +1454,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "ConvalescencePlayer"
+      "skill": "ConvalescencePlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1395,7 +1468,12 @@
       "set1": true,
       "set2": false,
       "set3": true,
-      "skill": "FallingThunderPlayer"
+      "skill": "FallingThunderPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1404,7 +1482,26 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "TrinityPlayer"
+      "skill": "TrinityPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "forcedBoth": false,
+      "group": 15,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "set3": false,
+      "skill": "MeleeQuarterstaffPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     }
   ],
   "jewels": [
@@ -1661,6 +1758,7 @@
     "EHPSurvivalTime": 32.589347570494574,
     "ESCost": 0,
     "ESPerSecondCost": 0,
+    "ESPercentCost": 0,
     "ESPercentPerSecondCost": 0,
     "EffectiveAttackDodgeChance": 0,
     "EffectiveAverageBlockChance": 0,
@@ -2813,6 +2911,30 @@
       "EnergyShield": [
         {
           "name": "EnergyShield",
+          "source": "Item:14:Blood Cloak, Sleek Jacket",
+          "type": "BASE",
+          "value": 443
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Item:17:Foe League, Daggerfoot Shoes",
+          "type": "BASE",
+          "value": 194
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Item:11:Torment Claw, Fists of Stone",
+          "type": "BASE",
+          "value": 120
+        },
+        {
+          "name": "EnergyShield",
+          "source": "Item:5:Gloom Salvation, Ancestral Tiara",
+          "type": "BASE",
+          "value": 543
+        },
+        {
+          "name": "EnergyShield",
           "source": "Tree:34324",
           "type": "BASE",
           "value": 122
@@ -3047,6 +3169,24 @@
         }
       ],
       "Evasion": [
+        {
+          "name": "Evasion",
+          "source": "Item:14:Blood Cloak, Sleek Jacket",
+          "type": "BASE",
+          "value": 1465
+        },
+        {
+          "name": "Evasion",
+          "source": "Item:17:Foe League, Daggerfoot Shoes",
+          "type": "BASE",
+          "value": 619
+        },
+        {
+          "name": "Evasion",
+          "source": "Item:11:Torment Claw, Fists of Stone",
+          "type": "BASE",
+          "value": 360
+        },
         {
           "name": "Evasion",
           "source": "Base",
@@ -4036,6 +4176,6 @@
       "total": 150
     }
   ],
-  "upstreamCommit": "868135ae4",
-  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
+  "upstreamCommit": "bad4982d1",
+  "upstreamVersion": "0.26.0 (bad4982d1, 2026-12-15)"
 }

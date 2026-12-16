@@ -1033,6 +1033,11 @@
       "group": 2,
       "mana": 38,
       "skill": "ElementalStormPlayer"
+    },
+    {
+      "group": 3,
+      "mana": 0,
+      "skill": "MeleeQuarterstaffPlayer"
     }
   ],
   "damage": {
@@ -1055,7 +1060,12 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "MetaCastOnCritPlayer"
+      "skill": "MetaCastOnCritPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
     },
     {
       "forcedBoth": false,
@@ -1064,7 +1074,26 @@
       "set1": true,
       "set2": true,
       "set3": true,
-      "skill": "ElementalStormPlayer"
+      "skill": "ElementalStormPlayer",
+      "unusable": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "forcedBoth": false,
+      "group": 3,
+      "locked": true,
+      "set1": true,
+      "set2": false,
+      "set3": false,
+      "skill": "MeleeQuarterstaffPlayer",
+      "unusable": [
+        false,
+        true,
+        false
+      ]
     }
   ],
   "jewels": {},
@@ -1147,7 +1176,6 @@
     "BrutalCharges": 0,
     "BrutalChargesMax": 0,
     "BrutalChargesMin": 0,
-    "CastRate": 1.6333333333333333,
     "ChallengerCharges": 0,
     "ChallengerChargesMax": 0,
     "ChaosAegis": 0,
@@ -1304,6 +1332,7 @@
     "EHPSurvivalTime": 0.19704800747574175,
     "ESCost": 0,
     "ESPerSecondCost": 0,
+    "ESPercentCost": 0,
     "ESPercentPerSecondCost": 0,
     "EffectiveAttackDodgeChance": 0,
     "EffectiveAverageBlockChance": 0,
@@ -1331,6 +1360,7 @@
     "EnemyMarkLimit": 1,
     "EnemyStunDuration": 0.35,
     "EnemyStunThresholdMod": 1,
+    "EnergyPerSecond": 0.0480168,
     "EnergyShield": 338,
     "EnergyShieldDegen": 0,
     "EnergyShieldLeechActiveInstances": 0,
@@ -1658,7 +1688,7 @@
     "ManaOnHit": 0,
     "ManaOnHitRate": 0,
     "ManaOnKill": 24,
-    "ManaPerSecondCost": 76.76666666666667,
+    "ManaPerSecondCost": 0.02507544,
     "ManaPercentCost": 0,
     "ManaPercentPerSecondCost": 0,
     "ManaRecoup": 0,
@@ -1675,6 +1705,7 @@
     "ManaUncancellableReservation": 0,
     "ManaUnreserved": 592,
     "ManaUnreservedPercent": 100,
+    "MaxEnergy": 90,
     "MaxOffensiveWarcryEffect": 1,
     "MaximumChill": 50,
     "MaximumEnergyShield": 338,
@@ -1819,6 +1850,7 @@
     "SilenceAvoidChance": 0,
     "SiphoningCharges": 0,
     "SiphoningChargesMax": 0,
+    "SkillTriggerRate": 0.00053352,
     "SoulCost": 0,
     "SoulLinkMitigation": 0,
     "Spec:ArmourInc": 0,
@@ -1827,7 +1859,7 @@
     "Spec:LifeInc": 5,
     "Spec:ManaInc": -10,
     "SpectreAllyDamageMitigation": 0,
-    "Speed": 1.6333333333333333,
+    "Speed": 0.00053352,
     "SpellBlockChance": 0,
     "SpellBlockChanceMax": 50,
     "SpellBlockChanceOverCap": 0,
@@ -1861,7 +1893,7 @@
     "SurroundedRadiusMetres": 3,
     "TheoreticalMaxOffensiveWarcryEffect": 1,
     "TheoreticalOffensiveWarcryEffect": 1,
-    "Time": 0.6122448979591837,
+    "Time": 1874.3439796071375,
     "TotalAttr": 83,
     "TotalCharges": 0,
     "TotalDPS": 223.232615,
@@ -1895,6 +1927,7 @@
     "TotemLightningResistOverCap": 0,
     "TotemLightningResistTotal": 40,
     "Tribute": 0,
+    "TriggerTime": 1874.3439796071375,
     "TripleDamageChance": 0,
     "TripleDamageChanceOnCrit": 0,
     "TripleDamageEffect": 0,
@@ -2056,6 +2089,12 @@
         }
       ],
       "EnergyShield": [
+        {
+          "name": "EnergyShield",
+          "source": "Item:2:sorceress-ice-nova Test, Runeforged Ancestral Tiara",
+          "type": "BASE",
+          "value": 107
+        },
         {
           "name": "EnergyShield",
           "source": "Tree:30346",
@@ -2523,6 +2562,6 @@
       "total": 100
     }
   ],
-  "upstreamCommit": "868135ae4",
-  "upstreamVersion": "0.25.0 (868135ae4, 2026-12-12)"
+  "upstreamCommit": "bad4982d1",
+  "upstreamVersion": "0.26.0 (bad4982d1, 2026-12-15)"
 }
