@@ -245,7 +245,7 @@
         const key = n.id < m.id ? `${n.id}-${m.id}` : `${m.id}-${n.id}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        segs.push(segment(n, m, e.orbit, t.orbitRadii));
+        segs.push(segment(n, m, e.orbit, t.orbitRadii, t.groups));
       }
     grid = new Map();
     for (const n of stars) {
@@ -278,8 +278,17 @@
     } else ascField = null;
   }
 
-  // Same construction as upstream PassiveTree: arcs on the given orbit's radius.
-  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[]): Seg {
+  // Same construction as upstream PassiveTree (BuildConnector): arcs on the given orbit's radius.
+  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[], groups: Record<string, [number, number]>): Seg {
+    const wrap = (d: number) => (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d);
+    // Two passives on one ring of one cluster with a straight link are joined along the ring,
+    // around the cluster's center, the shorter way (#739).
+    const g = groups[String(n1.group)];
+    if (orbit === 0 && n1.group === n2.group && n1.orbit === n2.orbit && n1.orbit > 0 && g && radii[n1.orbit]) {
+      const [cx, cy] = g;
+      const a1 = Math.atan2(n1.y - cy, n1.x - cx), a2 = Math.atan2(n2.y - cy, n2.x - cx);
+      return { a: n1.id, b: n2.id, arc: true, cx, cy, r: radii[n1.orbit], a1, a2, ccw: wrap(a2 - a1) < 0 };
+    }
     const r = radii[Math.abs(orbit)];
     const dx = n2.x - n1.x, dy = n2.y - n1.y;
     const d = Math.hypot(dx, dy);
