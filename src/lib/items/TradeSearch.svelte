@@ -349,8 +349,8 @@
           The search covers {used.length} mod{used.length === 1 ? "" : "s"}. An item's score is each mod's roll times its weight, added up{#if result.minWeight !== null && result.minWeight > 0 && worn};
             items scoring at least {Math.round(result.minWeight)} are listed, half of what {worn} scores{/if}.
           {#if left > 0}{left} more mod{left === 1 ? " adds" : "s add"} a little but didn't fit: the trade site limits how much a search can hold.{/if}
-          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from {rareKinds}, so few items carry {rare.length === 1 ? "it" : "them"}: tick <b>Leave out genesis tree and warping rune mods</b> to search without {rare.length === 1 ? "it" : "them"}.
-          {:else if plain && !jewel}Mods that come only from Breach's genesis tree or Expedition warping runes are left out.{/if}
+          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from {rareKinds}, so few items carry {rare.length === 1 ? "it" : "them"}: <button class="link inline" onclick={() => (plain = true)}>Leave out genesis tree and warping rune mods</button> to search without {rare.length === 1 ? "it" : "them"}.
+          {:else if plain && !jewel}Mods that come only from Breach's genesis tree or Expedition warping runes are left out: <button class="link inline" onclick={() => (plain = false)}>Put them back</button>.{/if}
         </p>
         <table class:stale={busy}>
           <thead>
@@ -437,4 +437,5 @@
   .gain span { position: relative; padding-right: 8px; font-weight: 600; color: var(--gold); }
   .dim { color: var(--ink-3); }
   .link { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--t-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link.inline { margin: 0; font-size: inherit; line-height: inherit; text-align: start; }
 </style>
