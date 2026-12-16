@@ -221,6 +221,7 @@ pub fn parse_pob_item(items: &Items, raw: &str, id: u32) -> Result<Item, ItemErr
         radius: None,
         sockets: vec![],
         jewel_sockets: 0,
+        copy_of: None,
         pob: None,
     };
     let rest: Vec<&str> = it.copied().collect();

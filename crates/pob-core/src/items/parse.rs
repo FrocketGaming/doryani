@@ -112,6 +112,7 @@ pub fn parse_clipboard(items: &Items, text: &str, id: u32) -> Result<Item, ItemE
         radius: None,
         sockets: vec![],
         jewel_sockets: 0,
+        copy_of: None,
         pob: None,
     };
 

@@ -71,6 +71,10 @@ pub struct Item {
     /// Jewel sockets on the item itself (e.g. made from augment sockets).
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub jewel_sockets: u32,
+    /// The slot of the worn item this one was copied from with Copy to compare, so that the Not
+    /// equipped list can tell the copy from the original. Kept through edits and saved with the build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_of: Option<String>,
     /// The item exactly as a Path of Building build had it, kept until the item is edited so
     /// that exporting gives PoB back everything (variants, ranges, tags Doryani doesn't model).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -107,6 +111,7 @@ impl Item {
             radius: (base.item_type == "Jewel" && base.sub_type.as_deref() == Some("Radius")).then(|| "Small".to_owned()),
             sockets: vec![],
             jewel_sockets: 0,
+            copy_of: None,
             pob: None,
         }
     }
