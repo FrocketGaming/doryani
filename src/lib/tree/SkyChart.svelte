@@ -186,8 +186,8 @@
 
   /** A link between two passives: straight, or an arc on ring `orbit` (its radius `r`) around (cx, cy). */
   type Seg =
-    | { a: number; b: number; arc: false; asc: boolean }
-    | { a: number; b: number; arc: true; asc: boolean; cx: number; cy: number; r: number; a1: number; a2: number; ccw: boolean; orbit: number };
+    | { a: number; b: number; arc: false; art: string }
+    | { a: number; b: number; arc: true; art: string; cx: number; cy: number; r: number; a1: number; a2: number; ccw: boolean; orbit: number };
 
   // Geometry rebuilt when the tree or ascendancy changes.
   let stars: TreeNode[] = [];
@@ -281,7 +281,9 @@
 
   // Same construction as upstream PassiveTree (BuildConnector): arcs on the given orbit's radius.
   function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[], groups: Record<string, [number, number]>): Seg {
-    const asc = !!n1.ascendancy;
+    // The connector art, as upstream picks it: either passive's own, else the tree's or the
+    // ascendancy's default.
+    const art = n1.connectionArt ?? n2.connectionArt ?? (n1.ascendancy ? "CharacterAscendancy" : "Character");
     const wrap = (d: number) => (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d);
     // Two passives on one ring of one cluster with a straight link are joined along the ring,
     // around the cluster's center, the shorter way (#739).
@@ -289,12 +291,12 @@
     if (orbit === 0 && n1.group === n2.group && n1.orbit === n2.orbit && n1.orbit > 0 && g && radii[n1.orbit]) {
       const [cx, cy] = g;
       const a1 = Math.atan2(n1.y - cy, n1.x - cx), a2 = Math.atan2(n2.y - cy, n2.x - cx);
-      return { a: n1.id, b: n2.id, arc: true, asc, cx, cy, r: radii[n1.orbit], a1, a2, ccw: wrap(a2 - a1) < 0, orbit: n1.orbit };
+      return { a: n1.id, b: n2.id, arc: true, art, cx, cy, r: radii[n1.orbit], a1, a2, ccw: wrap(a2 - a1) < 0, orbit: n1.orbit };
     }
     const r = radii[Math.abs(orbit)];
     const dx = n2.x - n1.x, dy = n2.y - n1.y;
     const d = Math.hypot(dx, dy);
-    if (orbit === 0 || !r || d >= r * 2) return { a: n1.id, b: n2.id, arc: false, asc };
+    if (orbit === 0 || !r || d >= r * 2) return { a: n1.id, b: n2.id, arc: false, art };
     const perp = Math.sqrt(r * r - (d * d) / 4) * (orbit > 0 ? 1 : -1);
     const cx = n1.x + dx / 2 + perp * (dy / d);
     const cy = n1.y + dy / 2 - perp * (dx / d);
@@ -303,7 +305,7 @@
     let diff = a2 - a1;
     while (diff > Math.PI) diff -= 2 * Math.PI;
     while (diff < -Math.PI) diff += 2 * Math.PI;
-    return { a: n1.id, b: n2.id, arc: true, asc, cx, cy, r, a1, a2, ccw: diff < 0, orbit: Math.abs(orbit) };
+    return { a: n1.id, b: n2.id, arc: true, art, cx, cy, r, a1, a2, ccw: diff < 0, orbit: Math.abs(orbit) };
   }
 
   const sx = (x: number) => (x - cam.x) * cam.s + W / 2;
@@ -438,7 +440,7 @@
   /** Draws link `s` with the connector art for `state`; false while that picture isn't loaded. */
   function artSeg(s: Seg, state: LinkState, byId: Map<number, TreeNode>): boolean {
     if (!ctx || !art) return false;
-    const pre = s.asc ? "CharacterAscendancy" : "Character";
+    const pre = s.art;
     if (!s.arc) {
       const img = art.connector(`${pre}LineConnector${state}`);
       if (!img) return false;

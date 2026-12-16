@@ -41,6 +41,8 @@ export interface TreeNode {
   /** A passive that holds a jewel (the Lich's Crystalline Phylactery): the socket frame it is drawn
    *  in, not taken / on the path / taken, in place of its kind's frame. */
   socketFrame?: [string, string, string];
+  /** The connector art its links are drawn with, when not the default ("CharacterPlanned"). */
+  connectionArt?: string;
   edges: Edge[];
 }
 

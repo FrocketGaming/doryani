@@ -116,7 +116,7 @@ pub fn connector_assets(assets: &HashMap<String, Vec<String>>) -> BTreeMap<Strin
     assets
         .iter()
         .filter(|(name, files)| {
-            let kind = name.strip_prefix("CharacterAscendancy").or_else(|| name.strip_prefix("Character"));
+            let kind = ["CharacterAscendancy", "CharacterPlanned", "Character"].iter().find_map(|p| name.strip_prefix(p));
             let kind = kind.and_then(|k| k.strip_suffix("Normal").or_else(|| k.strip_suffix("Intermediate")).or_else(|| k.strip_suffix("Active")));
             let link = kind.is_some_and(|k| k == "LineConnector" || k.strip_prefix("Orbit").is_some_and(|n| n.parse::<u8>().is_ok()));
             link && files.first().is_some_and(|f| f.ends_with(".png"))

@@ -152,6 +152,8 @@ struct RawNode {
     #[serde(default)]
     contain_jewel_socket: bool,
     node_overlay: Option<serde_json::Value>,
+    /// The connector art for its links, when not the default ("CharacterPlanned").
+    connection_art: Option<String>,
 }
 
 /// A `nodeOverlay` ({ unalloc, path, alloc }) as the frame names by state.
@@ -304,6 +306,7 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
             recipe: n.recipe.clone(),
             choices: if n.is_multiple_choice_variant { choice_variants(&n.options) } else { vec![] },
             socket_frame: if n.contain_jewel_socket { overlay(n.node_overlay.as_ref()) } else { None },
+            connection_art: n.connection_art.clone(),
             edges: n
                 .connections
                 .iter()

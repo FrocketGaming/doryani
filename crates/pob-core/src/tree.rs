@@ -122,6 +122,10 @@ pub struct Node {
     /// drawn in, by state (not taken, on the path, taken), in place of its kind's frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub socket_frame: Option<[String; 3]>,
+    /// The connector art its links are drawn with, when not the tree's default
+    /// ("CharacterPlanned"): upstream's `connectionArt`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_art: Option<String>,
     /// Connections as listed in the source data (directed; `Tree` builds the undirected graph).
     pub edges: Vec<Edge>,
 }
