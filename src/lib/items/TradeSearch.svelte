@@ -33,6 +33,7 @@
   // A weighted search for upgrades to one slot on the official trade site. Path of Building's
   // own generator weighs the mods (the engine's trade_query); this shows what it found and
   // opens the search in the browser. Nothing is sent to the trade site before that.
+  import { tick } from "svelte";
   import { Copy, ExternalLink } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, engineTradeQuery, openTrade, type JewelTarget, type Slot, type TradeQuery, type TradeQueryReq, type TradeWorn } from "../api";
@@ -147,6 +148,19 @@
   let failed = $state<string | null>(null);
   let showAll = $state(false);
   let run = 0;
+  // The note's own button ticks or unticks the leave-out box; the note is redrawn when the new
+  // search comes in, and the button that replaces the pressed one takes the focus (#719).
+  let sum = $state<HTMLParagraphElement>();
+  let refocus = false;
+  function leaveOut(on: boolean) {
+    plain = on;
+    refocus = true;
+  }
+  $effect(() => {
+    if (!result || busy || !refocus) return;
+    refocus = false;
+    tick().then(() => sum?.querySelector<HTMLButtonElement>(".link.inline")?.focus());
+  });
 
   const price = $derived(Math.max(0, Math.floor(Number(maxPrice) || 0)));
   const level = $derived(Math.min(100, Math.max(0, Math.floor(Number(maxLevel) || 0))));
@@ -343,14 +357,14 @@
           {:else}{result.error ?? "Path of Building made no search."}{/if}
         </p>
       {:else if result}
-        <p class="sum">
+        <p class="sum" bind:this={sum}>
           {#if keepItem && wornInfo}Only {wornInfo.unique ? wornInfo.name : `${wornInfo.base} bases`} {wornInfo.unique ? "is" : "are"} listed{#if keeping.length}, with the {keeping.length} mod{keeping.length === 1 ? "" : "s"} you kept{/if}.
           {:else if keeping.length}Only items with the {keeping.length} mod{keeping.length === 1 ? "" : "s"} you kept are listed.{/if}
           The search covers {used.length} mod{used.length === 1 ? "" : "s"}. An item's score is each mod's roll times its weight, added up{#if result.minWeight !== null && result.minWeight > 0 && worn};
             items scoring at least {Math.round(result.minWeight)} are listed, half of what {worn} scores{/if}.
           {#if left > 0}{left} more mod{left === 1 ? " adds" : "s add"} a little but didn't fit: the trade site limits how much a search can hold.{/if}
-          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from {rareKinds}, so few items carry {rare.length === 1 ? "it" : "them"}: <button class="link inline" onclick={() => (plain = true)}>Leave out genesis tree and warping rune mods</button> to search without {rare.length === 1 ? "it" : "them"}.
-          {:else if plain && !jewel}Mods that come only from Breach's genesis tree or Expedition warping runes are left out: <button class="link inline" onclick={() => (plain = false)}>Put them back</button>.{/if}
+          {#if rare.length}{rare.length} of the mods searched {rare.length === 1 ? "comes" : "come"} only from {rareKinds}, so few items carry {rare.length === 1 ? "it" : "them"}: <button class="link inline" onclick={() => leaveOut(true)}>Leave out genesis tree and warping rune mods</button> to search without {rare.length === 1 ? "it" : "them"}.
+          {:else if plain && !jewel}Mods that come only from Breach's genesis tree or Expedition warping runes are left out: <button class="link inline" onclick={() => leaveOut(false)}>Put them back</button>.{/if}
         </p>
         <table class:stale={busy}>
           <thead>
@@ -437,5 +451,6 @@
   .gain span { position: relative; padding-right: 8px; font-weight: 600; color: var(--gold); }
   .dim { color: var(--ink-3); }
   .link { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--t-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
   .link.inline { margin: 0; font-size: inherit; line-height: inherit; text-align: start; }
 </style>
