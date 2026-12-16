@@ -101,7 +101,7 @@
 </script>
 
 {#if calc}
-  <section class="character" aria-label="Character">
+  <section class="character" aria-label="Character" aria-busy={app.awaitingEngine}>
     <!-- The heat map is about the passive tree, so its switch lives on the Build tab only. Leaving the
          tab stops scoring; coming back with the switch on scores again. -->
     {#if app.tab === "tree"}
@@ -172,7 +172,7 @@
             {:else if app.awaitingEngine}
               <!-- A newly opened build: Doryani's rough figure would change under the player when PoB's lands.
                    The zero-width space gives the line the figure's height, so the cards below don't move. -->
-              <span class="spin" aria-hidden="true"></span>&#8203;
+              <span class="spin" aria-hidden="true"></span><span class="vh">being calculated</span>&#8203;
             {:else}
               {fmt1(head?.value ?? main.dps)}
               {#if Math.abs(dpsDelta) >= 0.5}<span class="d" class:up={dpsDelta > 0} class:down={dpsDelta < 0}>{dpsDelta > 0 ? "+" : ""}{fmt1(dpsDelta)}</span>{/if}
@@ -283,7 +283,7 @@
                  a dash stands in until it lands, as the spinner does for the DPS. -->
             <span class="fval" class:waiting={app.awaitingEngine}>
               {#if app.awaitingEngine}
-                <span class="wait" title="Path of Building is working this out">–</span>
+                <span class="wait" title="Path of Building is working this out" aria-hidden="true">–</span><span class="vh">being calculated</span>
               {:else}
                 {fmt(c?.value ?? 0)}{#if isRes(k)}<small>%</small>{/if}
                 {#if d !== 0}<span class="d" class:up={d > 0} class:down={d < 0}>{d > 0 ? "+" : ""}{fmt(d)}</span>{/if}
@@ -345,6 +345,8 @@
 {/if}
 
 <style>
+  /* Read out, not shown: what a waiting figure's dash or spinner means (#707). */
+  .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   .about { margin: 0 0 6px; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-3); }
   .character { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); }
   .heat { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
