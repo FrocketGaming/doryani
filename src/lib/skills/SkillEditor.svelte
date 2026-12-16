@@ -53,9 +53,15 @@
   /** A set chip that takes no click. It stays focusable (aria-disabled, not disabled), so a
    *  keyboard or screen reader user can reach it and learn why (#708). */
   const blocked = (i: number) => setsFixed || onlyOne(i) || unusable(i);
-  /** The blocked chip with keyboard focus: its reason is printed beside the chips, as a title
-   *  shows only to the pointer. */
-  let why = $state<number | null>(null);
+  /** Why sets are blocked, said under the chips for everyone, not only in a title the pointer
+   *  shows: a weapon or a reservation fixing them, or the sets no weapon of the build can use. A
+   *  skill's only set needs no line; it is on, and its title says why it stays. */
+  const blockedWhy = $derived.by(() => {
+    if (setsFixed) return setTitle(0);
+    const names = on.flatMap((_, i) => (unusable(i) ? [SET_NAMES[i]] : []));
+    if (!names.length) return "";
+    return `This skill can't be used with the weapons in weapon set${names.length > 1 ? "s" : ""} ${names.join(" and ")}.`;
+  });
   function toggleSet(i: number) {
     if (blocked(i)) return;
     const next = on.map((v, j) => (j === i ? !v : v));
@@ -140,13 +146,10 @@
               aria-disabled={blocked(i)}
               title={setTitle(i)}
               onclick={() => toggleSet(i)}
-              onfocus={(e) => (why = blocked(i) && e.currentTarget.matches(":focus-visible") ? i : null)}
-              onblur={() => (why = null)}
             >Set {SET_NAMES[i]}</button>
           {/each}
         </span>
-        <!-- The title already reads out as the chip's description, so this line is for the eye only. -->
-        {#if why !== null}<span class="set-why" aria-hidden="true">{setTitle(why)}</span>{/if}
+        {#if blockedWhy}<span class="set-why">{blockedWhy}</span>{/if}
       </div>
     </div>
   </header>
@@ -301,7 +304,9 @@
   .chip.set { cursor: pointer; color: var(--ink-3); }
   .chip.set.on { color: var(--ink); border-color: var(--ink-3); background: var(--panel-3); }
   .chip.set[aria-disabled="true"] { cursor: default; }
-  .chip.set[aria-disabled="true"]:not(.on) { opacity: 0.5; }
+  /* Blocked and off: dashed, the app's mark for unavailable, rather than faded, so the focus ring
+     it can take (it stays in the tab order, #708) keeps its full contrast. */
+  .chip.set[aria-disabled="true"]:not(.on) { color: var(--ink-3); border-style: dashed; border-color: var(--rule-strong); }
   .set-why { flex-basis: 100%; color: var(--ink-2); font-size: var(--t-sm); }
   /* On the tag line, at its far end: out of the way of the controls, which get the full width. */
   .danger {
