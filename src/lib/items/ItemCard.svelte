@@ -252,7 +252,7 @@
    *  card shows what the change would do against the one you wear (#728). */
   async function copyToCompare() {
     const msg = `A copy of ${view.name} is under Not equipped. Change it, and its Compare shows the difference from the one you wear.`;
-    if (await app.itemOp(api.addItem($state.snapshot(item) as Item), { msg })) compare.inCard = true;
+    if (await app.itemOp(api.addItem({ ...($state.snapshot(item) as Item), copyOf: slot ?? undefined }), { msg })) compare.inCard = true;
   }
 
   function del() {

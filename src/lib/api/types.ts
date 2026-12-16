@@ -98,6 +98,8 @@ export interface Item {
   sockets?: string[];
   /** Jewel sockets on the item itself. */
   jewelSockets?: number;
+  /** The slot of the worn item this one was copied from with Copy to compare. */
+  copyOf?: Slot;
 }
 
 /** A socketable that does something on an item, and what it grants there. */

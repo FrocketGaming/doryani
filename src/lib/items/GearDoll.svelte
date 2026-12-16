@@ -6,7 +6,7 @@
   import JewelSockets from "./JewelSockets.svelte";
   import ItemTooltip from "./ItemTooltip.svelte";
   import { compare } from "./compare.svelte";
-  import { slotIdleNote, itemArt, itemColor, typeLabel, type SlotSpec } from "./util";
+  import { slotIdleNote, itemArt, itemColor, slotLabel, typeLabel, type SlotSpec } from "./util";
 
   let {
     targetSlot = $bindable(null),
@@ -21,6 +21,17 @@
     new Set([...Object.values(gear?.slots ?? {}), ...Object.values(gear?.treeSockets ?? {}), ...Object.values(gear?.otherSlots ?? {})]),
   );
   const spares = $derived(Object.values(gear?.items ?? {}).filter((i) => !equippedIds.has(i.id)));
+
+  /** What a Copy to compare copy's row says: the slot it came from, left out where it only
+   *  repeats the item's type (as the card's "Equipped in" does). */
+  function copyNote(copy: Item & { copyOf: Slot }): string {
+    const itemType = app.view?.items[copy.id]?.itemType;
+    // Later copies of the same item from the same slot are numbered, so that two rows never read alike.
+    const twins = spares.filter((s) => s.copyOf === copy.copyOf && s.name === copy.name && s.base === copy.base);
+    const n = twins.findIndex((s) => s.id === copy.id) + 1;
+    const which = n > 1 ? `copy ${n}` : "copy";
+    return slotLabel(copy.copyOf) === itemType ? `${which} of the one you wear` : `${which} of your ${slotLabel(copy.copyOf)}`;
+  }
 
   let hover = $state<{ spec: SlotSpec; item: Item; rect: DOMRect } | null>(null);
   let armClear = $state(false);
@@ -115,7 +126,7 @@
           <button class="spare" data-item={item.id} class:selected={app.selectedItem === item.id} onclick={() => { app.selectedItem = item.id; targetSlot = null; targetJewel = null; }}>
             <span class="thumb">{#if art}<img src={art.url} alt="" />{/if}</span>
             <span class="sname" style:color={itemColor(item)}>{app.view?.items[item.id]?.name}</span>
-            <span class="stype">{typeLabel(app.view?.items[item.id]?.itemType)}</span>
+            <span class="stype">{typeLabel(app.view?.items[item.id]?.itemType)}{#if item.copyOf}&ensp;·&ensp;{copyNote({ ...item, copyOf: item.copyOf })}{/if}</span>
           </button>
           <button class="del" onclick={() => app.deleteItem($state.snapshot(item) as Item, null)} aria-label="Delete {app.view?.items[item.id]?.name}" title="Delete (you can undo)">
             <X size={14} />
