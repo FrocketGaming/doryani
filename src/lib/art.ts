@@ -83,6 +83,7 @@ function hueSat(r: number, g: number, b: number): [number, number] {
 export class TreeArt {
   private sheets: (LoadedSheet | null)[] = [];
   private bgs = new Map<string, HTMLImageElement | "loading" | "failed">();
+  private conns = new Map<string, HTMLImageElement | "loading" | "failed">();
   private socketSheet: HTMLImageElement | null = null;
 
   constructor(private tree: TreeData, private onReady: () => void) {
@@ -199,6 +200,26 @@ export class TreeArt {
     }
     this.tints.set(key, tint);
     return tint;
+  }
+
+  /** A connector picture by upstream asset name, once loaded (null until then, or if the art has none). */
+  connector(name: string): HTMLImageElement | null {
+    const file = this.tree.art?.connectors?.[name];
+    if (!file) return null;
+    const have = this.conns.get(name);
+    if (have instanceof HTMLImageElement) return have;
+    if (have) return null;
+    this.conns.set(name, "loading");
+    loadImage(`${this.tree.art!.base}/${file}`).then(
+      (img) => { this.conns.set(name, img); this.onReady(); },
+      () => this.conns.set(name, "failed"),
+    );
+    return null;
+  }
+
+  /** Does this tree's art have connector pictures at all? */
+  get hasConnectors(): boolean {
+    return !!this.tree.art?.connectors && Object.keys(this.tree.art.connectors).length > 0;
   }
 
   background(image: string | undefined): HTMLImageElement | null {

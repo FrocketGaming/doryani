@@ -28,6 +28,9 @@ struct RawTree {
     dds_coords: art::DdsCoords,
     #[serde(default, rename = "spriteCoords")]
     sprite_coords: art::SpriteCoords,
+    /// Asset name → its file(s) in the tree's folder (the connector art among them).
+    #[serde(default)]
+    assets: HashMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -454,7 +457,8 @@ pub fn read_tree(lua: &Lua, src: &Path, version: &str) -> Result<ReadTree> {
         .collect();
     let mut tree = convert_tree(&raw, version, &base_attrs)?;
     tree.jewel_radii = jewel_radii(src, version);
-    Ok(ReadTree { tree, coords: art::Coords { dds: raw.dds_coords, sprites: raw.sprite_coords } })
+    let connectors = art::connector_assets(&raw.assets);
+    Ok(ReadTree { tree, coords: art::Coords { dds: raw.dds_coords, sprites: raw.sprite_coords, connectors } })
 }
 
 impl ReadTree {

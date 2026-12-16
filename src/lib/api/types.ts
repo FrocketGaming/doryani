@@ -63,6 +63,10 @@ export interface ArtIndex {
     cols: number;
     cells: Record<string, number>;
   };
+  /** The game's connector art by upstream asset name (`CharacterLineConnectorActive`,
+   *  `CharacterOrbit3Normal`, `CharacterAscendancy…`) → file in `base`. Absent from art
+   *  converted before it: the chart strokes the links. */
+  connectors?: Record<string, string>;
 }
 
 export interface TreeData {
