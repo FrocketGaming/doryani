@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Scale, Search, Trash2, X } from "@lucide/svelte";
+  import { Copy, Plus, Scale, Search, Trash2, X } from "@lucide/svelte";
   import { compare, pobChanges, type SlotResult } from "./compare.svelte";
   import CompareTable from "./CompareTable.svelte";
   import { app } from "../state.svelte";
@@ -248,6 +248,13 @@
     save({ ...item, lines: item.lines.map((l, k) => (k === i ? { ...l, text: t } : l)) });
   }
 
+  /** A worn item's copy, unequipped, opened with its Compare on: change it (its runes, say) and the
+   *  card shows what the change would do against the one you wear (#728). */
+  async function copyToCompare() {
+    const msg = `A copy of ${view.name} is under Not equipped. Change it, and its Compare shows the difference from the one you wear.`;
+    if (await app.itemOp(api.addItem($state.snapshot(item) as Item), { msg })) compare.inCard = true;
+  }
+
   function del() {
     if (!armDelete) {
       armDelete = true;
@@ -329,6 +336,7 @@
         {#if ontrade && !/Flask|Charm/.test(slot)}
           <button onclick={() => ontrade({ slot })} title="Search the trade site for upgrades to this slot"><Search size={14} strokeWidth={1.8} />Find upgrades</button>
         {/if}
+        <button onclick={copyToCompare} title="Make an unequipped copy to change and compare against this one"><Copy size={14} strokeWidth={1.8} />Copy to compare</button>
         <button onclick={() => app.itemOp(api.unequip(slot))}>Unequip</button>
       {:else}
         {#if fits.length}
