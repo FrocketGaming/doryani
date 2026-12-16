@@ -50,7 +50,14 @@
       ? `Used with weapon set ${name}. Turn off to stop using it with that set.`
       : `Not used with weapon set ${name}. Turn on to use it with that set too.`;
   };
+  /** A set chip that takes no click. It stays focusable (aria-disabled, not disabled), so a
+   *  keyboard or screen reader user can reach it and learn why (#708). */
+  const blocked = (i: number) => setsFixed || onlyOne(i) || unusable(i);
+  /** The blocked chip with keyboard focus: its reason is printed beside the chips, as a title
+   *  shows only to the pointer. */
+  let why = $state<number | null>(null);
   function toggleSet(i: number) {
+    if (blocked(i)) return;
     const next = on.map((v, j) => (j === i ? !v : v));
     if (!next.some(Boolean)) return; // at least one
     // With two sets, set III follows Path of Building's rule: used there only with both others.
@@ -126,9 +133,20 @@
         <label class="chip toggle" class:on={group.enabled}><input type="checkbox" checked={group.enabled} onchange={() => app.skillOp(api.toggleSkill(group.id))} /><span>{group.enabled ? "Enabled" : "Disabled"}</span></label>
         <span class="sets" role="group" aria-label="Weapon sets">
           {#each on as isOn, i}
-            <button class="chip set" class:on={isOn} aria-pressed={isOn} disabled={setsFixed || onlyOne(i) || unusable(i)} title={setTitle(i)} onclick={() => toggleSet(i)}>Set {SET_NAMES[i]}</button>
+            <button
+              class="chip set"
+              class:on={isOn}
+              aria-pressed={isOn}
+              aria-disabled={blocked(i)}
+              title={setTitle(i)}
+              onclick={() => toggleSet(i)}
+              onfocus={(e) => (why = blocked(i) && e.currentTarget.matches(":focus-visible") ? i : null)}
+              onblur={() => (why = null)}
+            >Set {SET_NAMES[i]}</button>
           {/each}
         </span>
+        <!-- The title already reads out as the chip's description, so this line is for the eye only. -->
+        {#if why !== null}<span class="set-why" aria-hidden="true">{setTitle(why)}</span>{/if}
       </div>
     </div>
   </header>
@@ -282,8 +300,9 @@
   .sets { display: inline-flex; gap: 2px; }
   .chip.set { cursor: pointer; color: var(--ink-3); }
   .chip.set.on { color: var(--ink); border-color: var(--ink-3); background: var(--panel-3); }
-  .chip.set:disabled { cursor: default; }
-  .chip.set:disabled:not(.on) { opacity: 0.5; }
+  .chip.set[aria-disabled="true"] { cursor: default; }
+  .chip.set[aria-disabled="true"]:not(.on) { opacity: 0.5; }
+  .set-why { flex-basis: 100%; color: var(--ink-2); font-size: var(--t-sm); }
   /* On the tag line, at its far end: out of the way of the controls, which get the full width. */
   .danger {
     margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong);
