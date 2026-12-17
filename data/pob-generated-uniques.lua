@@ -1,4 +1,4 @@
--- Written by `cargo run -p pob-oracle -- --generated-uniques` (npm run update-data) from Path of Building bad4982d1:
+-- Written by `cargo run -p pob-oracle -- --generated-uniques` (npm run update-data) from Path of Building 732031fad:
 -- the uniques it builds in code when it loads (Data/Uniques/Special/Generated.lua). Don't edit; regenerate.
 return {
 	[[
