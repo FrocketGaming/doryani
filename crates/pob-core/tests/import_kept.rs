@@ -406,3 +406,39 @@ fn a_skill_a_worn_item_grants_asks_for_no_attributes() {
     s.call("set_gem", &json!({ "group": group, "level": 12, "quality": 0 })).unwrap();
     assert!(needs(&view(&mut s)) > 0);
 }
+
+const QIMAH: &str = "questInterlude 2QimahSeven Pillars";
+
+#[test]
+fn a_quest_reward_the_1_0_game_removed_does_not_come_across() {
+    let (t, it, g) = (tree(), items(), gems());
+    let config = format!("<Input name=\"{QIMAH}\" string=\"3% increased Movement Speed\"/><Input name=\"questAct 1ClearfellBeira\" boolean=\"false\"/>");
+    let (b, report) = import_xml(&build_xml("", "", "", &config), &[("0_5", &t)], "0_5", &it, &g).unwrap();
+    assert!(!b.config.iter().any(|c| c.name == QIMAH), "Qimah's Seven Pillars is not in 1.0: {:?}", b.config);
+    assert!(b.config.iter().any(|c| c.name == "questAct 1ClearfellBeira"), "the other quest settings come across");
+    assert_eq!(report.warnings.iter().filter(|w| w.contains("Seven Pillars")).count(), 1, "said once: {:?}", report.warnings);
+    assert!(!export_xml(&b, &t, None).contains(QIMAH), "and it doesn't go back out");
+}
+
+#[test]
+fn an_older_save_loses_the_removed_quest_reward_in_every_loadout() {
+    let session = || Session::new(leak_game_data(pob_bundle::TREES, pob_bundle::LATEST_TREE, pob_bundle::ITEMS_JSON, pob_bundle::SKILLS_JSON), None);
+    let mut s = session();
+    s.call("new_loadout", &json!({ "name": "Second" })).unwrap();
+    s.call("set_loadout_part", &json!({ "part": "config", "index": null })).unwrap();
+    // Saved before the import dropped it: a pillar picked in the open Config and in each loadout's.
+    let mut old = s.build.clone();
+    let pillar = pob_core::build::ConfigInput { name: QIMAH.into(), kind: "string".into(), value: "3% increased Movement Speed".into(), placeholder: false };
+    old.config.push(pillar.clone());
+    for part in &mut old.loadouts.configs {
+        part.config.push(pillar.clone());
+    }
+    let saved = serde_json::to_string(&old).unwrap();
+
+    let mut s = session();
+    s.call("load_build", &json!({ "json": saved })).unwrap();
+    assert!(!s.build.config.iter().any(|c| c.name == QIMAH));
+    assert!(s.build.loadouts.configs.iter().all(|p| !p.config.iter().any(|c| c.name == QIMAH)));
+    s.call("switch_loadout", &json!({ "index": 0 })).unwrap();
+    assert!(!s.build.config.iter().any(|c| c.name == QIMAH), "the other loadout's Config too");
+}

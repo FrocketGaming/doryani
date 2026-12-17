@@ -132,6 +132,12 @@ impl<'a> Session<'a> {
                 input.value = input.value.replace("  ", "\n\t");
             }
         }
+        // A quest reward the 1.0 game no longer has (Qimah's Seven Pillars), imported before the
+        // import dropped it, would still count: it goes, in every loadout's Config (#751).
+        self.build.config.retain(|c| !crate::build::is_removed_quest(&c.name));
+        for part in &mut self.build.loadouts.configs {
+            part.config.retain(|c| !crate::build::is_removed_quest(&c.name));
+        }
         // A save with the Skills tab's quest Spirit box off from before the box set the Spirit quests'
         // Config options: the box was one setting for the whole build, so set them off in every
         // loadout's Config, so Path of Building leaves the Spirit out too.
