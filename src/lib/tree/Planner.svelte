@@ -16,7 +16,8 @@
   const pointsUsed = $derived(app.view?.points.main ?? 0);
   /** Points the character has and hasn't spent. Only a level the player has set says so: with
    *  the level on Auto it follows the points spent, and the budget is the whole tree's. */
-  const unspent = $derived(app.view?.build.levelAuto ? 0 : pointsLeft);
+  // A held level's points not yet spent (a level that follows the tree has none).
+  const unspent = $derived(app.view && !app.view.build.levelAuto ? Math.max(0, app.view.points.levelMain - app.view.points.main) : 0);
   // Spending needs points to spend; with none left, start on swapping.
   let mode = $state<"spend" | "swap">(untrack(() => (pointsLeft ? "spend" : "swap")));
   // Starts on what the heat map last ranked by, else damage with a main skill.
@@ -182,7 +183,7 @@
     {/if}
   </div>
   {#if !most && !p}
-    <p class="note">{mode === "spend" ? "No passive points left at this level. Swap passives instead, or raise the level." : "No passives allocated to swap yet."}</p>
+    <p class="note">{mode === "spend" ? "No passive points left: the tree has all of level 100's points. Swap passives instead." : "No passives allocated to swap yet."}</p>
   {/if}
 
   {#if p?.error}

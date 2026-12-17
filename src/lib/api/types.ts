@@ -378,6 +378,8 @@ export interface BuildView {
     main: number;
     ascendancy: number;
     maxMain: number;
+    /** The passive points the build's level gives. */
+    levelMain: number;
     maxAscendancy: number;
     /** The passive points at level 100, the most raising the level can give. */
     capMain: number;

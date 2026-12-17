@@ -174,9 +174,34 @@
     input.value = v;
     if (b && v !== b.name) app.setMeta(v, b.level);
   }
-  function commitLevel(e: Event) {
-    const v = Math.round(Number((e.target as HTMLInputElement).value));
-    if (b && Number.isFinite(v) && v !== b.level) app.setMeta(b.name, v);
+  async function commitLevel(e: Event) {
+    const box = e.target as HTMLInputElement;
+    // An emptied box hands the level back to the tree.
+    // The box shows the current level again at once: if following the tree leaves the level
+    // where it was, nothing else would refill it.
+    if (b && box.value.trim() === "") {
+      box.value = String(b.level);
+      if (!b.levelAuto) app.followTree();
+      return;
+    }
+    // The level the core keeps is 1 to 100, so what was typed is compared as that.
+    const v = Math.min(100, Math.max(1, Math.round(Number(box.value))));
+    if (b && Number.isFinite(v) && v !== b.level) {
+      const before = { level: b.level, auto: b.levelAuto };
+      await app.setMeta(b.name, v);
+      // A level typed below what the tree uses comes back raised; if that is the level the box
+      // showed before, nothing else would correct what was typed.
+      const now = app.view?.build.level;
+      if (now === undefined) return;
+      box.value = String(now);
+      if (now > v) {
+        // Undo only when the build changed: otherwise there is no step to take back, and Undo
+        // would take back the one before it.
+        const changed = now !== before.level || (before.auto && !app.view?.build.levelAuto);
+        const msg = `Held at level ${now}: level ${v} has too few passive points for this tree.`;
+        app.tell(msg, changed ? { label: "Undo", run: () => app.undoStep() } : undefined);
+      }
+    }
   }
 </script>
 
@@ -248,7 +273,7 @@
           onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           title={b.levelAuto
             ? "Follows the passive tree: the lowest level with enough passive points for it. Type a level to hold it."
-            : "The character's level: the tree is limited to its passive points."}
+            : "Held at this level: it rises when the tree needs more passive points. Clear the box to let it follow the tree."}
         />
       </label>
     </div>

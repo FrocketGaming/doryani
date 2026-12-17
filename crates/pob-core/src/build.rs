@@ -1038,27 +1038,29 @@ impl Build {
         quest_points_at(self.level)
     }
 
-    /// What allocating is held to: the budget at this level, or, while the level follows the
-    /// tree, everything a level 100 character has.
+    /// What allocating is held to: everything a level 100 character has. The level never refuses
+    /// a passive: a tree that needs more points raises it (`fit_level`), held or not (#737).
     pub fn limit(&self) -> (u32, u32) {
-        if self.level_auto { (self.cap_main(), MAX_ASCENDANCY_POINTS) } else { self.budget() }
+        (self.cap_main(), MAX_ASCENDANCY_POINTS)
     }
     /// The passive points a level 100 character has: what raising the level can reach.
     pub fn cap_main(&self) -> u32 {
         MAX_PASSIVE_POINTS + u32::from(self.martyr_point)
     }
     pub fn weapon_set_limit(&self) -> u32 {
-        if self.level_auto { MAX_WEAPON_SET_POINTS } else { self.weapon_set_budget() }
+        MAX_WEAPON_SET_POINTS
     }
 
-    /// While the level follows the tree: set it to the lowest level that affords the tree.
+    /// While the level follows the tree: set it to the lowest level that affords the tree. A
+    /// held level (typed in, or an imported character's own) is a floor: it stays, and rises
+    /// only when the tree needs more points than it gives.
     pub fn fit_level(&mut self, tree: &Tree) {
-        if !self.level_auto {
-            return;
-        }
         let points = self.points_used(tree).0.saturating_sub(u32::from(self.martyr_point));
-        let most = self.weapon_set_used().into_iter().max().unwrap_or(0);
-        self.level = level_for_points(points, most);
+        // Weapon sets over their budget (an imported build) ask no more than all the quests give:
+        // no level covers the rest, so it is left to the meters, as the main tree's overflow is.
+        let most = self.weapon_set_used().into_iter().max().unwrap_or(0).min(MAX_WEAPON_SET_POINTS);
+        let needed = level_for_points(points, most);
+        self.level = if self.level_auto { needed } else { self.level.max(needed) };
     }
 
     /// (main tree points, ascendancy points) spent, excluding free root nodes.

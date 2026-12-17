@@ -22,6 +22,8 @@ pub struct Points {
     pub max_ascendancy: u32,
     /// The passive points at level 100, the most raising the level can give.
     pub cap_main: u32,
+    /// The passive points the build's level gives: what a held level has left to spend.
+    pub level_main: u32,
     /// Weapon-set passives in sets I, II and III, how many sets the build can use (two, or three
     /// while a passive gives one), whether set III holds passives or items no passive gives it
     /// (kept, not used), and how many passives a set can have.
@@ -310,6 +312,7 @@ impl<'a> Session<'a> {
                 max_main: self.build.limit().0,
                 max_ascendancy: MAX_ASCENDANCY_POINTS,
                 cap_main: self.build.cap_main(),
+                level_main: self.build.budget().0,
                 weapon_set: self.build.weapon_set_used(),
                 weapon_sets: self.build.weapon_set_count(self.tree),
                 set3_kept: self.build.set3_kept(self.tree),

@@ -233,31 +233,43 @@ fn passive_budget_follows_level() {
     assert_eq!(passive_points_at(100), 123);
 }
 
+/// A held level is a floor, not a limit (#737): past its 24 points the tree raises it, and only
+/// level 100's points refuse a passive.
 #[test]
-fn allocation_respects_passive_budget() {
-    use pob_core::BuildError;
+fn a_held_level_rises_with_the_tree() {
+    use pob_core::build::level_for_points;
     let t = tree();
     let mut b = Build::new(&t, "Witch").unwrap();
     b.level_auto = false;
     b.level = 21; // 20 from levels and 4 from the two Act 1 quests: 24 points
-    // Greedily allocate nearest notables until the budget refuses one.
-    let mut refused = None;
-    for _ in 0..40 {
+    while b.points_used(&t).0 <= 24 {
         let (n, _) = nearby_notable(&t, &b);
-        match b.toggle(&t, n) {
-            Ok(()) => {}
-            Err(e) => {
-                refused = Some(e);
-                break;
-            }
-        }
+        b.toggle(&t, n).expect("a held level doesn't refuse a passive");
     }
-    let (main, _) = b.points_used(&t);
-    assert!(main <= 24, "spent {main} of 24");
-    match refused {
-        Some(BuildError::OverBudget { ascendancy: false, left, .. }) => assert_eq!(left, 24 - main),
-        other => panic!("expected OverBudget, got {other:?}"),
+    assert!(!b.level_auto, "still held");
+    assert_eq!(b.level, level_for_points(b.points_used(&t).0, 0), "and raised to fit the tree");
+    // Only level 100's points hold the tree back.
+    assert_eq!(b.limit(), (123, 8));
+}
+
+#[test]
+fn weapon_sets_over_budget_raise_a_held_level_no_further_than_the_quests() {
+    use pob_core::build::{level_for_points, MAX_WEAPON_SET_POINTS};
+    let t = tree();
+    let mut b = Build::new(&t, "Witch").unwrap();
+    while b.allocated.iter().filter(|&&id| Build::set_eligible(&t, id)).count() <= 30 {
+        let (n, _) = nearby_notable(&t, &b);
+        b.toggle(&t, n).unwrap();
     }
+    // An imported build can hold more set passives than any level gives (31 of 24 here).
+    let set: Vec<u32> = b.allocated.iter().copied().filter(|&id| Build::set_eligible(&t, id)).take(31).collect();
+    b.weapon_set_nodes[0] = set.into_iter().collect();
+    assert!(b.weapon_set_used()[0] > MAX_WEAPON_SET_POINTS);
+    b.level_auto = false;
+    b.level = 1;
+    b.fit_level(&t);
+    assert_eq!(b.level, level_for_points(b.points_used(&t).0, MAX_WEAPON_SET_POINTS), "the sets ask no more than the quests give");
+    assert!(b.level < 100, "not level 100");
 }
 
 #[test]
