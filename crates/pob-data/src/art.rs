@@ -110,6 +110,37 @@ fn write_webp(img: &RgbaImage, path: &Path, quality: f32) -> Result<()> {
     Ok(())
 }
 
+/// The connector art among a tree's assets: the main tree's and the ascendancies' straight link
+/// strips and ring arcs, in each of their three states (Normal, Intermediate, Active).
+pub fn connector_assets(assets: &HashMap<String, Vec<String>>) -> BTreeMap<String, String> {
+    assets
+        .iter()
+        .filter(|(name, files)| {
+            let kind = ["CharacterAscendancy", "CharacterPlanned", "Character"].iter().find_map(|p| name.strip_prefix(p));
+            let kind = kind.and_then(|k| k.strip_suffix("Normal").or_else(|| k.strip_suffix("Intermediate")).or_else(|| k.strip_suffix("Active")));
+            let link = kind.is_some_and(|k| k == "LineConnector" || k.strip_prefix("Orbit").is_some_and(|n| n.parse::<u8>().is_ok()));
+            link && files.first().is_some_and(|f| f.ends_with(".png"))
+        })
+        .map(|(name, files)| (name.clone(), files[0].clone()))
+        .collect()
+}
+
+/// Writes the connector art as WebP (`conn-<asset>.webp`) and indexes it. A picture that is
+/// missing (a synced set that didn't fetch it) is left out: the chart strokes those links.
+fn convert_connectors(connectors: &BTreeMap<String, String>, tree_dir: &Path, out: &Path, index: &mut ArtIndex) -> Result<()> {
+    for (name, file) in connectors {
+        let Ok(bytes) = std::fs::read(tree_dir.join(file)) else { continue };
+        let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).with_context(|| format!("png {file}"))?.to_rgba8();
+        let fname = format!("conn-{name}.webp");
+        write_webp(&img, &out.join(&fname), 90.0)?;
+        index.connectors.insert(name.clone(), fname);
+    }
+    if !connectors.is_empty() {
+        println!("  connectors: {} of {}", index.connectors.len(), connectors.len());
+    }
+    Ok(())
+}
+
 /// Finds the `prefix_<size>_<size>_*.dds.zst` sheets present in ddsCoords, keyed by cell size.
 fn sheets_by_size<'a>(coords: &'a DdsCoords, prefix: &str) -> BTreeMap<u32, &'a str> {
     coords
@@ -174,16 +205,19 @@ fn background_file(coords: &DdsCoords) -> Option<&String> {
 
 /// The texture files `convert` reads (names within upstream's `TreeData/<version>`).
 pub fn texture_files(coords: &Coords) -> Vec<String> {
+    let connectors = coords.connectors.values().cloned();
     if coords.atlas() {
-        let mut files: Vec<String> = coords.sprites.keys().cloned().collect();
-        files.sort();
-        return files;
+        let mut files: BTreeSet<String> = coords.sprites.keys().cloned().collect();
+        files.extend(connectors);
+        return files.into_iter().collect();
     }
+    let extra: Vec<String> = connectors.collect();
     let coords = &coords.dds;
     let mut files: BTreeSet<String> = sheets_by_size(coords, "skills").into_values().map(str::to_owned).collect();
     files.extend(sheets_by_size(coords, "skills-disabled").into_values().map(str::to_owned));
     files.extend(background_file(coords).cloned());
     files.extend(socket_sprites(coords).into_iter().map(|(_, f)| f.to_owned()));
+    files.extend(extra);
     files.into_iter().collect()
 }
 
@@ -219,8 +253,9 @@ pub fn covers(tree: &TreeData, coords: &Coords, have: &ArtIndex, frames: bool) -
 
 pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: &Path) -> Result<()> {
     if coords.atlas() {
-        return convert_atlas(tree, &coords.sprites, tree_dir, web_root);
+        return convert_atlas(tree, &coords.sprites, &coords.connectors, tree_dir, web_root);
     }
+    let connectors = &coords.connectors;
     let coords = &coords.dds;
     let rel = format!("tree/{}", tree.version);
     let out = web_root.join(&rel);
@@ -331,6 +366,7 @@ pub fn convert(tree: &mut TreeData, coords: &Coords, tree_dir: &Path, web_root: 
         index.sockets = Some(SpriteSheet { file: "sockets.webp".into(), cell: CELL, cols, cells });
     }
 
+    convert_connectors(connectors, tree_dir, &out, &mut index)?;
     tree.art = Some(index);
     Ok(())
 }
@@ -358,6 +394,8 @@ pub type SpriteCoords = HashMap<String, HashMap<String, Rect>>;
 pub struct Coords {
     pub dds: DdsCoords,
     pub sprites: SpriteCoords,
+    /// The connector art: asset name → PNG file in the tree's folder (`connector_assets`).
+    pub connectors: BTreeMap<String, String>,
 }
 
 impl Coords {
@@ -469,7 +507,7 @@ fn covers_atlas(tree: &TreeData, coords: &SpriteCoords, have: &ArtIndex, frames:
     icons && backgrounds && sockets
 }
 
-fn convert_atlas(tree: &mut TreeData, coords: &SpriteCoords, tree_dir: &Path, web_root: &Path) -> Result<()> {
+fn convert_atlas(tree: &mut TreeData, coords: &SpriteCoords, connectors: &BTreeMap<String, String>, tree_dir: &Path, web_root: &Path) -> Result<()> {
     let rel = format!("tree/{}", tree.version);
     let out = web_root.join(&rel);
     std::fs::create_dir_all(&out)?;
@@ -532,6 +570,7 @@ fn convert_atlas(tree: &mut TreeData, coords: &SpriteCoords, tree_dir: &Path, we
         index.sockets = Some(SpriteSheet { file: "sockets.webp".into(), cell: CELL, cols, cells });
     }
 
+    convert_connectors(connectors, tree_dir, &out, &mut index)?;
     tree.art = Some(index);
     Ok(())
 }

@@ -28,6 +28,9 @@ struct RawTree {
     dds_coords: art::DdsCoords,
     #[serde(default, rename = "spriteCoords")]
     sprite_coords: art::SpriteCoords,
+    /// Asset name → its file(s) in the tree's folder (the connector art among them).
+    #[serde(default)]
+    assets: HashMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -149,6 +152,8 @@ struct RawNode {
     #[serde(default)]
     contain_jewel_socket: bool,
     node_overlay: Option<serde_json::Value>,
+    /// The connector art for its links, when not the default ("CharacterPlanned").
+    connection_art: Option<String>,
 }
 
 /// A `nodeOverlay` ({ unalloc, path, alloc }) as the frame names by state.
@@ -301,6 +306,7 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
             recipe: n.recipe.clone(),
             choices: if n.is_multiple_choice_variant { choice_variants(&n.options) } else { vec![] },
             socket_frame: if n.contain_jewel_socket { overlay(n.node_overlay.as_ref()) } else { None },
+            connection_art: n.connection_art.clone(),
             edges: n
                 .connections
                 .iter()
@@ -454,7 +460,8 @@ pub fn read_tree(lua: &Lua, src: &Path, version: &str) -> Result<ReadTree> {
         .collect();
     let mut tree = convert_tree(&raw, version, &base_attrs)?;
     tree.jewel_radii = jewel_radii(src, version);
-    Ok(ReadTree { tree, coords: art::Coords { dds: raw.dds_coords, sprites: raw.sprite_coords } })
+    let connectors = art::connector_assets(&raw.assets);
+    Ok(ReadTree { tree, coords: art::Coords { dds: raw.dds_coords, sprites: raw.sprite_coords, connectors } })
 }
 
 impl ReadTree {

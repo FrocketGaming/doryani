@@ -184,9 +184,10 @@
     campSet(m.link, settingValue(m.link, pick !== null, pick));
   }
 
+  /** A link between two passives: straight, or an arc on ring `orbit` (its radius `r`) around (cx, cy). */
   type Seg =
-    | { a: number; b: number; arc: false }
-    | { a: number; b: number; arc: true; cx: number; cy: number; r: number; a1: number; a2: number; ccw: boolean };
+    | { a: number; b: number; arc: false; art: string }
+    | { a: number; b: number; arc: true; art: string; cx: number; cy: number; r: number; a1: number; a2: number; ccw: boolean; orbit: number };
 
   // Geometry rebuilt when the tree or ascendancy changes.
   let stars: TreeNode[] = [];
@@ -234,6 +235,11 @@
     );
     shown = new Map(stars.map((n) => [n.id, n]));
     const vis = new Map(stars.map((n) => [n.id, n]));
+    // A cluster's center, moved with the chosen ascendancy's passives when it is theirs.
+    const groupAt = (n: TreeNode): [number, number] | undefined => {
+      const g = t.groups[String(n.group)];
+      return g && n.ascendancy && !outer.has(n.id) ? [g[0] + dx, g[1] + dy] : g;
+    };
     segs = [];
     const seen = new Set<string>();
     for (const n of stars)
@@ -245,7 +251,7 @@
         const key = n.id < m.id ? `${n.id}-${m.id}` : `${m.id}-${n.id}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        segs.push(segment(n, m, e.orbit, t.orbitRadii));
+        segs.push(segment(n, m, e.orbit, t.orbitRadii, groupAt));
       }
     grid = new Map();
     for (const n of stars) {
@@ -278,12 +284,24 @@
     } else ascField = null;
   }
 
-  // Same construction as upstream PassiveTree: arcs on the given orbit's radius.
-  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[]): Seg {
+  // Same construction as upstream PassiveTree (BuildConnector): arcs on the given orbit's radius.
+  function segment(n1: TreeNode, n2: TreeNode, orbit: number, radii: number[], groupAt: (n: TreeNode) => [number, number] | undefined): Seg {
+    // The connector art, as upstream picks it: either passive's own, else the tree's or the
+    // ascendancy's default.
+    const art = n1.connectionArt ?? n2.connectionArt ?? (n1.ascendancy ? "CharacterAscendancy" : "Character");
+    const wrap = (d: number) => (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d);
+    // Two passives on one ring of one cluster with a straight link are joined along the ring,
+    // around the cluster's center, the shorter way (#739).
+    const g = groupAt(n1);
+    if (orbit === 0 && n1.group === n2.group && n1.orbit === n2.orbit && n1.orbit > 0 && g && radii[n1.orbit]) {
+      const [cx, cy] = g;
+      const a1 = Math.atan2(n1.y - cy, n1.x - cx), a2 = Math.atan2(n2.y - cy, n2.x - cx);
+      return { a: n1.id, b: n2.id, arc: true, art, cx, cy, r: radii[n1.orbit], a1, a2, ccw: wrap(a2 - a1) < 0, orbit: n1.orbit };
+    }
     const r = radii[Math.abs(orbit)];
     const dx = n2.x - n1.x, dy = n2.y - n1.y;
     const d = Math.hypot(dx, dy);
-    if (orbit === 0 || !r || d >= r * 2) return { a: n1.id, b: n2.id, arc: false };
+    if (orbit === 0 || !r || d >= r * 2) return { a: n1.id, b: n2.id, arc: false, art };
     const perp = Math.sqrt(r * r - (d * d) / 4) * (orbit > 0 ? 1 : -1);
     const cx = n1.x + dx / 2 + perp * (dy / d);
     const cy = n1.y + dy / 2 - perp * (dx / d);
@@ -292,7 +310,7 @@
     let diff = a2 - a1;
     while (diff > Math.PI) diff -= 2 * Math.PI;
     while (diff < -Math.PI) diff += 2 * Math.PI;
-    return { a: n1.id, b: n2.id, arc: true, cx, cy, r, a1, a2, ccw: diff < 0 };
+    return { a: n1.id, b: n2.id, arc: true, art, cx, cy, r, a1, a2, ccw: diff < 0, orbit: Math.abs(orbit) };
   }
 
   const sx = (x: number) => (x - cam.x) * cam.s + W / 2;
@@ -415,6 +433,85 @@
       queued = false;
       draw();
     });
+  }
+
+  // The game's connector art (#738): zoomed in, links are drawn with the tree's own strips and
+  // ring arcs, as the game and Path of Building draw them; zoomed out, as strokes. The strip is
+  // ART_W tree units across, so it takes over once that is a few pixels on screen.
+  const ART_W = 29, ART_FROM = 2.5, ART_SPAN = 2;
+  type LinkState = "Normal" | "Intermediate" | "Active";
+  const patterns = new WeakMap<HTMLImageElement, CanvasPattern>();
+
+  /** Draws link `s` with the connector art for `state`; false while that picture isn't loaded. */
+  function artSeg(s: Seg, state: LinkState, byId: Map<number, TreeNode>): boolean {
+    if (!ctx || !art) return false;
+    // The Planned art's lit and taken states are white and blue: a path that is yours stays gold,
+    // so only its untaken links wear it, and lit and taken ones the tree's own.
+    const pre = s.art === "CharacterPlanned" && state !== "Normal" ? "Character" : s.art;
+    if (!s.arc) {
+      const img = art.connector(`${pre}LineConnector${state}`);
+      if (!img) return false;
+      const a = byId.get(s.a)!, b = byId.get(s.b)!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      let pat = patterns.get(img);
+      if (!pat) {
+        pat = ctx.createPattern(img, "repeat-x")!;
+        // The strip is centered on the link: its pattern starts half its height above it.
+        pat.setTransform(new DOMMatrix().translate(0, -img.height / 2));
+        patterns.set(img, pat);
+      }
+      ctx.save();
+      ctx.translate(sx(a.x), sy(a.y));
+      ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+      ctx.scale(cam.s, cam.s);
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, -img.height / 2, len, img.height);
+      ctx.restore();
+      return true;
+    }
+    const img = art.connector(`${pre}Orbit${s.orbit}${state}`);
+    if (!img) return false;
+    // A quarter circle centered on the picture's bottom right corner: drawn there, it covers the
+    // quarter from 180° to 270°. Its ends taper, so, as upstream's BuildArc does, the picture is
+    // turned to center its middle on the arc, and an arc over 90° takes two, each centered on its
+    // half and clipped to it, so the two meet where neither tapers.
+    const start = s.ccw ? s.a2 : s.a1;
+    let sweep = Math.abs(s.a2 - s.a1);
+    if (sweep > Math.PI) sweep = 2 * Math.PI - sweep;
+    const w = img.width, h = img.height;
+    const parts = sweep > Math.PI / 2 ? 2 : 1;
+    const part = sweep / parts;
+    ctx.save();
+    ctx.translate(sx(s.cx), sy(s.cy));
+    ctx.scale(cam.s, cam.s);
+    for (let k = 0; k < parts; k++) {
+      const from = start + k * part;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, Math.max(w, h) * 1.2, from, from + part);
+      ctx.closePath();
+      ctx.clip();
+      ctx.rotate(from + part / 2 - Math.PI * 1.25);
+      ctx.drawImage(img, -w, -h, w, h);
+      ctx.restore();
+    }
+    ctx.restore();
+    return true;
+  }
+
+  /** Is link `s` on screen (its ends' box, with the strip's width, inside the canvas)? */
+  function segOnScreen(s: Seg, byId: Map<number, TreeNode>): boolean {
+    const pad = ART_W * cam.s;
+    let x0: number, y0: number, x1: number, y1: number;
+    if (s.arc) {
+      x0 = sx(s.cx - s.r); x1 = sx(s.cx + s.r); y0 = sy(s.cy - s.r); y1 = sy(s.cy + s.r);
+    } else {
+      const a = byId.get(s.a)!, b = byId.get(s.b)!;
+      x0 = Math.min(sx(a.x), sx(b.x)); x1 = Math.max(sx(a.x), sx(b.x));
+      y0 = Math.min(sy(a.y), sy(b.y)); y1 = Math.max(sy(a.y), sy(b.y));
+    }
+    return x1 + pad >= 0 && x0 - pad <= W && y1 + pad >= 0 && y0 - pad <= H;
   }
 
   function pathSeg(p: Path2D, s: Seg, byId: Map<number, TreeNode>) {
@@ -570,17 +667,46 @@
     const mine = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     const other = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     const faint = new Path2D();
+    // How far the links have turned into the game's connector art (0 strokes, 1 the art).
+    const artT = art?.hasConnectors ? Math.min(1, Math.max(0, (ART_W * cam.s - ART_FROM) / ART_SPAN)) : 0;
+    const artLinks: { s: Seg; state: LinkState; faint?: boolean }[] = [];
+    // A link the art draws keeps its stroke only while the two crossfade (or until its picture loads).
+    const both = (p: Path2D, s: Seg, state: LinkState, faintArt = false) => {
+      if (artT > 0 && segOnScreen(s, byId)) artLinks.push({ s, state, faint: faintArt });
+      if (artT < 1) pathSeg(p, s, byId);
+    };
     for (const s of segs) {
       const aIn = alloc.has(s.a), bIn = alloc.has(s.b);
       if (outer.has(s.a) && !(theirs?.has(s.a) && theirs.has(s.b))) {
-        pathSeg(faint, s, byId);
+        both(faint, s, "Normal", true);
         continue;
       }
       if ((remove.has(s.a) || remove.has(s.b)) && aIn && bIn) pathSeg(rose, s, byId);
-      else if (aIn && bIn) pathSeg(mine[segSet(mySet, s)], s, byId);
-      else if ((add.has(s.a) || aIn) && (add.has(s.b) || bIn)) pathSeg(amber, s, byId);
+      else if (aIn && bIn) {
+        // The main tree's links wear the Active art; a weapon set's keep its color.
+        const set = segSet(mySet, s);
+        if (set === 0) both(mine[0], s, "Active");
+        else pathSeg(mine[set], s, byId);
+      } else if ((add.has(s.a) || aIn) && (add.has(s.b) || bIn)) both(amber, s, "Intermediate");
       else if (theirs?.has(s.a) && theirs.has(s.b)) pathSeg(other[segSet(theirSet, s)], s, byId);
-      else pathSeg(base, s, byId);
+      else both(base, s, "Normal");
+    }
+    if (artLinks.length) {
+      const order: LinkState[] = ["Normal", "Intermediate", "Active"];
+      for (const state of order)
+        for (const l of artLinks) {
+          if (l.state !== state) continue;
+          ctx.globalAlpha = artT * (dim ? 0.35 : 1) * (l.faint ? 0.5 : 1);
+          if (!artSeg(l.s, l.state, byId)) {
+            // Not loaded yet: stroke it this frame, so nothing blinks out.
+            const p = new Path2D();
+            pathSeg(p, l.s, byId);
+            ctx.strokeStyle = state === "Active" ? mineColor(0) : state === "Intermediate" ? C.amber : "rgba(147,147,156,0.30)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke(p);
+          }
+        }
+      ctx.globalAlpha = 1;
     }
     const lw = Math.min(1, Math.max(0.35, cam.s * 6));
     ctx.lineCap = "round";

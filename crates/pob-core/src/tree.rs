@@ -122,6 +122,10 @@ pub struct Node {
     /// drawn in, by state (not taken, on the path, taken), in place of its kind's frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub socket_frame: Option<[String; 3]>,
+    /// The connector art its links are drawn with, when not the tree's default
+    /// ("CharacterPlanned"): upstream's `connectionArt`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_art: Option<String>,
     /// Connections as listed in the source data (directed; `Tree` builds the undirected graph).
     pub edges: Vec<Edge>,
 }
@@ -204,6 +208,13 @@ pub struct ArtIndex {
     /// art converted before it was added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sockets: Option<SpriteSheet>,
+    /// The game's connector art, by upstream's asset name (`CharacterLineConnectorNormal`,
+    /// `CharacterOrbit3Active`, `CharacterAscendancyOrbit1Intermediate` …) → file: a straight
+    /// link's strip, drawn repeated along it, and each ring's quarter circle, centered on its
+    /// bottom right corner. Empty in art converted before it was added: the chart then strokes
+    /// the links.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connectors: BTreeMap<String, String>,
 }
 
 /// Named sprites packed in one sheet of square cells, left-to-right, top-to-bottom, drawn as they
