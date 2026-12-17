@@ -117,6 +117,12 @@ the desktop-only features, and is slower.
    `npm run dev`, `npm run dev:ui`, Vite, the engine server or any other long-running command
    yourself, in a background shell or not. `stop` ends only what `start` began, so anything else
    is left running after you finish.
+   Run nothing in the background: no background shell, no `&`, no loop that waits for something
+   by checking again and again. A command left running outlives you and leaves you shown to the
+   owner as "waiting on a shell" long after your report. To wait, use `wait <milliseconds>`
+   (at most 60000), as often as needed; for a long build, run it in the foreground with a longer
+   timeout. If you started anything in the background all the same, stop it before you report,
+   and say in the report what it was.
 3. Import a character of the season being played from `../doryani-test-builds/` (20 picked at
    random from poe.ninja's current season; its `INDEX.md` says what each is): click **Import**,
    click the box, `paste @../doryani-test-builds/<file>.txt`, import, so the screens are full, not
