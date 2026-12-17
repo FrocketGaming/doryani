@@ -76,7 +76,7 @@ export function findings(): Finding[] {
   groups.forEach((g, i) => {
     const gv = v.skills[i];
     if (!g.enabled || !gv) return;
-    const skill = gemName(g.active.gem);
+    const skill = app.skillName(g.active);
     const unmet = skillUnmet(gv, attrs, v.build.level);
     if (unmet.length) shortSkills.push({ name: skill, unmet, go: () => goSkill(g.id) });
     g.supports.forEach((s, j) => {
@@ -117,7 +117,7 @@ export function findings(): Finding[] {
   const sockets = supportSocketsAt(v.build.level);
   const free = groups.flatMap((g) => {
     const n = sockets - g.supports.length - (g.socketed?.length ?? 0);
-    return g.enabled && n > 0 ? [{ g, text: `${gemName(g.active.gem)} (${n})` }] : [];
+    return g.enabled && n > 0 ? [{ g, text: `${app.skillName(g.active)} (${n})` }] : [];
   });
   // Below five, the count is what a character of this level usually has; the Skills tab still takes five.
   if (free.length) out.push({ id: "sockets", group: "unused", title: "Free support sockets", detail: `${free.map((f) => f.text).join(", ")}${sockets < 5 ? `, counting ${sockets} sockets a skill at level ${v.build.level}` : ""}`, go: () => goSkill((free.find((f) => f.g.id === v.mainSkill) ?? free[0]).g.id) });
@@ -211,7 +211,7 @@ class Checkup {
     const group = groups[index];
     // A main skill Path of Building doesn't have yet has no damage to suggest supports by.
     if (!v || !group?.enabled || uncalculatedIn(group)) return null;
-    const skill = gemName(group.active.gem);
+    const skill = app.skillName(group.active);
     const mine = new Set(group.supports.map((s) => s.gem));
     // Supports no uncut gem makes (Lineage and rune supports) are rare finds: only ones the
     // build already uses elsewhere are suggested, since those the player evidently has. Lineage
@@ -314,7 +314,7 @@ class Checkup {
       if (held && held.score >= WORTH) {
         // What it would do, worded as the upgrade rows below word theirs.
         const gain = [
-          held.dmg >= WORTH ? `+${pct(held.dmg)} ${gemName(main.active.gem)} damage` : "",
+          held.dmg >= WORTH ? `+${pct(held.dmg)} ${app.skillName(main.active)} damage` : "",
           held.ehp >= WORTH ? `+${pct(held.ehp)} Effective Hit Pool` : "",
         ].filter(Boolean).join(", ");
         this.held = { id: held.c.gem.id, name: held.c.gem.name, gain, need: held.unmet.join(", ") };
@@ -323,7 +323,7 @@ class Checkup {
     }
     const { c, dmg, own, ehp } = top;
     const name = c.gem.name;
-    const skill = gemName(main.active.gem);
+    const skill = app.skillName(main.active);
     const parts = [
       dmg >= WORTH ? `+${pct(dmg)} ${skill} damage` : "",
       own > 0 ? `${Math.round(own).toLocaleString("en-US")} DPS of its own` : "",

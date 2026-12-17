@@ -6,7 +6,7 @@
   import { onMount, untrack } from "svelte";
   import { ArrowRightLeft, ChevronDown, Copy, X } from "@lucide/svelte";
   import { app } from "./state.svelte";
-  import { api, type ConfigOption, type Item, type Slot } from "./api";
+  import { api, type ConfigOption, type GemSlot, type Item, type Slot } from "./api";
   import { versus } from "./versus.svelte";
   import { HEAD_METRICS, MORE_METRICS, compare, delta, deltaText, pobChanges, statText, tone, type Change, type Metric, type SlotResult, type Values } from "./items/compare.svelte";
   import { itemArt, itemColor, slotIdleNote, slotLabel } from "./items/util";
@@ -36,10 +36,13 @@
 
   // ---- Header -------------------------------------------------------------------------------
   const ascName = (id: string | null | undefined) => (id ? (app.classInfo?.ascendancies.find((a) => a.id === id)?.name ?? id) : "");
-  const mainOf = (groups: { id: number; active: { gem: string } }[] | undefined, main: number | null | undefined) =>
-    groups?.find((g) => g.id === main)?.active.gem;
-  const myMain = $derived(mainOf(me?.build.skills.groups, me?.mainSkill));
-  const theirMain = $derived(mainOf(them?.build.skills.groups, them?.mainSkill));
+  const mainOf = (groups: { id: number; active: GemSlot }[] | undefined, main: number | null | undefined) =>
+    groups?.find((g) => g.id === main)?.active;
+  const mySlot = $derived(mainOf(me?.build.skills.groups, me?.mainSkill));
+  const theirSlot = $derived(mainOf(them?.build.skills.groups, them?.mainSkill));
+  /** A skill's name, its companion's filled in from the build it belongs to (#694). */
+  const mineName = (s: GemSlot) => app.skillName(s);
+  const theirName = (s: GemSlot) => app.skillName(s, versus.minionNames);
 
   // ---- Stats --------------------------------------------------------------------------------
   // PoB's sidebar for both builds: every display stat relevant to either (their main skill may
@@ -160,17 +163,18 @@
   const prioritized = (cs: Change[]) => [...cs].sort((a, b) => (FIRST.indexOf(a.stat) + 1 || 99) - (FIRST.indexOf(b.stat) + 1 || 99));
 
   // ---- Skills -------------------------------------------------------------------------------
-  type Group = { id: number; active: { gem: string; level: number }; supports: { gem: string }[]; enabled: boolean };
+  type Group = { id: number; active: GemSlot; supports: { gem: string }[]; enabled: boolean };
   const myGroups = $derived((me?.build.skills.groups ?? []) as Group[]);
   const theirGroups = $derived((them?.build.skills.groups ?? []) as Group[]);
   /** The main skill first, then the rest alphabetically. */
-  const ordered = (groups: Group[], main: number | null | undefined) =>
-    [...groups].sort((a, b) => Number(b.id === main) - Number(a.id === main) || gem(a.active.gem).localeCompare(gem(b.active.gem)));
+  const ordered = (groups: Group[], main: number | null | undefined, name: (s: GemSlot) => string) =>
+    [...groups].sort((a, b) => Number(b.id === main) - Number(a.id === main) || name(a.active).localeCompare(name(b.active)));
   /** Supports on the main skills: shared, only theirs, only yours (when it's the same skill). */
   const mainSupports = $derived.by(() => {
     const a = myGroups.find((g) => g.id === me?.mainSkill);
     const b = theirGroups.find((g) => g.id === them?.mainSkill);
-    if (!a || !b || a.active.gem !== b.active.gem) return null;
+    // The same skill: the same gem, and for a Companion the same beast (#694).
+    if (!a || !b || a.active.gem !== b.active.gem || a.active.pob?.skillMinion !== b.active.pob?.skillMinion) return null;
     const mine = new Set(a.supports.map((s) => s.gem));
     const theirs = new Set(b.supports.map((s) => s.gem));
     return {
@@ -275,14 +279,14 @@
         <span class="label">Yours</span>
         <h3>{me.build.name}</h3>
         <p>{ascName(me.build.ascendancy) || me.build.class} · level {me.build.level} · {me.points.main} passives</p>
-        <p class="skill">{myMain ? gem(myMain) : "No main skill"}</p>
+        <p class="skill">{mySlot ? mineName(mySlot) : "No main skill"}</p>
       </div>
       <ArrowRightLeft size={18} class="vs-icon" />
       <div class="side">
         <span class="label">Theirs</span>
         <h3>{them.build.name}</h3>
         <p>{versus.report?.ascendancy ?? them.build.ascendancy ?? them.build.class} · level {them.build.level} · {them.points.main} passives</p>
-        <p class="skill">{theirMain ? gem(theirMain) : "No main skill"}</p>
+        <p class="skill">{theirSlot ? theirName(theirSlot) : "No main skill"}</p>
       </div>
     </div>
 
@@ -338,7 +342,7 @@
     <section class="card">
       <header><h3>Skills</h3></header>
       {#if mainSupports}
-        <p class="sub">Both use <strong>{gem(theirMain!)}</strong> as the main skill.</p>
+        <p class="sub">Both use <strong>{theirName(theirSlot!)}</strong> as the main skill.</p>
         <div class="chips">
           {#each mainSupports.onlyTheirs as s}<span class="chip theirs" title="Only theirs">+ {gem(s)}</span>{/each}
           {#each mainSupports.onlyMine as s}<span class="chip mine" title="Only yours">− {gem(s)}</span>{/each}
@@ -347,13 +351,13 @@
         <p class="legend"><span class="chip theirs">+</span> only theirs <span class="chip mine">−</span> only yours, others shared</p>
       {/if}
       <div class="two">
-        {#each [{ label: "Yours", groups: ordered(myGroups, me.mainSkill), main: me.mainSkill }, { label: "Theirs", groups: ordered(theirGroups, them.mainSkill), main: them.mainSkill }] as { label, groups, main }}
+        {#each [{ label: "Yours", groups: ordered(myGroups, me.mainSkill, mineName), main: me.mainSkill, name: mineName }, { label: "Theirs", groups: ordered(theirGroups, them.mainSkill, theirName), main: them.mainSkill, name: theirName }] as { label, groups, main, name }}
           <div class:theirs-side={label === "Theirs"}>
             <h4 class="label">{label}</h4>
             <ul class="groups">
               {#each groups as g (g.id)}
                 <li class:off={!g.enabled} class:main={g.id === main}>
-                  <span class="gname">{gem(g.active.gem)}</span>{#if g.id === main}<span class="tag">main</span>{/if}
+                  <span class="gname">{name(g.active)}</span>{#if g.id === main}<span class="tag">main</span>{/if}
                   {#if g.supports.length}<span class="sups">{g.supports.map((s) => gem(s.gem)).join(" · ")}</span>{/if}
                 </li>
               {:else}<li class="dim">No skills</li>{/each}

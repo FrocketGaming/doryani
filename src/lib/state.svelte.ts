@@ -248,12 +248,13 @@ class AppState {
   gemById = $derived(new Map((this.skillData?.gems ?? []).map((g) => [g.id, g])));
   /** A skill's name as the game shows it: a Companion's or Spectre's gem is "Companion: {0}" in
    *  the data, and the monster the build chose fills the "{0}". Until PoB has named it, or with
-   *  none chosen, the skill goes by "Companion" alone (#694). */
-  skillName(slot: GemSlot): string {
+   *  none chosen, the skill goes by "Companion" alone (#694). `names`: another build's monster
+   *  names (the Versus tab's), where the slot is not of this build. */
+  skillName(slot: GemSlot, names: Record<string, string> | undefined = this.view?.minionNames): string {
     const name = this.gemById.get(slot.gem)?.name ?? slot.gem;
     if (!name.includes("{0}")) return name;
     const id = slot.pob?.skillMinion;
-    const monster = id ? this.view?.minionNames?.[id] : undefined;
+    const monster = id ? names?.[id] : undefined;
     return monster ? name.replace("{0}", monster) : name.replace(/:?\s*\{0\}/, "").trim();
   }
   /** Lineage supports by gem id: the enabled skills each is socketed in, and how many skills may
