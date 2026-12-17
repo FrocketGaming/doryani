@@ -931,6 +931,13 @@ fn import_with(
         for e in set.children().filter(|c| c.has_tag_name("Input") || c.has_tag_name("Placeholder")) {
             let Some(name) = attr(e, "name") else { continue };
             let Some((kind, value)) = ["number", "boolean", "string"].iter().find_map(|k| attr(e, k).map(|v| (*k, v))) else { continue };
+            if crate::build::is_removed_quest(name) {
+                let said = "Qimah's Seven Pillars quest reward was left out: the 1.0 game removed it, so it isn't counted in the numbers.";
+                if !report.warnings.iter().any(|w| w == said) {
+                    report.warnings.push(said.to_owned());
+                }
+                continue;
+            }
             b.config.push(crate::build::ConfigInput {
                 name: name.to_owned(),
                 kind: kind.to_owned(),

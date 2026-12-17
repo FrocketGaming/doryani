@@ -122,6 +122,17 @@ pub struct ConfigInput {
     pub placeholder: bool,
 }
 
+/// Path of Building's quest settings for rewards the 1.0 game no longer has: Qimah's Seven Pillars,
+/// from the interludes, which 1.0 folded into a new Act 5 (#749, #751). Upstream's Data/QuestRewards.lua
+/// still offers it, so an import drops it and an older save loses it on opening; Config hides it
+/// (src/lib/tree/campaign.ts, `removedReward`, whose test checks it is the only such setting).
+pub const REMOVED_QUESTS: &[&str] = &["questInterlude 2QimahSeven Pillars"];
+
+/// Whether a configuration input is one of [`REMOVED_QUESTS`].
+pub fn is_removed_quest(name: &str) -> bool {
+    REMOVED_QUESTS.contains(&name)
+}
+
 /// How many weapon sets a build can have: two, and a third the Master at Arms's Manifold Master
 /// adds ("Gain an additional Weapon Set").
 pub const WEAPON_SETS: usize = 3;
