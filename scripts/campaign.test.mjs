@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { lineKey, linkReward, rewardState, settingValue } from "../src/lib/tree/campaign.ts";
+import { lineKey, linkReward, removedReward, rewardState, settingValue } from "../src/lib/tree/campaign.ts";
 
 const read = (p) => JSON.parse(fs.readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8"));
 const { rewards } = read("../data/game-campaign.json");
@@ -64,4 +64,10 @@ test("a reward reads as its setting says, and setting it writes what Path of Bui
   assert.equal(second, venom.values[1]);
   assert.deepEqual(rewardState({ ...venom, setting: { ...venom.setting, value: second } }), { taken: true, picked: 1 });
   assert.equal(settingValue(venom, false, null), "None");
+});
+
+test("the only interlude setting no 1.0 reward is is Qimah's Seven Pillars", () => {
+  const linked = new Set(rewards.map((r) => linkReward(r, settings)?.setting.var).filter(Boolean));
+  const removed = settings.filter((s) => removedReward(s, linked.has(s.var))).map((s) => s.var);
+  assert.deepEqual(removed, ["questInterlude 2QimahSeven Pillars"]);
 });
