@@ -169,7 +169,7 @@
         {@const main = g.id === app.view?.mainSkill}
         {@const dps = dpsOf(g.id)}
         <li>
-          <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality); }} onmouseleave={hideGemTip}>
+          <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality, app.skillName(g.active)); }} onmouseleave={hideGemTip}>
             <span class="dot"><GemIcon {gem} size={30} /></span>
             <span class="name" style:color="var(--g-{gem?.color ?? 0})">{app.skillName(g.active)}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
             <span class="meta">
@@ -190,7 +190,7 @@
             class:on={g.enabled}
             role="switch"
             aria-checked={g.enabled}
-            aria-label="{g.enabled ? 'Disable' : 'Enable'} {gem?.name ?? 'skill'}"
+            aria-label="{g.enabled ? 'Disable' : 'Enable'} {app.skillName(g.active)}"
             title={g.enabled ? "On: click to disable" : "Off: click to enable"}
             onclick={() => app.skillOp(api.toggleSkill(g.id))}
           ><i></i></button>

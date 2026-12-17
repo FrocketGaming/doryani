@@ -64,14 +64,15 @@ export function gameText(gem: GemDef, level: number): GemText {
 
 /** The gem tooltip being shown: which gem, at what level, and where. */
 class GemTipState {
-  current = $state.raw<{ gem: GemDef; level: number; quality: number; rect: DOMRect } | null>(null);
+  /** `name`: the skill's own name where it differs from the gem's (a Companion's beast, #694). */
+  current = $state.raw<{ gem: GemDef; level: number; quality: number; rect: DOMRect; name?: string } | null>(null);
 }
 export const gemTip = new GemTipState();
 
 /** Hover handlers for any element that stands for a gem. */
-export function showGemTip(e: Event, gem: GemDef | undefined, level: number, quality = 0): void {
+export function showGemTip(e: Event, gem: GemDef | undefined, level: number, quality = 0, name?: string): void {
   if (!gem) return;
-  gemTip.current = { gem, level, quality, rect: (e.currentTarget as HTMLElement).getBoundingClientRect() };
+  gemTip.current = { gem, level, quality, rect: (e.currentTarget as HTMLElement).getBoundingClientRect(), name };
   if (gem.calculated !== false) void gemText.load([{ id: gem.id, level }]);
 }
 export function hideGemTip(): void {

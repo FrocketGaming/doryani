@@ -41,8 +41,8 @@
     const edge = panelEl?.getBoundingClientRect().right ?? r.right;
     return new DOMRect(r.left, r.top, Math.max(r.width, edge - r.left), r.height);
   }
-  function gemTipAt(e: Event, gem: GemDef | undefined, level: number, quality: number) {
-    showGemTip(e, gem, level, quality);
+  function gemTipAt(e: Event, gem: GemDef | undefined, level: number, quality: number, name?: string) {
+    showGemTip(e, gem, level, quality, name);
     if (gemTip.current) gemTip.current = { ...gemTip.current, rect: past(e.currentTarget as Element) };
   }
 
@@ -215,7 +215,7 @@
             <button
               class="skill"
               onclick={() => openSkill(g.id)}
-              onmouseenter={(e) => gemTipAt(e, gem, g.active.level, g.active.quality)}
+              onmouseenter={(e) => gemTipAt(e, gem, g.active.level, g.active.quality, app.skillName(g.active))}
               onmouseleave={hideGemTip}
             >
               <GemIcon {gem} size={30} />
