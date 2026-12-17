@@ -5,7 +5,7 @@
   import { app } from "./state.svelte";
   import { api, type ConfigOption, type ConfigValue } from "./api";
   import campaignJson from "../../data/game-campaign.json";
-  import { linkReward, type CampaignData, type CampaignLink, type CampaignReward } from "./tree/campaign";
+  import { linkReward, removedReward, type CampaignData, type CampaignLink, type CampaignReward } from "./tree/campaign";
 
   let q = $state("");
   let onlyChanged = $state(false);
@@ -30,8 +30,12 @@
     }
     return out;
   });
+  /** A quest setting for an interlude reward the 1.0 game no longer has (#749). Hidden unless the
+   *  build has it set, and then marked, so a stat the game can't give isn't counted unseen. */
+  const removed = (o: ConfigOption) => o.section === "Quest Rewards" && removedReward(o, quests.has(o.var));
   /** An option's label: a campaign reward's by the game's name and act. */
   function labelOf(o: ConfigOption): string {
+    if (removed(o)) return o.label.replace(/^Interlude \d+:\s*/, "");
     const r = quests.get(o.var)?.reward;
     return r?.act ? `Act ${r.act}: ${r.name}` : o.label;
   }
@@ -60,6 +64,7 @@
     for (const o of options) {
       if (needle && !o.label.toLowerCase().includes(needle) && !labelOf(o).toLowerCase().includes(needle) && !(o.tooltip ?? "").toLowerCase().includes(needle)) continue;
       if (onlyChanged && !changed(o)) continue;
+      if (removed(o) && !changed(o)) continue;
       const sec = out.find((s) => s.name === o.section) ?? (out.push({ name: o.section, items: [] }), out[out.length - 1]);
       sec.items.push(o);
     }
@@ -102,8 +107,14 @@
   }
   /** What a campaign quest's option gives, from Path of Building's tooltip ("^x88FFFFBeira^7\n+10% to
    *  Cold Resistance"): the boss or item, then the reward; for a quest with a choice, how many
-   *  rewards its list offers. Shown under the option, so it reads without hovering. */
+   *  rewards its list offers. Shown under the option, so it reads without hovering. A reward the
+   *  game no longer has says so first: its label is only the place (Qimah), to stay one line. */
   function questLine(o: ConfigOption): string | null {
+    const line = givesOf(o);
+    if (!removed(o)) return line;
+    return line ? `Not in the 1.0 game · ${line}` : "Not in the 1.0 game";
+  }
+  function givesOf(o: ConfigOption): string | null {
     const q = quests.get(o.var);
     if (q) {
       const n = q.reward.options?.length ?? 0;

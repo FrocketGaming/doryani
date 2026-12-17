@@ -127,3 +127,10 @@ export function settingValue(link: CampaignLink, take: boolean, pick: number | n
   if (!link.values.length) return take;
   return pick === null ? "None" : (link.values[pick] ?? "None");
 }
+
+/** A Path of Building quest setting for an interlude reward that no campaign reward of the game is
+ *  (Qimah's Seven Pillars): 1.0 folded the interludes into a new Act 5 and dropped the rest of their
+ *  rewards, so a 1.0 character cannot get it. `linked` says whether a game reward found the setting. */
+export function removedReward(setting: Pick<QuestSetting, "var">, linked: boolean): boolean {
+  return !linked && setting.var.startsWith("questInterlude");
+}
