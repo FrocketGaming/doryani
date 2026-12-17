@@ -111,6 +111,9 @@ pub struct BuildView {
     pub engine: Option<String>,
     /// Jewels in tree sockets with the area each affects (from PoB; empty without its results).
     pub jewels: Vec<crate::pob::JewelRadius>,
+    /// The names of the monsters the build's skills raise or tame, by monster id: what fills a
+    /// "Companion: {0}" gem's name (from PoB; empty without its results, #694).
+    pub minion_names: std::collections::BTreeMap<String, String>,
     /// PoB's configuration options that matter to this build, with their values (from PoB;
     /// empty without its results): { section, var, type, label, tooltip, value, placeholder,
     /// default, list: [{ val, label }] }.
@@ -195,11 +198,13 @@ impl<'a> Session<'a> {
         let main_skill = Self::main_skill(&self.build, &damage);
         let mut engine = None;
         let mut jewels = vec![];
+        let mut minion_names = std::collections::BTreeMap::new();
         let mut config_options = vec![];
         let mut spirit_sets = None;
         let mut lineage_limit = None;
         if let Some(e) = self.engine.as_ref().filter(|e| e.xml == self.engine_xml_with(main_skill)) {
             jewels = crate::pob::jewels(&e.result);
+            minion_names = crate::pob::minion_names(&e.result);
             config_options = e.result["config"].as_array().cloned().unwrap_or_default();
             // Each enabled skill's spirit as PoB reserves it (0 when PoB reserves none).
             let by_group = crate::pob::spirit_by_group(&e.result);
@@ -334,6 +339,7 @@ impl<'a> Session<'a> {
             load_notice: self.load_notice.clone(),
             engine,
             jewels,
+            minion_names,
             config_options,
             build_id: self.index.active.clone(),
             builds: self.index.sorted(),

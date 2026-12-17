@@ -200,7 +200,14 @@ export interface GemDef {
   art?: string;
 }
 export interface SkillData { version: string; gems: GemDef[] }
-export interface GemSlot { gem: string; level: number; quality: number }
+export interface GemSlot {
+  gem: string;
+  level: number;
+  quality: number;
+  /** Path of Building's attributes Doryani keeps as written (skillMinion: the monster a
+   *  Companion or Spectre skill raises). */
+  pob?: Record<string, string>;
+}
 export interface SkillGroup {
   id: number;
   active: GemSlot;
@@ -418,6 +425,9 @@ export interface BuildView {
   held?: string;
   /** Jewels in tree sockets and the passives in their radius (empty without PoB's results). */
   jewels: JewelRadius[];
+  /** The names of the monsters the build's skills raise or tame, by monster id (empty without
+   *  PoB's results): what fills a "Companion: {0}" gem's name. */
+  minionNames: Record<string, string>;
   /** PoB's configuration options that matter to this build (empty without its results). */
   configOptions: ConfigOption[];
   /** The open build's id in the build list, and every saved build (most recently edited first). */

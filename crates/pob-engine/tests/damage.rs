@@ -116,3 +116,20 @@ fn a_minion_skill_shows_its_minions_damage_and_ranks_minion_passives() {
     assert!(close(power["base"].as_f64().unwrap(), head), "heat map base {} vs headline {head}", power["base"]);
     assert!(power["values"][0].as_f64().unwrap() < head, "without its minion damage passives the build deals less: {power}");
 }
+
+/// A Companion's gem is "Companion: {0}" in the data: each one is named by the beast it tames,
+/// and the main skill by its own beast, not by whichever companion PoB worked out last (#694).
+#[test]
+fn companions_are_named_by_their_own_beasts() {
+    let (Some(engine), Some(mut s)) = (engine(), session("test-builds/spirit-walker-discipline.txt")) else { return };
+    let (_, view) = calculate(&engine, &mut s);
+    let names = &view["minionNames"];
+    assert_eq!(names["Metadata/Monsters/Quadrilla/QuadrillaBossMinion2"], "Zekoa, the Headcrusher");
+    assert_eq!(names["Metadata/Monsters/SpittingSnake/SpittingSnake"], "Slitherspitter");
+    // The five beasts and Wild Protector's bear, a minion too.
+    assert_eq!(names.as_object().unwrap().len(), 6, "a name for each minion skill's monster: {names}");
+    let groups = view["build"]["skills"]["groups"].as_array().unwrap();
+    let main = groups.iter().find(|g| g["id"] == view["mainSkill"]).expect("a main skill");
+    let beast = main["active"]["pob"]["skillMinion"].as_str().expect("the main skill is a companion");
+    assert_eq!(main_damage(&view)["skill"], format!("Companion: {}", names[beast].as_str().unwrap()));
+}

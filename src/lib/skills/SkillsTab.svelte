@@ -106,7 +106,7 @@
    *  index into `groups`, since `views` is parallel to it. */
   const rows = $derived(
     groups
-      .map((g, i) => ({ g, v: views[i], name: app.gemById.get(g.active.gem)?.name ?? g.active.gem }))
+      .map((g, i) => ({ g, v: views[i], name: app.skillName(g.active) }))
       .sort((a, b) => {
         const am = a.g.id === app.view?.mainSkill ? 0 : 1;
         const bm = b.g.id === app.view?.mainSkill ? 0 : 1;
@@ -171,7 +171,7 @@
         <li>
           <button class="row" class:selected={app.selectedSkill === g.id && !adding} class:off={!g.enabled} onclick={() => { adding = false; app.selectedSkill = g.id; hideGemTip(); }} onmouseenter={(e) => { if (app.selectedSkill !== g.id || adding) showGemTip(e, gem, g.active.level, g.active.quality); }} onmouseleave={hideGemTip}>
             <span class="dot"><GemIcon {gem} size={30} /></span>
-            <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
+            <span class="name" style:color="var(--g-{gem?.color ?? 0})">{app.skillName(g.active)}{#if g.socketed?.length}{" "}<span class="sock">· {g.socketed.map((x) => app.gemById.get(x.gem)?.name ?? x.gem).join(", ")}</span>{/if}</span>
             <span class="meta">
               {#if off}<span class="it"><b>Off</b></span>{/if}
               {#if main}<span class="it">{#if off}{"· "}{/if}<b class="mark">Main</b></span>{/if}

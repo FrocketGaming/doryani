@@ -1,7 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
-import { hiddenByChoice, textHit, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
+import { hiddenByChoice, textHit, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type GemSlot, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
 export interface PowerGain { node: number; path: number[]; points: number; ascendancy: boolean; gain: number; becomes?: string }
@@ -48,6 +48,7 @@ function holdEngine(v: BuildView, old: BuildView | null): BuildView {
     spiritSets: old.spiritSets,
     lineageLimit: old.lineageLimit,
     jewels: old.jewels,
+    minionNames: old.minionNames,
     damage: main ? v.damage.map((d) => (d.group === main.group ? main : d)) : v.damage,
     skills: v.skills.map((s, i) => {
       const o = before.get(v.build.skills.groups[i]?.id);
@@ -245,6 +246,16 @@ class AppState {
   showSkill = $state<string | null>(null);
   skillData = $state.raw<SkillData | null>(null);
   gemById = $derived(new Map((this.skillData?.gems ?? []).map((g) => [g.id, g])));
+  /** A skill's name as the game shows it: a Companion's or Spectre's gem is "Companion: {0}" in
+   *  the data, and the monster the build chose fills the "{0}". Until PoB has named it, or with
+   *  none chosen, the skill goes by "Companion" alone (#694). */
+  skillName(slot: GemSlot): string {
+    const name = this.gemById.get(slot.gem)?.name ?? slot.gem;
+    if (!name.includes("{0}")) return name;
+    const id = slot.pob?.skillMinion;
+    const monster = id ? this.view?.minionNames?.[id] : undefined;
+    return monster ? name.replace("{0}", monster) : name.replace(/:?\s*\{0\}/, "").trim();
+  }
   /** Lineage supports by gem id: the enabled skills each is socketed in, and how many skills may
    *  hold a copy. A build may hold one copy of each unless something allows more; Path of
    *  Building still counts every copy and warns, and so does Doryani. Empty without PoB's engine. */
@@ -257,7 +268,7 @@ class AppState {
       for (const s of g.supports) {
         if (!this.gemById.get(s.gem)?.tags.includes("Lineage")) continue;
         const u = use.get(s.gem) ?? { skills: [], limit };
-        u.skills.push(this.gemById.get(g.active.gem)?.name ?? "a skill");
+        u.skills.push(this.skillName(g.active));
         use.set(s.gem, u);
       }
     }
@@ -299,7 +310,7 @@ class AppState {
     const snap = $state.snapshot(g) as SkillGroup;
     if (await this.skillOp(api.removeSkill(g.id))) {
       if (this.selectedSkill === g.id) this.selectedSkill = null;
-      this.tell(`Removed ${this.gemById.get(g.active.gem)?.name ?? "skill"}.`, {
+      this.tell(`Removed ${this.skillName(g.active)}.`, {
         label: "Undo",
         run: () => this.skillOp(api.restoreSkill(snap, index)).then(() => (this.selectedSkill = g.id)),
       });

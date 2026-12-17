@@ -115,7 +115,7 @@
       .sort((a, b) => {
         const am = a.g.id === app.view?.mainSkill ? 0 : 1;
         const bm = b.g.id === app.view?.mainSkill ? 0 : 1;
-        return am - bm || (a.gem?.name ?? a.g.active.gem).localeCompare(b.gem?.name ?? b.g.active.gem);
+        return am - bm || app.skillName(a.g.active).localeCompare(app.skillName(b.g.active));
       }),
   );
   /** DPS beside a skill: with PoB's numbers only the main skill has one, as on the Skills tab;
@@ -219,7 +219,7 @@
               onmouseleave={hideGemTip}
             >
               <GemIcon {gem} size={30} />
-              <span class="name" style:color="var(--g-{gem?.color ?? 0})">{gem?.name ?? g.active.gem}</span>
+              <span class="name" style:color="var(--g-{gem?.color ?? 0})">{app.skillName(g.active)}</span>
               {#if g.id === app.view?.mainSkill || dps}
                 <span class="meta">
                   {#if g.id === app.view?.mainSkill}<b class="main">Main</b>{/if}

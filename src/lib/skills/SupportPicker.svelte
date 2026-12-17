@@ -148,12 +148,12 @@
     new Map(
       (app.view?.build.skills.groups ?? [])
         .filter((g) => g.id !== group.id)
-        .flatMap((g) => g.supports.map((s) => [s.gem, app.gemById.get(g.active.gem)?.name ?? "another skill"] as const)),
+        .flatMap((g) => g.supports.map((s) => [s.gem, app.skillName(g.active)] as const)),
     ),
   );
   const mine = $derived(new Set((socket ? (group.socketed ?? []) : group.supports).map((s) => s.gem)));
   const used = $derived(group.supports.length + (group.socketed?.length ?? 0));
-  const metaName = $derived(app.gemById.get(group.active.gem)?.name ?? "this skill");
+  const metaName = $derived(app.skillName(group.active));
 
   // Everything the other filters leave, before the tier filter: what it hides is counted below.
   const matching = $derived.by(() => {
