@@ -184,8 +184,13 @@
     const rows = untrack(() => rowsEl);
     const section = rows?.closest("section");
     const scroller = rows && scrollParent(rows);
-    if (!firstList && section && scroller) {
+    // Not while the list is hidden (the tab showing a trade search or Compare): a hidden section
+    // measures nothing, and the pane being scrolled is showing something else.
+    if (!firstList && section && scroller && section.getClientRects().length) {
       const top = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      // A short list (Quiver's 11 rows) could not stay scrolled as far as the pinned filters, and
+      // they would drop under the pointer: at least the pane's height keeps the place reachable.
+      section.style.minHeight = `${scroller.clientHeight}px`;
       if (scroller.scrollTop > top) scroller.scrollTo({ top });
     }
     firstList = false;
@@ -372,7 +377,10 @@
 </section>
 
 <style>
-  .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); }
+  /* No scroll anchoring: when the filters lose a row on a reset (Body Armour's Str/Dex/Int chips),
+     the browser would scroll up by that row to keep the rows below still, and drop the pinned
+     filters under the pointer. */
+  .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); overflow-anchor: none; }
   header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
   .together { white-space: nowrap; }
   .lead { margin: 4px 0 12px; color: var(--ink-2); }
