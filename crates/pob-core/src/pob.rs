@@ -102,6 +102,16 @@ pub fn calc_output(result: &Value, build: &Build, tree: &Tree, gems: &Gems, unme
     calc
 }
 
+/// The names PoB gives the monsters the build's skills raise or tame, by monster id.
+pub fn minion_names(result: &Value) -> std::collections::BTreeMap<String, String> {
+    result["minions"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(id, name)| Some((id.clone(), name.as_str()?.to_owned())))
+        .collect()
+}
+
 /// Spirit PoB reserves per skill group, by group position (0-based, build order).
 pub fn spirit_by_group(result: &Value) -> std::collections::BTreeMap<usize, u32> {
     let mut m = std::collections::BTreeMap::new();

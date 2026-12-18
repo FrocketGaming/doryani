@@ -347,7 +347,7 @@
   // The main skill by name, when the gem list is loaded (it is once Skills has been opened).
   const mainName = $derived.by(() => {
     const g = app.view?.build.skills.groups.find((g) => g.id === app.view?.mainSkill);
-    return (g && app.gemById.get(g.active.gem)?.name) || "your main skill";
+    return (g && app.skillName(g.active)) || "your main skill";
   });
 
   /** A set III passive kept while no passive gives set III: it counts for nothing now (#628), so

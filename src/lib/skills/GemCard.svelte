@@ -10,7 +10,8 @@
   import Explained from "../Explained.svelte";
   import type { GemDef } from "../api";
 
-  let { gem, level, quality = 0 }: { gem: GemDef; level: number; quality?: number } = $props();
+  /** `name`: the skill's own name, where the build fills in the gem's ("Companion: {0}", #694). */
+  let { gem, level, quality = 0, name }: { gem: GemDef; level: number; quality?: number; name?: string } = $props();
 
   const text = $derived(gemText.of(gem, level));
   /** From the game files: Path of Building doesn't have it, so nothing calculates it. */
@@ -54,7 +55,7 @@
 <article class="card" style:--gc="var(--g-{gem.color})">
   <header>
     <span class="icon"><GemIcon {gem} size={40} /></span>
-    <h3>{gem.name}</h3>
+    <h3>{name ?? gem.name}</h3>
     <p class="kind">{gem.gemType}</p>
   </header>
   {#if gem.tags.length}<p class="tags">{gem.tags.join(", ")}</p>{/if}

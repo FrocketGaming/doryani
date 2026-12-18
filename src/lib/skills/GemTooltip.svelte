@@ -19,7 +19,7 @@
 
 {#if tip}
   <div class="tip" bind:clientHeight={height} style:left="{pos.left}px" style:top="{pos.top}px" style:width="{WIDTH}px" role="tooltip">
-    <GemCard gem={tip.gem} level={tip.level} quality={tip.quality} />
+    <GemCard gem={tip.gem} level={tip.level} quality={tip.quality} name={tip.name} />
   </div>
 {/if}
 

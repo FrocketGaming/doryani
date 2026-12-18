@@ -98,7 +98,9 @@ return function()
     end
   end
   if doryaniUncalculated then return { sections = sections, uncalculated = true } end
-  local skill = actor.mainSkill and actor.mainSkill.activeEffect and actor.mainSkill.activeEffect.grantedEffect
-  return { sections = sections, skill = skill and skill.name or nil }
+  local ms = actor.mainSkill
+  -- By its own minion, as the main skill is named everywhere else (collect.rs, #694).
+  local skill = ms and ms.activeEffect and ms.activeEffect.grantedEffect and ct.calcs.getActiveSkillDisplayName(ms) or nil
+  return { sections = sections, skill = skill }
 end
 "#;

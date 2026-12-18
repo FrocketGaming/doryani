@@ -72,6 +72,7 @@
   }
 
   const gem = $derived(app.gemById.get(group.active.gem));
+  const skillName = $derived(app.skillName(group.active));
   const dmg = $derived(app.view?.damage.find((d) => d.group === group.id));
   const lvl = $derived(gem?.levels[group.active.level - 1]);
   const attrs = $derived([app.view?.calc.stats.Str?.value ?? 0, app.view?.calc.stats.Dex?.value ?? 0, app.view?.calc.stats.Int?.value ?? 0]);
@@ -123,7 +124,7 @@
         <button class="danger" class:armed={armRemove} onclick={remove} onblur={() => (armRemove = false)}><Trash2 size={14} strokeWidth={1.8} /><span class="say"><span class:gone={armRemove}>Remove</span><span class:gone={!armRemove}>Click again to remove</span></span></button>
         {/if}
       </div>
-      <h2>{gem?.name}</h2>
+      <h2>{skillName}</h2>
       <div class="chips">
         {#if grantedBy}
           <span class="chip fixed" title="Set by the character's level"><span>Level</span><b>{group.active.level}</b></span>
@@ -162,7 +163,7 @@
       {#if gem?.calculated === false}
         <div class="fig">
           <span class="label">Damage</span>
-          <small class="why">Path of Building doesn't calculate {gem.name} yet, so there is no damage figure for it. Its costs and requirements are the game's own.</small>
+          <small class="why">Path of Building doesn't calculate {skillName} yet, so there is no damage figure for it. Its costs and requirements are the game's own.</small>
         </div>
       {:else if dmg && dmg.kind !== "None" && pobMainOnly}
         <div class="fig">
@@ -203,7 +204,7 @@
       <section class="supports socketed">
         <div class="sec-head">
           <h3 class="label">Socketed skills<span>{socketed.length}</span></h3>
-          <p class="sec-note">Skills {gem?.name} triggers. They take support sockets, and the supports below apply to them.</p>
+          <p class="sec-note">Skills {skillName} triggers. They take support sockets, and the supports below apply to them.</p>
         </div>
         {#each socketed as s, i (s.gem)}
           {@const sg = app.gemById.get(s.gem)}
@@ -249,7 +250,7 @@
             {#each gemText.of(sg, s.level)?.sets ?? [] as set}
               {#each set.lines.flatMap(statements) as line}<span class="sline">{line}</span>{/each}
             {/each}
-            {#if !view.supportOk[i]}<span class="swarn">Can't support {gem?.name}{#if socketed.length} or the skills socketed in it{/if}: it has no effect here.</span>{/if}
+            {#if !view.supportOk[i]}<span class="swarn">Can't support {skillName}{#if socketed.length} or the skills socketed in it{/if}: it has no effect here.</span>{/if}
             {#if view.supportDupe[i]}<span class="swarn">Already supporting this skill above. A skill can use each support only once.</span>{/if}
             {#if over}<span class="swarn">Socketed in {over.skills.length} skills ({over.skills.join(", ")}), but a build can hold only {over.limit === 1 ? "one copy" : `${over.limit} copies`} of a Lineage support. Path of Building still counts every copy.</span>{/if}
           </div>
@@ -268,7 +269,7 @@
   </div>
   <!-- The skill's own card stays beside whatever is on the left: its header, its supports, or
        the list of supports to add (so what is being supported stays in view while choosing). -->
-  {#if gem}<aside class="card" class:picking={picking && !beside}><GemCard {gem} level={group.active.level} quality={group.active.quality} /></aside>{/if}
+  {#if gem}<aside class="card" class:picking={picking && !beside}><GemCard {gem} level={group.active.level} quality={group.active.quality} name={skillName} /></aside>{/if}
   </div>
 </section>
 

@@ -16,6 +16,8 @@ class VersusStore {
   config = $state.raw<ConfigOption[]>([]);
   /** PoB's display stats for their main skill (labels, formats). */
   meta = $state.raw<StatMeta[]>([]);
+  /** The monsters their skills raise or tame, by id, from PoB: their companions' names (#694). */
+  minionNames = $state.raw<Record<string, string>>({});
   busy = $state(false);
   calculating = $state(false);
   error = $state<string | null>(null);
@@ -72,6 +74,8 @@ class VersusStore {
       delete res.meta;
       if (mine !== this.calcSeq) return;
       this.config = Array.isArray(full.config) ? (full.config as ConfigOption[]) : [];
+      const minions = (full as { minions?: unknown }).minions;
+      this.minionNames = minions && typeof minions === "object" && !Array.isArray(minions) ? (minions as Record<string, string>) : {};
       this.values = values;
       await compare.ensureBaseline();
     } catch (e) {
@@ -91,6 +95,7 @@ class VersusStore {
     this.values = null;
     this.config = [];
     this.meta = [];
+    this.minionNames = {};
     this.error = null;
   }
 }

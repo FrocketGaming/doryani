@@ -84,7 +84,9 @@ return function(part)
   local env = build.calcsTab.mainEnv
   local ms = env and env.player and env.player.mainSkill
   if ms and ms.activeEffect and ms.activeEffect.grantedEffect then
-    skill = ms.activeEffect.grantedEffect.name
+    -- By its own minion: PoB writes each Companion's name into the gem's shared data as it
+    -- calculates (CalcDefence), so `grantedEffect.name` is the last companion's, not this one's (#694).
+    skill = build.calcsTab.calcs.getActiveSkillDisplayName(ms)
   end
   -- Where PoB's numbers come from: every modifier on the key stats, with its source.
   -- A defence also takes the modifiers PoB sums into it under shared names (CalcDefence's
@@ -318,6 +320,16 @@ return function(part)
       }
     end
   end
+  -- The name of each monster a skill raises or tames, by id: a Companion's or Spectre's gem is
+  -- named "Companion: {0}" in the data, and the build's choice fills the "{0}" (#694).
+  local minions = {}
+  for _, g in ipairs(build.skillsTab.socketGroupList or {}) do
+    for _, gem in ipairs(g.gemList or {}) do
+      local id = gem.skillMinion
+      local m = id and data.minions[id]
+      if m and m.name then minions[id] = m.name end
+    end
+  end
   -- The costs, unless only the rest was asked for (see `costed`).
   local costs, spiritSets
   if part ~= "main" then costs, spiritSets = costed() end
@@ -371,6 +383,7 @@ return function(part)
     costs = costs,
     lineage = lineage,
     groupSets = groupSets,
+    minions = minions,
     spiritSets = spiritSets,
     jewels = jewels,
     caps = caps,

@@ -148,12 +148,12 @@
     new Map(
       (app.view?.build.skills.groups ?? [])
         .filter((g) => g.id !== group.id)
-        .flatMap((g) => g.supports.map((s) => [s.gem, app.gemById.get(g.active.gem)?.name ?? "another skill"] as const)),
+        .flatMap((g) => g.supports.map((s) => [s.gem, app.skillName(g.active)] as const)),
     ),
   );
   const mine = $derived(new Set((socket ? (group.socketed ?? []) : group.supports).map((s) => s.gem)));
   const used = $derived(group.supports.length + (group.socketed?.length ?? 0));
-  const metaName = $derived(app.gemById.get(group.active.gem)?.name ?? "this skill");
+  const metaName = $derived(app.skillName(group.active));
 
   // Everything the other filters leave, before the tier filter: what it hides is counted below.
   const matching = $derived.by(() => {
@@ -220,7 +220,7 @@
 <div class="picker">
   <div class="bar">
     <button class="back" onclick={onclose}>{#if beside}<X size={15} strokeWidth={1.8} />Close{:else}<ArrowLeft size={15} strokeWidth={1.8} />Back to skill{/if}</button>
-    <h3>{#if socket}Socket a skill into {metaName}{:else}Add support to <em style:color="var(--g-{skill?.color ?? 0})">{skill?.name ?? "this skill"}</em>{/if}</h3>
+    <h3>{#if socket}Socket a skill into {metaName}{:else}Add support to <em style:color="var(--g-{skill?.color ?? 0})">{app.skillName(group.active)}</em>{/if}</h3>
     <span class="count" title={socket ? `Only skills ${metaName} can trigger are listed.` : "Only supports that work with this skill (or a skill socketed in it) are listed."}>{used} of 5 sockets used · {ids ? list.length : "…"} fit</span>
   </div>
   <div class="chips" use:lineEnds>
@@ -267,7 +267,7 @@
     {/if}
     {#if !socket && hidden}<button class="hid" onclick={showEveryTier} title="Show every tier (Uncut gem level: Any)">{hidden} hidden</button>{/if}
     {#if !socket && unranked && uncalc}<span class="hint why">Not ranked: Path of Building doesn't calculate {uncalc.name} yet, so there is nothing to compare supports by.</span>
-    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {skill?.name ?? "this skill"}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
+    {:else if !socket && unranked}<span class="hint why">Not ranked: Path of Building gives {app.skillName(group.active)}{skill?.weaponReq ? ` (requires ${skill.weaponReq})` : ""} no damage or mana cost as the build stands, so there is nothing to compare supports by. Once it deals damage, the best are listed first.</span>{/if}
   </div>
 
   <ul>
