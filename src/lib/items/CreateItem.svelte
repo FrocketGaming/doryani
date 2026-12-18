@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { ArrowDown, ArrowUp, Search } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
@@ -178,19 +178,19 @@
   $effect.pre(() => {
     void listKey;
     shown = PAGE;
-    // A new list is read from its top: left scrolled down, its end would be in reach at once.
+    // A new list is read from its top: left scrolled down, its end would be in reach at once. It
+    // goes back only as far as where the pinned filters start, so they stay still under the
+    // pointer of someone clicking one chip after another.
     const rows = untrack(() => rowsEl);
-    if (!firstList && rows) scrollParent(rows)?.scrollTo({ top: 0 });
+    const section = rows?.closest("section");
+    const scroller = rows && scrollParent(rows);
+    if (!firstList && section && scroller) {
+      const top = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      if (scroller.scrollTop > top) scroller.scrollTo({ top });
+    }
     firstList = false;
   });
   const showMore = () => (shown += PAGE);
-  /** The button's way to more rows: the keyboard goes on into the rows it adds. */
-  async function showMoreAndFocus() {
-    const first = shown;
-    showMore();
-    await tick();
-    (rowsEl?.children[first]?.querySelector("button.pick") as HTMLElement | null)?.focus();
-  }
 
   const COLS = $derived(
     kind === "armour"
@@ -228,10 +228,12 @@
   {:else}–{/if}
 {/snippet}
 
-<!-- After the rows drawn so far: draws more as it comes into reach, or at a click. -->
+<!-- After the rows drawn so far: draws more as it comes into reach. Not a control: a button here
+     ran from the pointer (it came into reach as it came into view), and the keyboard needs none,
+     as tabbing on through the rows brings it into reach ahead of the focus. -->
 {#snippet more(cols: number, left: number, what: string)}
   <tr class="more" use:nearEnd={showMore}>
-    <td colspan={cols}><button class="link" onclick={showMoreAndFocus}>Show more {what}s ({left.toLocaleString()} left)</button></td>
+    <td colspan={cols}>{left.toLocaleString()} more {what}{left === 1 ? "" : "s"} below</td>
   </tr>
 {/snippet}
 
@@ -459,7 +461,7 @@
   .mods { max-width: 280px; }
   .empty { padding: 18px 24px; color: var(--ink-2); }
   tbody tr.more:hover { background: none; }
-  .more td { padding: 12px 24px; font-size: var(--t-sm); }
+  .more td { padding: 12px 24px; font-size: var(--t-sm); color: var(--ink-3); }
   .spare-jewels { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 10px; font-size: var(--t-sm); color: var(--ink-3); }
   .spare-jewels .link { font: italic 600 13px var(--serif); }
 </style>
