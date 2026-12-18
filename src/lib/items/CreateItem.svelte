@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { ArrowDown, ArrowUp, Search } from "@lucide/svelte";
   import { app } from "../state.svelte";
   import { api, type BuildView, type Item, type ItemBase, type ItemView, type JewelTarget, type Rarity, type Slot } from "../api";
   import { compare } from "./compare.svelte";
   import { spareJewels as spares } from "./itemSockets";
+  import { nearEnd, scrollParent } from "./nearEnd";
   import { CLASS_ATTRS, baseArt, baseAttributes, itemArt, rarityColor, slotAccepts, slotLabel, slotLocked, typeLabel } from "./util";
 
   let { slot, jewel = null, onpaste, onclear }: { slot: Slot | null; jewel?: JewelTarget | null; onpaste: () => void; onclear?: () => void } = $props();
@@ -165,6 +167,36 @@
   const uniques = $derived(app.usableOnly ? allUniques.filter((x) => usable(x.req)) : allUniques);
   const hiddenUniques = $derived(allUniques.length - uniques.length);
 
+  // The lists are drawn a part at a time (#755): every base at once is some 1,800 rows and 21,000
+  // elements, built again each time the tab opens. More are drawn as the end comes into reach, and
+  // the list starts over at its first part when what it lists changes (not when the build does).
+  const PAGE = 80;
+  const listKey = $derived(JSON.stringify([rarity, q, activeType, attr, sort, slot, jewel, app.usableOnly]));
+  let shown = $state(PAGE);
+  let rowsEl = $state<HTMLElement>();
+  let firstList = true;
+  $effect.pre(() => {
+    void listKey;
+    shown = PAGE;
+    // A new list is read from its top: left scrolled down, its end would be in reach at once. It
+    // goes back only as far as where the pinned filters start, so they stay still under the
+    // pointer of someone clicking one chip after another.
+    const rows = untrack(() => rowsEl);
+    const section = rows?.closest("section");
+    const scroller = rows && scrollParent(rows);
+    // Not while the list is hidden (the tab showing a trade search or Compare): a hidden section
+    // measures nothing, and the pane being scrolled is showing something else.
+    if (!firstList && section && scroller && section.getClientRects().length) {
+      const top = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      // A short list (Quiver's 11 rows) could not stay scrolled as far as the pinned filters, and
+      // they would drop under the pointer: at least the pane's height keeps the place reachable.
+      section.style.minHeight = `${scroller.clientHeight}px`;
+      if (scroller.scrollTop > top) scroller.scrollTo({ top });
+    }
+    firstList = false;
+  });
+  const showMore = () => (shown += PAGE);
+
   const COLS = $derived(
     kind === "armour"
       ? [["armour", "Armour"], ["evasion", "Evasion"], ["es", "Energy Sh."], ["level", "Requires"]]
@@ -199,6 +231,15 @@
       </span>
     {/if}
   {:else}–{/if}
+{/snippet}
+
+<!-- After the rows drawn so far: draws more as it comes into reach. Not a control: a button here
+     ran from the pointer (it came into reach as it came into view), and the keyboard needs none,
+     as tabbing on through the rows brings it into reach ahead of the focus. -->
+{#snippet more(cols: number, left: number, what: string)}
+  <tr class="more" use:nearEnd={showMore}>
+    <td colspan={cols}>{left.toLocaleString()} more {what}{left === 1 ? "" : "s"} below</td>
+  </tr>
 {/snippet}
 
 {#snippet hiddenNote(n: number, what: string)}
@@ -279,8 +320,8 @@
   {:else if rarity === "Unique"}
     <table>
       <thead><tr><th class="art"></th><th>Unique</th><th>Base</th><th>Notable mods</th><th class="num">Requires</th><th></th></tr></thead>
-      <tbody>
-        {#each uniques as { u, req } (u.name)}
+      <tbody bind:this={rowsEl}>
+        {#each uniques.slice(0, shown) as { u, req } (u.name)}
           {@const art = itemArt(data, { rarity: "Unique", name: u.name, base: u.base })}
           <tr>
             <td class="art">{#if art}<img src={art.url} alt="" loading="lazy" />{/if}</td>
@@ -293,6 +334,7 @@
         {:else}
           <tr><td colspan="6" class="empty">No uniques match{hiddenUniques ? " that your character can use" : ""}.</td></tr>
         {/each}
+        {#if uniques.length > shown}{@render more(6, uniques.length - shown, "unique")}{/if}
       </tbody>
     </table>
     {@render hiddenNote(hiddenUniques, "unique")}
@@ -312,8 +354,8 @@
           <th></th>
         </tr>
       </thead>
-      <tbody>
-        {#each bases as b (b.name)}
+      <tbody bind:this={rowsEl}>
+        {#each bases.slice(0, shown) as b (b.name)}
           {@const art = baseArt(data, b.name)}
           <tr>
             <td class="art">{#if art}<img src={art.url} alt="" loading="lazy" />{/if}</td>
@@ -327,6 +369,7 @@
         {:else}
           <tr><td colspan={COLS.length + 3} class="empty">No bases match{hiddenBases ? " that your character can use" : ""}.</td></tr>
         {/each}
+        {#if bases.length > shown}{@render more(COLS.length + 3, bases.length - shown, "base")}{/if}
       </tbody>
     </table>
     {@render hiddenNote(hiddenBases, "base")}
@@ -334,7 +377,10 @@
 </section>
 
 <style>
-  .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); }
+  /* No scroll anchoring: when the filters lose a row on a reset (Body Armour's Str/Dex/Int chips),
+     the browser would scroll up by that row to keep the rows below still, and drop the pinned
+     filters under the pointer. */
+  .create { min-height: 100%; background: var(--panel); border-left: 1px solid var(--rule); overflow-anchor: none; }
   header { position: sticky; top: 0; z-index: 1; padding: 18px 24px 12px; background: var(--panel); border-bottom: 1px solid var(--rule); }
   .together { white-space: nowrap; }
   .lead { margin: 4px 0 12px; color: var(--ink-2); }
@@ -422,6 +468,8 @@
   .dim { color: var(--ink-2); font-size: var(--t-sm); }
   .mods { max-width: 280px; }
   .empty { padding: 18px 24px; color: var(--ink-2); }
+  tbody tr.more:hover { background: none; }
+  .more td { padding: 12px 24px; font-size: var(--t-sm); color: var(--ink-3); }
   .spare-jewels { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 10px; font-size: var(--t-sm); color: var(--ink-3); }
   .spare-jewels .link { font: italic 600 13px var(--serif); }
 </style>
