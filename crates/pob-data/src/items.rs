@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 use mlua::{Function, Lua, Table, Value};
-use pob_core::items::{Affix, ItemBase, ItemData, ModDef, QuestReward, Requirements, RuneDef, RuneMods, UniqueDef};
+use pob_core::items::{Affix, ItemBase, ItemData, ModDef, Requirements, RuneDef, RuneMods, UniqueDef};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -287,45 +287,8 @@ fn uniques(lua: &Lua, dir: &Path) -> Result<Vec<UniqueDef>> {
     Ok(out)
 }
 
-/// Upstream Data/QuestRewards.lua: the configurable rewards with fixed stats (PoB turns these on
-/// by default), and the area level of each quest that gives passive points, lowest first. Each of
-/// those quests gives 2 points (pob-core's QUEST_POINT_LEVELS and the guided start count them so);
-/// one that gives another number stops the extraction rather than be miscounted.
-fn quests(lua: &Lua, path: &Path) -> Result<(Vec<QuestReward>, Vec<u32>)> {
-    let Value::Table(t) = eval(lua, path)? else { anyhow::bail!("QuestRewards.lua didn't return a table") };
-    let (mut out, mut point_levels) = (vec![], vec![]);
-    for q in t.sequence_values::<Table>().flatten() {
-        let level = q.get::<Option<u32>>("AreaLevel")?.unwrap_or_default();
-        if let Some(points) = q.get::<Option<u32>>("questPoints")? {
-            if points != 2 {
-                let area = q.get::<Option<String>>("Area")?.unwrap_or_default();
-                anyhow::bail!(
-                    "QuestRewards.lua: the quest in {area} (area level {level}) gives {points} passive points, not 2; QUEST_POINT_LEVELS in \
-                     crates/pob-core/src/build.rs and the guided start count 2 a quest, so they need changing first"
-                );
-            }
-            point_levels.push(level);
-        }
-        let configurable = q.get::<Option<bool>>("useConfig")?.unwrap_or(false);
-        let Some(stat) = q.get::<Option<String>>("Stat")? else { continue };
-        if !configurable {
-            continue;
-        }
-        out.push(QuestReward {
-            act: q.get::<Option<String>>("Description")?.unwrap_or_default(),
-            area: q.get::<Option<String>>("Area")?.unwrap_or_default(),
-            boss: q.get::<Option<String>>("Info")?.unwrap_or_default(),
-            level,
-            stats: stat.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect(),
-        });
-    }
-    point_levels.sort_unstable();
-    Ok((out, point_levels))
-}
-
 pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
     let data = src.join("Data");
-    let (quests, quest_point_levels) = quests(lua, &data.join("QuestRewards.lua"))?;
     Ok(ItemData {
         version: version.to_owned(),
         bases: bases(lua, &data.join("Bases"))?,
@@ -333,8 +296,10 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
         mods: [mods(lua, &data.join("ModItem.lua"))?, mods(lua, &data.join("ModJewel.lua"))?].concat(),
         uniques: uniques(lua, &data.join("Uniques"))?,
         art: None,
-        quests,
-        quest_point_levels,
+        // Path of Building 0.27.0 made the campaign rewards passive tree nodes (the tree's quest
+        // passives) and removed Data/QuestRewards.lua, where these came from.
+        quests: vec![],
+        quest_point_levels: vec![],
         runes: runes(lua, &data.join("ModRunes.lua"))?,
     })
 }
