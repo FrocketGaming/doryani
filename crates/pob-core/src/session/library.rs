@@ -124,19 +124,11 @@ impl<'a> Session<'a> {
                 }
             }
         }
-        // A quest reward of two lines, imported before an import kept its line break, has two
-        // spaces where the break was, and Path of Building doesn't know the reward by that.
-        let parts = self.build.loadouts.configs.iter_mut().flat_map(|part| part.config.iter_mut());
-        for input in self.build.config.iter_mut().chain(parts) {
-            if input.kind == "string" && input.name.starts_with("quest") && input.value.contains("  ") {
-                input.value = input.value.replace("  ", "\n\t");
-            }
-        }
-        // A quest reward the 1.0 game no longer has (Qimah's Seven Pillars), imported before the
-        // import dropped it, would still count: it goes, in every loadout's Config (#751).
-        self.build.config.retain(|c| !crate::build::is_removed_quest(&c.name));
-        for part in &mut self.build.loadouts.configs {
-            part.config.retain(|c| !crate::build::is_removed_quest(&c.name));
+        // A save from before the campaign's rewards were passives kept them as quest settings,
+        // a fixed reward counting unless turned off (and the Spirit ones only with the Skills tab's
+        // box ticked): each tree takes the passives its loadout's settings stood for (#766).
+        if !self.build.quest_passives {
+            self.carry_over_quests();
         }
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
@@ -149,6 +141,29 @@ impl<'a> Session<'a> {
         // without a change), and a passive's skill has the level the corrected level allows.
         self.settle();
         Ok(())
+    }
+
+    /// Turn an older save's quest settings into quest passives, in the open tree and in every
+    /// loadout's tree (from the configuration of the first loadout that uses it), and drop the
+    /// settings from every configuration: Path of Building 0.27.0 has none.
+    fn carry_over_quests(&mut self) {
+        let b = &mut self.build;
+        let spirit = b.quest_spirit;
+        crate::quest_settings::carry_over(self.tree, &b.config, &mut b.allocated, &mut b.attribute_choices, true, spirit);
+        let active = b.loadouts.list.get(b.loadouts.active).map(|l| l.tree);
+        for (i, part) in b.loadouts.trees.iter_mut().enumerate() {
+            if Some(i) == active {
+                continue;
+            }
+            let config = b.loadouts.list.iter().find(|l| l.tree == i).and_then(|l| b.loadouts.configs.get(l.config)).map_or(&[][..], |c| &c.config[..]);
+            crate::quest_settings::carry_over(self.tree, config, &mut part.allocated, &mut part.attribute_choices, true, spirit);
+        }
+        b.config.retain(|c| !crate::quest_settings::is_setting(&c.name));
+        for part in &mut b.loadouts.configs {
+            part.config.retain(|c| !crate::quest_settings::is_setting(&c.name));
+        }
+        b.quest_passives = true;
+        b.fit_level(self.tree);
     }
 
     /// The build list's entry for a build.

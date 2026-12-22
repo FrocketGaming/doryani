@@ -1,7 +1,9 @@
 //! The Skills tab's quest Spirit box takes or gives back the quest reward passives that give
 //! Spirit (Path of Building 0.27.0 on), so Path of Building and the core count them alike, and the
-//! tree shows it.
+//! tree shows it. An older save, and an import from an older Path of Building, kept the campaign's
+//! rewards as quest settings: they come across as the passives (#766).
 
+use pob_core::build::ConfigInput;
 use pob_core::calc::calculate;
 use pob_core::session::{Session, leak_game_data};
 use pob_core::tree::NodeId;
@@ -23,6 +25,10 @@ fn skulls(s: &Session) -> Vec<NodeId> {
 /// A quest reward passive by name.
 fn quest(s: &Session, name: &str) -> NodeId {
     s.tree.data.nodes.iter().find(|n| n.quest && n.name == name).unwrap_or_else(|| panic!("the quest reward {name}")).id
+}
+
+fn setting(name: &str, kind: &str, value: &str) -> ConfigInput {
+    ConfigInput { name: name.into(), kind: kind.into(), value: value.into(), placeholder: false }
 }
 
 #[test]
@@ -80,3 +86,82 @@ fn the_box_follows_the_loadout_whose_tree_is_open() {
     assert_eq!(spirit(&s), 0.0);
 }
 
+/// An older save's settings: a choice picked, a fixed reward turned off, Qimah's Seven Pillars
+/// (no longer in the game), and the box off. Each loadout's tree takes what its settings say.
+#[test]
+fn an_older_save_takes_its_quest_settings_as_passives_in_every_loadout() {
+    let mut s = session();
+    s.call("new_loadout", &json!({ "name": "Second" })).unwrap();
+    s.call("set_loadout_part", &json!({ "part": "tree", "index": null })).unwrap();
+    s.call("set_loadout_part", &json!({ "part": "config", "index": null })).unwrap();
+    let (beira, justice) = (quest(&s, "Head of the Winter Wolf"), quest(&s, "Goddess of Justice"));
+    let mut old = s.build.clone();
+    old.quest_passives = false;
+    old.quest_spirit = false;
+    let rewards: Vec<NodeId> = s.tree.data.nodes.iter().filter(|n| n.quest).map(|n| n.id).collect();
+    old.allocated.retain(|id| !rewards.contains(id));
+    for p in &mut old.loadouts.trees {
+        p.allocated.retain(|id| !rewards.contains(id));
+    }
+    // The open loadout ("Second"): the choice picked and Beira's reward turned off.
+    let justice_pick = s.tree.node(justice).unwrap().choices[1].stats.join("\n\t");
+    old.config = vec![
+        setting("questAct 4Abandoned PrisonGoddess of Justice", "string", &justice_pick),
+        setting("questAct 1ClearfellBeira", "boolean", "false"),
+        setting("questInterlude 2QimahSeven Pillars", "string", "3% increased Movement Speed"),
+    ];
+    for p in &mut old.loadouts.configs {
+        p.config = vec![setting("questInterlude 2QimahSeven Pillars", "string", "3% increased Movement Speed")];
+    }
+    let saved = serde_json::to_string(&old).unwrap();
+    assert!(saved.contains("questAct"));
+
+    let mut s = session();
+    s.call("load_build", &json!({ "json": saved })).unwrap();
+    assert!(s.build.quest_passives);
+    assert!(s.build.allocated.contains(&justice) && s.build.attribute_choices.get(&justice) == Some(&1), "the choice, as picked");
+    assert!(!s.build.allocated.contains(&beira), "turned off, not taken");
+    assert!(s.build.allocated.contains(&quest(&s, "Candlemass' Essence")), "a fixed reward no setting turned off counted");
+    assert_eq!(spirit(&s), 0.0, "the box was off");
+    assert!(!s.build.config.iter().any(|c| c.name.starts_with("quest")), "Path of Building 0.27.0 has no quest settings");
+    assert!(s.build.loadouts.configs.iter().all(|p| !p.config.iter().any(|c| c.name.starts_with("quest"))));
+
+    s.call("switch_loadout", &json!({ "index": 0 })).unwrap();
+    assert!(s.build.allocated.contains(&beira), "the first loadout's settings left Beira's reward on");
+    assert!(!s.build.allocated.contains(&justice), "and picked no choice");
+    assert_eq!(spirit(&s), 0.0, "the box was one setting for the whole build");
+
+    // Saved again, it opens as it is: a reward given back stays given back.
+    s.call("toggle_node", &json!({ "node": beira })).unwrap();
+    let saved = serde_json::to_string(&s.build).unwrap();
+    let mut s = session();
+    s.call("load_build", &json!({ "json": saved })).unwrap();
+    assert!(!s.build.allocated.contains(&beira));
+}
+
+/// An import from an older Path of Building: its quest settings become the passives, with the
+/// fixed rewards none turned off. One from Path of Building 0.27.0 on has no settings, and its
+/// passives stand as they are (no rewards added).
+#[test]
+fn an_import_from_an_older_path_of_building_takes_its_quest_settings_as_passives() {
+    let s = session();
+    let (beira, sisters) = (quest(&s, "Head of the Winter Wolf"), quest(&s, "Sisters of Garukhan"));
+    let trees: Vec<(&str, &pob_core::Tree)> = vec![(pob_bundle::LATEST_TREE, s.tree)];
+    let xml = |config: &str| {
+        format!(
+            r#"<PathOfBuilding2><Build level="40" className="Witch" ascendClassName="None" targetVersion="0_1"/><Tree activeSpec="1"><Spec treeVersion="{}" classId="1" ascendClassId="0" nodes=""/></Tree><Config activeConfigSet="1"><ConfigSet id="1">{config}</ConfigSet></Config></PathOfBuilding2>"#,
+            pob_bundle::LATEST_TREE
+        )
+    };
+    let old = xml(r#"<Input name="questAct 1ClearfellBeira" boolean="false"/><Input name="questInterlude 2QimahSeven Pillars" string="3% increased Movement Speed"/>"#);
+    let (b, report) = pob_core::import::import_xml(&old, &trees, pob_bundle::LATEST_TREE, s.items, s.gems).unwrap();
+    assert!(!b.allocated.contains(&beira), "turned off");
+    assert!(b.allocated.contains(&sisters), "a fixed reward no setting turned off");
+    assert!(!b.config.iter().any(|c| c.name.starts_with("quest")), "{:?}", b.config);
+    assert!(report.kept.iter().any(|k| k.contains("quest passives")), "{:?}", report.kept);
+    let out = pob_core::export::export_xml(&b, s.tree, None);
+    assert!(!out.contains("questAct") && !out.contains("Qimah"), "no settings go back out");
+
+    let (b, _) = pob_core::import::import_xml(&xml(""), &trees, pob_bundle::LATEST_TREE, s.items, s.gems).unwrap();
+    assert!(!b.allocated.iter().any(|id| s.tree.node(*id).is_some_and(|n| n.quest)), "a newer build's passives stand as they are");
+}

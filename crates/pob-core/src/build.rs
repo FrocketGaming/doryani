@@ -59,9 +59,15 @@ pub struct Build {
     #[serde(default)]
     pub skills: crate::skills::Skills,
     /// Whether the Skills tab's quest Spirit box is ticked: every quest reward passive that gives
-    /// Spirit is taken (the three skulls: +30 Act 1, +30 Act 3, +40 Act 5).
+    /// Spirit is taken (the three skulls: +30 Act 1, +30 Act 3, +40 Act 5). In a save from before
+    /// the rewards were passives, whether to count them (see `quest_passives`).
     #[serde(default = "default_true")]
     pub quest_spirit: bool,
+    /// The campaign's rewards are kept as quest passives (Path of Building 0.27.0 on). A save from
+    /// before kept them as quest settings in its configuration: they are carried over to the
+    /// passives as it opens (`quest_settings::carry_over`).
+    #[serde(default)]
+    pub quest_passives: bool,
     /// The passive point from a league's Martyr of the First Edict (0.5.4: once someone
     /// sacrifices a level 100 character, every character can claim one more passive point at the
     /// Site of the Chosen). Off by default: it has to be claimed, and only once a league has one.
@@ -125,17 +131,6 @@ pub struct ConfigInput {
     pub placeholder: bool,
 }
 
-
-/// Path of Building's quest settings for rewards the 1.0 game no longer has: Qimah's Seven Pillars,
-/// from the interludes, which 1.0 folded into a new Act 5 (#749, #751). Upstream's Data/QuestRewards.lua
-/// still offers it, so an import drops it and an older save loses it on opening; Config hides it
-/// (src/lib/tree/campaign.ts, `removedReward`, whose test checks it is the only such setting).
-pub const REMOVED_QUESTS: &[&str] = &["questInterlude 2QimahSeven Pillars"];
-
-/// Whether a configuration input is one of [`REMOVED_QUESTS`].
-pub fn is_removed_quest(name: &str) -> bool {
-    REMOVED_QUESTS.contains(&name)
-}
 
 /// How many weapon sets a build can have: two, and a third the Master at Arms's Manifold Master
 /// adds ("Gain an additional Weapon Set").
@@ -277,6 +272,7 @@ impl Build {
             gear: Default::default(),
             skills: Default::default(),
             quest_spirit: true,
+            quest_passives: true,
             martyr_point: false,
             main_group: None,
             weapon_set_nodes: Default::default(),
