@@ -692,6 +692,8 @@ impl Build {
         s.order
             .iter()
             .filter(|&&i| !s.source[i] && !self.allocated.contains(&tree.at(i).id))
+            // A weapon mastery only a weapon set takes (see `toggle_in`): no target of the main tree.
+            .filter(|&&i| set != 0 || !tree.at(i).set_only)
             .map(|&i| (tree.at(i).id, self.walk_back(tree, &s, i).0))
             .collect()
     }
@@ -908,7 +910,9 @@ impl Build {
         // A weapon mastery only a weapon set can take (see `toggle_in`): the main tree can't, so
         // say which set can.
         if set == 0 && tree.node(target).is_some_and(|n| n.set_only) {
-            let reach_in = (1..=self.weapon_set_count(tree) as u8).find(|&s| self.path_in(tree, target, s).is_some());
+            // A set with no mastery yet first, where taking it gives none back.
+            let sets: Vec<u8> = (1..=self.weapon_set_count(tree) as u8).filter(|&s| self.path_in(tree, target, s).is_some()).collect();
+            let reach_in = sets.iter().copied().find(|&s| self.mastery_rivals(tree, target, s).is_empty()).or(sets.first().copied());
             return Preview { reach_in, ..Default::default() };
         }
         match self.path_in(tree, target, set) {
@@ -1147,8 +1151,9 @@ impl Build {
             match tree.node(*id) {
                 // A choice node's option comes free (PoB: CountAllocNodes skips isMultipleChoiceOption).
                 Some(n) if n.choice_option => {}
-                // A quest reward costs no point (CountAllocNodes skips free-allocate nodes).
-                Some(n) if n.quest => {}
+                // A quest reward and a Master at Arms weapon mastery cost no point (CountAllocNodes
+                // skips free-allocate nodes); a mastery counts in its weapon set (below).
+                Some(n) if n.quest || n.set_only => {}
                 Some(n) if n.ascendancy.is_some() => asc += 1,
                 Some(_) => main += 1,
                 None => {}

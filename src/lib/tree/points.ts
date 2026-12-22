@@ -15,12 +15,17 @@ const NOT_IN_SETS: NodeKind[] = ["keystone", "jewelSocket", "classStart", "ascen
  *  tree (#433). */
 export function pointsDelta(add: readonly number[], remove: readonly number[], set = 0, promote: readonly number[] = []) {
   const isAsc = (i: number) => !!app.byId.get(i)?.ascendancy;
-  const costs = (i: number) => !app.byId.get(i)?.choiceOption;
+  // A choose-one option, a quest reward and a weapon mastery cost no passive or ascendancy point
+  // (Path of Building's CountAllocNodes skips them); a mastery counts in its weapon set.
+  const costs = (i: number) => {
+    const n = app.byId.get(i);
+    return !n?.choiceOption && !n?.quest && !n?.setOnly;
+  };
   const count = (ids: readonly number[], asc: boolean) => ids.filter((i) => costs(i) && isAsc(i) === asc).length;
   const inSet = (ids: readonly number[], s: number) => ids.filter((i) => app.weaponSetOf.get(i) === s).length;
   const eligible = (i: number) => {
     const n = app.byId.get(i);
-    return !!n && !n.ascendancy && !NOT_IN_SETS.includes(n.kind);
+    return !!n && (n.setOnly || (!n.ascendancy && !n.quest && !NOT_IN_SETS.includes(n.kind)));
   };
   const joining = (s: number) => (set === s ? add.filter(eligible).length : 0);
   const delta = (s: number) => joining(s) - inSet(remove, s) - inSet(promote, s);

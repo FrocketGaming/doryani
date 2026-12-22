@@ -566,6 +566,11 @@
             {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
             No points{#if was}, in place of {was}{/if}
           {/if}
+          {#if n.setOnly}
+            <!-- One weapon mastery a set: taking another gives back the set's own (#767). -->
+            {@const rival = p.remove.map((i) => app.byId.get(i)).find((o) => o?.setOnly)?.name}
+            {#if rival}{spend ? "; " : ", "}in place of {rival}{/if}
+          {/if}
         </span>
         {#if p.notInSets}
           <!-- With a weapon set chosen, a keystone or jewel socket goes on the main tree, its only place (#550, #551). -->
@@ -586,7 +591,8 @@
       {:else if p.reachIn != null && n.setOnly && app.allocMode === 0}
         <!-- A Master at Arms weapon mastery: a weapon set's only, one a set (#767). -->
         <span class="rose">Weapon set only</span>
-        <span class="meta">A weapon mastery goes in a weapon set, one a set: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
+        {@const held = [...app.weaponSetOf].find(([i, s]) => s === p.reachIn && app.byId.get(i)?.setOnly)?.[0]}
+        <span class="meta">A weapon mastery goes in a weapon set, one per set: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it{#if held != null}, in place of {app.byId.get(held)?.name}{/if}.</span>
       {:else if p.reachIn != null}
         <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}

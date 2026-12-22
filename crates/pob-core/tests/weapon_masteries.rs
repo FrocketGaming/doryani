@@ -74,3 +74,39 @@ fn the_preview_names_the_set_and_the_mastery_given_back() {
     assert!(p.reachable && p.remove.contains(&m[0]), "{p:?}");
     assert!(!b.preview_in(&t, m[1], 2).remove.contains(&m[0]), "set II has none to give back");
 }
+
+#[test]
+fn the_main_tree_offers_no_weapon_mastery_as_a_target() {
+    let t = tree();
+    let mut b = master_at_arms(&t);
+    let m = masteries(&t);
+    b.toggle_in(&t, m[0], 1).unwrap();
+    let main: Vec<u32> = b.paths_all(&t, 0).into_iter().map(|(id, _)| id).collect();
+    assert!(m.iter().all(|x| !main.contains(x)), "the main tree can't take one, so it lists none");
+    let set2: Vec<u32> = b.paths_all(&t, 2).into_iter().map(|(id, _)| id).collect();
+    assert!(m[1..].iter().all(|x| set2.contains(x)), "a set lists them");
+}
+
+/// A weapon mastery costs no ascendancy point, as Path of Building counts it (a free-allocate
+/// passive): it counts only in its weapon set.
+#[test]
+fn a_weapon_mastery_counts_in_its_set_not_the_ascendancy() {
+    let t = tree();
+    let mut b = master_at_arms(&t);
+    let m = masteries(&t);
+    b.toggle_in(&t, m[0], 1).unwrap();
+    let (asc, sets) = (b.points_used(&t).1, b.weapon_set_used());
+    b.toggle_in(&t, m[1], 2).unwrap();
+    assert_eq!(b.points_used(&t).1, asc, "no ascendancy point for the second");
+    assert_eq!(b.weapon_set_used()[1], sets[1] + 1, "a Set II point");
+}
+
+/// With Main chosen, a mastery's preview names a set that has none yet.
+#[test]
+fn the_main_tree_points_to_a_set_without_a_mastery() {
+    let t = tree();
+    let mut b = master_at_arms(&t);
+    let m = masteries(&t);
+    b.toggle_in(&t, m[0], 1).unwrap();
+    assert_eq!(b.preview_in(&t, m[1], 0).reach_in, Some(2), "set I has one: set II");
+}
