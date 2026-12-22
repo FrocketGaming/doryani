@@ -726,295 +726,6 @@
       "section": "Enemy Stats",
       "type": "countAllowZero",
       "var": "enemyChaosDamage"
-    },
-    {
-      "default": true,
-      "label": "Act 1: Clearfell",
-      "section": "Quest Rewards",
-      "tooltip": "Beira\n+10% to Cold Resistance",
-      "type": "check",
-      "value": true,
-      "var": "questAct 1ClearfellBeira"
-    },
-    {
-      "default": true,
-      "label": "Act 1: Freythorn",
-      "section": "Quest Rewards",
-      "tooltip": "King In The Mists\n+30 to Spirit",
-      "type": "check",
-      "value": true,
-      "var": "questAct 1FreythornKing In The Mists"
-    },
-    {
-      "default": true,
-      "label": "Act 1: Ogham Manor",
-      "section": "Quest Rewards",
-      "tooltip": "Candlemass\n+20 to maximum Life",
-      "type": "check",
-      "value": true,
-      "var": "questAct 1Ogham ManorCandlemass"
-    },
-    {
-      "default": "None",
-      "label": "Act 2: Valley of the Titans",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "30% increased Charm Charges Gained\n\t+1 Charm Slot",
-          "val": "30% increased Charm Charges Gained\n\t+1 Charm Slot"
-        },
-        {
-          "label": "30% increased Charm Effect Duration\n\t+1 Charm Slot",
-          "val": "30% increased Charm Effect Duration\n\t+1 Charm Slot"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Medallion\nOne of the following:\n30% increased Charm Charges Gained\n\t+1 Charm Slot\n30% increased Charm Effect Duration\n\t+1 Charm Slot",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 2Valley of the TitansMedallion"
-    },
-    {
-      "default": true,
-      "label": "Act 2: Spires of Deshar",
-      "section": "Quest Rewards",
-      "tooltip": "Sisters of Garukhan Shrine\n+10% to Lightning Resistance",
-      "type": "check",
-      "value": true,
-      "var": "questAct 2Spires of DesharSisters of Garukhan Shrine"
-    },
-    {
-      "default": true,
-      "label": "Act 3: Azak Bog",
-      "section": "Quest Rewards",
-      "tooltip": "Ignagduk\n+30 to Spirit",
-      "type": "check",
-      "value": true,
-      "var": "questAct 3Azak BogIgnagduk"
-    },
-    {
-      "default": "None",
-      "label": "Act 3: Venom Crypts",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "25% increased Stun Threshold",
-          "val": "25% increased Stun Threshold"
-        },
-        {
-          "label": "30% increased Elemental Ailment Threshold",
-          "val": "30% increased Elemental Ailment Threshold"
-        },
-        {
-          "label": "25% increased Mana Regeneration Rate",
-          "val": "25% increased Mana Regeneration Rate"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Venom Draught\nOne of the following:\n25% increased Stun Threshold\n30% increased Elemental Ailment Threshold\n25% increased Mana Regeneration Rate",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 3Venom CryptsVenom Draught"
-    },
-    {
-      "default": true,
-      "label": "Act 3: Jiquani's Machinarium",
-      "section": "Quest Rewards",
-      "tooltip": "Blackjaw\n+10% to Fire Resistance",
-      "type": "check",
-      "value": true,
-      "var": "questAct 3Jiquani's MachinariumBlackjaw"
-    },
-    {
-      "default": true,
-      "label": "Act 4: Eye of Hinekora",
-      "section": "Quest Rewards",
-      "tooltip": "Silent Hall\n5% increased Maximum Mana",
-      "type": "check",
-      "value": true,
-      "var": "questAct 4Eye of HinekoraSilent Hall"
-    },
-    {
-      "default": "None",
-      "label": "Act 4: Eye of Hinekora",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "30% increased Global Armour, Evasion and Energy Shield",
-          "val": "30% increased Global Armour, Evasion and Energy Shield"
-        },
-        {
-          "label": "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge",
-          "val": "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Tribal Medicine\nOne of the following:\n30% increased Global Armour, Evasion and Energy Shield\n+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 4Eye of HinekoraTribal Medicine"
-    },
-    {
-      "default": "None",
-      "label": "Act 4: Halls Of The Dead",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "+5 to Dexterity",
-          "val": "+5 to Dexterity"
-        },
-        {
-          "label": "+5% to Lightning Resistance",
-          "val": "+5% to Lightning Resistance"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Tawhoa's Test\nOne of the following:\n+5 to Dexterity\n+5% to Lightning Resistance",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 4Halls Of The DeadTawhoa's Test"
-    },
-    {
-      "default": "None",
-      "label": "Act 4: Halls Of The Dead",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "+5 to Intelligence",
-          "val": "+5 to Intelligence"
-        },
-        {
-          "label": "+5% to Cold Resistance",
-          "val": "+5% to Cold Resistance"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Tasalio's Test\nOne of the following:\n+5 to Intelligence\n+5% to Cold Resistance",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 4Halls Of The DeadTasalio's Test"
-    },
-    {
-      "default": "None",
-      "label": "Act 4: Halls Of The Dead",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "+5 to Strength",
-          "val": "+5 to Strength"
-        },
-        {
-          "label": "+5% to Fire Resistance",
-          "val": "+5% to Fire Resistance"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Ngamahu's Test\nOne of the following:\n+5 to Strength\n+5% to Fire Resistance",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 4Halls Of The DeadNgamahu's Test"
-    },
-    {
-      "default": "None",
-      "label": "Act 4: Abandoned Prison",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "30% increased Life Recovery from Flasks",
-          "val": "30% increased Life Recovery from Flasks"
-        },
-        {
-          "label": "30% increased Mana Recovery from Flasks",
-          "val": "30% increased Mana Recovery from Flasks"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Goddess of Justice\nOne of the following:\n30% increased Life Recovery from Flasks\n30% increased Mana Recovery from Flasks",
-      "type": "list",
-      "value": "None",
-      "var": "questAct 4Abandoned PrisonGoddess of Justice"
-    },
-    {
-      "default": true,
-      "label": "Interlude 2: Khari Crossing",
-      "section": "Quest Rewards",
-      "tooltip": "Molten Shrine\n5% increased maximum Life",
-      "type": "check",
-      "value": true,
-      "var": "questInterlude 2Khari CrossingMolten Shrine"
-    },
-    {
-      "default": "None",
-      "label": "Interlude 2: Qimah",
-      "list": [
-        {
-          "label": "Nothing",
-          "val": "None"
-        },
-        {
-          "label": "+5% to all Elemental Resistances",
-          "val": "+5% to all Elemental Resistances"
-        },
-        {
-          "label": "3% increased Movement Speed",
-          "val": "3% increased Movement Speed"
-        },
-        {
-          "label": "15% increased Global Armour, Evasion and Energy Shield",
-          "val": "15% increased Global Armour, Evasion and Energy Shield"
-        },
-        {
-          "label": "20% increased Presence Area Of Effect",
-          "val": "20% increased Presence Area Of Effect"
-        },
-        {
-          "label": "12% increased Cooldown Recovery Rate",
-          "val": "12% increased Cooldown Recovery Rate"
-        },
-        {
-          "label": "+5 to all Attributes",
-          "val": "+5 to all Attributes"
-        },
-        {
-          "label": "5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes",
-          "val": "5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes"
-        }
-      ],
-      "section": "Quest Rewards",
-      "tooltip": "Seven Pillars\nOne of the following:\n+5% to all Elemental Resistances\n3% increased Movement Speed\n15% increased Global Armour, Evasion and Energy Shield\n20% increased Presence Area Of Effect\n12% increased Cooldown Recovery Rate\n+5 to all Attributes\n5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes",
-      "type": "list",
-      "value": "None",
-      "var": "questInterlude 2QimahSeven Pillars"
-    },
-    {
-      "default": true,
-      "label": "Interlude 3: Kriar Village",
-      "section": "Quest Rewards",
-      "tooltip": "Lythara\n+40 to Spirit",
-      "type": "check",
-      "value": true,
-      "var": "questInterlude 3Kriar VillageLythara"
     }
   ],
   "costs": {},
@@ -1038,6 +749,7 @@
     "over": {}
   },
   "mainSkill": "Punch",
+  "minions": {},
   "output": {
     "AbsorptionCharges": 0,
     "AbsorptionChargesMax": 0,
@@ -1049,7 +761,8 @@
     "AfflictionCharges": 0,
     "AfflictionChargesMax": 0,
     "AfflictionChargesMin": 0,
-    "AilmentThreshold": 789,
+    "AftershockEffect": 1,
+    "AilmentThreshold": 740,
     "AilmentWarcryEffect": 1,
     "AncestralCallCooldown": 0,
     "AreaOfEffectMod": 1.48,
@@ -1108,7 +821,7 @@
     "ChaosBaseTakenHitMult": 0.89,
     "ChaosDamageReduction": 0,
     "ChaosDamageReductionMax": 90,
-    "ChaosDotEHP": 2041.573033707865,
+    "ChaosDotEHP": 1931.4606741573032,
     "ChaosEffectiveAppliedArmour": 0,
     "ChaosEnemyDamage": 391.79,
     "ChaosEnemyDamageMult": 1,
@@ -1118,11 +831,11 @@
     "ChaosEnergyShieldRecoup": 0,
     "ChaosGuardAbsorbRate": 0,
     "ChaosLifeRecoup": 0,
-    "ChaosManaEffectiveLife": 1577,
+    "ChaosManaEffectiveLife": 1479,
     "ChaosManaRecoup": 0,
-    "ChaosMaximumHitTaken": 2042,
+    "ChaosMaximumHitTaken": 1931,
     "ChaosMindOverMatter": 0,
-    "ChaosMoMHitPool": 1577,
+    "ChaosMoMHitPool": 1479,
     "ChaosRecoupableDamageTaken": 348.6931,
     "ChaosResist": 11,
     "ChaosResistOver75": 0,
@@ -1137,8 +850,8 @@
     "ChaosTakenHit": 348.6931,
     "ChaosTakenHitMult": 0.89,
     "ChaosTakenReflect": 1,
-    "ChaosTotalHitPool": 1817,
-    "ChaosTotalPool": 1817,
+    "ChaosTotalHitPool": 1719,
+    "ChaosTotalPool": 1719,
     "ChaostakenFlat": 0,
     "CharmEffect": 0,
     "CharmLimit": 0,
@@ -1147,10 +860,10 @@
     "ColdAegisDisplay": 0,
     "ColdAfterReductionTakenHitMulti": 1,
     "ColdAttackTakenHitMult": 1,
-    "ColdBaseTakenHitMult": 1.222,
+    "ColdBaseTakenHitMult": 1.3159999999999998,
     "ColdDamageReduction": 6,
     "ColdDamageReductionMax": 90,
-    "ColdDotEHP": 1397.6923076923076,
+    "ColdDotEHP": 1227.857142857143,
     "ColdEffectiveAppliedArmour": 678.15,
     "ColdEnemyDamage": 979.475,
     "ColdEnemyDamageMult": 1,
@@ -1160,27 +873,27 @@
     "ColdEnergyShieldRecoup": 0,
     "ColdGuardAbsorbRate": 0,
     "ColdLifeRecoup": 0,
-    "ColdManaEffectiveLife": 1577,
+    "ColdManaEffectiveLife": 1479,
     "ColdManaRecoup": 0,
-    "ColdMaximumHitTaken": 1462,
+    "ColdMaximumHitTaken": 1292,
     "ColdMindOverMatter": 0,
-    "ColdMoMHitPool": 1577,
-    "ColdRecoupableDamageTaken": 1196.91845,
-    "ColdResist": -30,
+    "ColdMoMHitPool": 1479,
+    "ColdRecoupableDamageTaken": 1288.9890999999998,
+    "ColdResist": -40,
     "ColdResistOver75": 0,
     "ColdResistOverCap": 0,
-    "ColdResistOverTime": -30,
-    "ColdResistTakenHitMulti": 1.3,
-    "ColdResistTotal": -30,
+    "ColdResistOverTime": -40,
+    "ColdResistTakenHitMulti": 1.4,
+    "ColdResistTotal": -40,
     "ColdSpellTakenHitMult": 1,
     "ColdStoredCombinedAvg": 0,
     "ColdTakenDamage": 979.475,
-    "ColdTakenDotMult": 1.3,
-    "ColdTakenHit": 1196.91845,
-    "ColdTakenHitMult": 1.222,
+    "ColdTakenDotMult": 1.4,
+    "ColdTakenHit": 1288.9890999999998,
+    "ColdTakenHitMult": 1.3159999999999998,
     "ColdTakenReflect": 1,
-    "ColdTotalHitPool": 1817,
-    "ColdTotalPool": 1817,
+    "ColdTotalHitPool": 1719,
+    "ColdTotalPool": 1719,
     "ColdtakenFlat": 0,
     "CombinedAvg": 3.302049770971875,
     "CombinedDPS": 3.302049770971875,
@@ -1211,7 +924,7 @@
     "Dex": 7,
     "DpsMultiplier": 1,
     "DurationMod": 0.92,
-    "EHPSurvivalTime": 0.2847079140848037,
+    "EHPSurvivalTime": 0.25366823787750087,
     "ESCost": 0,
     "ESPerSecondCost": 0,
     "ESPercentCost": 0,
@@ -1277,10 +990,10 @@
     "FireAegisDisplay": 0,
     "FireAfterReductionTakenHitMulti": 1,
     "FireAttackTakenHitMult": 1,
-    "FireBaseTakenHitMult": 1.128,
+    "FireBaseTakenHitMult": 1.222,
     "FireDamageReduction": 6,
     "FireDamageReductionMax": 90,
-    "FireDotEHP": 1514.1666666666667,
+    "FireDotEHP": 1322.3076923076922,
     "FireEffectiveAppliedArmour": 678.15,
     "FireEnemyDamage": 979.475,
     "FireEnemyDamageMult": 1,
@@ -1290,27 +1003,27 @@
     "FireEnergyShieldRecoup": 0,
     "FireGuardAbsorbRate": 0,
     "FireLifeRecoup": 0,
-    "FireManaEffectiveLife": 1577,
+    "FireManaEffectiveLife": 1479,
     "FireManaRecoup": 0,
-    "FireMaximumHitTaken": 1579,
+    "FireMaximumHitTaken": 1386,
     "FireMindOverMatter": 0,
-    "FireMoMHitPool": 1577,
-    "FireRecoupableDamageTaken": 1104.8477999999998,
-    "FireResist": -20,
+    "FireMoMHitPool": 1479,
+    "FireRecoupableDamageTaken": 1196.91845,
+    "FireResist": -30,
     "FireResistOver75": 0,
     "FireResistOverCap": 0,
-    "FireResistOverTime": -20,
-    "FireResistTakenHitMulti": 1.2,
-    "FireResistTotal": -20,
+    "FireResistOverTime": -30,
+    "FireResistTakenHitMulti": 1.3,
+    "FireResistTotal": -30,
     "FireSpellTakenHitMult": 1,
     "FireStoredCombinedAvg": 0,
     "FireTakenDamage": 979.475,
-    "FireTakenDotMult": 1.2,
-    "FireTakenHit": 1104.8477999999998,
-    "FireTakenHitMult": 1.128,
+    "FireTakenDotMult": 1.3,
+    "FireTakenHit": 1196.91845,
+    "FireTakenHitMult": 1.222,
     "FireTakenReflect": 1,
-    "FireTotalHitPool": 1817,
-    "FireTotalPool": 1817,
+    "FireTotalHitPool": 1719,
+    "FireTotalPool": 1719,
     "FiretakenFlat": 0,
     "FistOfWarCooldown": 0,
     "FlaskChargeGen": 0,
@@ -1345,12 +1058,12 @@
     "InspirationChargesMax": 5,
     "Int": 17,
     "InterruptStunAvoidChance": 0,
-    "Life": 1577,
+    "Life": 1479,
     "LifeCancellableReservation": 100,
     "LifeCost": 0,
     "LifeDegen": 0,
     "LifeFlaskChargeGen": 0,
-    "LifeHitPool": 1577,
+    "LifeHitPool": 1479,
     "LifeLeechAmountAvg": 0,
     "LifeLeechAmountInstant": 0,
     "LifeLeechAmountPerHit": 0,
@@ -1371,29 +1084,29 @@
     "LifePercentCost": 0,
     "LifePercentPerSecondCost": 0,
     "LifeRecoup": 5,
-    "LifeRecoupRecoveryAvg": 26.96163534869475,
-    "LifeRecoupRecoveryMax": 27.921159218749995,
-    "LifeRecoverable": 1577,
+    "LifeRecoupRecoveryAvg": 28.736298142144953,
+    "LifeRecoupRecoveryMax": 29.64748390625,
+    "LifeRecoverable": 1479,
     "LifeRecovery": 0,
     "LifeRecoveryRateMod": 1,
-    "LifeRegen": 53.9,
+    "LifeRegen": 50.6,
     "LifeRegenInc": 80,
     "LifeRegenPercent": 3.4,
-    "LifeRegenRecovery": 53.9,
+    "LifeRegenRecovery": 50.6,
     "LifeReserved": 0,
     "LifeReservedPercent": 0,
     "LifeUncancellableReservation": 0,
-    "LifeUnreserved": 1577,
+    "LifeUnreserved": 1479,
     "LifeUnreservedPercent": 100,
     "LightRadiusMod": 1,
     "LightningAegis": 0,
     "LightningAegisDisplay": 0,
     "LightningAfterReductionTakenHitMulti": 1,
     "LightningAttackTakenHitMult": 1,
-    "LightningBaseTakenHitMult": 1.1749999999999998,
+    "LightningBaseTakenHitMult": 1.269,
     "LightningDamageReduction": 6,
     "LightningDamageReductionMax": 90,
-    "LightningDotEHP": 1453.6,
+    "LightningDotEHP": 1273.3333333333333,
     "LightningEffectiveAppliedArmour": 678.15,
     "LightningEnemyDamage": 979.475,
     "LightningEnemyDamageMult": 1,
@@ -1403,27 +1116,27 @@
     "LightningEnergyShieldRecoup": 0,
     "LightningGuardAbsorbRate": 0,
     "LightningLifeRecoup": 0,
-    "LightningManaEffectiveLife": 1577,
+    "LightningManaEffectiveLife": 1479,
     "LightningManaRecoup": 0,
-    "LightningMaximumHitTaken": 1518,
+    "LightningMaximumHitTaken": 1337,
     "LightningMindOverMatter": 0,
-    "LightningMoMHitPool": 1577,
-    "LightningRecoupableDamageTaken": 1150.8831249999996,
-    "LightningResist": -25,
+    "LightningMoMHitPool": 1479,
+    "LightningRecoupableDamageTaken": 1242.9537749999995,
+    "LightningResist": -35,
     "LightningResistOver75": 0,
     "LightningResistOverCap": 0,
-    "LightningResistOverTime": -25,
-    "LightningResistTakenHitMulti": 1.25,
-    "LightningResistTotal": -25,
+    "LightningResistOverTime": -35,
+    "LightningResistTakenHitMulti": 1.35,
+    "LightningResistTotal": -35,
     "LightningSpellTakenHitMult": 1,
     "LightningStoredCombinedAvg": 0,
     "LightningTakenDamage": 979.475,
-    "LightningTakenDotMult": 1.25,
-    "LightningTakenHit": 1150.8831249999996,
-    "LightningTakenHitMult": 1.1749999999999996,
+    "LightningTakenDotMult": 1.35,
+    "LightningTakenHit": 1242.9537749999995,
+    "LightningTakenHitMult": 1.269,
     "LightningTakenReflect": 1,
-    "LightningTotalHitPool": 1817,
-    "LightningTotalPool": 1817,
+    "LightningTotalHitPool": 1719,
+    "LightningTotalPool": 1719,
     "LightningtakenFlat": 0,
     "LootQuantityNormalEnemies": 0,
     "LootRarityMagicEnemies": 0,
@@ -1433,11 +1146,11 @@
     "LowestOfArmourAndEvasionOnBody Armour": 0,
     "LowestOfArmourAndEvasionOnBoots": 0,
     "LowestOfArmourAndEvasionOnHelmet": 0,
-    "LowestOfMaximumLifeAndMaximumMana": 393,
-    "Mana": 393,
+    "LowestOfMaximumLifeAndMaximumMana": 374,
+    "Mana": 374,
     "ManaCancellableReservation": 100,
     "ManaCost": 0,
-    "ManaCostPayablePool": 393,
+    "ManaCostPayablePool": 374,
     "ManaCostRaw": 0,
     "ManaDegen": 0,
     "ManaFlaskChargeGen": 0,
@@ -1464,14 +1177,14 @@
     "ManaRecoupRecoveryMax": 0,
     "ManaRecovery": 0,
     "ManaRecoveryRateMod": 1,
-    "ManaRegen": 20.3,
+    "ManaRegen": 19.3,
     "ManaRegenInc": 29,
     "ManaRegenPercent": 5.2,
-    "ManaRegenRecovery": 20.3,
+    "ManaRegenRecovery": 19.3,
     "ManaReserved": 0,
     "ManaReservedPercent": 0,
     "ManaUncancellableReservation": 0,
-    "ManaUnreserved": 393,
+    "ManaUnreserved": 374,
     "ManaUnreservedPercent": 100,
     "MaxOffensiveWarcryEffect": 1,
     "MaximumChill": 50,
@@ -1482,17 +1195,17 @@
     "MeleeNotHitChance": 0,
     "MinimumBypass": 0,
     "MissingChaosResist": 64,
-    "MissingColdResist": 105,
-    "MissingFireResist": 95,
-    "MissingLightningResist": 100,
+    "MissingColdResist": 115,
+    "MissingFireResist": 105,
+    "MissingLightningResist": 110,
     "MissingTotemChaosResist": 55,
     "MissingTotemColdResist": 35,
     "MissingTotemFireResist": 35,
     "MissingTotemLightningResist": 35,
     "MovementSpeedMod": 0.95,
     "Nightguard": 0,
-    "NumberOfDamagingHits": 0.40672559154971966,
-    "NumberOfMitigatedDamagingHits": 0.40672559154971966,
+    "NumberOfDamagingHits": 0.3623831969678584,
+    "NumberOfMitigatedDamagingHits": 0.3623831969678584,
     "OffensiveWarcryEffect": 1,
     "PassivePointsToWeaponSetPoints": 0,
     "PhysicalAegis": 0,
@@ -1501,7 +1214,7 @@
     "PhysicalBaseTakenHitMult": 0.6799999999999999,
     "PhysicalDamageReduction": 32,
     "PhysicalDamageReductionMax": 90,
-    "PhysicalDotEHP": 1817,
+    "PhysicalDotEHP": 1719,
     "PhysicalEffectiveAppliedArmour": 4521,
     "PhysicalEnemyDamage": 979.475,
     "PhysicalEnemyDamageMult": 1,
@@ -1511,11 +1224,11 @@
     "PhysicalEnergyShieldRecoup": 0,
     "PhysicalGuardAbsorbRate": 0,
     "PhysicalLifeRecoup": 0,
-    "PhysicalManaEffectiveLife": 1577,
+    "PhysicalManaEffectiveLife": 1479,
     "PhysicalManaRecoup": 0,
-    "PhysicalMaximumHitTaken": 2191,
+    "PhysicalMaximumHitTaken": 2090,
     "PhysicalMindOverMatter": 0,
-    "PhysicalMoMHitPool": 1577,
+    "PhysicalMoMHitPool": 1479,
     "PhysicalRecoupableDamageTaken": 666.0429999999999,
     "PhysicalResist": 0,
     "PhysicalResistTakenHitMulti": 1,
@@ -1526,8 +1239,8 @@
     "PhysicalTakenHit": 666.0429999999999,
     "PhysicalTakenHitMult": 0.6799999999999999,
     "PhysicalTakenReflect": 1,
-    "PhysicalTotalHitPool": 1817,
-    "PhysicalTotalPool": 1817,
+    "PhysicalTotalHitPool": 1719,
+    "PhysicalTotalPool": 1719,
     "PhysicaltakenFlat": 0,
     "PinBuildupAvg": 0,
     "PoisonAvoidChance": 0,
@@ -1563,7 +1276,7 @@
     "ReservationDPS": 0,
     "ReservationDpsMultiplier": 1,
     "ReservedNightguard": 0,
-    "SecondMinimalMaximumHitTaken": 1518,
+    "SecondMinimalMaximumHitTaken": 1337,
     "SelfBleedDuration": 100,
     "SelfBleedEffect": 100,
     "SelfBlindDuration": 100,
@@ -1588,7 +1301,7 @@
     "Spec:ArmourInc": 80,
     "Spec:EnergyShieldInc": 0,
     "Spec:EvasionInc": 0,
-    "Spec:LifeInc": 5,
+    "Spec:LifeInc": 0,
     "Spec:ManaInc": 0,
     "SpectreAllyDamageMitigation": 0,
     "Speed": 1.683,
@@ -1608,15 +1321,13 @@
     "SpellSuppressionChanceOverCap": 0,
     "SpellSuppressionEffect": 50,
     "SpellTakenHitMult": 1,
-    "Spirit": 100,
+    "Spirit": 0,
     "SpiritCancellableReservation": 100,
     "SpiritCharges": 0,
     "SpiritChargesMax": 0,
     "SpiritReserved": 0,
-    "SpiritReservedPercent": 0,
     "SpiritUncancellableReservation": 0,
-    "SpiritUnreserved": 100,
-    "SpiritUnreservedPercent": 100,
+    "SpiritUnreserved": 0,
     "Str": 80,
     "StrRequirementsOnBody Armour": 121,
     "StrRequirementsOnBoots": 108,
@@ -1624,7 +1335,7 @@
     "StrikeTargets": 1,
     "StunAvoidChance": 0,
     "StunDuration": 0.528,
-    "StunThreshold": 2538.97,
+    "StunThreshold": 2381.1899999999996,
     "SurroundedRadius": 30,
     "SurroundedRadiusMetres": 3,
     "TheoreticalMaxOffensiveWarcryEffect": 1,
@@ -1637,14 +1348,14 @@
     "TotalDotCalcSection": 0,
     "TotalDotDPS": 0,
     "TotalDotInstance": 0,
-    "TotalEHP": 1726.9568617201096,
+    "TotalEHP": 1538.6790543255263,
     "TotalEnergyShieldPseudoRecoup": 0,
     "TotalEnergyShieldRecoupRecovery": 0,
     "TotalLifePseudoRecoup": 0,
-    "TotalLifeRecoupRecovery": 223.36927374999996,
+    "TotalLifeRecoupRecovery": 237.17987125,
     "TotalManaPseudoRecoup": 0,
     "TotalManaRecoupRecovery": 0,
-    "TotalNumberOfHits": 0.40672559154971966,
+    "TotalNumberOfHits": 0.3623831969678584,
     "TotemAllyDamageMitigation": 0,
     "TotemChaosResist": 20,
     "TotemChaosResistOverCap": 0,
@@ -1692,21 +1403,21 @@
     "WitherEffectOnSelf": 100,
     "anyRecoup": 5,
     "enemySkillTime": 0.7,
-    "netLifeRecoupAndLossLostOverTimeAvg": 26.96163534869475,
-    "netLifeRecoupAndLossLostOverTimeMax": 27.921159218749995,
+    "netLifeRecoupAndLossLostOverTimeAvg": 28.736298142144953,
+    "netLifeRecoupAndLossLostOverTimeMax": 29.64748390625,
     "preventedLifeLoss": 0,
     "preventedLifeLossBelowHalf": 0,
     "preventedLifeLossTotal": 0,
     "sharedAegis": 0,
     "sharedElementalAegis": 0,
     "sharedGuardAbsorbRate": 0,
-    "sharedManaEffectiveLife": 1577,
+    "sharedManaEffectiveLife": 1479,
     "sharedMindOverMatter": 0,
-    "sharedMoMHitPool": 1577,
+    "sharedMoMHitPool": 1479,
     "totalEnemyDamage": 4309.69,
     "totalEnemyDamageIn": 4246,
     "totalTakenDamage": 4309.69,
-    "totalTakenHit": 4467.385474999999
+    "totalTakenHit": 4743.597425
   },
   "reservations": {},
   "sources": {
@@ -1849,12 +1560,6 @@
           "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
           "type": "BASE",
           "value": 20
-        },
-        {
-          "name": "ColdResist",
-          "source": "Quest:Act 1: Clearfell",
-          "type": "BASE",
-          "value": 10
         }
       ],
       "Dex": [
@@ -1885,12 +1590,6 @@
           "source": "Item:1:warrior-defences Test, Runeforged Imperial Greathelm",
           "type": "BASE",
           "value": 30
-        },
-        {
-          "name": "FireResist",
-          "source": "Quest:Act 3: Jiquani's Machinarium",
-          "type": "BASE",
-          "value": 10
         }
       ],
       "Int": [
@@ -1946,21 +1645,9 @@
         },
         {
           "name": "Life",
-          "source": "Quest:Act 1: Ogham Manor",
-          "type": "BASE",
-          "value": 20
-        },
-        {
-          "name": "Life",
           "source": "Strength",
           "type": "BASE",
           "value": 160
-        },
-        {
-          "name": "Life",
-          "source": "Quest:Interlude 2: Khari Crossing",
-          "type": "INC",
-          "value": 5
         },
         {
           "name": "Life",
@@ -1981,12 +1668,6 @@
           "source": "Item:2:warrior-defences Test, Warlord Cuirass",
           "type": "BASE",
           "value": 25
-        },
-        {
-          "name": "LightningResist",
-          "source": "Quest:Act 2: Spires of Deshar",
-          "type": "BASE",
-          "value": 10
         }
       ],
       "Mana": [
@@ -2007,32 +1688,6 @@
           "source": "Tree:57967",
           "type": "BASE",
           "value": 30
-        },
-        {
-          "name": "Mana",
-          "source": "Quest:Act 4: Eye of Hinekora",
-          "type": "INC",
-          "value": 5
-        }
-      ],
-      "Spirit": [
-        {
-          "name": "Spirit",
-          "source": "Quest:Act 1: Freythorn",
-          "type": "BASE",
-          "value": 30
-        },
-        {
-          "name": "Spirit",
-          "source": "Quest:Act 3: Azak Bog",
-          "type": "BASE",
-          "value": 30
-        },
-        {
-          "name": "Spirit",
-          "source": "Quest:Interlude 3: Kriar Village",
-          "type": "BASE",
-          "value": 40
         }
       ],
       "Str": [
@@ -2211,14 +1866,14 @@
   },
   "spiritSets": [
     {
-      "left": 100,
-      "total": 100
+      "left": 0,
+      "total": 0
     },
     {
-      "left": 100,
-      "total": 100
+      "left": 0,
+      "total": 0
     }
   ],
-  "upstreamCommit": "732031fad",
-  "upstreamVersion": "0.26.0 (732031fad, 2026-12-16)"
+  "upstreamCommit": "4ca8cb203",
+  "upstreamVersion": "0.27.0 (4ca8cb203, 2026-12-20)"
 }
