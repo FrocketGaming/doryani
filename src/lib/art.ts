@@ -117,19 +117,34 @@ export class TreeArt {
     });
   }
 
+  /** Each sheet cell drawn so far, cut out to a canvas of its own (#758). The chart draws a
+   *  passive's icon and then its frame, from two sheets; drawn straight from the sheets, that
+   *  alternation re-uploads the 3200px icon sheet to the GPU at every passive once the browser has
+   *  moved the sheet out of GPU memory, which it does partway through a session, and each frame
+   *  then takes seconds. A cell's own canvas is small enough to stay cached. */
+  private pieces = new WeakMap<CanvasImageSource, Map<number, HTMLCanvasElement>>();
+
+  /** Cell `i` of `src`, a sheet of `cols` columns of `cell`-pixel cells, as a sprite of its own. */
+  private piece(src: HTMLCanvasElement | HTMLImageElement, i: number, cols: number, cell: number): IconSprite {
+    let cut = this.pieces.get(src);
+    if (!cut) this.pieces.set(src, (cut = new Map()));
+    let c = cut.get(i);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = c.height = cell;
+      c.getContext("2d")!.drawImage(src, (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell, 0, 0, cell, cell);
+      cut.set(i, c);
+    }
+    return { src: c, sx: 0, sy: 0, size: cell };
+  }
+
   icon(path: string | undefined, lit: boolean): IconSprite | null {
     if (!path) return null;
     const hit = this.tree.art?.icons[path];
     if (!hit) return null;
     const sheet = this.sheets[hit[0]];
     if (!sheet) return null;
-    const i = hit[1];
-    return {
-      src: lit ? sheet.lit : sheet.dim,
-      sx: (i % sheet.cols) * sheet.cell,
-      sy: Math.floor(i / sheet.cols) * sheet.cell,
-      size: sheet.cell,
-    };
+    return this.piece(lit ? sheet.lit : sheet.dim, hit[1], sheet.cols, sheet.cell);
   }
 
   /** A jewel socket sprite (a frame, or a jewel by base or unique name), drawn as it is; null
@@ -138,7 +153,7 @@ export class TreeArt {
     const s = this.tree.art?.sockets;
     const i = name === undefined ? undefined : s?.cells[name];
     if (!s || i === undefined || !this.socketSheet) return null;
-    return { src: this.socketSheet, sx: (i % s.cols) * s.cell, sy: Math.floor(i / s.cols) * s.cell, size: s.cell };
+    return this.piece(this.socketSheet, i, s.cols, s.cell);
   }
 
   private tints = new Map<string, string | null>();
