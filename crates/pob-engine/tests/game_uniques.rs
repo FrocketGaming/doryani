@@ -47,7 +47,8 @@ fn new_uniques_are_in_path_of_buildings_unique_list() {
 #[test]
 fn a_new_unique_reads_with_the_games_values() {
     let Some(engine) = engine() else { return };
-    // Siegebreaker: poe2db's page shows one roll ("+84"), the game's mod row the range PoB reads.
+    // Siegebreaker: poe2db's page shows one roll ("+84"); the range PoB reads is upstream's own
+    // since 0.27.0 (first added from the game's mod row).
     let got = engine
         .eval(
             r#"for _, item in pairs(main.uniqueDB.list) do
