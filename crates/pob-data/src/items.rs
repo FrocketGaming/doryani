@@ -296,10 +296,6 @@ pub fn convert(lua: &Lua, src: &Path, version: &str) -> Result<ItemData> {
         mods: [mods(lua, &data.join("ModItem.lua"))?, mods(lua, &data.join("ModJewel.lua"))?].concat(),
         uniques: uniques(lua, &data.join("Uniques"))?,
         art: None,
-        // Path of Building 0.27.0 made the campaign rewards passive tree nodes (the tree's quest
-        // passives) and removed Data/QuestRewards.lua, where these came from.
-        quests: vec![],
-        quest_point_levels: vec![],
         runes: runes(lua, &data.join("ModRunes.lua"))?,
     })
 }

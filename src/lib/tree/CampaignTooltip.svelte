@@ -1,21 +1,20 @@
 <script lang="ts">
   // The tooltip of a campaign reward drawn around the portrait (SkyChart): what it gives, the quest
-  // that gives it, and whether Path of Building counts it, as the quest setting it is says.
-  import type { CampaignLink, CampaignReward } from "./campaign";
-  import { rewardState } from "./campaign";
+  // that gives it, and whether the build has taken it, as the tree's quest reward passive it is.
+  import type { CampaignReward } from "./campaign";
 
   let {
-    reward, link, ready, x, y, W, H,
+    reward, on, now, x, y, W, H,
   }: {
     reward: CampaignReward;
-    /** Its quest setting; null where Path of Building has none (or isn't running: `ready` false). */
-    link: CampaignLink | null;
-    /** Path of Building's settings are in, so a missing link means it has no setting for this. */
-    ready: boolean;
+    /** The tree has it as a passive to take (not in game data from a Path of Building before 0.27.0). */
+    on: boolean;
+    /** Whether it is taken, and which option of a choice is picked. */
+    now: { taken: boolean; picked: number | null };
     x: number; y: number; W: number; H: number;
   } = $props();
 
-  const st = $derived(link ? rewardState(link) : null);
+  const st = $derived(on ? now : null);
   let tw = $state(300), th = $state(140);
   const left = $derived(x + 18 + tw > W ? Math.max(4, x - 18 - tw) : x + 18);
   const top = $derived(Math.max(4, Math.min(y + 14, H - th - 4)));
@@ -48,14 +47,12 @@
     </div>
   {/if}
   <footer>
-    {#if !ready}
-      <span class="meta">Needs Path of Building's engine, which isn't running.</span>
-    {:else if !link}
-      <span class="meta">Path of Building doesn't count this reward yet.</span>
+    {#if !on}
+      <span class="meta">This game data has no passive for it: sync a newer Path of Building in Settings, Game data.</span>
     {:else if reward.options}
       <span class="meta">{#if pickedName}Picked: {pickedName}. Click to change.{:else}None picked. Click to choose.{/if}</span>
     {:else}
-      <span class="meta">{st?.taken ? "Counted." : "Not counted."} Click to {st?.taken ? "leave it out" : "count it"}.</span>
+      <span class="meta">{st?.taken ? "Taken." : "Not taken."} Click to {st?.taken ? "give it back" : "take it"}. It costs no passive point.</span>
     {/if}
   </footer>
 </div>

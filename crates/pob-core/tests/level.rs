@@ -1,7 +1,7 @@
 //! The passive budget counts the quests a character of that level has done, a new build's level
 //! follows its tree, and each loadout's tree keeps its own level.
 
-use pob_core::build::{QUEST_POINT_LEVELS, level_for_points, passive_points_at, quest_points_at};
+use pob_core::build::{QUEST_PASSIVE_POINTS, level_for_points, passive_points_at, quest_points_at};
 use pob_core::session::{Session, leak_game_data};
 use pob_core::{Build, NodeKind, Tree};
 use serde_json::{Value, json};
@@ -46,23 +46,36 @@ fn quest_points_come_with_level() {
     }
 }
 
-/// The 12 quests in the table are the ones upstream gives passive points for.
+/// The quests in the table agree with Path of Building's acts (Build.lua, since 0.27.0): it counts
+/// an act's quest points from the act's first level, Doryani each quest's from its own area level,
+/// so at each act's first level Doryani has at most what Path of Building has, and by the next
+/// act's first level at least that.
 #[test]
-fn quest_levels_match_upstream() {
-    let Ok(lua) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../PathOfBuilding-PoE2/src/Data/QuestRewards.lua")) else {
-        return; // no upstream checkout here
+fn quest_levels_match_upstream_acts() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../PathOfBuilding-PoE2/src/Modules/Build.lua");
+    let Ok(lua) = std::fs::read_to_string(path) else {
+        eprintln!("SKIPPED: no Path of Building checkout at {path}, so the quest levels weren't checked against its acts");
+        return;
     };
-    let mut levels = vec![];
-    for block in lua.replace("\r\n", "\n").split("\n\t{").skip(1) {
-        if !block.contains("[\"questPoints\"] = 2") {
-            assert!(!block.contains("questPoints"), "a quest that gives other than 2 points: {block}");
-            continue;
-        }
-        let at = block.split("[\"AreaLevel\"] = ").nth(1).expect("an area level");
-        levels.push(at.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u32>().unwrap());
+    let table = lua.split("self.acts = {").nth(1).and_then(|t| t.split("\n\t}").next()).expect("Build.lua's acts table");
+    let acts: Vec<(u32, u32)> = table
+        .lines()
+        .filter_map(|l| {
+            let num = |key: &str| l.split(key).nth(1)?.trim_start_matches([' ', '=']).split(|c: char| !c.is_ascii_digit()).next()?.parse::<u32>().ok();
+            Some((num("level")?, num("questPoints")?))
+        })
+        .collect();
+    assert!(acts.len() > 2, "Build.lua's acts table wasn't read: {table}");
+    for (i, &(level, points)) in acts.iter().enumerate() {
+        let next = acts.get(i + 1).map_or(100, |a| a.0);
+        assert!(
+            quest_points_at(level) <= points && points <= quest_points_at(next),
+            "Path of Building has {points} quest points from level {level}; QUEST_POINT_LEVELS in build.rs give {} there and {} at level {next}",
+            quest_points_at(level),
+            quest_points_at(next)
+        );
     }
-    levels.sort();
-    assert_eq!(levels, QUEST_POINT_LEVELS);
+    assert_eq!(acts.last().map(|a| a.1), Some(QUEST_PASSIVE_POINTS), "all the campaign's quest points");
 }
 
 /// A new build's level follows its tree; a level typed in holds, as a floor: a tree that needs

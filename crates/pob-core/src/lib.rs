@@ -11,6 +11,7 @@ pub mod items;
 pub mod library;
 pub mod loadout;
 pub mod pob;
+pub mod quest_settings;
 pub mod session;
 pub mod skills;
 pub mod stats;

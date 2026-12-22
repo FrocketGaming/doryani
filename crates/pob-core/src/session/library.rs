@@ -28,7 +28,7 @@ impl<'a> Session<'a> {
             gems: d.gems,
             items_json: d.items_json,
             skills_json: d.skills_json,
-            build: Build::new(latest.tree, "Witch").expect("Witch exists"),
+            build: Build::fresh(latest.tree, "Witch").expect("Witch exists"),
             load_notice: None,
             engine: None,
             other: None,
@@ -137,17 +137,6 @@ impl<'a> Session<'a> {
         self.build.config.retain(|c| !crate::build::is_removed_quest(&c.name));
         for part in &mut self.build.loadouts.configs {
             part.config.retain(|c| !crate::build::is_removed_quest(&c.name));
-        }
-        // A save with the Skills tab's quest Spirit box off from before the box set the Spirit quests'
-        // Config options: the box was one setting for the whole build, so set them off in every
-        // loadout's Config, so Path of Building leaves the Spirit out too.
-        let keys = self.spirit_keys();
-        let spirit_set = keys.iter().any(|k| self.build.config_off(k));
-        if !self.build.quest_spirit && !spirit_set && !keys.is_empty() {
-            super::set_quests(&mut self.build.config, &keys, false);
-            for part in &mut self.build.loadouts.configs {
-                super::set_quests(&mut part.config, &keys, false);
-            }
         }
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
@@ -261,7 +250,7 @@ impl<'a> Session<'a> {
             // A new, empty build on the newest tree, added to the list and opened.
             "new_build" => {
                 let latest = self.trees.iter().find(|t| t.version == self.latest).copied().ok_or("latest tree missing")?;
-                self.open_new(Build::new(latest.tree, "Witch").map_err(err)?)?;
+                self.open_new(Build::fresh(latest.tree, "Witch").map_err(err)?)?;
                 changed(self)
             }
             // Another saved build's passives, to draw over the tree (tree compare). Read only.
@@ -318,7 +307,7 @@ impl<'a> Session<'a> {
                     }
                     if !opened {
                         let latest = self.trees.iter().find(|t| t.version == self.latest).copied().ok_or("latest tree missing")?;
-                        self.build = Build::new(latest.tree, "Witch").map_err(err)?;
+                        self.build = Build::fresh(latest.tree, "Witch").map_err(err)?;
                         self.tree = latest.tree;
                         self.tree_json = latest.json;
                         self.load_notice = None;

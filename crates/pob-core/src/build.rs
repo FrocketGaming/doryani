@@ -11,7 +11,9 @@ pub const MAX_WEAPON_SET_POINTS: u32 = QUEST_PASSIVE_POINTS;
 pub const MAX_ASCENDANCY_POINTS: u32 = 8;
 
 /// The area level of each campaign quest that gives 2 passive points, which are also the
-/// weapon set points (upstream Data/QuestRewards.lua, the entries with `questPoints`).
+/// weapon set points (Path of Building's Data/QuestRewards.lua before 0.27.0, the entries with
+/// `questPoints`). Since 0.27.0 Path of Building counts them a whole act at a time (Build.lua's
+/// `acts`: the points each act's first level has); a test holds these to that table.
 pub const QUEST_POINT_LEVELS: [u32; 12] = [10, 12, 25, 28, 34, 44, 51, 51, 61, 62, 62, 64];
 
 /// Passive points from campaign quests by `level`: a character is taken to have done the
@@ -56,7 +58,8 @@ pub struct Build {
     /// Skill gems and their supports.
     #[serde(default)]
     pub skills: crate::skills::Skills,
-    /// Count the campaign's spirit quest rewards (+30 Act 1, +30 Act 3, +40 Interlude 3).
+    /// Whether the Skills tab's quest Spirit box is ticked: every quest reward passive that gives
+    /// Spirit is taken (the three skulls: +30 Act 1, +30 Act 3, +40 Act 5).
     #[serde(default = "default_true")]
     pub quest_spirit: bool,
     /// The passive point from a league's Martyr of the First Edict (0.5.4: once someone
@@ -122,6 +125,7 @@ pub struct ConfigInput {
     pub placeholder: bool,
 }
 
+
 /// Path of Building's quest settings for rewards the 1.0 game no longer has: Qimah's Seven Pillars,
 /// from the interludes, which 1.0 folded into a new Act 5 (#749, #751). Upstream's Data/QuestRewards.lua
 /// still offers it, so an import drops it and an older save loses it on opening; Config hides it
@@ -178,9 +182,6 @@ pub struct Conversion {
     /// The chosen ascendancy doesn't exist in the new tree and is cleared.
     pub ascendancy_dropped: bool,
 }
-
-/// Spirit from campaign quests (upstream Data/QuestRewards.lua).
-pub const QUEST_SPIRIT: u32 = 30 + 30 + 40;
 
 /// A search over the tree from the allocated passives (`Build::search`).
 struct Search {
@@ -293,6 +294,15 @@ impl Build {
         Ok(b)
     }
 
+    /// A new build made here (not an import): the campaign's fixed rewards start taken, as Path
+    /// of Building counted them before they became passives (`quest_settings::default_rewards`),
+    /// so a new build has the Spirit and resistances a character through the campaign has.
+    pub fn fresh(tree: &Tree, class: &str) -> Result<Self, BuildError> {
+        let mut b = Self::new(tree, class)?;
+        b.allocated.extend(crate::quest_settings::default_rewards(tree));
+        Ok(b)
+    }
+
     /// Switch class/ascendancy. Changing class resets the tree; changing only the
     /// ascendancy keeps main-tree nodes and drops the old ascendancy's nodes.
     pub fn set_class(
@@ -310,13 +320,22 @@ impl Build {
             }
         }
         if self.class != class {
-            self.allocated.clear();
-            self.attribute_choices.clear();
+            // The campaign's rewards are the character's progress, not a tree's choices: they
+            // stay, with whatever was picked for them, as everything else starts over.
+            let quest = |id: &NodeId| tree.node(*id).is_some_and(|n| n.quest);
+            let kept = |allocated: &BTreeSet<NodeId>, choices: &BTreeMap<NodeId, usize>| {
+                let ids: BTreeSet<NodeId> = allocated.iter().copied().filter(quest).collect();
+                let picks: BTreeMap<NodeId, usize> = choices.iter().filter(|(id, _)| ids.contains(id)).map(|(id, c)| (*id, *c)).collect();
+                (ids, picks)
+            };
+            (self.allocated, self.attribute_choices) = kept(&self.allocated, &self.attribute_choices);
             self.weapon_set_nodes = Default::default();
             // Every loadout's tree started from the old class: they all start over.
             for p in &mut self.loadouts.trees {
                 let title = std::mem::take(&mut p.title);
-                *p = crate::loadout::TreePart { title, allocated: [info.start_node].into(), ..Default::default() };
+                let (mut allocated, attribute_choices) = kept(&p.allocated, &p.attribute_choices);
+                allocated.insert(info.start_node);
+                *p = crate::loadout::TreePart { title, allocated, attribute_choices, ..Default::default() };
             }
         } else {
             self.allocated
@@ -480,7 +499,7 @@ impl Build {
     /// sockets and ascendancy passives always go to the main tree).
     pub fn set_eligible(tree: &Tree, id: NodeId) -> bool {
         tree.node(id).is_some_and(|n| {
-            n.ascendancy.is_none() && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
+            n.ascendancy.is_none() && !n.quest && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
         })
     }
 
@@ -588,6 +607,9 @@ impl Build {
             .collect();
         loop {
             let mut keep: BTreeSet<NodeId> = self.roots(tree).into_iter().collect();
+            // A taken quest reward is connected to nothing and needs nothing (upstream's
+            // BuildAllDependsAndPaths roots a detached free-allocate node on itself).
+            keep.extend(self.allocated.iter().copied().filter(|id| Some(*id) != without && tree.node(*id).is_some_and(|n| n.quest)));
             let mut q: VecDeque<usize> = keep.iter().chain(open.iter().map(|(_, start)| start)).filter_map(|id| tree.idx(*id)).collect();
             while let Some(i) = q.pop_front() {
                 for &j in tree.neighbors(i) {
@@ -650,7 +672,11 @@ impl Build {
         if !self.traversable(tree, t) {
             return None;
         }
-        // A passive a jewel lets the build take without a connection costs just itself.
+        // A quest reward is taken on its own (it is connected to nothing), and so is a passive a
+        // jewel lets the build take without a connection.
+        if tree.at(t).quest {
+            return Some((vec![target], vec![]));
+        }
         if self.unconnected_allowed(tree).iter().any(|(_, id)| *id == target) {
             return Some((vec![target], vec![]));
         }
@@ -878,7 +904,7 @@ impl Build {
         // A keystone or jewel socket goes on the main tree whatever set clicks allocate to (#551),
         // as an ascendancy passive goes to its own tree.
         let not_in_sets = set > 0 && tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
-        let set = if not_in_sets || tree.node(target).is_some_and(|n| n.ascendancy.is_some()) { 0 } else { set };
+        let set = if not_in_sets || tree.node(target).is_some_and(|n| n.ascendancy.is_some() || n.quest) { 0 } else { set };
         match self.path_in(tree, target, set) {
             Some((add, promote)) => {
                 // Choosing an option replaces the one already chosen.
@@ -991,7 +1017,8 @@ impl Build {
         // Upstream: keystones and jewel sockets can't be allocated in a weapon set, so they go on
         // the main tree, their only place, whatever set clicks allocate to (#551); an ascendancy
         // passive just goes to its own (separate) tree.
-        let set = if node.ascendancy.is_some() || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
+        // A quest reward is the character's, not a weapon set's, so it goes there too.
+        let set = if node.ascendancy.is_some() || node.quest || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
         let (path, promote) = self.path_in(tree, target, set).ok_or(BuildError::Unreachable(target))?;
 
         // Budget is enforced here, the single place allocation happens: apply to a copy, then count.
@@ -1085,6 +1112,8 @@ impl Build {
             match tree.node(*id) {
                 // A choice node's option comes free (PoB: CountAllocNodes skips isMultipleChoiceOption).
                 Some(n) if n.choice_option => {}
+                // A quest reward costs no point (CountAllocNodes skips free-allocate nodes).
+                Some(n) if n.quest => {}
                 Some(n) if n.ascendancy.is_some() => asc += 1,
                 Some(_) => main += 1,
                 None => {}

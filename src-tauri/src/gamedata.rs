@@ -389,12 +389,7 @@ pub fn load(store: Option<&Store>) -> (GameData<'static>, Option<(String, PathBu
             return (builtin(), None, Some(format!("The synced game data ({id}) was made by another version of Doryani and couldn't be read again ({e}), so Doryani is using the data it was installed with. Sync again for a newer Path of Building.")));
         }
     }
-    let loaded = Texts::read(&dir).map(|t| with_set_art(t, &id, &dir)).and_then(|t| OwnedGameData::parse(t.trees, t.items, t.skills)).map(|mut data| {
-        if let Ok(bundled) = pob_core::items::Items::from_json(pob_bundle::ITEMS_JSON) {
-            data.fill_quest_info(&bundled);
-        }
-        data
-    });
+    let loaded = Texts::read(&dir).map(|t| with_set_art(t, &id, &dir)).and_then(|t| OwnedGameData::parse(t.trees, t.items, t.skills));
     match loaded {
         Ok(data) => (data.leak(), Some((id, dir)), None),
         Err(e) => {

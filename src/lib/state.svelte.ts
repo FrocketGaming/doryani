@@ -1,6 +1,7 @@
 import { SCALES, applyScale, canScale, savedScale } from "./scale";
 import { netDelta, sumGrants, type Delta } from "./delta";
 import { idleReason, itemSocketList } from "./items/itemSockets";
+import { rewardChange, rewardState, type CampaignReward } from "./tree/campaign";
 import { hiddenByChoice, textHit, api, engineCalcMain, engineCosts, enginePreview, type EnginePreviewReq, type JewelRadius, type JewelTarget, nodeView, availableTo, type Item, type ItemData, type SkillData, type SkillGroup, type GemSlot, type Slot, type StatSource, type AllocMode, type BuildView, type MoreCandidate, type LoadoutPart, enginePower, type PowerTargets, type PeekedBuild, type Preview, type Regroup, type TreeData, type TreeNode } from "./api";
 
 /** A passive you could take, scored by the power heat map: `gain` in the stat's own units. */
@@ -1356,6 +1357,14 @@ class AppState {
    *  the attribute passives the click allocates. */
   toggle = (id: number, attribute?: number) => this.apply(api.toggle(id, this.allocMode, attribute));
   chooseAttribute = (ids: number[], choice: number) => this.apply(api.chooseAttribute(ids, choice));
+  /** Take a campaign reward passive (with option `pick` for a choice) or give it back: the ring
+   *  around the portrait and the Config tab. It goes on the main tree whatever set clicks go to. */
+  setReward = (r: Pick<CampaignReward, "id" | "options">, take: boolean, pick: number | null = null) => {
+    const change = rewardChange(rewardState(r, this.allocated, this.view?.build.attributeChoices ?? {}), take, pick);
+    if (!change) return;
+    if (change.op === "choose") return this.apply(api.chooseAttribute([r.id], change.pick));
+    return this.apply(api.toggle(r.id, 0, change.pick ?? undefined));
+  };
   reset = () => this.apply(api.reset());
   setClass = (cls: string, asc: string | null) => this.apply(api.setClass(cls, asc));
   setMeta = (name: string, level: number) => this.apply(api.setMeta(name, level));

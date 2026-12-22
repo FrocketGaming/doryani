@@ -133,15 +133,6 @@ pub struct ItemData {
     pub uniques: Vec<UniqueDef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<ItemArt>,
-    /// Campaign quest rewards with fixed stats (upstream Data/QuestRewards.lua), which PoB
-    /// counts by default. Rewards where you pick one option aren't listed.
-    #[serde(default)]
-    pub quests: Vec<QuestReward>,
-    /// The area level of each campaign quest that gives 2 passive points, lowest first (upstream
-    /// Data/QuestRewards.lua, the entries with questPoints). A test holds build.rs's
-    /// QUEST_POINT_LEVELS to these, so a game patch that moves them can't go unnoticed.
-    #[serde(default)]
-    pub quest_point_levels: Vec<u32>,
     /// Socketables: runes, soul cores, idols and the like (upstream Data/ModRunes.lua).
     #[serde(default)]
     pub runes: Vec<RuneDef>,
@@ -173,32 +164,6 @@ pub struct RuneMods {
     pub bonded: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bonded_order: Vec<u32>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct QuestReward {
-    pub act: String,
-    pub area: String,
-    /// What the quest is (upstream's Info: the boss or item it's for), for showing beside it.
-    #[serde(default)]
-    pub boss: String,
-    /// The quest's area level.
-    #[serde(default)]
-    pub level: u32,
-    pub stats: Vec<String>,
-}
-
-impl QuestReward {
-    /// The name of Path of Building's Config option (Quest Rewards) that turns this reward on or off.
-    pub fn config_key(&self) -> String {
-        format!("quest{}{}{}", self.act, self.area, self.boss)
-    }
-
-    /// Whether a line of it is "+N to Spirit" (what the Skills tab's quest Spirit box covers).
-    pub fn gives_spirit(&self) -> bool {
-        self.stats.iter().any(|l| l.ends_with(" to Spirit"))
-    }
 }
 
 /// Indexed item data.

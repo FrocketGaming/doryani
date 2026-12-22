@@ -373,16 +373,6 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
             }
         }
     }
-    // Campaign quest rewards (fixed ones), as PoB counts them: each unless its Config box is off (the
-    // Skills tab's quest Spirit box sets those of the Spirit quests).
-    for q in items.map(|i| i.data.quests.as_slice()).unwrap_or_default() {
-        if build.config_off(&q.config_key()) {
-            continue;
-        }
-        for line in &q.stats {
-            sources.push(StatSource { jewel: None, node: None, slot: None, name: format!("{}: {}", q.act, q.area), text: line.clone() });
-        }
-    }
     for s in sources {
         match parse(&s.text) {
             Parsed::Mods(mods) => {
@@ -411,9 +401,6 @@ pub fn calculate(tree: &Tree, items: Option<&Items>, build: &Build) -> CalcOutpu
         acc.add("Mana", Kind::Base, 2.0 * int, synthetic(format!("{int} Intelligence (2 mana each)")));
     }
     acc.add("Evasion", Kind::Base, BASE_EVASION, synthetic("Base evasion"));
-    if build.quest_spirit && items.is_none_or(|i| i.data.quests.is_empty()) {
-        acc.add("Spirit", Kind::Base, crate::build::QUEST_SPIRIT as f64, synthetic("Campaign quests (+30, +30, +40)"));
-    }
 
     for stat in ["Life", "Mana", "Spirit", "Accuracy"] {
         out.stats.insert(stat.into(), acc.computed(stat));
