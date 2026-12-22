@@ -440,7 +440,6 @@
   // ART_W tree units across, so it takes over once that is a few pixels on screen.
   const ART_W = 29, ART_FROM = 2.5, ART_SPAN = 2;
   type LinkState = "Normal" | "Intermediate" | "Active";
-  const patterns = new WeakMap<HTMLImageElement, CanvasPattern>();
 
   /** Draws link `s` with the connector art for `state`; false while that picture isn't loaded. */
   function artSeg(s: Seg, state: LinkState, byId: Map<number, TreeNode>): boolean {
@@ -453,19 +452,18 @@
       if (!img) return false;
       const a = byId.get(s.a)!, b = byId.get(s.b)!;
       const len = Math.hypot(b.x - a.x, b.y - a.y);
-      let pat = patterns.get(img);
-      if (!pat) {
-        pat = ctx.createPattern(img, "repeat-x")!;
-        // The strip is centered on the link: its pattern starts half its height above it.
-        pat.setTransform(new DOMMatrix().translate(0, -img.height / 2));
-        patterns.set(img, pat);
-      }
+      const w = img.width, h = img.height;
       ctx.save();
       ctx.translate(sx(a.x), sy(a.y));
       ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
       ctx.scale(cam.s, cam.s);
-      ctx.fillStyle = pat;
-      ctx.fillRect(0, -img.height / 2, len, img.height);
+      // The strip, centered on the link, laid end to end as often as the link needs (once, for
+      // most: the strip is longer than nearly every link). Drawn as pictures, not as a repeating
+      // pattern fill, which cost about ten times as much and made the tree lag zoomed in (#759).
+      for (let at = 0; at < len; at += w) {
+        const part = Math.min(w, len - at);
+        ctx.drawImage(img, 0, 0, part, h, at, -h / 2, part, h);
+      }
       ctx.restore();
       return true;
     }
