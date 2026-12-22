@@ -32,7 +32,7 @@ const LEFT: &[(&str, &str)] = &[
     ("Skills/*/Gem[*]@gemId=", "PoB finds a gem by its skillId"),
     ("Skills/*/Skill[source:Thorns", "PoB makes this group itself from the build's modifiers"),
     ("Skills/*/Skill[source:Explode", "PoB makes this group itself from the build's modifiers"),
-    ("Config/ConfigSet[*]/Input[questInterlude 2QimahSeven Pillars]", "a quest reward the 1.0 game removed (#751)"),
+    ("Config/ConfigSet[*]/Input[quest", "Path of Building 0.27.0 has no quest settings: they are carried over to the tree's quest passives (#766)"),
 ];
 
 /// `fact` starts with `pattern`, where each `*` in the pattern stands for any run of characters.

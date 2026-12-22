@@ -154,6 +154,12 @@ struct RawNode {
     node_overlay: Option<serde_json::Value>,
     /// The connector art for its links, when not the default ("CharacterPlanned").
     connection_art: Option<String>,
+    /// A campaign quest reward, taken on its own for no point (Path of Building 0.27.0).
+    #[serde(default)]
+    is_quest_reward: bool,
+    /// Only takeable in a weapon set (Path of Building 0.27.0's Master at Arms weapon masteries).
+    #[serde(default)]
+    is_only_weapon_set: bool,
 }
 
 /// A `nodeOverlay` ({ unalloc, path, alloc }) as the frame names by state.
@@ -307,6 +313,8 @@ fn convert_tree(raw: &RawTree, version: &str, base_attrs: &HashMap<String, [u32;
             choices: if n.is_multiple_choice_variant { choice_variants(&n.options) } else { vec![] },
             socket_frame: if n.contain_jewel_socket { overlay(n.node_overlay.as_ref()) } else { None },
             connection_art: n.connection_art.clone(),
+            quest: n.is_quest_reward,
+            set_only: n.is_only_weapon_set,
             edges: n
                 .connections
                 .iter()

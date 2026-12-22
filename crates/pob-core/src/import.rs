@@ -558,6 +558,27 @@ pub fn import_xml(
             });
         }
     }
+    // Each tree was read with PoB's active configuration set, and so took the quest passives its
+    // quest settings stood for (Path of Building before 0.27.0, see `import_with`). A tree whose
+    // loadout has another set takes those of that set instead, as an older save does (#766). A
+    // set with no quest settings, in a build with them, counted every fixed reward.
+    let has_quests = |s: &roxmltree::Node<'_, '_>| s.children().any(|e| attr(e, "name").is_some_and(crate::quest_settings::is_setting));
+    let tree = trees.iter().find(|(v, _)| *v == b.tree_version).map(|(_, t)| *t);
+    if let Some(tree) = tree.filter(|_| config_sets.iter().any(has_quests)) {
+        for t in 0..lo.trees.len() {
+            let Some(c) = lo.list.iter().find(|l| l.tree == t).map(|l| l.config).filter(|&c| c < config_sets.len()) else { continue };
+            if c != ac {
+                let (set, _) = run(Pick { spec: Some(t), config_set: Some(set_id(config_sets[c], c)), ..Default::default() })?;
+                let title = std::mem::take(&mut lo.trees[t].title);
+                lo.trees[t] = set.tree_part();
+                lo.trees[t].title = title;
+            }
+            if !has_quests(&config_sets[c]) {
+                let part = &mut lo.trees[t];
+                crate::quest_settings::carry_over(tree, &[], &mut part.allocated, &mut part.attribute_choices, true, true);
+            }
+        }
+    }
     // The active loadout: on PoB's active tree, preferring PoB's active sets.
     lo.active = lo
         .list
@@ -928,14 +949,13 @@ fn import_with(
         let active_set = pick.config_set.as_deref().or(attr(cfg, "activeConfigSet")).unwrap_or("1");
         // Older builds keep inputs directly under <Config>.
         let set = sets.iter().find(|s| attr(**s, "id") == Some(active_set)).or(sets.first()).copied().unwrap_or(cfg);
+        let mut quests = vec![];
         for e in set.children().filter(|c| c.has_tag_name("Input") || c.has_tag_name("Placeholder")) {
             let Some(name) = attr(e, "name") else { continue };
             let Some((kind, value)) = ["number", "boolean", "string"].iter().find_map(|k| attr(e, k).map(|v| (*k, v))) else { continue };
-            if crate::build::is_removed_quest(name) {
-                let said = "Qimah's Seven Pillars quest reward was left out: the 1.0 game removed it, so it isn't counted in the numbers.";
-                if !report.warnings.iter().any(|w| w == said) {
-                    report.warnings.push(said.to_owned());
-                }
+            // A quest setting (Path of Building before 0.27.0) becomes its quest passive below.
+            if crate::quest_settings::is_setting(name) {
+                quests.push(crate::build::ConfigInput { name: name.to_owned(), kind: kind.to_owned(), value: value.to_owned(), placeholder: e.has_tag_name("Placeholder") });
                 continue;
             }
             b.config.push(crate::build::ConfigInput {
@@ -952,6 +972,21 @@ fn import_with(
             b.config_kept = kept_children(xml, cfg, &["Input", "Placeholder", "ConfigSet"]);
         }
         b.config_kept.extend(kept_children(xml, set, &["Input", "Placeholder", "ConfigSet"]));
+        // A build from a Path of Building before 0.27.0 kept the campaign's rewards as settings,
+        // a fixed reward counting unless turned off. Where it wrote any (a choice picked, a
+        // reward turned off), they take their passives, with the fixed rewards none turned off
+        // (#766). With none, there is no telling it from a newer build, whose passives stand as
+        // they are, as Path of Building 0.27.0 has them.
+        if !quests.is_empty() {
+            let had = b.allocated.iter().filter(|id| tree.node(**id).is_some_and(|n| n.quest)).count();
+            crate::quest_settings::carry_over(tree, &quests, &mut b.allocated, &mut b.attribute_choices, true, true);
+            let taken = b.allocated.iter().filter(|id| tree.node(**id).is_some_and(|n| n.quest)).count() - had;
+            if taken > 0 {
+                report.kept.push(format!(
+                    "Its campaign rewards were Path of Building's quest settings, from before they became passives: {taken} were taken as quest passives on the tree."
+                ));
+            }
+        }
         let counted = |n: &roxmltree::Node<'_, '_>| n.has_tag_name("CustomModifierBlock") && attr(*n, "enabled") != Some("false") && !text_of(*n).trim().is_empty();
         let blocks = set.children().filter(counted).count() + if first && set != cfg { cfg.children().filter(counted).count() } else { 0 };
         if blocks > 0 {

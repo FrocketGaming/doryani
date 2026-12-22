@@ -18,8 +18,9 @@ fn game_unique_names() -> Vec<String> {
 #[test]
 fn new_uniques_are_in_path_of_buildings_unique_list() {
     let Some(engine) = engine() else { return };
+    // Path of Building 0.27.0 has every unique the 1.0 game added, so the list may be empty until
+    // the game adds more; each one there must still read in PoB.
     let names = game_unique_names();
-    assert!(names.len() >= 7, "{names:?}");
     for name in &names {
         // Its base, rarity and every line, as PoB read them; lines PoB has no meaning for are counted.
         let got = engine
@@ -46,7 +47,8 @@ fn new_uniques_are_in_path_of_buildings_unique_list() {
 #[test]
 fn a_new_unique_reads_with_the_games_values() {
     let Some(engine) = engine() else { return };
-    // Siegebreaker: poe2db's page shows one roll ("+84"), the game's mod row the range PoB reads.
+    // Siegebreaker: poe2db's page shows one roll ("+84"); the range PoB reads is upstream's own
+    // since 0.27.0 (first added from the game's mod row).
     let got = engine
         .eval(
             r#"for _, item in pairs(main.uniqueDB.list) do

@@ -11,7 +11,9 @@ pub const MAX_WEAPON_SET_POINTS: u32 = QUEST_PASSIVE_POINTS;
 pub const MAX_ASCENDANCY_POINTS: u32 = 8;
 
 /// The area level of each campaign quest that gives 2 passive points, which are also the
-/// weapon set points (upstream Data/QuestRewards.lua, the entries with `questPoints`).
+/// weapon set points (Path of Building's Data/QuestRewards.lua before 0.27.0, the entries with
+/// `questPoints`). Since 0.27.0 Path of Building counts them a whole act at a time (Build.lua's
+/// `acts`: the points each act's first level has); a test holds these to that table.
 pub const QUEST_POINT_LEVELS: [u32; 12] = [10, 12, 25, 28, 34, 44, 51, 51, 61, 62, 62, 64];
 
 /// Passive points from campaign quests by `level`: a character is taken to have done the
@@ -56,9 +58,16 @@ pub struct Build {
     /// Skill gems and their supports.
     #[serde(default)]
     pub skills: crate::skills::Skills,
-    /// Count the campaign's spirit quest rewards (+30 Act 1, +30 Act 3, +40 Interlude 3).
+    /// Whether the Skills tab's quest Spirit box is ticked: every quest reward passive that gives
+    /// Spirit is taken (the three skulls: +30 Act 1, +30 Act 3, +40 Act 5). In a save from before
+    /// the rewards were passives, whether to count them (see `quest_passives`).
     #[serde(default = "default_true")]
     pub quest_spirit: bool,
+    /// The campaign's rewards are kept as quest passives (Path of Building 0.27.0 on). A save from
+    /// before kept them as quest settings in its configuration: they are carried over to the
+    /// passives as it opens (`quest_settings::carry_over`).
+    #[serde(default)]
+    pub quest_passives: bool,
     /// The passive point from a league's Martyr of the First Edict (0.5.4: once someone
     /// sacrifices a level 100 character, every character can claim one more passive point at the
     /// Site of the Chosen). Off by default: it has to be claimed, and only once a league has one.
@@ -122,16 +131,6 @@ pub struct ConfigInput {
     pub placeholder: bool,
 }
 
-/// Path of Building's quest settings for rewards the 1.0 game no longer has: Qimah's Seven Pillars,
-/// from the interludes, which 1.0 folded into a new Act 5 (#749, #751). Upstream's Data/QuestRewards.lua
-/// still offers it, so an import drops it and an older save loses it on opening; Config hides it
-/// (src/lib/tree/campaign.ts, `removedReward`, whose test checks it is the only such setting).
-pub const REMOVED_QUESTS: &[&str] = &["questInterlude 2QimahSeven Pillars"];
-
-/// Whether a configuration input is one of [`REMOVED_QUESTS`].
-pub fn is_removed_quest(name: &str) -> bool {
-    REMOVED_QUESTS.contains(&name)
-}
 
 /// How many weapon sets a build can have: two, and a third the Master at Arms's Manifold Master
 /// adds ("Gain an additional Weapon Set").
@@ -178,9 +177,6 @@ pub struct Conversion {
     /// The chosen ascendancy doesn't exist in the new tree and is cleared.
     pub ascendancy_dropped: bool,
 }
-
-/// Spirit from campaign quests (upstream Data/QuestRewards.lua).
-pub const QUEST_SPIRIT: u32 = 30 + 30 + 40;
 
 /// A search over the tree from the allocated passives (`Build::search`).
 struct Search {
@@ -236,6 +232,9 @@ pub enum BuildError {
     OverBudget { ascendancy: bool, needed: u32, left: u32 },
     /// Allocating would use more weapon-set points than the set has.
     WeaponSetOverBudget { set: u8, max: u32 },
+    /// A passive that can only be taken in a weapon set (the Master at Arms's weapon masteries),
+    /// clicked while clicks allocate to the main tree.
+    OnlyInWeaponSet(NodeId),
 }
 
 impl std::fmt::Display for BuildError {
@@ -252,6 +251,7 @@ impl std::fmt::Display for BuildError {
             Self::WeaponSetOverBudget { set, max } => {
                 write!(f, "Not enough weapon set {} points: a set has {max}", set_numeral(usize::from(*set).saturating_sub(1)))
             }
+            Self::OnlyInWeaponSet(_) => write!(f, "This passive can only be taken in a weapon set: switch the tree to Set I or Set II first"),
         }
     }
 }
@@ -276,6 +276,7 @@ impl Build {
             gear: Default::default(),
             skills: Default::default(),
             quest_spirit: true,
+            quest_passives: true,
             martyr_point: false,
             main_group: None,
             weapon_set_nodes: Default::default(),
@@ -290,6 +291,15 @@ impl Build {
             loadouts: Default::default(),
         };
         b.set_class(tree, class, None)?;
+        Ok(b)
+    }
+
+    /// A new build made here (not an import): the campaign's fixed rewards start taken, as Path
+    /// of Building counted them before they became passives (`quest_settings::default_rewards`),
+    /// so a new build has the Spirit and resistances a character through the campaign has.
+    pub fn fresh(tree: &Tree, class: &str) -> Result<Self, BuildError> {
+        let mut b = Self::new(tree, class)?;
+        b.allocated.extend(crate::quest_settings::default_rewards(tree));
         Ok(b)
     }
 
@@ -310,13 +320,22 @@ impl Build {
             }
         }
         if self.class != class {
-            self.allocated.clear();
-            self.attribute_choices.clear();
+            // The campaign's rewards are the character's progress, not a tree's choices: they
+            // stay, with whatever was picked for them, as everything else starts over.
+            let quest = |id: &NodeId| tree.node(*id).is_some_and(|n| n.quest);
+            let kept = |allocated: &BTreeSet<NodeId>, choices: &BTreeMap<NodeId, usize>| {
+                let ids: BTreeSet<NodeId> = allocated.iter().copied().filter(quest).collect();
+                let picks: BTreeMap<NodeId, usize> = choices.iter().filter(|(id, _)| ids.contains(id)).map(|(id, c)| (*id, *c)).collect();
+                (ids, picks)
+            };
+            (self.allocated, self.attribute_choices) = kept(&self.allocated, &self.attribute_choices);
             self.weapon_set_nodes = Default::default();
             // Every loadout's tree started from the old class: they all start over.
             for p in &mut self.loadouts.trees {
                 let title = std::mem::take(&mut p.title);
-                *p = crate::loadout::TreePart { title, allocated: [info.start_node].into(), ..Default::default() };
+                let (mut allocated, attribute_choices) = kept(&p.allocated, &p.attribute_choices);
+                allocated.insert(info.start_node);
+                *p = crate::loadout::TreePart { title, allocated, attribute_choices, ..Default::default() };
             }
         } else {
             self.allocated
@@ -480,7 +499,7 @@ impl Build {
     /// sockets and ascendancy passives always go to the main tree).
     pub fn set_eligible(tree: &Tree, id: NodeId) -> bool {
         tree.node(id).is_some_and(|n| {
-            n.ascendancy.is_none() && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
+            n.set_only || n.ascendancy.is_none() && !n.quest && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
         })
     }
 
@@ -588,6 +607,9 @@ impl Build {
             .collect();
         loop {
             let mut keep: BTreeSet<NodeId> = self.roots(tree).into_iter().collect();
+            // A taken quest reward is connected to nothing and needs nothing (upstream's
+            // BuildAllDependsAndPaths roots a detached free-allocate node on itself).
+            keep.extend(self.allocated.iter().copied().filter(|id| Some(*id) != without && tree.node(*id).is_some_and(|n| n.quest)));
             let mut q: VecDeque<usize> = keep.iter().chain(open.iter().map(|(_, start)| start)).filter_map(|id| tree.idx(*id)).collect();
             while let Some(i) = q.pop_front() {
                 for &j in tree.neighbors(i) {
@@ -650,7 +672,11 @@ impl Build {
         if !self.traversable(tree, t) {
             return None;
         }
-        // A passive a jewel lets the build take without a connection costs just itself.
+        // A quest reward is taken on its own (it is connected to nothing), and so is a passive a
+        // jewel lets the build take without a connection.
+        if tree.at(t).quest {
+            return Some((vec![target], vec![]));
+        }
         if self.unconnected_allowed(tree).iter().any(|(_, id)| *id == target) {
             return Some((vec![target], vec![]));
         }
@@ -666,6 +692,8 @@ impl Build {
         s.order
             .iter()
             .filter(|&&i| !s.source[i] && !self.allocated.contains(&tree.at(i).id))
+            // A weapon mastery only a weapon set takes (see `toggle_in`): no target of the main tree.
+            .filter(|&&i| set != 0 || !tree.at(i).set_only)
             .map(|&i| (tree.at(i).id, self.walk_back(tree, &s, i).0))
             .collect()
     }
@@ -878,11 +906,21 @@ impl Build {
         // A keystone or jewel socket goes on the main tree whatever set clicks allocate to (#551),
         // as an ascendancy passive goes to its own tree.
         let not_in_sets = set > 0 && tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
-        let set = if not_in_sets || tree.node(target).is_some_and(|n| n.ascendancy.is_some()) { 0 } else { set };
+        let set = if not_in_sets || tree.node(target).is_some_and(|n| (n.ascendancy.is_some() && !n.set_only) || n.quest) { 0 } else { set };
+        // A weapon mastery only a weapon set can take (see `toggle_in`): the main tree can't, so
+        // say which set can.
+        if set == 0 && tree.node(target).is_some_and(|n| n.set_only) {
+            // A set with no mastery yet first, where taking it gives none back.
+            let sets: Vec<u8> = (1..=self.weapon_set_count(tree) as u8).filter(|&s| self.path_in(tree, target, s).is_some()).collect();
+            let reach_in = sets.iter().copied().find(|&s| self.mastery_rivals(tree, target, s).is_empty()).or(sets.first().copied());
+            return Preview { reach_in, ..Default::default() };
+        }
         match self.path_in(tree, target, set) {
             Some((add, promote)) => {
-                // Choosing an option replaces the one already chosen.
-                let remove = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
+                // Choosing an option replaces the one already chosen, and a weapon mastery the
+                // set's other one.
+                let mut remove: Vec<NodeId> = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
+                remove.extend(self.mastery_rivals(tree, target, set));
                 Preview { add, remove, reachable: true, promote, set, not_in_sets, ..Default::default() }
             }
             // Out of reach of a weapon set: say where it can be taken from, if anywhere (#538).
@@ -893,6 +931,21 @@ impl Build {
             }
             None => Preview::default(),
         }
+    }
+
+    /// The weapon masteries taking `target` in `set` gives back: one a set and parent, so the
+    /// others `set` has beside the same parent (upstream AllocNode: the isOnlyWeaponSet passives
+    /// linked to the target's allocated parent, in the same allocation mode). Empty for anything
+    /// but a weapon mastery; the parent is taken already wherever another mastery is.
+    fn mastery_rivals(&self, tree: &Tree, target: NodeId, set: u8) -> Vec<NodeId> {
+        let Some(i) = tree.idx(target).filter(|&i| tree.at(i).set_only) else { return vec![] };
+        let Some(&p) = tree.neighbors(i).iter().find(|&&j| self.allocated.contains(&tree.at(j).id)) else { return vec![] };
+        tree.neighbors(p)
+            .iter()
+            .map(|&j| tree.at(j))
+            .filter(|n| n.set_only && n.id != target && self.allocated.contains(&n.id) && self.set_of(n.id) == set)
+            .map(|n| n.id)
+            .collect()
     }
 
     /// The other options of `option`'s choice node that are allocated now (a choice node takes
@@ -991,7 +1044,13 @@ impl Build {
         // Upstream: keystones and jewel sockets can't be allocated in a weapon set, so they go on
         // the main tree, their only place, whatever set clicks allocate to (#551); an ascendancy
         // passive just goes to its own (separate) tree.
-        let set = if node.ascendancy.is_some() || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
+        // A quest reward is the character's, not a weapon set's, so it goes there too. A passive
+        // that can only be taken in a weapon set (upstream isOnlyWeaponSet: the Master at Arms's
+        // weapon masteries, ascendancy passives) stays in the set, and the main tree refuses it.
+        let set = if (node.ascendancy.is_some() && !node.set_only) || node.quest || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
+        if node.set_only && set == 0 {
+            return Err(BuildError::OnlyInWeaponSet(target));
+        }
         let (path, promote) = self.path_in(tree, target, set).ok_or(BuildError::Unreachable(target))?;
 
         // Budget is enforced here, the single place allocation happens: apply to a copy, then count.
@@ -1012,6 +1071,13 @@ impl Build {
             after.allocated.insert(*id);
             if set > 0 && Self::set_eligible(tree, *id) {
                 after.weapon_set_nodes[set as usize - 1].insert(*id);
+            }
+        }
+        for id in self.mastery_rivals(tree, target, set) {
+            after.allocated.remove(&id);
+            after.attribute_choices.remove(&id);
+            for s in &mut after.weapon_set_nodes {
+                s.remove(&id);
             }
         }
         after.tidy_sets(tree);
@@ -1085,6 +1151,9 @@ impl Build {
             match tree.node(*id) {
                 // A choice node's option comes free (PoB: CountAllocNodes skips isMultipleChoiceOption).
                 Some(n) if n.choice_option => {}
+                // A quest reward and a Master at Arms weapon mastery cost no point (CountAllocNodes
+                // skips free-allocate nodes); a mastery counts in its weapon set (below).
+                Some(n) if n.quest || n.set_only => {}
                 Some(n) if n.ascendancy.is_some() => asc += 1,
                 Some(_) => main += 1,
                 None => {}

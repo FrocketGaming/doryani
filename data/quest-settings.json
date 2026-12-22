@@ -1,0 +1,101 @@
+{
+  "from": "732031fad4a21147c6f15c3d18cb553a32c1d537",
+  "settings": [
+    {
+      "key": "questAct 1ClearfellBeira",
+      "node": 34570,
+      "name": "Head of the Winter Wolf",
+      "choice": false
+    },
+    {
+      "key": "questAct 1FreythornKing In The Mists",
+      "node": 46213,
+      "name": "Gembloom Skull",
+      "choice": false
+    },
+    {
+      "key": "questAct 1Ogham ManorCandlemass",
+      "node": 17386,
+      "name": "Candlemass' Essence",
+      "choice": false
+    },
+    {
+      "key": "questAct 2Valley of the TitansMedallion",
+      "node": 22820,
+      "name": "Clan Relics",
+      "choice": true
+    },
+    {
+      "key": "questAct 2Spires of DesharSisters of Garukhan Shrine",
+      "node": 49308,
+      "name": "Sisters of Garukhan",
+      "choice": false
+    },
+    {
+      "key": "questAct 3Azak BogIgnagduk",
+      "node": 14354,
+      "name": "Gemrot Skull",
+      "choice": false
+    },
+    {
+      "key": "questAct 3Venom CryptsVenom Draught",
+      "node": 52660,
+      "name": "Venom Draught",
+      "choice": true
+    },
+    {
+      "key": "questAct 3Jiquani's MachinariumBlackjaw",
+      "node": 49123,
+      "name": "The Flame Core",
+      "choice": false
+    },
+    {
+      "key": "questAct 4Eye of HinekoraSilent Hall",
+      "node": 9654,
+      "name": "Eye of Hinekora",
+      "choice": false
+    },
+    {
+      "key": "questAct 4Eye of HinekoraTribal Medicine",
+      "node": 61963,
+      "name": "Karui Lesson",
+      "choice": true
+    },
+    {
+      "key": "questAct 4Halls Of The DeadTawhoa's Test",
+      "node": 30762,
+      "name": "Tattoo of Tawhoa",
+      "choice": true
+    },
+    {
+      "key": "questAct 4Halls Of The DeadTasalio's Test",
+      "node": 61559,
+      "name": "Tattoo of Tasalio",
+      "choice": true
+    },
+    {
+      "key": "questAct 4Halls Of The DeadNgamahu's Test",
+      "node": 7855,
+      "name": "Tattoo of Ngamahu",
+      "choice": true
+    },
+    {
+      "key": "questAct 4Abandoned PrisonGoddess of Justice",
+      "node": 64768,
+      "name": "Goddess of Justice",
+      "choice": true
+    },
+    {
+      "key": "questInterlude 2Khari CrossingMolten Shrine",
+      "node": 48343,
+      "name": "Mysterious Vial",
+      "choice": false
+    },
+    {
+      "key": "questInterlude 3Kriar VillageLythara",
+      "node": 55625,
+      "name": "Gemcrust Skull",
+      "choice": false
+    }
+  ]
+}

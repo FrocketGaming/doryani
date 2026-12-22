@@ -2,13 +2,6 @@ use pob_core::calc::calculate;
 use pob_core::items::{Item, ItemData, Items, LineKind, ModLine, Rarity, Slot};
 use pob_core::{Build, NodeKind, Tree};
 
-/// Turns every campaign quest reward's Config box off, so a test counts only what it sets up.
-fn no_quest_rewards(b: &mut Build, it: &Items) {
-    for q in &it.data.quests {
-        b.config.push(pob_core::build::ConfigInput { name: q.config_key(), kind: "boolean".into(), value: "false".into(), placeholder: false });
-    }
-}
-
 fn tree() -> Tree {
     Tree::from_json(pob_bundle::tree_json(pob_bundle::LATEST_TREE).unwrap()).unwrap()
 }
@@ -28,10 +21,7 @@ fn fresh_witch_matches_hand_calculation() {
     assert_eq!(c.get("Evasion"), 7.0);
     assert_eq!(c.get("FireResist"), -60.0);
     assert_eq!(c.get("ChaosResist"), 0.0);
-    assert_eq!(c.get("Spirit"), 100.0, "campaign quests grant 30 + 30 + 40");
-    b.quest_spirit = false;
-    assert_eq!(calculate(&t, None, &b).get("Spirit"), 0.0);
-    b.quest_spirit = true;
+    assert_eq!(c.get("Spirit"), 0.0, "Build::new takes no quest rewards (an import's own passives stand)");
     b.level = 100;
     let c = calculate(&t, None, &b);
     assert_eq!(c.get("Life"), 1200.0 + 16.0 + 14.0);
@@ -43,7 +33,6 @@ fn items_and_passives_stack_with_increases_and_caps() {
     let it = items();
     let mut b = Build::new(&t, "Warrior").unwrap();
     b.level = 50;
-    no_quest_rewards(&mut b, &it); // campaign rewards are tested separately
     let helm = it.data.bases.iter().find(|x| x.item_type == "Helmet" && x.defences.get("Armour").is_some_and(|a| *a > 0.0) && x.defences.len() == 1).unwrap();
     let mut item = Item::new(b.gear.alloc_id(), helm, Rarity::Rare);
     for l in ["+50 to maximum Life", "20% increased maximum Life", "+60% to Fire Resistance", "+50% to Fire Resistance", "+20 to Strength", "50% increased Armour"] {
@@ -70,7 +59,6 @@ fn resistance_cap_and_overcap() {
     let t = tree();
     let it = items();
     let mut b = Build::new(&t, "Witch").unwrap();
-    no_quest_rewards(&mut b, &it); // campaign rewards are tested separately
     let ring = it.base("Golden Hoop").unwrap();
     let mut item = Item::new(b.gear.alloc_id(), ring, Rarity::Rare);
     item.lines = vec![
@@ -125,17 +113,18 @@ fn tree_life_nodes_count() {
 
 #[test]
 fn campaign_rewards_match_path_of_building() {
-    // Upstream PoB counts the fixed quest rewards by default. A level 1 Witch there has
-    // 65 life ((28 + 14 + 20) × 1.05), 67 mana (64 × 1.05), −50% elemental resistances.
+    // A new build takes the fixed quest rewards, as Path of Building counted them by default before
+    // they were passives. A level 1 Witch with them has 65 life ((28 + 14 + 20) × 1.05), 67 mana
+    // (64 × 1.05), −50% elemental resistances and 100 Spirit (30 + 30 + 40).
     let (t, it) = (tree(), items());
-    let mut b = Build::new(&t, "Witch").unwrap();
+    let mut b = Build::fresh(&t, "Witch").unwrap();
     b.level = 1;
     let c = calculate(&t, Some(&it), &b);
     assert_eq!((c.get("Life"), c.get("Mana"), c.get("Spirit")), (65.0, 67.0, 100.0));
     for el in ["Fire", "Cold", "Lightning"] {
         assert_eq!(c.get(&format!("{el}Resist")), -50.0, "{el}");
     }
-    assert!(c.stats["Life"].parts.iter().any(|p| p.source.name.contains("Ogham Manor")), "sources name the quest");
+    assert!(c.stats["Life"].parts.iter().any(|p| p.source.name.contains("Candlemass")), "sources name the reward: {:?}", c.stats["Life"].parts);
 }
 
 /// A ring in Ring 3 counts only while a passive opens that slot (the Ritualist's Unfurled Finger,
@@ -146,7 +135,6 @@ fn the_third_ring_counts_only_with_its_passive() {
     let t = tree();
     let it = items();
     let mut b = Build::new(&t, "Huntress").unwrap();
-    no_quest_rewards(&mut b, &it);
     b.ascendancy = Some("Ritualist".into());
     let ring = it.base("Golden Hoop").unwrap();
     let mut item = Item::new(b.gear.alloc_id(), ring, Rarity::Rare);

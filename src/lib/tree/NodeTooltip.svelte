@@ -559,14 +559,11 @@
         {/if}
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
-        <span class="meta">
-          {spend}{#if moves && !pathDeltas.length}; {moves}{/if}
-          {#if !spend}
-            <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
-            {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
-            No points{#if was}, in place of {was}{/if}
-          {/if}
-        </span>
+        <!-- A choose-one passive's option is free and takes the place of the one picked (#540); a
+             weapon mastery takes the place of its set's own (#767). One run of text, so no space
+             falls before the comma. -->
+        {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption || (n.setOnly && o?.setOnly))?.name}
+        <span class="meta">{spend}{#if moves && !pathDeltas.length}; {moves}{/if}{#if !spend}No points{/if}{#if was}{spend ? "; " : ", "}in place of {was}{/if}</span>
         {#if p.notInSets}
           <!-- With a weapon set chosen, a keystone or jewel socket goes on the main tree, its only place (#550, #551). -->
           <span class="meta"><b>Main tree only</b>: {n.kind === "keystone" ? "keystones" : "jewel sockets"} can't go in a weapon set, so this goes on the main tree.</span>
@@ -583,6 +580,11 @@
         {/if}
       {:else if app.grantedSockets.has(id)}
         <span class="meta">Allocated by an item, not by passive points.</span>
+      {:else if p.reachIn != null && n.setOnly && app.allocMode === 0}
+        <!-- A Master at Arms weapon mastery: a weapon set's only, one a set (#767). -->
+        <span class="rose">Weapon set only</span>
+        {@const held = [...app.weaponSetOf].find(([i, s]) => s === p.reachIn && app.byId.get(i)?.setOnly)?.[0]}
+        <span class="meta">A weapon mastery goes in a weapon set, one per set: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it{#if held != null}, in place of {app.byId.get(held)?.name}{/if}.</span>
       {:else if p.reachIn != null}
         <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}

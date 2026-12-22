@@ -139,8 +139,8 @@ fn a_set_another_doryani_made_is_read_again_at_start() {
         gem.as_object_mut().unwrap().remove("minionTypes");
     }
     std::fs::write(&skills_path, skills.to_string()).unwrap();
-    // And without the uniques an older Doryani didn't have: one the game has that Path of Building
-    // lacks (#680) and one Path of Building builds in code (#589). An updated Doryani reading the set
+    // And without the uniques an older Doryani didn't have: one first added from the game's files
+    // (#680), Path of Building's own since 0.27.0, and one Path of Building builds in code (#589). An updated Doryani reading the set
     // again brings them, as it brings its other data.
     let items_path = dir.join("data/items.json");
     let mut items: Value = serde_json::from_str(&std::fs::read_to_string(&items_path).unwrap()).unwrap();

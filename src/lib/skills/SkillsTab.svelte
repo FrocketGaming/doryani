@@ -9,6 +9,8 @@
   import { SUGGESTIONS_ON } from "./suggest.svelte";
   import SupportPicker from "./SupportPicker.svelte";
   import { supportUnmet } from "./requirements";
+  import campaignJson from "../../../data/game-campaign.json";
+  import type { CampaignData } from "../tree/campaign";
 
   /** The tab's width from which a skill and its support picker fit side by side. */
   const WIDE = 2000;
@@ -50,9 +52,16 @@
     app.loadItemData(); // gem pictures live in the item art index
   });
 
-  /** Spirit from the campaign's quests, as Path of Building's data gives it ("+30 to Spirit"). */
+  /** Spirit from the campaign's quests: the three skulls, quest reward passives on the tree (an
+   *  Expedition boon's Spirit is no quest's, and the box leaves it be). None where the tree has no
+   *  quest passives (an older tree, or game data from a Path of Building before 0.27.0): no box. */
   const questSpirit = $derived(
-    (app.itemData?.quests ?? []).flatMap((q) => q.stats).reduce((n, l) => n + Number(/^\+(\d+) to Spirit$/.exec(l)?.[1] ?? 0), 0),
+    app.tree?.version === (campaignJson as CampaignData).version
+      ? (campaignJson as CampaignData).rewards
+          .filter((r) => r.act !== null && app.byId.get(r.id)?.quest)
+          .flatMap((r) => r.stats ?? [])
+          .reduce((n, l) => n + Number(/^\+(\d+) to Spirit$/.exec(l)?.[1] ?? 0), 0)
+      : 0,
   );
   const groups = $derived(app.view?.build.skills.groups ?? []);
   // The list's row that last had the keyboard. When a change takes it out of the list (Ctrl+Z on
@@ -154,10 +163,12 @@
         {#if reserved > spirit}<p class="warn">Over by {reserved - spirit}: persistent skills beyond your Spirit won't stay active.</p>{/if}
       {/if}
       {#each supportShort as line}<p class="warn">Support gems need {line}. Each one needs 5 of its color's attribute.</p>{/each}
-      <label class="quest">
-        <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
-        Include campaign quest Spirit{questSpirit ? ` (+${questSpirit})` : ""}
-      </label>
+      {#if questSpirit}
+        <label class="quest">
+          <input type="checkbox" checked={app.view?.build.questSpirit ?? true} onchange={(e) => app.skillOp(api.setQuestSpirit(e.currentTarget.checked))} />
+          Include campaign quest Spirit (+{questSpirit})
+        </label>
+      {/if}
       <p class="from">More Spirit comes from gear (a sceptre, or Spirit on body armour or an amulet) and from passives. <button class="to-items" onclick={() => (app.tab = "items")}>Go to Items</button></p>
     </div>
 

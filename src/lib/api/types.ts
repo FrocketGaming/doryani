@@ -43,6 +43,11 @@ export interface TreeNode {
   socketFrame?: [string, string, string];
   /** The connector art its links are drawn with, when not the default ("CharacterPlanned"). */
   connectionArt?: string;
+  /** A campaign quest reward (Path of Building 0.27.0 on): connected to nothing, taken on its own
+   *  for no point. Drawn around the portrait from the game's data (tree/campaign.ts). */
+  quest?: boolean;
+  /** Can only be taken in a weapon set (the Master at Arms's weapon masteries). */
+  setOnly?: boolean;
   edges: Edge[];
 }
 
@@ -161,12 +166,7 @@ export interface ItemData {
   bases: ItemBase[];
   uniques: UniqueDef[];
   art?: { base: string; cell: number; bases: Record<string, ItemArtRef>; uniques: Record<string, ItemArtRef>; gems?: Record<string, ItemArtRef>; runes?: Record<string, ItemArtRef> };
-  /** Campaign quest rewards with fixed stats (Path of Building's Data/QuestRewards.lua). */
-  quests?: QuestReward[];
-  /** The area level of each campaign quest that gives 2 passive points, lowest first. */
-  questPointLevels?: number[];
 }
-export interface QuestReward { act: string; area: string; boss?: string; level?: number; stats: string[] }
 export interface ModTier { id: string; tier: number; name: string; level: number; lines: string[] }
 export interface ModFamily { affix: Affix; group: string; tags: string[]; tiers: ModTier[] }
 

@@ -727,12 +727,13 @@ fn game_unique_names() -> Vec<String> {
 }
 
 /// Uniques new in the game (1.0) that upstream's data lacks come from the game files, their mod list
-/// from poe2db and every number from the game's own mod rows, on bases the app has (#582).
+/// from poe2db and every number from the game's own mod rows, on bases the app has (#582). Since
+/// Path of Building 0.27.0 upstream has every one of them, so data/game-uniques.lua may hold none;
+/// the uniques it once added are checked here whoever's data they come from.
 #[test]
 fn uniques_new_in_the_game_are_there_with_the_games_values() {
     let it = items();
     let names = game_unique_names();
-    assert!(names.len() >= 7, "{names:?}");
     for name in &names {
         let u = it.data.uniques.iter().find(|u| &u.name == name).unwrap_or_else(|| panic!("{name} missing"));
         assert!(it.find_base_in(&u.base).is_some(), "{name}: base {} unknown", u.base);
@@ -750,10 +751,11 @@ fn uniques_new_in_the_game_are_there_with_the_games_values() {
     // The game's wording, where poe2db's differs by a word ("lose Stealth").
     let fidelio = unique("Fidelio");
     assert!(fidelio.lines.iter().any(|l| l == "Surprise enemies in your Presence when you break Stealth"), "{:?}", fidelio.lines);
-    // A unique with a line no single game row gives stays out rather than show wrong numbers.
-    // (The Leviathan's "+30 to Spirit": six game rows of different ranges word it.)
+    // A unique with a line no single game row gives isn't added from the game files rather than
+    // show wrong numbers (The Leviathan's "+30 to Spirit": six game rows of different ranges word
+    // it); upstream's own, since 0.27.0, is there once.
     assert!(!names.iter().any(|n| n == "The Leviathan"), "{names:?}");
-    assert!(it.data.uniques.iter().all(|u| u.name != "The Leviathan"));
+    assert!(it.data.uniques.iter().filter(|u| u.name == "The Leviathan").count() <= 1);
     // A stat poe2db shows that the game keeps hidden ("unique shadowstep [1]") is no line of the
     // unique, and isn't joined to the one above it either (#680).
     let nightwalker = unique("Nightwalker");
@@ -800,12 +802,23 @@ fn every_gem_has_a_picture() {
     assert!(missing.is_empty(), "{} gems have no picture: {missing:?}", missing.len());
 }
 
+/// Uniques Path of Building 0.27.0 has that the game names (its word list) but doesn't show yet: no
+/// unique stash row, so no picture to take. The app shows their base's picture. A unique that gets
+/// a stash row in a later patch gets its picture with `npm run update-data -- --art`.
+const NO_PICTURE_IN_THE_GAME_YET: &[&str] = &["Caged Mammoth", "The Master's Reach"];
+
 /// Every unique has a picture, those Path of Building names as the game shows them where the
 /// game's stash row names them otherwise ("Byrnabas", the stash's "Brynabas", #588).
 #[test]
 fn every_unique_has_a_picture() {
     let it = items();
     let art = it.data.art.as_ref().expect("an art index");
-    let missing: Vec<&str> = it.data.uniques.iter().filter(|u| !art.uniques.contains_key(&u.name)).map(|u| u.name.as_str()).collect();
+    let missing: Vec<&str> = it
+        .data
+        .uniques
+        .iter()
+        .filter(|u| !art.uniques.contains_key(&u.name) && !NO_PICTURE_IN_THE_GAME_YET.contains(&u.name.as_str()))
+        .map(|u| u.name.as_str())
+        .collect();
     assert!(missing.is_empty(), "{} uniques have no picture: {missing:?}", missing.len());
 }

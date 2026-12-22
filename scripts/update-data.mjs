@@ -147,20 +147,14 @@ const md2 = diffLists(before.items?.mods, after.items?.mods, "id", (m) => `${m.i
 md += `\n## Items\n\n${after.items.bases.length} bases, ${after.items.uniques.length} uniques, ${after.items.mods.length} craftable mods.\n\n`;
 md += section("Item bases", bd, 30) + "\n" + section("Uniques", ud, 30) + "\n" + section("Craftable mods", md2, 20);
 
-// Campaign rewards: pob-core keeps some of these as constants (build.rs), which the tests hold to
-// this data, so a change here usually also shows as a failed test naming the constant.
-const questKey = (q) => `${q.act}: ${q.area}`;
-const qd = diffLists(
-  (before.items?.quests ?? []).map((q) => ({ ...q, key: questKey(q) })),
-  (after.items?.quests ?? []).map((q) => ({ ...q, key: questKey(q) })),
-  "key",
-  (q) => `${q.key}${q.boss ? ` (${q.boss})` : ""}: ${q.stats.join(" / ")}`,
-);
-const [oldLevels, newLevels] = [before.items?.questPointLevels ?? [], after.items?.questPointLevels ?? []];
-const levelsMoved = oldLevels.length > 0 && JSON.stringify(oldLevels) !== JSON.stringify(newLevels);
-md += `\n## Campaign rewards\n\n${after.items.quests?.length ?? 0} quest rewards with fixed stats. Passive-point quests at area levels: ${newLevels.join(", ") || "none listed"}`;
-md += levelsMoved ? ` (were ${oldLevels.join(", ")}: QUEST_POINT_LEVELS in crates/pob-core/src/build.rs must follow).\n\n` : ".\n\n";
-md += section("Quest rewards", qd, 30);
+// Campaign rewards: since Path of Building 0.27.0 they are the tree's quest passives (taken on
+// their own, for no point). data/quest-settings.json maps the quest settings builds kept before
+// then to these passives by id, so a reward removed or renumbered here shows in that file's test.
+const gives = (n) => (n.choices?.length ? n.choices.map((c) => `${c.name}: ${(c.stats ?? []).join(" / ")}`).join("; or ") : n.stats.join(" / "));
+const quests = (nodes) => nodes.filter((n) => n.quest).map((n) => ({ id: n.id, name: n.name, gives: gives(n) }));
+const qd = diffLists(quests(A), quests(B), "id", (q) => `${q.name} #${q.id}: ${q.gives}`);
+md += `\n## Campaign rewards\n\n${quests(B).length} quest reward passives in the ${toV.replace("_", ".")} tree.\n\n`;
+md += section("Quest reward passives", qd, 30);
 const artBases = Object.keys(after.items.art?.bases ?? {}).length;
 const missingArt = after.items.bases.filter((b) => !after.items.art?.bases?.[b.name]).length;
 md += `\nItem art: ${artBases ? `${artBases} bases have pictures; ${missingArt} don't` : "no art index (run with --art, or keep .cache/poe2-dump)"}.${bd.added.length && !flag("--art") ? " New bases may need `--art` to get pictures." : ""}\n`;

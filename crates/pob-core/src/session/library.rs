@@ -28,7 +28,7 @@ impl<'a> Session<'a> {
             gems: d.gems,
             items_json: d.items_json,
             skills_json: d.skills_json,
-            build: Build::new(latest.tree, "Witch").expect("Witch exists"),
+            build: Build::fresh(latest.tree, "Witch").expect("Witch exists"),
             load_notice: None,
             engine: None,
             other: None,
@@ -124,30 +124,12 @@ impl<'a> Session<'a> {
                 }
             }
         }
-        // A quest reward of two lines, imported before an import kept its line break, has two
-        // spaces where the break was, and Path of Building doesn't know the reward by that.
-        let parts = self.build.loadouts.configs.iter_mut().flat_map(|part| part.config.iter_mut());
-        for input in self.build.config.iter_mut().chain(parts) {
-            if input.kind == "string" && input.name.starts_with("quest") && input.value.contains("  ") {
-                input.value = input.value.replace("  ", "\n\t");
-            }
-        }
-        // A quest reward the 1.0 game no longer has (Qimah's Seven Pillars), imported before the
-        // import dropped it, would still count: it goes, in every loadout's Config (#751).
-        self.build.config.retain(|c| !crate::build::is_removed_quest(&c.name));
-        for part in &mut self.build.loadouts.configs {
-            part.config.retain(|c| !crate::build::is_removed_quest(&c.name));
-        }
-        // A save with the Skills tab's quest Spirit box off from before the box set the Spirit quests'
-        // Config options: the box was one setting for the whole build, so set them off in every
-        // loadout's Config, so Path of Building leaves the Spirit out too.
-        let keys = self.spirit_keys();
-        let spirit_set = keys.iter().any(|k| self.build.config_off(k));
-        if !self.build.quest_spirit && !spirit_set && !keys.is_empty() {
-            super::set_quests(&mut self.build.config, &keys, false);
-            for part in &mut self.build.loadouts.configs {
-                super::set_quests(&mut part.config, &keys, false);
-            }
+        // A save from before the campaign's rewards were passives kept them as quest settings,
+        // a fixed reward counting unless turned off, the Spirit skulls as their settings say (none
+        // where the Skills tab's box was off and no Spirit quest was turned off): each tree takes
+        // the passives its loadout's settings stood for (#766).
+        if !self.build.quest_passives {
+            self.carry_over_quests();
         }
         // A save from when every level had all 24 quest points: if its tree no longer fits its
         // level, the level was never the point of it, so let the level follow the tree.
@@ -160,6 +142,34 @@ impl<'a> Session<'a> {
         // without a change), and a passive's skill has the level the corrected level allows.
         self.settle();
         Ok(())
+    }
+
+    /// Turn an older save's quest settings into quest passives, in the open tree and in every
+    /// loadout's tree (from the configuration of the first loadout that uses it), and drop the
+    /// settings from every configuration: Path of Building 0.27.0 has none.
+    fn carry_over_quests(&mut self) {
+        let b = &mut self.build;
+        // The box was off as soon as any one Spirit quest was turned off in the active Config, and
+        // then the settings said which: they count, and the box leaves out all three only where
+        // the active Config turned none off (the rule the settings were kept by before, #766).
+        let spirit_keys: Vec<&str> = crate::quest_settings::spirit_settings(self.tree).map(|s| s.key.as_str()).collect();
+        let spirit_set = b.config.iter().any(|c| !c.placeholder && spirit_keys.contains(&c.name.as_str()) && c.value == "false");
+        let spirit = b.quest_spirit || spirit_set;
+        crate::quest_settings::carry_over(self.tree, &b.config, &mut b.allocated, &mut b.attribute_choices, true, spirit);
+        let active = b.loadouts.list.get(b.loadouts.active).map(|l| l.tree);
+        for (i, part) in b.loadouts.trees.iter_mut().enumerate() {
+            if Some(i) == active {
+                continue;
+            }
+            let config = b.loadouts.list.iter().find(|l| l.tree == i).and_then(|l| b.loadouts.configs.get(l.config)).map_or(&[][..], |c| &c.config[..]);
+            crate::quest_settings::carry_over(self.tree, config, &mut part.allocated, &mut part.attribute_choices, true, spirit);
+        }
+        b.config.retain(|c| !crate::quest_settings::is_setting(&c.name));
+        for part in &mut b.loadouts.configs {
+            part.config.retain(|c| !crate::quest_settings::is_setting(&c.name));
+        }
+        b.quest_passives = true;
+        b.fit_level(self.tree);
     }
 
     /// The build list's entry for a build.
@@ -261,7 +271,7 @@ impl<'a> Session<'a> {
             // A new, empty build on the newest tree, added to the list and opened.
             "new_build" => {
                 let latest = self.trees.iter().find(|t| t.version == self.latest).copied().ok_or("latest tree missing")?;
-                self.open_new(Build::new(latest.tree, "Witch").map_err(err)?)?;
+                self.open_new(Build::fresh(latest.tree, "Witch").map_err(err)?)?;
                 changed(self)
             }
             // Another saved build's passives, to draw over the tree (tree compare). Read only.
@@ -318,7 +328,7 @@ impl<'a> Session<'a> {
                     }
                     if !opened {
                         let latest = self.trees.iter().find(|t| t.version == self.latest).copied().ok_or("latest tree missing")?;
-                        self.build = Build::new(latest.tree, "Witch").map_err(err)?;
+                        self.build = Build::fresh(latest.tree, "Witch").map_err(err)?;
                         self.tree = latest.tree;
                         self.tree_json = latest.json;
                         self.load_notice = None;

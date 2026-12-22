@@ -126,6 +126,15 @@ pub struct Node {
     /// ("CharacterPlanned"): upstream's `connectionArt`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_art: Option<String>,
+    /// A campaign quest reward (upstream's `isQuestReward` and `isFreeAllocate`, from Path of
+    /// Building 0.27.0): connected to nothing, taken on its own with no path, and costing no
+    /// passive point (PassiveSpec:CountAllocNodes skips free-allocate nodes).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest: bool,
+    /// Can only be taken in a weapon set, never on the main tree (upstream's `isOnlyWeaponSet`:
+    /// the Master at Arms's weapon masteries); one per mastery group in each set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub set_only: bool,
     /// Connections as listed in the source data (directed; `Tree` builds the undirected graph).
     pub edges: Vec<Edge>,
 }

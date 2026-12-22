@@ -115,17 +115,19 @@ impl<'a> Session<'a> {
         self.view_json().map(|json| Reply { json, changed: true })
     }
 
-    /// Turn the Spirit quests' Config options (Path of Building's Quest Rewards boxes) on or off, and
-    /// the Skills tab's box with them.
-    fn set_spirit_quests(&mut self, on: bool) {
-        self.build.quest_spirit = on;
-        let keys = self.spirit_keys();
-        set_quests(&mut self.build.config, &keys, on);
+    /// Take or give back the quest reward passives that give Spirit (the Skills tab's box).
+    fn set_spirit_quests(&mut self, on: bool) -> Result<(), String> {
+        for id in self.spirit_quests() {
+            if self.build.allocated.contains(&id) != on {
+                self.build.toggle(self.tree, id).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
     }
 
-    /// The Config option names of the quests that give Spirit.
-    pub(super) fn spirit_keys(&self) -> Vec<String> {
-        self.items.data.quests.iter().filter(|q| q.gives_spirit()).map(|q| q.config_key()).collect()
+    /// The campaign's Spirit rewards (the three skulls), in the open build's tree.
+    pub(super) fn spirit_quests(&self) -> Vec<crate::tree::NodeId> {
+        crate::quest_settings::spirit_rewards(self.tree)
     }
 
     /// What follows from the build after any change to it: the Spirit quests' box, and the
@@ -136,11 +138,12 @@ impl<'a> Session<'a> {
         self.build.skills.sync_tree_skills(self.gems, self.tree, &self.build.allocated, level);
     }
 
-    /// The Skills tab's quest Spirit box shows whether every Spirit quest is on in the active
-    /// loadout's Config (changed there, or another loadout or build opened).
+    /// The Skills tab's quest Spirit box shows whether every Spirit quest reward is taken in the
+    /// open tree (changed on the tree, or another loadout or build opened).
     fn sync_quest_spirit(&mut self) {
-        if self.items.data.quests.iter().any(|q| q.gives_spirit()) {
-            self.build.quest_spirit = !self.items.data.quests.iter().any(|q| q.gives_spirit() && self.build.config_off(&q.config_key()));
+        let ids = self.spirit_quests();
+        if !ids.is_empty() {
+            self.build.quest_spirit = ids.iter().all(|id| self.build.allocated.contains(id));
         }
     }
 
@@ -197,11 +200,11 @@ impl<'a> Session<'a> {
                 }
                 changed(self)
             }
-            // The Skills tab's box: the Spirit quests' own Config options, so Path of Building counts
-            // them (or not) the same way, and the Config tab shows it.
+            // The Skills tab's box: the Spirit quest rewards' own passives, so Path of Building counts
+            // them (or not) the same way, and the tree shows it.
             "set_quest_spirit" => {
                 let on: bool = arg(args, "on")?;
-                self.set_spirit_quests(on);
+                self.set_spirit_quests(on)?;
                 changed(self)
             }
             "set_meta" => {
@@ -276,12 +279,3 @@ pub fn parse_args(s: &str) -> Value {
     serde_json::from_str(s).unwrap_or(Value::Null)
 }
 
-/// Turn the quests named by `keys` on (no entry: Path of Building's default) or off in one Config.
-pub(super) fn set_quests(config: &mut Vec<crate::build::ConfigInput>, keys: &[String], on: bool) {
-    config.retain(|c| c.placeholder || !keys.contains(&c.name));
-    if !on {
-        for key in keys {
-            config.push(crate::build::ConfigInput { name: key.clone(), kind: "boolean".into(), value: "false".into(), placeholder: false });
-        }
-    }
-}

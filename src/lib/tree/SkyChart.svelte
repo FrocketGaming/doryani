@@ -12,9 +12,8 @@
   import Set3KeptNote from "../Set3KeptNote.svelte";
   import { TreeArt } from "../art";
   import campaignJson from "../../../data/game-campaign.json";
-  import { linkReward, rewardState, settingValue, type CampaignData, type CampaignLink, type CampaignReward } from "./campaign";
+  import { rewardState, type CampaignData, type CampaignReward } from "./campaign";
   import CampaignTooltip from "./CampaignTooltip.svelte";
-  import type { ConfigOption } from "../api";
 
   let host: HTMLDivElement;
   let ctl: HTMLDivElement;
@@ -109,26 +108,18 @@
   const RARITY: Record<string, string> = { Normal: "#cfcfd4", Magic: "#93a8ff", Rare: "#ede08c", Unique: "#b98a62" };
 
   // The campaign reward passives around the portrait (#649): drawn from the game's data on the tree
-  // it is for, each read from and written to the Path of Building quest setting it is.
+  // it is for, each the tree's quest reward passive of the same id (Path of Building 0.27.0 on).
   const CAMPAIGN = campaignJson as CampaignData;
   /** Half the width a reward's picture is drawn at, in world units (its neighbors are ~260 apart). */
   const CAMP_HALF = 95;
-  /** Path of Building's settings, as the Config tab reads them: a change sends the build back to it,
-   *  and until it answers there are none, so the ring keeps reading the last ones for this build
-   *  meanwhile; with the engine off there are none, and the tooltip says it isn't running. */
-  let campKept = $state.raw<{ build: string; options: ConfigOption[] } | null>(null);
-  $effect(() => {
-    const v = app.view;
-    if (v?.engine) campKept = { build: v.buildId, options: v.configOptions };
-  });
-  const campWaiting = $derived(!app.view?.engine && app.engineState !== "off" && !!campKept && campKept.build === app.view?.buildId);
-  const campSettings = $derived(app.view?.engine ? app.view.configOptions : campWaiting ? (campKept?.options ?? []) : []);
   const campRewards = $derived(app.tree?.version === CAMPAIGN.version ? CAMPAIGN.rewards : []);
-  const campLinks = $derived(new Map(campRewards.map((r) => [r.id, linkReward(r, campSettings)] as const)));
-  const campReady = $derived(campSettings.length > 0);
+  /** Whether the tree has the reward as a passive to take: a set of game data synced from a Path of
+   *  Building before 0.27.0 has none, and the tooltip says so. */
+  const campOn = (r: CampaignReward) => !!app.byId.get(r.id)?.quest;
+  const campState = (r: CampaignReward) => rewardState(r, app.allocated, app.view?.build.attributeChoices ?? {});
   let campHover = $state.raw<CampaignReward | null>(null);
   /** The options of a campaign choice, opened by a click on it. */
-  let campMenu = $state.raw<{ reward: CampaignReward; link: CampaignLink; x: number; y: number } | null>(null);
+  let campMenu = $state.raw<{ reward: CampaignReward; x: number; y: number } | null>(null);
   const campIcons = new Map<string, HTMLImageElement | null>();
   /** A reward's picture, loaded once (null until it has loaded, or if it can't). */
   function campIcon(file: string | null): HTMLImageElement | null {
@@ -153,20 +144,15 @@
     }
     return best;
   }
-  /** A click on a campaign reward: a fixed one is counted or left out, a choice opens its options.
-   *  Without its setting (Path of Building has none, or isn't running) the tooltip says why. */
+  /** A click on a campaign reward: a fixed one is taken or given back, a choice opens its options.
+   *  Without its passive (game data from an older Path of Building) the tooltip says why. */
   function campClick(r: CampaignReward, x: number, y: number) {
-    const link = campLinks.get(r.id);
-    if (!link) return;
+    if (!campOn(r)) return;
     if (r.options) {
-      campMenu = { reward: r, link, x, y };
+      campMenu = { reward: r, x, y };
       return;
     }
-    campSet(link, settingValue(link, !rewardState(link).taken));
-  }
-  /** Write a quest setting; its default clears it, as Path of Building stores only what you change. */
-  function campSet(link: CampaignLink, value: boolean | string | null) {
-    app.skillOp(api.setConfig(link.setting.var, value === link.setting.default ? null : value));
+    app.setReward(r, !campState(r).taken);
   }
   /** A choice's menu closes as any menu does when the player leaves it: a press anywhere outside it
    *  (another panel, the toolbar) or a move to another tab. */
@@ -181,7 +167,7 @@
     const m = campMenu;
     if (!m) return;
     campMenu = null;
-    campSet(m.link, settingValue(m.link, pick !== null, pick));
+    app.setReward(m.reward, pick !== null, pick);
   }
 
   /** A link between two passives: straight, or an arc on ring `orbit` (its radius `r`) around (cx, cy). */
@@ -584,20 +570,20 @@
     // The other ascendancies' portraits, fainter than the chosen one's: they are there to read.
     for (const f of outerFields) drawArt(f.image, f.x, f.y, f.r, 0.2);
 
-    // The campaign rewards around the portrait: a counted reward in its picture inside a thin gold
-    // ring, gold being "yours" as on the allocated passives (#656); one left out (or a choice with
-    // nothing picked) in its grey one; and one Path of Building doesn't count faint and ringed with
-    // a dashed line, as the app draws whatever counts for nothing.
+    // The campaign rewards around the portrait: a taken reward in its picture inside a thin gold
+    // ring, gold being "yours" as on the allocated passives (#656); one not taken (or a choice with
+    // nothing picked) in its grey one; and one the tree has no passive for faint and ringed with a
+    // dashed line, as the app draws whatever counts for nothing.
     for (const r of campRewards) {
-      const link = campLinks.get(r.id) ?? null;
-      const st = link ? rewardState(link) : null;
+      const link = campOn(r);
+      const st = link ? campState(r) : null;
       const half = Math.max(CAMP_HALF * cam.s, 3);
       const px = sx(r.x), py = sy(r.y);
       if (px + half < 0 || py + half < 0 || px - half > W || py - half > H) continue;
       const lit = !link || !!st?.taken;
       const file = lit ? (st?.picked != null ? (r.options?.[st.picked]?.icon ?? r.icon) : r.icon) : (r.iconOff ?? r.icon);
       const img = campIcon(file);
-      ctx.globalAlpha = (link || !campReady ? 1 : 0.45) * (dim ? 0.5 : 1);
+      ctx.globalAlpha = (link ? 1 : 0.45) * (dim ? 0.5 : 1);
       if (img && half > 6) ctx.drawImage(img, px - half, py - half, half * 2, half * 2);
       else {
         ctx.fillStyle = lit ? C.gold : C.ink3;
@@ -606,7 +592,7 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (campReady && !link && half > 6) {
+      if (!link && half > 6) {
         ctx.strokeStyle = C.ink3;
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 3]);
@@ -1611,7 +1597,7 @@
 <div class="chart" bind:this={host}>
   <canvas
     bind:this={canvas}
-    class:pointing={app.hover !== null || (campHover !== null && campLinks.get(campHover.id) != null)}
+    class:pointing={app.hover !== null || (campHover !== null && campOn(campHover))}
     onpointerdown={onDown}
     onpointermove={onMove}
     onpointerup={onUp}
@@ -1632,12 +1618,12 @@
   {/if}
 
   {#if campHover && mouse.inside && !campMenu && app.hover === null && !pin}
-    <CampaignTooltip reward={campHover} link={campLinks.get(campHover.id) ?? null} ready={campReady} x={mouse.x} y={mouse.y} {W} {H} />
+    <CampaignTooltip reward={campHover} on={campOn(campHover)} now={campState(campHover)} x={mouse.x} y={mouse.y} {W} {H} />
   {/if}
 
   {#if campMenu}
     {@const m = campMenu}
-    {@const now = rewardState(m.link).picked}
+    {@const now = campState(m.reward).picked}
     <div bind:this={campMenuEl} class="menu" style:left="{Math.max(4, Math.min(m.x + 12, W - 316))}px" style:top="{Math.max(4, Math.min(m.y - 8, H - 60 - 52 * ((m.reward.options?.length ?? 0) + 1)))}px" role="menu" aria-label={m.reward.name}>
       <div class="label">{m.reward.name}</div>
       {#each m.reward.options ?? [] as opt, i}
@@ -1650,7 +1636,7 @@
       {/each}
       <button role="menuitemradio" aria-checked={now === null} class="camp" class:picked={now === null} onclick={() => campPick(null)}>
         <span class="tick">{#if now === null}<Check size={13} strokeWidth={2} />{/if}</span>
-        <span class="what"><b>None</b><span>Not counted</span></span>
+        <span class="what"><b>None</b><span>Not taken</span></span>
       </button>
     </div>
   {/if}
