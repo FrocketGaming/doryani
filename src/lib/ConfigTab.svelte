@@ -144,21 +144,24 @@
     <p class="hint">Passives on the tree, around the portrait: taken on their own, for no passive point.</p>
     {#each shownRewards as r (r.id)}
       {@const now = rewardNow(r)}
-      <div class="opt" class:changed={rewardChanged(r)} class:stacked={!!r.options}>
+      <!-- A reward is a passive: its name in serif, gold once taken (The Gold Name Rule), as the
+           ring around the portrait draws it. -->
+
+      <div class="opt" class:taken={now.taken} class:stacked={!!r.options}>
         {#if !r.options}
           <label class="check">
             <input type="checkbox" checked={now.taken} onchange={(e) => app.setReward(r, e.currentTarget.checked)} />
-            <span class="text"><span>{rewardLabel(r)}</span><small class="gives">{rewardLine(r)}</small></span>
+            <span class="text"><span class="rname">{#if r.act}<span class="act">Act {r.act}</span>{/if}<span class="pname">{r.name}</span></span><small class="gives">{rewardLine(r)}</small></span>
           </label>
         {:else}
-          <span class="text"><span class="olabel">{rewardLabel(r)}</span><small class="gives">{rewardLine(r)}</small></span>
+          <span class="text"><span class="olabel rname">{#if r.act}<span class="act">Act {r.act}</span>{/if}<span class="pname">{r.name}</span></span><small class="gives">{rewardLine(r)}</small></span>
           <select class="quest" aria-label={rewardLabel(r)} value={now.picked === null ? -1 : now.picked} onchange={(e) => { const i = Number(e.currentTarget.value); app.setReward(r, i >= 0, i >= 0 ? i : null); }}>
             <option value={-1}>None</option>
             {#each r.options as o, i}<option value={i}>{entryName(r, o)}</option>{/each}
           </select>
         {/if}
         {#if rewardChanged(r)}
-          <button class="reset" onclick={() => resetReward(r)} aria-label="Reset {rewardLabel(r)} to default" title="Back to default"><RotateCcw size={12} /></button>
+          <button class="reset" onclick={() => resetReward(r)} aria-label="{rewardDefault(r).taken ? 'Take' : 'Give back'} {rewardLabel(r)}, as a new build has it" title={rewardDefault(r).taken ? "Take it, as a new build has it" : "Give it back, as a new build has it"}><RotateCcw size={12} /></button>
         {:else}<span></span>{/if}
       </div>
     {/each}
@@ -266,6 +269,10 @@
   /* It sizes no column itself (inline-size containment): it wraps to the width the label and
      the list leave the row. */
   .opt.stacked .gives { grid-column: 1 / -1; grid-row: 2; margin-top: -6px; contain: inline-size; }
+  .rewards .rname { display: flex; align-items: baseline; gap: 8px; }
+  .rewards .act { flex: none; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+  .rewards .pname { font-family: var(--serif); font-style: italic; font-weight: 600; color: var(--ink-2); }
+  .rewards .taken .pname { color: var(--gold); }
   .reset { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
   .reset:hover { color: var(--ink); background: var(--panel-3); }
 </style>

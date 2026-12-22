@@ -291,7 +291,7 @@ These come from the game and are not interface accents.
 ### Named Rules
 **The Under the Eye Rule.** Amber is for what is hovered, previewed, traced or pinned, and for what that preview would add. Apart from the caution note, nothing new should be amber at rest.
 
-**The Gold Name Rule.** A serif name is gold when it names a passive in a list (a stat line's sources, "Get more" candidates, the heatmap list, the planner, the anoint picker), the passive in a tooltip once allocated, or the current build. Item names take their rarity color, gem names their gem color, the other build's names `theirs`. Any other name is ink.
+**The Gold Name Rule.** A serif name is gold when it names a passive in a list (a stat line's sources, "Get more" candidates, the heatmap list, the planner, the anoint picker), the passive in a tooltip once allocated, a campaign reward in the Config tab once taken (an untaken one is `ink-2`), or the current build. Item names take their rarity color, gem names their gem color, the other build's names `theirs`. Any other name is ink.
 
 **The Better and Worse Rule.** There are two cases in the code, and both end in rose. A change to one of your own figures, shown as a delta beside it or in a comparison, is `good` when better and `rose` when worse. The gain a candidate offers in a ranked list (a support, an anoint, a passive in the heatmap list or the planner, a mod in the trade search, the "power" line in the passive tooltip) is `gold`, and `rose` when it is a loss.
 
