@@ -232,6 +232,9 @@ pub enum BuildError {
     OverBudget { ascendancy: bool, needed: u32, left: u32 },
     /// Allocating would use more weapon-set points than the set has.
     WeaponSetOverBudget { set: u8, max: u32 },
+    /// A passive that can only be taken in a weapon set (the Master at Arms's weapon masteries),
+    /// clicked while clicks allocate to the main tree.
+    OnlyInWeaponSet(NodeId),
 }
 
 impl std::fmt::Display for BuildError {
@@ -248,6 +251,7 @@ impl std::fmt::Display for BuildError {
             Self::WeaponSetOverBudget { set, max } => {
                 write!(f, "Not enough weapon set {} points: a set has {max}", set_numeral(usize::from(*set).saturating_sub(1)))
             }
+            Self::OnlyInWeaponSet(_) => write!(f, "This passive can only be taken in a weapon set: switch the tree to Set I or Set II first"),
         }
     }
 }
@@ -495,7 +499,7 @@ impl Build {
     /// sockets and ascendancy passives always go to the main tree).
     pub fn set_eligible(tree: &Tree, id: NodeId) -> bool {
         tree.node(id).is_some_and(|n| {
-            n.ascendancy.is_none() && !n.quest && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
+            n.set_only || n.ascendancy.is_none() && !n.quest && !matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket | NodeKind::ClassStart | NodeKind::AscendancyStart)
         })
     }
 
@@ -900,11 +904,19 @@ impl Build {
         // A keystone or jewel socket goes on the main tree whatever set clicks allocate to (#551),
         // as an ascendancy passive goes to its own tree.
         let not_in_sets = set > 0 && tree.node(target).is_some_and(|n| matches!(n.kind, NodeKind::Keystone | NodeKind::JewelSocket));
-        let set = if not_in_sets || tree.node(target).is_some_and(|n| n.ascendancy.is_some() || n.quest) { 0 } else { set };
+        let set = if not_in_sets || tree.node(target).is_some_and(|n| (n.ascendancy.is_some() && !n.set_only) || n.quest) { 0 } else { set };
+        // A weapon mastery only a weapon set can take (see `toggle_in`): the main tree can't, so
+        // say which set can.
+        if set == 0 && tree.node(target).is_some_and(|n| n.set_only) {
+            let reach_in = (1..=self.weapon_set_count(tree) as u8).find(|&s| self.path_in(tree, target, s).is_some());
+            return Preview { reach_in, ..Default::default() };
+        }
         match self.path_in(tree, target, set) {
             Some((add, promote)) => {
-                // Choosing an option replaces the one already chosen.
-                let remove = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
+                // Choosing an option replaces the one already chosen, and a weapon mastery the
+                // set's other one.
+                let mut remove: Vec<NodeId> = self.chosen_siblings(tree, target).into_iter().flat_map(|s| self.removal_set(tree, s)).collect();
+                remove.extend(self.mastery_rivals(tree, target, set));
                 Preview { add, remove, reachable: true, promote, set, not_in_sets, ..Default::default() }
             }
             // Out of reach of a weapon set: say where it can be taken from, if anywhere (#538).
@@ -915,6 +927,21 @@ impl Build {
             }
             None => Preview::default(),
         }
+    }
+
+    /// The weapon masteries taking `target` in `set` gives back: one a set and parent, so the
+    /// others `set` has beside the same parent (upstream AllocNode: the isOnlyWeaponSet passives
+    /// linked to the target's allocated parent, in the same allocation mode). Empty for anything
+    /// but a weapon mastery; the parent is taken already wherever another mastery is.
+    fn mastery_rivals(&self, tree: &Tree, target: NodeId, set: u8) -> Vec<NodeId> {
+        let Some(i) = tree.idx(target).filter(|&i| tree.at(i).set_only) else { return vec![] };
+        let Some(&p) = tree.neighbors(i).iter().find(|&&j| self.allocated.contains(&tree.at(j).id)) else { return vec![] };
+        tree.neighbors(p)
+            .iter()
+            .map(|&j| tree.at(j))
+            .filter(|n| n.set_only && n.id != target && self.allocated.contains(&n.id) && self.set_of(n.id) == set)
+            .map(|n| n.id)
+            .collect()
     }
 
     /// The other options of `option`'s choice node that are allocated now (a choice node takes
@@ -1013,8 +1040,13 @@ impl Build {
         // Upstream: keystones and jewel sockets can't be allocated in a weapon set, so they go on
         // the main tree, their only place, whatever set clicks allocate to (#551); an ascendancy
         // passive just goes to its own (separate) tree.
-        // A quest reward is the character's, not a weapon set's, so it goes there too.
-        let set = if node.ascendancy.is_some() || node.quest || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
+        // A quest reward is the character's, not a weapon set's, so it goes there too. A passive
+        // that can only be taken in a weapon set (upstream isOnlyWeaponSet: the Master at Arms's
+        // weapon masteries, ascendancy passives) stays in the set, and the main tree refuses it.
+        let set = if (node.ascendancy.is_some() && !node.set_only) || node.quest || matches!(node.kind, NodeKind::Keystone | NodeKind::JewelSocket) { 0 } else { set };
+        if node.set_only && set == 0 {
+            return Err(BuildError::OnlyInWeaponSet(target));
+        }
         let (path, promote) = self.path_in(tree, target, set).ok_or(BuildError::Unreachable(target))?;
 
         // Budget is enforced here, the single place allocation happens: apply to a copy, then count.
@@ -1035,6 +1067,13 @@ impl Build {
             after.allocated.insert(*id);
             if set > 0 && Self::set_eligible(tree, *id) {
                 after.weapon_set_nodes[set as usize - 1].insert(*id);
+            }
+        }
+        for id in self.mastery_rivals(tree, target, set) {
+            after.allocated.remove(&id);
+            after.attribute_choices.remove(&id);
+            for s in &mut after.weapon_set_nodes {
+                s.remove(&id);
             }
         }
         after.tidy_sets(tree);

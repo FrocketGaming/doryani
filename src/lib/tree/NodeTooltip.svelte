@@ -583,6 +583,10 @@
         {/if}
       {:else if app.grantedSockets.has(id)}
         <span class="meta">Allocated by an item, not by passive points.</span>
+      {:else if p.reachIn != null && n.setOnly && app.allocMode === 0}
+        <!-- A Master at Arms weapon mastery: a weapon set's only, one a set (#767). -->
+        <span class="rose">Weapon set only</span>
+        <span class="meta">A weapon mastery goes in a weapon set, one a set: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else if p.reachIn != null}
         <span class="meta">{MODES[app.allocMode]} can't reach this from your tree: choose {MODES[p.reachIn]} at the bottom left of the tree to allocate it.</span>
       {:else}
