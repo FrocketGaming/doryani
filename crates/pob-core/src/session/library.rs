@@ -125,8 +125,9 @@ impl<'a> Session<'a> {
             }
         }
         // A save from before the campaign's rewards were passives kept them as quest settings,
-        // a fixed reward counting unless turned off (and the Spirit ones only with the Skills tab's
-        // box ticked): each tree takes the passives its loadout's settings stood for (#766).
+        // a fixed reward counting unless turned off, the Spirit skulls as their settings say (none
+        // where the Skills tab's box was off and no Spirit quest was turned off): each tree takes
+        // the passives its loadout's settings stood for (#766).
         if !self.build.quest_passives {
             self.carry_over_quests();
         }
