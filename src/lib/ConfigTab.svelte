@@ -161,7 +161,7 @@
           </select>
         {/if}
         {#if rewardChanged(r)}
-          <button class="reset" onclick={() => resetReward(r)} aria-label="{rewardDefault(r).taken ? 'Take' : 'Give back'} {rewardLabel(r)}, as a new build has it" title={rewardDefault(r).taken ? "Take it, as a new build has it" : "Give it back, as a new build has it"}><RotateCcw size={12} /></button>
+          <button class="reset" onclick={() => resetReward(r)} aria-label="{rewardDefault(r).taken ? 'Take' : r.options ? 'Set back to None:' : 'Give back'} {rewardLabel(r)}, as a new build has it" title={rewardDefault(r).taken ? "Take it, as a new build has it" : r.options ? "Set back to None, as a new build has it" : "Give it back, as a new build has it"}><RotateCcw size={12} /></button>
         {:else}<span></span>{/if}
       </div>
     {/each}
