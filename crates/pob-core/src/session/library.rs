@@ -148,7 +148,12 @@ impl<'a> Session<'a> {
     /// settings from every configuration: Path of Building 0.27.0 has none.
     fn carry_over_quests(&mut self) {
         let b = &mut self.build;
-        let spirit = b.quest_spirit;
+        // The box was off as soon as any one Spirit quest was turned off in the active Config, and
+        // then the settings said which: they count, and the box leaves out all three only where
+        // the active Config turned none off (the rule the settings were kept by before, #766).
+        let spirit_keys: Vec<&str> = crate::quest_settings::spirit_settings(self.tree).map(|s| s.key.as_str()).collect();
+        let spirit_set = b.config.iter().any(|c| !c.placeholder && spirit_keys.contains(&c.name.as_str()) && c.value == "false");
+        let spirit = b.quest_spirit || spirit_set;
         crate::quest_settings::carry_over(self.tree, &b.config, &mut b.allocated, &mut b.attribute_choices, true, spirit);
         let active = b.loadouts.list.get(b.loadouts.active).map(|l| l.tree);
         for (i, part) in b.loadouts.trees.iter_mut().enumerate() {

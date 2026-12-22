@@ -165,3 +165,73 @@ fn an_import_from_an_older_path_of_building_takes_its_quest_settings_as_passives
     let (b, _) = pob_core::import::import_xml(&xml(""), &trees, pob_bundle::LATEST_TREE, s.items, s.gems).unwrap();
     assert!(!b.allocated.iter().any(|id| s.tree.node(*id).is_some_and(|n| n.quest)), "a newer build's passives stand as they are");
 }
+
+/// An older save whose active Config turned only one Spirit quest off: the box was off from that
+/// one setting alone, and Path of Building counted the other two skulls, and all three in a
+/// loadout whose Config said nothing of them. Each tree takes what its settings say (#766).
+#[test]
+fn one_spirit_quest_turned_off_keeps_the_other_two() {
+    let mut s = session();
+    s.call("new_loadout", &json!({ "name": "Second" })).unwrap();
+    s.call("set_loadout_part", &json!({ "part": "tree", "index": null })).unwrap();
+    s.call("set_loadout_part", &json!({ "part": "config", "index": null })).unwrap();
+    let mut old = s.build.clone();
+    old.quest_passives = false;
+    old.quest_spirit = false;
+    let rewards: Vec<NodeId> = s.tree.data.nodes.iter().filter(|n| n.quest).map(|n| n.id).collect();
+    old.allocated.retain(|id| !rewards.contains(id));
+    for p in &mut old.loadouts.trees {
+        p.allocated.retain(|id| !rewards.contains(id));
+    }
+    old.config = vec![setting("questAct 1FreythornKing In The Mists", "boolean", "false")];
+    for p in &mut old.loadouts.configs {
+        p.config.clear();
+    }
+    let saved = serde_json::to_string(&old).unwrap();
+
+    let mut s = session();
+    s.call("load_build", &json!({ "json": saved })).unwrap();
+    assert!(!s.build.allocated.contains(&quest(&s, "Gembloom Skull")), "the one turned off");
+    assert_eq!(spirit(&s), 70.0, "Act 3's and Act 5's skulls still count");
+    s.call("switch_loadout", &json!({ "index": 0 })).unwrap();
+    assert_eq!(spirit(&s), 100.0, "a Config that turned none off counted all three");
+}
+
+/// A two-line choice saved by an import from before an import kept its line break: two spaces
+/// where the break was. It is still the option it names (#766).
+#[test]
+fn a_choice_saved_with_two_spaces_for_its_line_break_is_kept() {
+    let s = session();
+    let relics = quest(&s, "Clan Relics");
+    let option = s.tree.node(relics).unwrap().choices[1].stats.join("  ");
+    let mut old = s.build.clone();
+    old.quest_passives = false;
+    old.allocated.retain(|id| !s.tree.node(*id).is_some_and(|n| n.quest));
+    old.config = vec![setting("questAct 2Valley of the TitansMedallion", "string", &option)];
+    let saved = serde_json::to_string(&old).unwrap();
+    let mut s = session();
+    s.call("load_build", &json!({ "json": saved })).unwrap();
+    assert_eq!(s.build.attribute_choices.get(&relics), Some(&1), "{option}");
+    assert!(s.build.allocated.contains(&relics));
+}
+
+/// An import with two configuration sets, each its own tree's: each tree takes the quest passives
+/// its own set's settings stood for, not the active set's (#766). A set with no quest settings, in
+/// a build with them, counted every fixed reward.
+#[test]
+fn an_import_takes_each_trees_quest_settings_from_its_own_configuration() {
+    let s = session();
+    let (beira, justice) = (quest(&s, "Head of the Winter Wolf"), quest(&s, "Goddess of Justice"));
+    let pick = s.tree.node(justice).unwrap().choices[1].stats.join("\n\t");
+    let trees: Vec<(&str, &pob_core::Tree)> = vec![(pob_bundle::LATEST_TREE, s.tree)];
+    let v = pob_bundle::LATEST_TREE;
+    let xml = format!(
+        r#"<PathOfBuilding2><Build level="40" className="Witch" ascendClassName="None" targetVersion="0_1"/><Tree activeSpec="1"><Spec title="Early" treeVersion="{v}" classId="1" ascendClassId="0" nodes=""/><Spec title="Late" treeVersion="{v}" classId="1" ascendClassId="0" nodes=""/></Tree><Config activeConfigSet="1"><ConfigSet id="1" title="Early"><Input name="questAct 1ClearfellBeira" boolean="false"/></ConfigSet><ConfigSet id="2" title="Late"><Input name="questAct 4Abandoned PrisonGoddess of Justice" string="{pick}"/></ConfigSet></Config></PathOfBuilding2>"#
+    );
+    let (b, _) = pob_core::import::import_xml(&xml, &trees, pob_bundle::LATEST_TREE, s.items, s.gems).unwrap();
+    let early = &b.loadouts.trees[0];
+    let late = &b.loadouts.trees[1];
+    assert!(!early.allocated.contains(&beira) && !early.allocated.contains(&justice), "the first set's: Beira turned off, no choice");
+    assert!(late.allocated.contains(&justice) && late.attribute_choices.get(&justice) == Some(&1), "the second set's choice");
+    assert!(late.allocated.contains(&beira), "the second set turned no fixed reward off");
+}

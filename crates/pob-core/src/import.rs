@@ -558,6 +558,27 @@ pub fn import_xml(
             });
         }
     }
+    // Each tree was read with PoB's active configuration set, and so took the quest passives its
+    // quest settings stood for (Path of Building before 0.27.0, see `import_with`). A tree whose
+    // loadout has another set takes those of that set instead, as an older save does (#766). A
+    // set with no quest settings, in a build with them, counted every fixed reward.
+    let has_quests = |s: &roxmltree::Node<'_, '_>| s.children().any(|e| attr(e, "name").is_some_and(crate::quest_settings::is_setting));
+    let tree = trees.iter().find(|(v, _)| *v == b.tree_version).map(|(_, t)| *t);
+    if let Some(tree) = tree.filter(|_| config_sets.iter().any(has_quests)) {
+        for t in 0..lo.trees.len() {
+            let Some(c) = lo.list.iter().find(|l| l.tree == t).map(|l| l.config).filter(|&c| c < config_sets.len()) else { continue };
+            if c != ac {
+                let (set, _) = run(Pick { spec: Some(t), config_set: Some(set_id(config_sets[c], c)), ..Default::default() })?;
+                let title = std::mem::take(&mut lo.trees[t].title);
+                lo.trees[t] = set.tree_part();
+                lo.trees[t].title = title;
+            }
+            if !has_quests(&config_sets[c]) {
+                let part = &mut lo.trees[t];
+                crate::quest_settings::carry_over(tree, &[], &mut part.allocated, &mut part.attribute_choices, true, true);
+            }
+        }
+    }
     // The active loadout: on PoB's active tree, preferring PoB's active sets.
     lo.active = lo
         .list

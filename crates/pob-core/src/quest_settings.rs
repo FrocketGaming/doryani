@@ -58,10 +58,12 @@ pub fn is_setting(name: &str) -> bool {
 }
 
 /// A choice reward's option as the setting held it and the tree has it: its stat lines, in lower
-/// case, without "Global" and extra spacing, in any order.
+/// case, without "Global" and extra spacing, in any order. A setting imported before an import
+/// kept its line breaks has two spaces where a break was: that splits lines too.
 fn lines<'a>(stats: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut out: Vec<String> = stats
         .flat_map(|s| s.split('\n'))
+        .flat_map(|s| s.split("  "))
         .map(|l| l.to_lowercase().replace("global ", "").split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|l| !l.is_empty())
         .collect();
@@ -102,16 +104,18 @@ pub fn carry_over(
     }
 }
 
+/// The old settings of the campaign's Spirit rewards (see `spirit_rewards`).
+pub fn spirit_settings(tree: &Tree) -> impl Iterator<Item = &'static Setting> + '_ {
+    settings()
+        .iter()
+        .filter(|s| !s.choice)
+        .filter(move |s| tree.node(s.node).is_some_and(|n| n.quest && n.stats.iter().any(|l| l.ends_with(" to Spirit"))))
+}
+
 /// The campaign's Spirit rewards (the three skulls: +30 Act 1, +30 Act 3, +40 Act 5) as `tree`
 /// has them: the Skills tab's quest Spirit box takes or gives back these. Fixed rewards that gave
 /// Spirit in the old settings; an Expedition boon (Uhtred's, +10 Spirit) had no setting and is
 /// not one of them.
 pub fn spirit_rewards(tree: &Tree) -> Vec<NodeId> {
-    settings()
-        .iter()
-        .filter(|s| !s.choice)
-        .filter_map(|s| tree.node(s.node))
-        .filter(|n| n.quest && n.stats.iter().any(|l| l.ends_with(" to Spirit")))
-        .map(|n| n.id)
-        .collect()
+    spirit_settings(tree).map(|s| s.node).collect()
 }
