@@ -559,19 +559,11 @@
         {/if}
       {:else if p.reachable && cost}
         <span class="amber">Click to allocate</span>
-        <span class="meta">
-          {spend}{#if moves && !pathDeltas.length}; {moves}{/if}
-          {#if !spend}
-            <!-- A choose-one passive's option: free, and it takes the place of the one picked (#540). -->
-            {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption)?.name}
-            No points{#if was}, in place of {was}{/if}
-          {/if}
-          {#if n.setOnly}
-            <!-- One weapon mastery a set: taking another gives back the set's own (#767). -->
-            {@const rival = p.remove.map((i) => app.byId.get(i)).find((o) => o?.setOnly)?.name}
-            {#if rival}{spend ? "; " : ", "}in place of {rival}{/if}
-          {/if}
-        </span>
+        <!-- A choose-one passive's option is free and takes the place of the one picked (#540); a
+             weapon mastery takes the place of its set's own (#767). One run of text, so no space
+             falls before the comma. -->
+        {@const was = p.remove.map((i) => app.byId.get(i)).find((o) => o?.choiceOption || (n.setOnly && o?.setOnly))?.name}
+        <span class="meta">{spend}{#if moves && !pathDeltas.length}; {moves}{/if}{#if !spend}No points{/if}{#if was}{spend ? "; " : ", "}in place of {was}{/if}</span>
         {#if p.notInSets}
           <!-- With a weapon set chosen, a keystone or jewel socket goes on the main tree, its only place (#550, #551). -->
           <span class="meta"><b>Main tree only</b>: {n.kind === "keystone" ? "keystones" : "jewel sockets"} can't go in a weapon set, so this goes on the main tree.</span>
